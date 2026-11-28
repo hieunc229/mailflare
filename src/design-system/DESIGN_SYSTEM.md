@@ -271,15 +271,42 @@ Round icon-only button. `aria-label` required. For the animated hover circle use
 ```
 
 ### DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem
-Action menu. `DropdownMenuContent`: `variant` `default` \| `raised` (above dialogs). `DropdownMenuItem`: `destructive`.
+Action menu. Long menus scroll inside the viewport.
+
+| Part | Props |
+| --- | --- |
+| `DropdownMenuContent` | `variant` `default` \| `raised` (above dialogs) |
+| `DropdownMenuItem` | `icon`, `destructive` |
+| `DropdownMenuCheckboxItem` | `checked`, `onCheckedChange` |
+| `DropdownMenuLabel`, `DropdownMenuSeparator` | Group heading and rule |
+| `DropdownMenuSub`, `DropdownMenuSubTrigger`, `DropdownMenuSubContent` | Submenu; trigger takes `icon`, content takes `variant` |
 
 ```tsx
 <DropdownMenu>
 	<DropdownMenuTrigger asChild><IconButton aria-label={label}>{icon}</IconButton></DropdownMenuTrigger>
 	<DropdownMenuContent>
+		<DropdownMenuLabel>{moveLabel}</DropdownMenuLabel>
+		<DropdownMenuItem icon={folderIcon} onSelect={onMove}>{folderName}</DropdownMenuItem>
+		<DropdownMenuSeparator />
 		<DropdownMenuItem destructive onSelect={onDelete}>{deleteLabel}</DropdownMenuItem>
 	</DropdownMenuContent>
 </DropdownMenu>
+```
+
+### Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow
+Row of icon actions, such as the one above an email. `Toolbar` needs `aria-label`.
+
+| Part | Props |
+| --- | --- |
+| `ToolbarButton` | `label` (name and tooltip), `icon`, `hint` (tooltip override), `destructive`, `count` (badge), `tooltipClassName` |
+| `ToolbarOverflow` | `actions` (priority order; `id`, `label`, `icon`, `onSelect`, `group`, …), `moreLabel`, `children` (always in the menu), `disabled` |
+
+```tsx
+<Toolbar aria-label={label}>
+	<ToolbarOverflow actions={actions} moreLabel={t("common.moreActions")}>
+		<DropdownMenuItem onSelect={showSource}>{t("message.showOriginal")}</DropdownMenuItem>
+	</ToolbarOverflow>
+</Toolbar>
 ```
 
 ## Don't
@@ -291,6 +318,8 @@ Each of these exists in the codebase today.
 | Raw `<button className="rounded-full p-2 …">` | `<IconButton>` or `<Button>` |
 | Raw `<input>`, `<textarea>`, `<select>` | `<Input>`, `<Textarea>`, `<Select>` |
 | Import `@radix-ui/*` in a screen | `@/design-system` |
+| `<Tooltip>` around `<Button variant="round">` in an action row | `<ToolbarButton>` |
+| Copy menu item class strings | `<DropdownMenuItem icon>` |
 | Copy `rounded-lg border border-red-100 bg-red-50 …` | `<Alert tone="danger">` |
 | Copy `rounded-3xl bg-white p-6` | `<Panel>` |
 | `bg-[#f6f8fc]`, `hover:bg-[#f2f6fc]`, `bg-[#eaf1fb]` | `bg-canvas`, `hover:bg-canvas-hover`, `bg-accent-surface` |

@@ -16,12 +16,16 @@ export { Skeleton, SkeletonRows } from "./primitives/skeleton";
 export { Switch } from "./primitives/switch";
 export { Textarea } from "./primitives/textarea";
 export { Tooltip } from "./primitives/tooltip";
-export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./patterns/dropdown-menu";
+export {
+	DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem,
+	DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
+} from "./patterns/dropdown-menu";
 export { Alert, InfoRow, EmptyState, Spinner, ProgressBar } from "./patterns/feedback";
 export { Field } from "./patterns/field";
 export { PageHeader, SectionHeading, PanelSection } from "./patterns/heading";
 export { IconButton } from "./patterns/icon-button";
 export { Panel } from "./patterns/panel";
+export { Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow } from "./patterns/toolbar";
 export type { SelectProps } from "./primitives/select-types";
 export type { TooltipProps } from "./primitives/tooltip-types";
 export type { ConfirmOptions } from "./primitives/confirm-dialog-types";

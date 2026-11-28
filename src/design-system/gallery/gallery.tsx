@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Archive, X } from "@/components/icons";
+import { Archive, Trash2, X } from "@/components/icons";
 import {
 	Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, colorTokens,
 	confirmDestructive, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -9,6 +9,8 @@ import {
 	EmptyState, Field, IconButton, InfoRow, Input, Label, List, ListRow, PageHeader, Panel, PanelSection,
 	ProgressBar, radiusSteps, ResizeHandle, SectionHeading, Select, shadowSteps, Skeleton, SkeletonRows,
 	spacingSteps, Spinner, Switch, Textarea, textSteps, Tooltip, weightSteps, zLayer, easeEmphasized,
+	DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
+	DropdownMenuSubContent, DropdownMenuSubTrigger, Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow,
 } from "@/design-system";
 import { slugify } from "@/lib/utils";
 import { gallerySections } from "./gallery-utils";
@@ -146,10 +148,34 @@ export function Gallery() {
 								<DropdownMenuContent variant={variant} align="start">
 									<DropdownMenuItem>Action</DropdownMenuItem>
 									<DropdownMenuItem disabled>Disabled</DropdownMenuItem>
+									<DropdownMenuSeparator />
+									<DropdownMenuLabel>Group</DropdownMenuLabel>
+									<DropdownMenuItem icon={<Archive className="h-4 w-4" />}>With icon</DropdownMenuItem>
+									<DropdownMenuCheckboxItem checked={checked} onCheckedChange={setChecked}>Checkbox item</DropdownMenuCheckboxItem>
+									<DropdownMenuSub>
+										<DropdownMenuSubTrigger>Submenu</DropdownMenuSubTrigger>
+										<DropdownMenuSubContent variant={variant}><DropdownMenuItem>Nested</DropdownMenuItem></DropdownMenuSubContent>
+									</DropdownMenuSub>
 									<DropdownMenuItem destructive>Delete</DropdownMenuItem>
 								</DropdownMenuContent>
 							</DropdownMenu>
 						))}
+					</Demo>
+					<Demo title="Toolbar">
+						<Toolbar aria-label="Buttons demo">
+							<ToolbarButton label="Archive" icon={<Archive className="h-4 w-4" />} count={2} />
+							<ToolbarDivider />
+							<ToolbarButton label="Delete" destructive icon={<Trash2 className="h-4 w-4" />} />
+							<ToolbarButton label="Disabled" disabled icon={<X className="h-4 w-4" />} />
+						</Toolbar>
+						<Toolbar aria-label="Overflow demo" className="w-40 resize-x overflow-hidden">
+							<ToolbarOverflow
+								moreLabel="More actions"
+								actions={["One", "Two", "Three", "Four", "Five"].map((label, index) => ({ id: label, label, icon: <Archive className="h-4 w-4" />, onSelect: () => {}, group: index < 2 ? "primary" : "secondary" }))}
+							>
+								<DropdownMenuItem>Always in menu</DropdownMenuItem>
+							</ToolbarOverflow>
+						</Toolbar>
 					</Demo>
 				</Panel>
 			</main>

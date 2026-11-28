@@ -491,6 +491,7 @@
 	"shortcut.goTrash": "Go to Trash",
 	"shortcut.dismiss": "Dismiss Modal / Clear Focus",
 	"shortcut.category.Navigation": "Navigation",
+	"toolbar.messageActions": "Message actions",
 	"shortcut.category.Actions": "Actions",
 	"shortcut.category.Composing": "Composing",
 	"shortcut.category.Selection": "Selection",

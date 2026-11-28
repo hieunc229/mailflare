@@ -5,6 +5,8 @@ const designSystemMigrated = [
   "src/app/**/settings/inbox/page.tsx",
   "src/app/**/activity/page.tsx",
   "src/components/messages/message-source-dialog.tsx",
+  "src/components/message-actions/message-actions.tsx",
+  "src/components/messages/bulk-message-toolbar.tsx",
   "src/design-system/patterns/**"
 ];
 
