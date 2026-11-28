@@ -83,6 +83,6 @@ test("SES headers are used as sent, but dropped when SES reports them truncated"
 test("a truncated SES notification takes its headers from the raw message", async () => {
 	const parsed = m.parseSesNotification(notification([{ name: "Subject", value: "Sale" }], true));
 	globalThis.__intakeInput = null;
-	await m.intakeProviderMail({}, { from: parsed.from, recipients: parsed.recipients, raw: raw(), headers: parsed.headers, verdicts: parsed.verdicts });
+	await m.intakeProviderMail({}, { provider: "ses", from: parsed.from, recipients: parsed.recipients, raw: raw(), headers: parsed.headers, verdicts: parsed.verdicts });
 	assert.equal(globalThis.__intakeInput.headers["list-unsubscribe"], "<https://x.test/u>");
 });

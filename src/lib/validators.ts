@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBacktrackingRisk } from "@/lib/email/rule-regex-utils";
 import { APP_PASSWORD_PROTOCOLS } from "@/lib/api/scopes";
 import { isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE } from "@/lib/security/public-url";
 import { isValidHostname, normalizeHostname } from "@/lib/domains/utils";
@@ -521,6 +522,13 @@ export const domainRoutingRuleSchema = z
 		if (value.matchOperator === "regex") {
 			try {
 				new RegExp(value.matchValue);
+				if (isBacktrackingRisk(value.matchValue)) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["matchValue"],
+						message: "This pattern repeats a repetition and can stall mail delivery. Simplify it",
+					});
+				}
 			} catch {
 				ctx.addIssue({
 					code: "custom",

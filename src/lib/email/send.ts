@@ -51,6 +51,8 @@ export type SendEmailInput = {
 	/** Bring the thread back to the inbox after this many days unless a reply arrives. */
 	followUpDays?: number;
 	publicOrigin?: string;
+	/** An automatic reply: its recipient is whoever wrote in, so it earns no "previously emailed" trust. */
+	automatic?: boolean;
 };
 
 /** How long a send started from the composer waits before it is delivered. */
@@ -103,7 +105,7 @@ export async function sendEmail(
 	}
 	// Before anything is stored: a refused send leaves no draft, contact or job behind.
 	await assertNoSuppressedRecipients(env, sender.fromAddr, [...to, ...cc, ...bcc]);
-	await upsertContactsFromAddresses(env, input.userId, [...to, ...cc, ...bcc], "outbound");
+	if (!input.automatic) await upsertContactsFromAddresses(env, input.userId, [...to, ...cc, ...bcc], "outbound");
 
 	const inReplyTo = normalizeMessageId(input.inReplyTo);
 	const references = Array.isArray(input.references)

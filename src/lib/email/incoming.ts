@@ -25,6 +25,7 @@ export async function resolveIncomingMail(
 		if (await matchReportAddress(env, to)) return { action: "report" };
 		const decision = await resolveInboundAddress(db, to, from, {
 			headers: headers?.all,
+			alreadyForwarded: headers?.alreadyForwarded,
 			// A message that already went through a forward is never forwarded again by a
 			// mailbox rule, so two inboxes forwarding to each other cannot loop.
 			mailboxForwards: headers?.alreadyForwarded ? undefined : { subject: headers?.subject, from: headers?.from },
