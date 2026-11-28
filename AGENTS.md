@@ -1,5 +1,19 @@
 # Repository agent instructions
 
+## IMPORTANT: Never override a past decision without approval
+
+A past decision is any choice already made in this repository: behaviour, defaults, UI, architecture, schema, API contracts, dependencies, tooling or conventions. It can be recorded in code, comments, tests, docs, these instruction files, commit messages or merged PRs.
+
+1. Before changing something that already exists, check why it is that way (comments, docs, tests, `git log` / `git blame`, related PRs).
+2. If the change would alter, reverse or remove a past decision, **stop before editing** and tell the user: what was decided, where it is recorded, what would change and why. If you find the PR or commit that made the decision, reference it (PR number or link, commit hash).
+3. Make the change only after the user explicitly approves it. Silence, or approval of the task in general, is not approval. Each override needs its own approval. Without it, keep the decision and do only the work that does not depend on changing it.
+4. This also applies to bug fixes, refactors and cleanups. If you are unsure whether something was decided on purpose, treat it as decided and ask.
+5. If the developer decides to submit an approved override as a PR, the first line of the PR description must be:
+
+   `**Override past decision**: <what was decided before> (<PR or commit, if found>) → <what it is now, and why>`
+
+   Never guess a reference: if no PR or commit is found, leave it out and say none was found.
+
 ## Database schema changes: update every dialect
 
 Mailflare runs on SQLite/D1, PostgreSQL and MySQL from one schema file. Any change to `src/db/schema/index.ts` (table, column, index, default) **must ship a migration for all three dialects in the same change**:
