@@ -986,6 +986,13 @@
       "statements": [
         "CREATE TABLE `contact_details` (\n\t`contact_id` text PRIMARY KEY NOT NULL,\n\t`details` text DEFAULT '{}' NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`contact_id`) REFERENCES `contacts`(`id`) ON UPDATE no action ON DELETE cascade\n);"
       ]
+    },
+    {
+      "name": "0103_private_templates.sql",
+      "statements": [
+        "INSERT INTO `jmap_changes` (`mailbox_id`, `object_type`, `object_id`, `thread_id`, `change`)\nSELECT `mailbox_id`, 'email', `id`, COALESCE(`thread_id`, `id`), 'hidden' FROM `messages`\nWHERE `status` = 'template' AND NOT `private_draft` AND `mailbox_id` IS NOT NULL;",
+        "UPDATE `messages` SET `private_draft` = 1 WHERE `status` = 'template';"
+      ]
     }
   ]
 }

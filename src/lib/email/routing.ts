@@ -1,6 +1,6 @@
 import { eq, and, asc, desc } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
-import { domains, folders, mailboxAliases, mailboxes, routingRules } from "@/db/schema";
+import { domains, folders, mailboxAliases, mailboxes, routingRules, users } from "@/db/schema";
 import { getEmailAddress } from "@/lib/email/address";
 import { getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
 import { isBulkMail, type MailHeaders } from "@/lib/email/bulk-mail";
@@ -120,7 +120,7 @@ export async function resolveInboundAddress(
 
 	if (mailbox) {
 		const resolved = toResolvedMailbox(mailbox, domain.id, domain.hostname);
-		const forward = options.mailboxForwards
+		const matched = options.mailboxForwards
 			? await findMailboxForward(
 				db,
 				mailbox.id,
@@ -128,6 +128,8 @@ export async function resolveInboundAddress(
 				options.mailboxForwards.from,
 			)
 			: null;
+		// A disabled or deleted owner's own rules stop applying; the mail is still stored.
+		const forward = matched && await isActiveUser(db, mailbox.userId) ? matched : null;
 		if (forward?.forwardTo) {
 			return {
 				action: "forward",
@@ -168,6 +170,11 @@ export async function resolveInboundAddress(
 	}
 
 	return null;
+}
+
+async function isActiveUser(db: AppDatabase, userId: string): Promise<boolean> {
+	const [user] = await db.select({ disabled: users.disabled, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId)).limit(1);
+	return !!user && !user.disabled && !user.deletedAt;
 }
 
 /**

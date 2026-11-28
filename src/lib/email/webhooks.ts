@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import { webhookDeliveries, webhooks } from "@/db/schema";
+import { users, webhookDeliveries, webhooks } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { assertResolvesPublic, isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE } from "@/lib/security/public-url";
 
@@ -41,6 +41,12 @@ export function parseWebhookEvents(events: string): string[] {
 	}
 }
 
+/** Webhooks send mail content outside, so they stop with their owner's account. */
+async function isActiveOwner(db: AppDatabase, userId: string): Promise<boolean> {
+	const [user] = await db.select({ disabled: users.disabled, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId)).limit(1);
+	return !!user && !user.disabled && !user.deletedAt;
+}
+
 export async function dispatchWebhooks(
 	env: CloudflareEnv,
 	userId: string,
@@ -49,6 +55,7 @@ export async function dispatchWebhooks(
 ): Promise<void> {
 	const db = getDb(env);
 	const hooks = await db.select().from(webhooks).where(eq(webhooks.userId, userId));
+	if (!hooks.length || !(await isActiveOwner(db, userId))) return;
 
 	for (const hook of hooks) {
 		if (!hook.enabled) continue;
@@ -189,10 +196,11 @@ export async function runDelivery(
 	if (options?.userId && hook.userId !== options.userId) return null;
 	// Retries queued before the webhook was switched off must not keep posting to it.
 	// A manual retry is still allowed; it is the operator asking for it.
-	if (options?.scheduled && !hook.enabled) {
+	const ownerActive = await isActiveOwner(db, hook.userId);
+	if (!ownerActive || (options?.scheduled && !hook.enabled)) {
 		await db
 			.update(webhookDeliveries)
-			.set({ status: "failed", error: "Webhook is disabled", nextRetryAt: null })
+			.set({ status: "failed", error: ownerActive ? "Webhook is disabled" : "Account is disabled", nextRetryAt: null })
 			.where(eq(webhookDeliveries.id, delivery.id));
 		return { status: "failed" };
 	}

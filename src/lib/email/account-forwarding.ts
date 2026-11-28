@@ -49,11 +49,13 @@ export async function getAccountForwardingDestination(
 	const decision = await resolveInboundAddress(db, recipient);
 	if (!decision?.mailbox) return null;
 	const [account] = await db
-		.select({ forwardingEmail: users.forwardingEmail })
+		.select({ forwardingEmail: users.forwardingEmail, disabled: users.disabled, deletedAt: users.deletedAt })
 		.from(users)
 		.where(eq(users.id, decision.mailbox.userId))
 		.limit(1);
-	const destination = account?.forwardingEmail?.trim() ?? "";
+	// A disabled or deleted account keeps receiving, but nothing leaves for an outside address.
+	if (!account || account.disabled || account.deletedAt) return null;
+	const destination = account.forwardingEmail?.trim() ?? "";
 	if (!destination || getEmailAddress(destination).toLowerCase() === getEmailAddress(recipient).toLowerCase()) {
 		return null;
 	}
