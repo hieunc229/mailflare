@@ -5,6 +5,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { getDb } from "@/db";
 import { domains, mailboxAliases, mailboxes, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth/cookies";
+import { canManageUserAccount } from "@/lib/auth/admin";
 import { newId } from "@/lib/ids";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { tracksAccountIdentity } from "@/lib/profile/identity-utils";
@@ -53,11 +54,11 @@ export async function POST(request: Request) {
 			return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 		}
 		const [owner] = await db
-			.select({ id: users.id })
+			.select({ id: users.id, role: users.role, isPrimaryAdmin: users.isPrimaryAdmin })
 			.from(users)
 			.where(and(eq(users.id, ownerUserId), eq(users.createdByUserId, user.id)))
 			.limit(1);
-		if (!owner) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+		if (!owner || !canManageUserAccount(user, owner)) return NextResponse.json({ error: "Account not found" }, { status: 404 });
 	}
 	const [domain] = await db
 		.select()

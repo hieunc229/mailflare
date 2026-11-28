@@ -5,6 +5,11 @@ import { users } from "@/db/schema";
 import { adminApiKeyRevocations } from "@/lib/api/admin-key-revocation";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
+import { getSessionTokenFromRequestHeaders } from "@/lib/auth/session";
+import { authorizeSecurityChange } from "@/lib/auth/webauthn/authorize";
+import { bumpSecurityVersion } from "@/lib/auth/webauthn/grants";
+import { authError } from "@/lib/http/auth-error";
+import { readJsonBody } from "@/lib/http/request";
 import { requireTeamAdmin } from "../../utils";
 import type { AccountRouteParams } from "../types";
 import { selectAccountById } from "../utils";
@@ -31,6 +36,17 @@ export async function POST(request: Request, { params }: AccountRouteParams) {
 	if (target.disabled) {
 		return NextResponse.json({ error: "Enable this account before transferring the primary admin role" }, { status: 400 });
 	}
+	const body = (await readJsonBody(request, 16 * 1024).catch(() => null)) as { password?: string; stepUpToken?: string; code?: string } | null;
+	if (!(await authorizeSecurityChange(
+		access.env,
+		actor,
+		getSessionTokenFromRequestHeaders(request),
+		body ?? {},
+		"admin.transfer_primary",
+		{ targetUserId: target.id },
+	))) {
+		return authError("verification_required", 401);
+	}
 	// One atomic switch: the old owner steps down exactly as the new one steps up, and the admin API
 	// keys they minted as primary admin stop working with the role.
 	const revocations = await adminApiKeyRevocations(db, actor.id);
@@ -39,5 +55,8 @@ export async function POST(request: Request, { params }: AccountRouteParams) {
 		db.update(users).set({ isPrimaryAdmin: true, role: "admin" }).where(eq(users.id, target.id)),
 		...revocations,
 	]);
+	// Proofs and recovery links issued under the old roles stop working with them.
+	await bumpSecurityVersion(db, actor.id);
+	await bumpSecurityVersion(db, target.id);
 	return NextResponse.json({ ok: true });
 }

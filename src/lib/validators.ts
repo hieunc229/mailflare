@@ -147,12 +147,14 @@ export const stepUpActionSchema = z.enum([
 	"passkey.remove",
 	"password.set",
 	"password.remove",
+	"password.change",
 	"mfa.enroll",
 	"mfa.disable",
 	"mfa.codes",
 	"second_factor.toggle",
 	"admin.password_reset",
 	"admin.recovery_link",
+	"admin.transfer_primary",
 	"admin.forwarding_email",
 	"profile.recovery_email",
 	"routing.forward",
@@ -433,6 +435,9 @@ export const updateRecipientAddressSettingsSchema = z.object({
 export const changePasswordSchema = z.object({
 	currentPassword: z.string().min(1),
 	newPassword: z.string().min(8).max(128),
+	/** One of these is required when the account requires a second step. */
+	stepUpToken: z.string().min(8).max(200).optional(),
+	code: z.string().min(1).max(64).optional(),
 });
 
 /**

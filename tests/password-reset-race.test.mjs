@@ -10,6 +10,7 @@ const fixture = await loadFixture({
 		"@/lib/ids": "export function newId(prefix){return prefix+'-id'}",
 		"@/lib/auth/session": "export async function hashSessionToken(token){return 'hash-'+token} export async function deleteUserSessions(){globalThis.resetRace.sessions++}",
 		"@/lib/auth/password": "export function hasPasswordHash(value){return !!value && value!=='!passkey-only'} export function hashPassword(value){return 'hashed-'+value}",
+		"@/lib/auth/webauthn/grants": "export async function bumpSecurityVersion(){}",
 		"@/lib/branding/service": "export async function getBranding(){return {appName:'Test'}}",
 		"@/lib/email/system-mail": "export async function sendSystemEmail(){return true}",
 		"@/lib/mailboxes/audit": "export async function createAuditLog(){globalThis.resetRace.audits++}",

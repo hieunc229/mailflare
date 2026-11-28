@@ -4,6 +4,7 @@ import { passwordResetTokens, users } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { hashPassword } from "@/lib/auth/password";
 import { deleteUserSessions, hashSessionToken } from "@/lib/auth/session";
+import { bumpSecurityVersion } from "@/lib/auth/webauthn/grants";
 import { getBranding } from "@/lib/branding/service";
 import { sendSystemEmail } from "@/lib/email/system-mail";
 import { createAuditLog } from "@/lib/mailboxes/audit";
@@ -102,6 +103,7 @@ export async function completePasswordReset(
 		))
 		.returning({ id: users.id });
 	if (!updated) return { ok: false, error: "This reset link is invalid or has expired. Request a new one." };
+	await bumpSecurityVersion(db, row.userId);
 	await deleteUserSessions(env, row.userId);
 	await createAuditLog(env, {
 		actorUserId: row.userId,

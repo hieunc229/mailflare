@@ -62,7 +62,7 @@ export default {
 			}
 
 			const user = await getUserFromSession(env, getSessionTokenFromRequest(request));
-			if (!user || user.disabled) {
+			if (!user || user.disabled || user.deletedAt) {
 				return new Response("Unauthorized", { status: 401 });
 			}
 

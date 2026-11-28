@@ -13,6 +13,8 @@ import { bumpSecurityVersion, consumeStepUpGrant } from "@/lib/auth/webauthn/gra
 import { countPasskeys } from "@/lib/auth/webauthn/credentials";
 import { recordAuthActivity } from "@/lib/auth/activity";
 import { authError, isLastAuthMethodError } from "@/lib/http/auth-error";
+import { allowLoginAttempt } from "@/lib/auth/rate-limit";
+import { verifySecondFactor } from "@/lib/auth/mfa";
 import type { ChangePasswordInput } from "./types";
 import { parseChangePasswordRequest } from "./utils";
 
@@ -31,11 +33,22 @@ export async function PATCH(request: Request) {
 	if (!hasPasswordHash(user.passwordHash)) {
 		return authError("verification_required", 400);
 	}
+	if (!(await allowLoginAttempt(env, request))) {
+		return authError("rate_limited", 429, { "Retry-After": "60" });
+	}
 	if (!verifyPassword(parsed.currentPassword, user.passwordHash)) {
 		return authError("password_incorrect", 400);
 	}
 	if (verifyPassword(parsed.newPassword, user.passwordHash)) {
 		return authError("invalid_request", 400);
+	}
+	const sessionToken = getSessionTokenFromRequestHeaders(request);
+	// The current password alone is not enough for an account that requires a second step.
+	if (user.requireSecondFactor) {
+		const proven = parsed.stepUpToken
+			? !!sessionToken && (await consumeStepUpGrant(env, { token: parsed.stepUpToken, userId: user.id, sessionToken, action: "password.change" }))
+			: !!parsed.code && !!(await verifySecondFactor(env, user, parsed.code));
+		if (!proven) return authError("verification_required", 401);
 	}
 
 	const db = getDb(env);
@@ -53,7 +66,8 @@ export async function PATCH(request: Request) {
 	if (!updated) return authError("action_conflict", 409);
 	await bumpSecurityVersion(db, user.id);
 	// Anyone else holding a session for this account is signed out; this one stays.
-	await deleteUserSessions(env, user.id, getSessionTokenFromRequestHeaders(request));
+	await deleteUserSessions(env, user.id, sessionToken);
+	await recordAuthActivity(env, { action: "auth.password_changed", userId: user.id, request });
 
 	return NextResponse.json({ ok: true });
 }
