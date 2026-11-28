@@ -78,7 +78,8 @@ export async function getAgentModel(env: CloudflareEnv, requestedModel?: string 
 			if (!/^claude-[a-z]+-5(?:-|$)/.test(modelId)) return { model, ...details };
 			return { model: wrapLanguageModel({ model, middleware: defaultSettingsMiddleware({ settings: { providerOptions: { anthropic: { effort: "low" } } } }) }), ...details };
 		}
-		const provider = createOpenAICompatible({ name: "mailflare", baseURL: config.baseUrl, apiKey: config.apiKey });
+		// A redirect could point the request, and the mail in it, at another host; model listing refuses them too.
+		const provider = createOpenAICompatible({ name: "mailflare", baseURL: config.baseUrl, apiKey: config.apiKey, fetch: (input, init) => fetch(input, { ...init, redirect: "manual" }) });
 		return { model: provider.chatModel(modelId), ...details };
 	}
 	return null;

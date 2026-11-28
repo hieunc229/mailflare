@@ -10,6 +10,11 @@ export type QueueConsumer = (body: unknown) => Promise<void>;
 
 type Pending = { body: unknown; attempts: number };
 
+/** Queue bodies can carry a credential (an IMAP import's password), which never goes to the log. */
+function redactSecrets(body: unknown): unknown {
+	return body && typeof body === "object" && "imapPassword" in body ? { ...body, imapPassword: "[redacted]" } : body;
+}
+
 export class InProcessQueue {
 	private consumer: QueueConsumer | null = null;
 	private readonly maxRetries: number;
@@ -53,7 +58,7 @@ export class InProcessQueue {
 		} catch (error) {
 			console.error(`Queue ${this.name}: job failed`, error);
 			if (pending.attempts < this.maxRetries) this.schedule({ body: pending.body, attempts: pending.attempts + 1 }, 10_000);
-			else console.error(`Queue ${this.name}: giving up after ${this.maxRetries} retries`, pending.body);
+			else console.error(`Queue ${this.name}: giving up after ${this.maxRetries} retries`, redactSecrets(pending.body));
 		}
 	}
 

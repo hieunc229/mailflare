@@ -20,6 +20,7 @@ import { rollbackDomainProvisioning } from "@/lib/domains/rollback";
 import type { DomainProvisioningChanges } from "@/lib/domains/types";
 import { findSendingSubdomain } from "@/lib/domains/sending-status";
 import { preflightDomain } from "@/lib/domains/preflight";
+import { assertNoRelatedDomain } from "@/lib/domains/adopt-zone";
 import { normalizeHostname } from "@/lib/domains/utils";
 import { hasCloudflareCredentials } from "@/lib/runtime";
 import { createAuditLog } from "@/lib/mailboxes/audit";
@@ -59,6 +60,7 @@ export async function addDomainForUser(
 	}
 	// A re-add provisions the zone again (MX records, Email Routing, receiving provider), so it is an MX change like any other.
 	if (claimedHostname) await assertMxChangeAllowed(env, claimedHostname);
+	else await assertNoRelatedDomain(db, userId, normalizedHostname);
 	if (!options?.skipDns && hasCloudflareCredentials(env)) {
 		const { zone } = await preflightDomain(env, normalizedHostname);
 		const [claimedZone] = await db.select({ userId: domains.userId }).from(domains).where(and(

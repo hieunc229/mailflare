@@ -1,5 +1,5 @@
 import { queryDns } from "@/lib/dns-query";
-import { isPublicHttpsUrl } from "@/lib/security/public-url";
+import { assertResolvesPublic, isPublicHttpsUrl } from "@/lib/security/public-url";
 import { registrableDomain } from "../domain-utils";
 import { cachedLookup } from "../lookup-cache";
 import type { SpamIntelligenceConfig, SpamIntelligenceInput, SpamIntelligenceProvider, SpamSignal } from "../types";
@@ -21,6 +21,7 @@ async function fetchPublic(fetcher: typeof fetch, url: string, init: RequestInit
 		if (!location) return response;
 		current = new URL(location, current).href;
 		if (!isPublicHttpsUrl(current)) throw new Error("Lookup redirected to a non-public address");
+		await assertResolvesPublic(new URL(current).hostname);
 	}
 	throw new Error("Lookup redirected too many times");
 }
