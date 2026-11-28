@@ -18,3 +18,12 @@ Raw SQL must also work on all three dialects; see "The database is D1 unless `DA
 - Whenever a migration creates, renames, or removes a persisted table, update the backup and restore table lists in the same change, even if the feature is unrelated to backups. Review `BACKUP_TABLES` and `INTERNAL_TABLES` in `src/lib/backups/export.ts`, `BACKUP_TABLE_GROUPS` in `src/lib/backups/table-groups.ts`, and `DatabaseBackupTable` in `src/lib/backups/types.d.ts`.
 - Put every backed-up table in exactly one group. Keep `BACKUP_TABLES` in foreign-key dependency order so restore inserts parents before children and deletes them in reverse order. Exclude a table only when its contents are derived or internally managed, and document why.
 - When adding a table, check backup and restore behavior both before and after its migration is applied. Keep older full backup documents restorable.
+
+## Design system
+
+- All UI must use components from `@/design-system`. Icons come from `@/components/icons`.
+- Do not write raw `<button>`, `<input>`, `<textarea>` or `<select>`, and do not import `@radix-ui/*` outside `src/design-system`.
+- Do not use raw hex/rgb colours, Tailwind palette colours or arbitrary values for colour, spacing, radius, shadow, type size or z-index. Use the tokens (`text-fg-muted`, `bg-surface`, `zLayer`). No inline styles for token values.
+- Before creating any component, check `src/design-system/DESIGN_SYSTEM.md`. If nothing fits, extend the design system and that file instead of building one-off UI.
+- `src/components/ui/*` are compatibility re-exports; add nothing there.
+- `vp lint` reports violations (`design-system/*`). Older files warn; migrated files listed in `lint.config.ts` error. Add a file to that list once you migrate it.

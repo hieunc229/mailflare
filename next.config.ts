@@ -77,4 +77,9 @@ if (isVercel) {
 	});
 }
 
-export default nextConfig;
+// `*.dev.tsx` files are routes only outside production builds (the design system gallery). In production the
+// extension is not registered, so `page.dev.tsx` is not a page and never enters the bundle.
+export default function config(phase: string): NextConfig {
+	if (phase !== "phase-development-server") return nextConfig;
+	return { ...nextConfig, pageExtensions: ["dev.tsx", "tsx", "ts", "jsx", "js"] };
+}
