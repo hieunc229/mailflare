@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
-import { authFetch } from "@/lib/auth/client";
+import { authFetch, AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { formatEmailAddress, getEmailAddress } from "@/lib/email/address";
 import { clearMessageDetailCache } from "@/lib/messages/detail-cache";
 import { useCompose } from "@/components/compose/compose-context";
@@ -257,6 +257,17 @@ export function ComposeForm({
 
 	useEffect(() => () => {
 		void pendingSave.current?.();
+	}, []);
+
+	// The signed-in account changed under this form: nothing typed here may be saved as the new one.
+	useEffect(() => {
+		function dropUnsavedWork() {
+			draftGeneration.current += 1;
+			pendingSave.current = null;
+			if (saveTimer.current) clearTimeout(saveTimer.current);
+		}
+		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, dropUnsavedWork);
+		return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, dropUnsavedWork);
 	}, []);
 
 	useEffect(() => {

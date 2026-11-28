@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { domains, mailboxes, messages } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
+import { isOthersDraft } from "@/lib/email/draft-access";
 import { getEmailAddress } from "@/lib/email/address";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
 import { extractUnsubscribeLinkFromBody, getUnsubscribeUrlFromRawR2Key, parseMailtoUnsubscribe } from "@/lib/email/unsubscribe";
@@ -76,11 +77,13 @@ export async function POST(request: Request, { params }: UnsubscribeRouteParams)
 			textBody: messages.textBody,
 			fromAddr: messages.fromAddr,
 			status: messages.status,
+			userId: messages.userId,
+			privateDraft: messages.privateDraft,
 		})
 		.from(messages)
 		.where(eq(messages.id, messageId))
 		.limit(1);
-	if (!message?.mailboxId) return NextResponse.json({ error: "Message not found" }, { status: 404 });
+	if (!message?.mailboxId || isOthersDraft(message, user.id)) return NextResponse.json({ error: "Message not found" }, { status: 404 });
 
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId);
 	if (!access?.canRead) return NextResponse.json({ error: "Message not found" }, { status: 404 });

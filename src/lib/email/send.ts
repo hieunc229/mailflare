@@ -228,6 +228,8 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		if (!mailbox || mailbox.disabled || !(await getMailboxDomainAddresses(db, mailbox)).includes(fromAddress)) {
 			throw new Error("The sender address is no longer available for this mailbox");
 		}
+		// Nor may someone who was disabled or lost access to the mailbox since queueing it.
+		await getAuthorizedSenderAddress(env, { userId: input.userId, mailboxId, from });
 		// Queued sends can outlive the check in sendEmail: an address may have bounced since.
 		const kept = await dropSuppressedRecipients(env, from, { to, cc, bcc });
 		if (kept.dropped.length) {
