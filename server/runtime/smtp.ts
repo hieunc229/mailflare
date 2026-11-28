@@ -172,7 +172,8 @@ async function recipientRejectReason(env: CloudflareEnv, from: string, to: strin
 
 /** The message without the sender's own `X-SES-*` receipt headers. */
 export function stripProviderTrace(raw: Buffer): Buffer {
-	const text = raw.toString("latin1");
+	// Buffer.from keeps the bytes one to one; the Workers types do not know Buffer's own toString.
+	const text = Buffer.from(raw).toString("latin1");
 	const end = text.search(/\r?\n\r?\n/);
 	const block = end >= 0 ? text.slice(0, end) : text;
 	const cleaned = block.replace(/^x-ses-(?:receipt|spam-verdict|virus-verdict)[ \t]*:.*(?:\r?\n[ \t].*)*(?:\r?\n|$)/gim, "");
