@@ -55,8 +55,9 @@ export function AgentPendingActions({ item, onApproveAction, approvingId }: Pick
 	if (proposal?.status !== "pending_approval" || draftFromToolContent(item.content)) return null;
 	return <div className="space-y-2 text-xs">
 		{proposal.emails && <ul className="space-y-1">{proposal.emails.map((email) => <li key={email.id}><AgentEmailLink email={email} className="text-blue-700 hover:underline" /></li>)}</ul>}
+		{proposal.changes && <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3">{JSON.stringify(proposal.changes, null, 2)}</pre>}
 		<div className="flex flex-wrap items-center justify-end gap-3">
-			<button type="button" className="rounded-lg bg-blue-600 px-3 py-2 font-medium text-white disabled:opacity-50" disabled={!item.recordId || approvingId === item.id} onClick={() => onApproveAction(item)}>{approvingId === item.id ? t("agent.activity.approving") : proposal.action === "discard_draft" ? t("agent.activity.approveDiscard") : proposal.action === "mark_email_read" ? t("agent.activity.approveStatus") : t("agent.activity.approveMove", { destination: proposal.destination })}</button>
+			<button type="button" className="rounded-lg bg-blue-600 px-3 py-2 font-medium text-white disabled:opacity-50" disabled={!item.recordId || approvingId === item.id} onClick={() => onApproveAction(item)}>{approvingId === item.id ? t("agent.activity.approving") : proposal.action === "edit_draft" ? t("agent.calendarReview.confirmUpdate") : proposal.action === "discard_draft" ? t("agent.activity.approveDiscard") : proposal.action === "mark_email_read" ? t("agent.activity.approveStatus") : t("agent.activity.approveMove", { destination: proposal.destination })}</button>
 		</div>
 	</div>;
 }
