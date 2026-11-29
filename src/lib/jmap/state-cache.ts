@@ -16,12 +16,13 @@ import type { JmapContext } from "./types";
  *    under the older state, which no later request asks for;
  *  - a write method (`ctx.memo === null`) never reads or fills the cache;
  *  - entries belong to one database (tests and the self-hosted server can hold several);
- *  - entries expire, which bounds anything the change log does not see;
+ *  - entries expire after an hour. Nothing known needs it: a backup restore deletes and re-inserts through the same
+ *    triggers, so its sequences only move forward. It bounds whatever the change log might one day not see;
  *  - callers must not cache what depends on other tables (attachments) or on the clock.
  *
  * It is a per-isolate cache: a cold isolate starts empty and pays for the first answer.
  */
-const TTL_MS = 5 * 60_000;
+const TTL_MS = 60 * 60_000;
 const MAX_ENTRIES = 256;
 const MAX_KEY_LENGTH = 2_000;
 
