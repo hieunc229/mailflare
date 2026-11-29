@@ -28,12 +28,12 @@ export async function GET(request: Request, context: Params) {
 	if ("error" in auth) return auth.error;
 	const { env, user, domain } = auth;
 
-	const change = await findLoginEmailChange(getDb(env), user, domain.hostname);
-	const [localPart, currentHost] = user.email.toLowerCase().split("@");
+	const { change, blocked } = await findLoginEmailChange(env, getDb(env), user, domain.hostname);
+	const current = user.email.toLowerCase();
 	return NextResponse.json({
-		loginEmail: change ? { current: change.current, next: change.next } : null,
-		// Set when the login email has to stay because no mailbox of theirs receives the new address.
-		missingAddress: !change && currentHost !== domain.hostname ? `${localPart}@${domain.hostname}` : null,
+		loginEmail: change ? { current: change.current, next: change.next, renamesMailbox: !!change.rename } : null,
+		// Set when the login email has to stay.
+		blocked: blocked ? { reason: blocked, current, next: `${current.split("@")[0]}@${domain.hostname}` } : null,
 	});
 }
 

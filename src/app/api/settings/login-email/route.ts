@@ -14,7 +14,10 @@ import { authError } from "@/lib/http/auth-error";
 import { applyLoginEmailChange, findLoginEmailChange } from "@/lib/profile/login-email";
 import { loginEmailChangeSchema } from "@/lib/validators";
 
-/** Moves the primary admin's login email to the primary domain, after they prove it is them. */
+/**
+ * Moves the primary admin's login email to the primary domain, after they prove it is them. The login
+ * mailbox is renamed with it when no mailbox of theirs has that address yet.
+ */
 export async function PATCH(request: Request) {
 	const env = getEnv();
 	const user = await requireUser(env, request);
@@ -29,11 +32,16 @@ export async function PATCH(request: Request) {
 	const db = getDb(env);
 	const primaryId = await getStoredPrimaryDomainId(env);
 	const domain = primaryId ? await getDomainForUser(env, user.id, primaryId) : null;
-	const change = domain ? await findLoginEmailChange(db, user, domain.hostname) : null;
+	const change = domain ? (await findLoginEmailChange(env, db, user, domain.hostname)).change : null;
 	// The address the user confirmed must still be the one on offer.
 	if (!change || change.next !== parsed.data.email) return authError("action_conflict", 409);
 
-	await applyLoginEmailChange(env, db, user.id, change);
+	try {
+		await applyLoginEmailChange(env, db, user, change);
+	} catch (error) {
+		console.error("applyLoginEmailChange", error);
+		return NextResponse.json({ error: "Failed to change the login email" }, { status: 502 });
+	}
 	await bumpSecurityVersion(db, user.id);
 	await recordAuthActivity(env, { action: "auth.login_email_changed", userId: user.id, request });
 

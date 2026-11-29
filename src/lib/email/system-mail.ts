@@ -34,6 +34,18 @@ export async function sendSystemEmail(env: CloudflareEnv, input: SystemMailInput
 	return true;
 }
 
+type DomainSendingState = { provider: string; cloudflareSending: boolean; zoneId: string };
+
+/**
+ * Cloudflare sending only works once the zone's sending subdomain is enabled (a server mailer needs none);
+ * Resend is verified per domain in Resend itself.
+ */
+export function canDomainSend(env: CloudflareEnv, domain: DomainSendingState): boolean {
+	if (domain.provider === "none") return false;
+	const mailer = getPlatformMailer(env);
+	return domain.provider !== "cloudflare" || domain.cloudflareSending || mailer === "smtp" || (mailer === "api" && domain.zoneId === "manual");
+}
+
 export async function pickSystemSender(
 	env: CloudflareEnv,
 	hostname?: string,
@@ -60,11 +72,7 @@ export async function pickSystemSender(
 		))
 		.orderBy(asc(mailboxes.createdAt))
 		.limit(50);
-	// Cloudflare sending only works once the zone's sending subdomain is enabled (a server mailer needs none);
-	// Resend is verified per domain in Resend itself.
-	const mailer = getPlatformMailer(env);
-	const canSend = (row: { provider: string; cloudflareSending: boolean; zoneId: string }) =>
-		row.provider !== "cloudflare" || row.cloudflareSending || mailer === "smtp" || (mailer === "api" && row.zoneId === "manual");
+	const canSend = (row: DomainSendingState) => canDomainSend(env, row);
 	const usable = rows.filter(canSend);
 	const chosen = usable.find((row) => row.role === "admin") ?? usable[0];
 	if (chosen) return { address: `${chosen.localPart}@${chosen.hostname}`, name: chosen.displayName ?? "Mailflare" };

@@ -127,9 +127,15 @@ export type DomainItemCardProps = {
 	setupMessage?: string | null;
 };
 
-export type LoginEmailOffer = { current: string; next: string };
+export type LoginEmailOffer = { current: string; next: string; renamesMailbox: boolean };
 
-export type SetPrimaryPreview = { loginEmail: LoginEmailOffer | null; missingAddress: string | null };
+export type LoginEmailBlocked = {
+	reason: import("@/lib/profile/login-email-types").LoginEmailBlock;
+	current: string;
+	next: string;
+};
+
+export type SetPrimaryPreview = { loginEmail: LoginEmailOffer | null; blocked: LoginEmailBlocked | null };
 
 export type SetPrimaryOffer = SetPrimaryPreview & { domain: Domain };
 
