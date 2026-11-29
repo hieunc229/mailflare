@@ -14,7 +14,7 @@ import { JmapError, invalidArguments } from "./errors";
 import { decodeBlobId, decodeMailboxRef, roleToStatus } from "./ids";
 import { buildEmailObject, loadAttachmentsByMessage, resolveHeaderProperty } from "./email-objects";
 import { importFlags, parseReceivedAt, resolveDraftsMailbox } from "./email-import-utils";
-import { filterToSql, mailboxRefCondition, sortToSql } from "./email-query";
+import { filterToSql, mailboxRefCondition, sortToSql, tieBreakToSql } from "./email-query";
 import { getEmailState } from "./state";
 import { cachedForState } from "./state-cache";
 import { loadPromotionModes } from "@/lib/promotions/settings";
@@ -155,9 +155,8 @@ export const emailQuery: JmapMethodHandler = async (ctx, args) => {
 	const { ids: accessibleIds, condition } = await scope(ctx);
 	const filter = filterToSql(args.filter as Filter | null | undefined, new Set(accessibleIds), ctx.auth.userId);
 	const where = filter ? and(condition, filter) : condition;
-	// The id breaks ties, so OFFSET pages are stable on databases (PostgreSQL)
-	// that return equal rows in any order.
-	const order = [...sortToSql(args.sort as Comparator[] | null | undefined), asc(messages.id)];
+	const sort = args.sort as Comparator[] | null | undefined;
+	const order = [...sortToSql(sort), tieBreakToSql(sort)];
 	const collapse = !!args.collapseThreads;
 	const limit = Math.min(Math.max(Number(args.limit ?? LIMITS.maxQueryLimit), 0), LIMITS.maxQueryLimit);
 	let position = Number(args.position ?? 0);

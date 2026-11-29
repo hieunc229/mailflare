@@ -164,3 +164,19 @@ test("each database has its own cache", async (t) => {
 	assert.equal(inbox((await app.mailboxGet(one.request(), {})).list).totalEmails, 30);
 	assert.equal(inbox((await app.mailboxGet(two.request(), {})).list).totalEmails, 4);
 });
+
+test("a newest-first folder page comes off the index in order, ties included", async (t) => {
+	const { sqlite, request, reads, plan } = await fixture(t);
+	sqlite.exec(`UPDATE messages SET created_at = 5000 WHERE id IN ('msg_010', 'msg_011', 'msg_012')`);
+	const args = { filter: { inMailbox: `${TEAM}~inbox` }, sort: [{ property: "receivedAt", isAscending: false }], limit: 5 };
+	const newest = await reads(() => app.emailQuery(request(), args));
+	assert.match(plan(newest.statements[0]), /messages_nav_cover_idx \(mailbox_id=\? AND status=\? AND folder_id=\?\)/);
+	assert.doesNotMatch(plan(newest.statements[0]), /TEMP B-TREE/, "no sort step: the tie-break follows the index");
+	assert.deepEqual(newest.result.ids, ["msg_012", "msg_011", "msg_010", "msg_029", "msg_028"]);
+
+	// The default sort is newest first too, and an ascending sort keeps ascending ids.
+	const byDefault = await app.emailQuery(request(), { filter: args.filter, limit: 5 });
+	assert.deepEqual(byDefault.ids, newest.result.ids);
+	const oldest = await app.emailQuery(request(), { filter: args.filter, sort: [{ property: "receivedAt", isAscending: true }], position: 27, limit: 3 });
+	assert.deepEqual(oldest.ids, ["msg_010", "msg_011", "msg_012"]);
+});
