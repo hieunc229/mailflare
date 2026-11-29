@@ -41,7 +41,7 @@ export async function loadManagedApiKeys(): Promise<ManagedApiKey[]> {
 }
 
 export async function createManagedApiKey(input: { name: string; mcpAllowed: boolean; scopes: ApiKeyScope[] | McpKeyScope[]; mailboxIds: string[] }, stepUpToken?: string): Promise<string> {
-	// With a step-up token (jmap keys), a 401 means that proof was refused, not that the session ended.
+	// With a step-up token, a 401 means that proof was refused, not that the session ended.
 	const response = await authFetch(input.mcpAllowed ? "/api/agent/mcp-keys" : "/api/api-keys", {
 		method: "POST",
 		...(stepUpToken ? { redirectOnUnauthorized: false } : {}),

@@ -1,9 +1,7 @@
-import { and, eq, gt, ne } from "drizzle-orm";
-import { revokeAllAppPasswords } from "@/lib/auth/app-passwords";
-import { revokeAllDeviceKeys } from "@/lib/auth/device-keys";
+import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { newId } from "@/lib/ids";
 import { getDb } from "@/db";
-import { sessions, users } from "@/db/schema";
+import { agentSendApprovals, apiKeys, sessions, users } from "@/db/schema";
 
 export const SESSION_COOKIE = "ep_session";
 const SESSION_DAYS = 30;
@@ -72,18 +70,22 @@ export async function deleteSession(env: CloudflareEnv, token: string): Promise<
 }
 
 /**
- * Sign the user out everywhere, optionally keeping the session that made the
- * request. Used after a password change or reset and when MFA is switched on.
+ * Deletes every key the user holds (API, MCP, admin, device and app passwords) and cancels the sends those
+ * keys were waiting to have approved. A key outlives the sign-in that made it, so a security change ends it.
  */
+export async function revokeAllUserKeys(env: CloudflareEnv, userId: string): Promise<void> {
+	const db = getDb(env);
+	await db.update(agentSendApprovals).set({ status: "cancelled" }).where(and(eq(agentSendApprovals.userId, userId), eq(agentSendApprovals.status, "pending"), isNotNull(agentSendApprovals.requestKeyId)));
+	await db.delete(apiKeys).where(eq(apiKeys.userId, userId));
+}
+
 /**
- * Signs the user out everywhere: every session (but `keepToken`'s), every
- * mobile device key, every app password and every older JMAP key, so a
- * password change or "sign out everywhere" also disconnects the apps.
+ * Signs the user out everywhere: every session (but `keepToken`'s) and every key, so a password change or
+ * reset, or switching on a second step, also disconnects apps and scripts.
  */
 export async function deleteUserSessions(env: CloudflareEnv, userId: string, keepToken?: string): Promise<void> {
 	const db = getDb(env);
-	await revokeAllDeviceKeys(env, userId);
-	await revokeAllAppPasswords(env, userId);
+	await revokeAllUserKeys(env, userId);
 	if (keepToken) {
 		const keepHash = await hashSessionToken(keepToken);
 		await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, keepHash)));

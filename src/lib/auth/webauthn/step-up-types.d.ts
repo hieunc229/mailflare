@@ -19,7 +19,8 @@ export type StepUpAction =
 	| "profile.recovery_email"
 	| "routing.forward"
 	| "webhook.change"
-	| "app_password.create";
+	| "app_password.create"
+	| "api_key.create";
 
 export type StepUpGrantInput = {
 	token: string;

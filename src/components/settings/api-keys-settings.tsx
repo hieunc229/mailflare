@@ -51,8 +51,9 @@ export function ApiKeysSettings() {
 		return () => { cancelled = true; window.removeEventListener("mailflare:api-keys-changed", refresh); };
 	}, [t]);
 
-	// A jmap key signs in like an app password, so it needs the same fresh confirmation first.
-	const needsStepUp = !mcpAllowed && standardScopes.includes("jmap");
+	// A key that reaches mail needs a fresh confirmation first; a jmap key signs in like an app password.
+	const needsStepUp = mcpAllowed ? mcpScopes.some((scope) => !scope.startsWith("mcp:calendar-")) : standardScopes.some((scope) => !scope.startsWith("calendar:"));
+	const stepUpForAppPassword = !mcpAllowed && standardScopes.includes("jmap");
 
 	function submit(event: React.FormEvent) {
 		event.preventDefault();
@@ -114,9 +115,9 @@ export function ApiKeysSettings() {
 			hasPasskey={(status?.passkeys.length ?? 0) > 0}
 			requireSecondFactor={status?.requireSecondFactor ?? false}
 			totpEnabled={status?.totpEnabled ?? false}
-			action="app_password.create"
-			title={t("appPasswords.stepUpTitle")}
-			description={t("appPasswords.stepUpDescription")}
+			action={stepUpForAppPassword ? "app_password.create" : "api_key.create"}
+			title={stepUpForAppPassword ? t("appPasswords.stepUpTitle") : undefined}
+			description={stepUpForAppPassword ? t("appPasswords.stepUpDescription") : undefined}
 			onOpenChange={setConfirming}
 			onAuthorized={create}
 		/>

@@ -60,12 +60,14 @@ export async function POST(request: Request) {
 	const mailboxIds = [...new Set(parsed.data.mailboxIds)];
 	if (!mailboxIds.length && parsed.data.scopes.some((scope) => !scope.startsWith("calendar:"))) return NextResponse.json({ error: "Choose a mailbox for mail permissions" }, { status: 400 });
 	for (const mailboxId of mailboxIds) if (!(await getMailboxAccessLevel(db, user, mailboxId))?.canRead) return NextResponse.json({ error: "Mailbox not found" }, { status: 403 });
-	// A jmap key signs in like an app password, without a second step, so minting one needs the same fresh confirmation.
+	// A key that reads or sends mail works without a second step, so minting one needs a fresh confirmation
+	// (a jmap key signs in like an app password and uses that action). Calendar-only keys do not.
 	// It is checked after the request validated, so a typo does not burn the grant.
-	if (parsed.data.scopes.includes("jmap")) {
+	if (parsed.data.scopes.some((scope) => !scope.startsWith("calendar:"))) {
 		const sessionToken = getSessionTokenFromRequestHeaders(request);
+		const action = parsed.data.scopes.includes("jmap") ? "app_password.create" : "api_key.create";
 		if (!parsed.data.stepUpToken || !sessionToken) return authError("verification_required", 400);
-		if (!(await consumeStepUpGrant(env, { token: parsed.data.stepUpToken, userId: user.id, sessionToken, action: "app_password.create" }))) return authError("verification_required", 401);
+		if (!(await consumeStepUpGrant(env, { token: parsed.data.stepUpToken, userId: user.id, sessionToken, action }))) return authError("verification_required", 401);
 	}
 	const id = newId("key");
 	await db.insert(apiKeys).values({

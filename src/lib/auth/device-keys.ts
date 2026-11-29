@@ -48,7 +48,3 @@ export async function revokeDeviceKey(env: CloudflareEnv, userId: string, keyId:
 		.returning({ id: apiKeys.id });
 	return removed.length > 0;
 }
-
-export async function revokeAllDeviceKeys(env: CloudflareEnv, userId: string): Promise<void> {
-	await getDb(env).delete(apiKeys).where(and(eq(apiKeys.userId, userId), eq(apiKeys.kind, "device")));
-}

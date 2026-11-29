@@ -217,14 +217,17 @@ test("an API key with the jmap scope needs the same step-up grant as an app pass
 	assert.equal(keys().length, 0);
 });
 
-test("a valid grant creates the jmap key once; keys without jmap need none", async () => {
+test("a valid grant creates the jmap key once; mail keys need their own grant, calendar keys none", async () => {
 	setup();
 	const token = await grant();
 	const ok = await postKey(keyBody(["read", "jmap"], { stepUpToken: token }));
 	assert.equal(ok.status, 200);
 	assert.equal((await postKey(keyBody(["jmap"], { stepUpToken: token }))).status, 401, "single use");
-	assert.equal((await postKey(keyBody(["read", "send"]))).status, 200);
-	assert.equal(keys().length, 2);
+	assert.equal((await postKey(keyBody(["read", "send"]))).status, 400);
+	assert.equal((await postKey(keyBody(["read"], { stepUpToken: await grant() }))).status, 401, "wrong action");
+	assert.equal((await postKey(keyBody(["read", "send"], { stepUpToken: await grant("api_key.create") }))).status, 200);
+	assert.equal((await postKey(keyBody(["calendar:read"], { mailboxIds: [] }))).status, 200);
+	assert.equal(keys().length, 3);
 });
 
 test("a jmap key request that fails validation keeps the grant", async () => {

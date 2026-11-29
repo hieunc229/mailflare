@@ -9,8 +9,11 @@ import { ADMIN_API_KEY_SCOPES } from "@/lib/api/scopes";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { newId } from "@/lib/ids";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
+import { getSessionTokenFromRequestHeaders } from "@/lib/auth/session";
+import { consumeStepUpGrant } from "@/lib/auth/webauthn/grants";
+import { authError } from "@/lib/http/auth-error";
 
-const createSchema = z.object({ name: z.string().trim().min(1).max(100), mailboxIds: z.array(z.string()).max(30), scopes: z.array(z.enum(["mcp:read", "mcp:draft", "mcp:organize", "mcp:request-send", "mcp:calendar-read", "mcp:calendar-write"])).min(1) });
+const createSchema = z.object({ name: z.string().trim().min(1).max(100), mailboxIds: z.array(z.string()).max(30), stepUpToken: z.string().min(8).max(200).optional(), scopes: z.array(z.enum(["mcp:read", "mcp:draft", "mcp:organize", "mcp:request-send", "mcp:calendar-read", "mcp:calendar-write"])).min(1) });
 const ADMIN_SCOPES = new Set<string>(ADMIN_API_KEY_SCOPES);
 
 export async function GET(request: Request) {
@@ -35,6 +38,12 @@ export async function POST(request: Request) {
 	const mailboxIds = [...new Set(parsed.data.mailboxIds)];
 	if (!mailboxIds.length && parsed.data.scopes.some((scope) => !scope.startsWith("mcp:calendar-"))) return Response.json({ error: "Choose a mailbox for mail permissions" }, { status: 400 });
 	for (const mailboxId of mailboxIds) if (!(await getMailboxAccessLevel(db, user, mailboxId))?.canRead) return Response.json({ error: "Mailbox not found" }, { status: 403 });
+	// Same rule as personal API keys: anything that reaches mail needs a fresh confirmation.
+	if (parsed.data.scopes.some((scope) => !scope.startsWith("mcp:calendar-"))) {
+		const sessionToken = getSessionTokenFromRequestHeaders(request);
+		if (!parsed.data.stepUpToken || !sessionToken) return authError("verification_required", 400);
+		if (!(await consumeStepUpGrant(env, { token: parsed.data.stepUpToken, userId: user.id, sessionToken, action: "api_key.create" }))) return authError("verification_required", 401);
+	}
 	const { fullKey, prefix, hash, sha256 } = await generateApiKey();
 	const id = newId("key");
 	await db.insert(apiKeys).values({ id, kind: "mcp", userId: user.id, name: parsed.data.name, prefix, keyHash: hash, keySha256: sha256, scopes: scopesToJson([...new Set(parsed.data.scopes)]) });

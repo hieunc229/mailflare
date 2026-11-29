@@ -1,12 +1,8 @@
-import { and, eq, inArray, like, or } from "drizzle-orm";
-import { getDb } from "@/db";
-import { apiKeys } from "@/db/schema";
 import { isApiKeyVerificationCached } from "@/lib/api/find-api-key";
 import { authenticateApiKeyValue } from "@/lib/api/key-auth";
 import type { ApiAuthResult } from "@/lib/api/key-auth-types";
 import type { AppPasswordScope } from "@/lib/api/scopes";
 import { apiKeyLookupPrefix } from "@/lib/api-keys";
-import { isListedAsAppPassword } from "@/lib/auth/app-password-utils";
 import { getClientIp } from "@/lib/auth/client-ip";
 import { isDavEnabled } from "@/lib/dav/settings";
 import { isNodeRuntime, isVercelRuntime } from "@/lib/runtime";
@@ -152,23 +148,4 @@ export async function authenticateAppPasswordRequest(
 	if (!secret) return null;
 	if (!(await allowAppPasswordGuess(env, request, secret, "app"))) return "throttled";
 	return authenticateAppPassword(env, { secret, protocol, clientIp: getClientIp(request) });
-}
-
-/**
- * Delete the credentials that skip the sign-in checks: app passwords, and the
- * older JMAP-only keys (`legacy` keys whose scopes are exactly `["jmap"]`, the
- * same rule as `isListedAsAppPassword`). Older keys that mix `jmap` with other
- * scopes are general API keys and stay. `deleteUserSessions` calls this next to
- * the device-key revocation, so a password change, reset or MFA change
- * disconnects mail apps too.
- */
-export async function revokeAllAppPasswords(env: CloudflareEnv, userId: string): Promise<void> {
-	const db = getDb(env);
-	// Scopes are a JSON string array: the quoted name narrows the rows, `isListedAsAppPassword` decides.
-	const candidates = await db
-		.select({ id: apiKeys.id, kind: apiKeys.kind, scopes: apiKeys.scopes })
-		.from(apiKeys)
-		.where(and(eq(apiKeys.userId, userId), or(eq(apiKeys.kind, "app"), and(eq(apiKeys.kind, "legacy"), like(apiKeys.scopes, '%"jmap"%')))));
-	const ids = candidates.filter(isListedAsAppPassword).map((key) => key.id);
-	if (ids.length) await db.delete(apiKeys).where(and(eq(apiKeys.userId, userId), inArray(apiKeys.id, ids)));
 }
