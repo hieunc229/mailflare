@@ -297,6 +297,23 @@ export const jmapChanges = sqliteTable(
 	(table) => [index("jmap_changes_mailbox_seq_idx").on(table.mailboxId, table.seq)],
 );
 
+/**
+ * JMAP answers that only change when the account's state does (mailbox counts, Email/query totals and pages), kept so
+ * any isolate or server process can reuse them (src/lib/jmap/query-cache-store.ts). Derived and never backed up.
+ * `cacheKey` and `scope` are SHA-256 digests; `seq` is the change-log sequence the answer belongs to.
+ */
+export const jmapQueryCache = sqliteTable(
+	"jmap_query_cache",
+	{
+		cacheKey: text("cache_key").primaryKey(),
+		scope: text("scope").notNull(),
+		seq: integer("seq").notNull(),
+		value: text("value").notNull(),
+		createdAt: timestamp("created_at").notNull(),
+	},
+	(table) => [index("jmap_query_cache_scope_seq_idx").on(table.scope, table.seq)],
+);
+
 export const jmapChangeFloor = sqliteTable("jmap_change_floor", {
 	id: integer("id").primaryKey(),
 	seq: integer("seq").notNull().default(0),

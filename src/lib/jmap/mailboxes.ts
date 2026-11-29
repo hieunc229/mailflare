@@ -26,9 +26,10 @@ type Counts = { total: number; unread: number };
  * Per-mailbox tallies in one pass: rows grouped by (mailbox, status, folder)
  * are folded into the JMAP Mailbox each combination belongs to.
  */
-function loadCounts(ctx: JmapContext, mailboxIds: string[]): Promise<ReadonlyMap<string, Counts>> {
+async function loadCounts(ctx: JmapContext, mailboxIds: string[]): Promise<ReadonlyMap<string, Counts>> {
 	// The grouped scan reads every message of the mailboxes, and clients ask for it on every poll.
-	return cachedForState(ctx, `mailbox-counts\n${[...mailboxIds].sort().join(",")}`, () => scanCounts(ctx, mailboxIds));
+	// Cached as entries: the stored layer keeps JSON.
+	return new Map(await cachedForState(ctx, `mailbox-counts\n${[...mailboxIds].sort().join(",")}`, async () => [...(await scanCounts(ctx, mailboxIds))]));
 }
 
 async function scanCounts(ctx: JmapContext, mailboxIds: string[]): Promise<Map<string, Counts>> {

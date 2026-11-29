@@ -10,6 +10,8 @@ const { app, newDatabase } = await loadApp("jmap-row-reads", `
 	export { emailGet, emailQuery, loadMessages } from "./src/lib/jmap/emails.ts";
 	export { mailboxGet } from "./src/lib/jmap/mailboxes.ts";
 	export { processRequest } from "./src/lib/jmap/processor.ts";
+	export { resetStateCache } from "./src/lib/jmap/state-cache.ts";
+	export { pruneJmapQueryCache } from "./src/lib/jmap/query-cache-store.ts";
 `);
 
 const TEAM = "mb-team";
@@ -45,7 +47,10 @@ async function fixture(t, count = 30) {
 		const result = await run();
 		return { result, statements: [...seen] };
 	};
-	return { sqlite, request, reads, plan };
+	/** A new isolate: the memory layer is empty, the stored answers are still in the database. */
+	const newIsolate = () => app.resetStateCache(request());
+	const storedRows = () => sqlite.prepare("SELECT count(*) AS n FROM jmap_query_cache").get().n;
+	return { env, sqlite, request, reads, plan, newIsolate, storedRows };
 }
 
 const inbox = (list) => list.find((mailbox) => mailbox.id === `${TEAM}~inbox`);
@@ -179,4 +184,91 @@ test("a newest-first folder page comes off the index in order, ties included", a
 	assert.deepEqual(byDefault.ids, newest.result.ids);
 	const oldest = await app.emailQuery(request(), { filter: args.filter, sort: [{ property: "receivedAt", isAscending: true }], position: 27, limit: 3 });
 	assert.deepEqual(oldest.ids, ["msg_010", "msg_011", "msg_012"]);
+});
+
+test("a new isolate answers from the stored cache without reading messages", async (t) => {
+	const { request, reads, newIsolate, storedRows } = await fixture(t);
+	const args = { filter: { inMailbox: `${TEAM}~inbox` }, limit: 5, calculateTotal: true };
+	const counts = await app.mailboxGet(request(), {});
+	const page = await app.emailQuery(request(), args);
+	assert.equal(storedRows(), 3, "counts, total and page");
+
+	newIsolate();
+	const again = await reads(async () => ({ counts: await app.mailboxGet(request(), {}), page: await app.emailQuery(request(), args) }));
+	assert.equal(again.statements.length, 0, "nothing read from messages");
+	assert.deepEqual(again.result.counts.list, counts.list);
+	assert.deepEqual(again.result.page.ids, page.ids);
+	assert.equal(again.result.page.total, 30);
+});
+
+test("a change makes every isolate ask again, and the older rows are removed", async (t) => {
+	const { sqlite, request, reads, newIsolate, storedRows } = await fixture(t);
+	await app.mailboxGet(request(), {});
+	await app.emailQuery(request(), { filter: { inMailbox: `${TEAM}~inbox` }, limit: 5 });
+	assert.equal(storedRows(), 2);
+
+	sqlite.exec(`UPDATE messages SET "read" = 1 WHERE id = 'msg_000'`);
+	newIsolate();
+	const after = await reads(() => app.mailboxGet(request(), {}));
+	assert.equal(after.statements.length, 1, "the stored answer belongs to the old state");
+	assert.equal(inbox(after.result.list).unreadEmails, 29);
+	assert.equal(storedRows(), 1, "rows of the older sequence are gone");
+});
+
+test("stored answers are per user: a reader never gets the author's draft count", async (t) => {
+	const { sqlite, request, newIsolate } = await fixture(t);
+	sqlite.exec(`
+		INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, status, read, starred, private_draft, created_at)
+		VALUES ('msg_draft', 'author', '${TEAM}', 'outbound', 'team@example.com', 'a@example.com', 'draft', 1, 0, 1, 6);
+	`);
+	const drafts = (list) => list.find((mailbox) => mailbox.id === `${TEAM}~drafts`).totalEmails;
+	assert.equal(drafts((await app.mailboxGet(request("author"), {})).list), 1);
+	newIsolate();
+	assert.equal(drafts((await app.mailboxGet(request("delegate"), {})).list), 0);
+	newIsolate();
+	assert.equal(drafts((await app.mailboxGet(request("author"), {})).list), 1);
+});
+
+test("a stored answer past its expiry is asked again and replaced", async (t) => {
+	const { sqlite, request, reads, newIsolate, storedRows } = await fixture(t);
+	await app.mailboxGet(request(), {});
+	sqlite.exec("UPDATE jmap_query_cache SET created_at = created_at - 7200");
+	newIsolate();
+	const stale = await reads(() => app.mailboxGet(request(), {}));
+	assert.equal(stale.statements.length, 1);
+	assert.equal(storedRows(), 1, "the expired row was replaced, not duplicated");
+	newIsolate();
+	assert.equal((await reads(() => app.mailboxGet(request(), {}))).statements.length, 0);
+});
+
+test("a database before the migration, or a damaged row, still answers", async (t) => {
+	const damaged = await fixture(t);
+	await app.mailboxGet(damaged.request(), {});
+	damaged.sqlite.exec("UPDATE jmap_query_cache SET value = '{not json'");
+	damaged.newIsolate();
+	const warn = console.warn;
+	console.warn = () => {};
+	t.after(() => (console.warn = warn));
+	assert.equal(inbox((await app.mailboxGet(damaged.request(), {})).list).totalEmails, 30);
+
+	const old = await fixture(t);
+	old.sqlite.exec("DROP TABLE jmap_query_cache");
+	const first = await old.reads(() => app.mailboxGet(old.request(), {}));
+	assert.equal(inbox(first.result.list).totalEmails, 30);
+	assert.equal(first.statements.length, 1);
+	// Memory still serves this isolate; a new one scans again, and nothing throws.
+	assert.equal((await old.reads(() => app.mailboxGet(old.request(), {}))).statements.length, 0);
+	old.newIsolate();
+	assert.equal((await old.reads(() => app.mailboxGet(old.request(), {}))).statements.length, 1);
+	await app.pruneJmapQueryCache(old.env);
+});
+
+test("the daily prune removes rows no newer sequence replaced", async (t) => {
+	const { env, sqlite, request, storedRows } = await fixture(t);
+	await app.mailboxGet(request(), {});
+	await app.pruneJmapQueryCache(env);
+	assert.equal(storedRows(), 1, "a fresh row stays");
+	sqlite.exec("UPDATE jmap_query_cache SET created_at = created_at - 2 * 86400");
+	await app.pruneJmapQueryCache(env);
+	assert.equal(storedRows(), 0);
 });

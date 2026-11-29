@@ -518,6 +518,13 @@
         "INSERT INTO `jmap_changes` (`mailbox_id`, `object_type`, `object_id`, `thread_id`, `change`)\nSELECT `mailbox_id`, 'email', `id`, COALESCE(`thread_id`, `id`), 'hidden' FROM `messages`\nWHERE `status` = 'template' AND NOT `private_draft` AND `mailbox_id` IS NOT NULL;",
         "UPDATE `messages` SET `private_draft` = true WHERE `status` = 'template';"
       ]
+    },
+    {
+      "name": "0036_add_jmap_query_cache.sql",
+      "statements": [
+        "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` varchar(191) NOT NULL,\n\t`scope` varchar(191) NOT NULL,\n\t`seq` bigint NOT NULL,\n\t`value` longtext NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `jmap_query_cache_cache_key` PRIMARY KEY(`cache_key`)\n);",
+        "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
+      ]
     }
   ]
 }

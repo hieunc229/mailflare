@@ -1,4 +1,5 @@
 import { currentChangeScope } from "./changes";
+import { readStored, resetStoreMemory, storeKey, writeStored } from "./query-cache-store";
 import type { JmapContext } from "./types";
 
 /**
@@ -20,7 +21,10 @@ import type { JmapContext } from "./types";
  *    triggers, so its sequences only move forward. It bounds whatever the change log might one day not see;
  *  - callers must not cache what depends on other tables (attachments) or on the clock.
  *
- * It is a per-isolate cache: a cold isolate starts empty and pays for the first answer.
+ * Two layers. Memory answers within one isolate or server process. Behind it, `jmap_query_cache`
+ * (query-cache-store.ts) holds the same answers under the same key, so a cold isolate pays one row read instead of the
+ * scan. On Workers that is the layer that matters: an isolate rarely outlives the minutes between a client's syncs.
+ * Stored values go through JSON, so `load()` must return plain data.
  */
 const TTL_MS = 60 * 60_000;
 const MAX_ENTRIES = 256;
@@ -54,7 +58,14 @@ export async function cachedForState<T>(ctx: JmapContext, key: string, load: () 
 	const hit = cache.get(fullKey);
 	if (hit && hit.expires > now) return hit.value as Promise<T>;
 
-	const value = load();
+	const value = (async () => {
+		const stored = await storeKey({ userId: ctx.auth.userId, fingerprint: scope.fingerprint, mailboxIds, seq: scope.seq, question: key });
+		const kept = await readStored<T>(ctx.db, database, stored, TTL_MS);
+		if (kept) return kept.value;
+		const fresh = await load();
+		await writeStored(ctx.db, database, stored, fresh);
+		return fresh;
+	})();
 	const entry: Entry = { expires: now + TTL_MS, value };
 	cache.delete(fullKey);
 	cache.set(fullKey, entry);
@@ -68,4 +79,11 @@ export async function cachedForState<T>(ctx: JmapContext, key: string, load: () 
 		cache.delete(oldest);
 	}
 	return value;
+}
+
+/** Empties the memory layer. Tests use it to stand in for a new isolate; the stored layer is untouched. */
+export function resetStateCache(ctx: JmapContext): void {
+	const database = databaseOf(ctx);
+	if (database) caches.delete(database);
+	resetStoreMemory();
 }

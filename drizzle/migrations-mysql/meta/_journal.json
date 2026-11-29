@@ -197,6 +197,13 @@
       "when": 1795027669151,
       "tag": "0027_private_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1795027670151,
+      "tag": "0036_add_jmap_query_cache",
+      "breakpoints": true
     }
   ]
 }
