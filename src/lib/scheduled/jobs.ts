@@ -14,6 +14,7 @@ import { runJmapChangeRetention } from "@/lib/jmap/changes";
 import { pruneExpiredMessageActionUndoClaims } from "@/lib/messages/actions/claims";
 import { runPromotionsBackfill } from "@/lib/promotions/backfill";
 import type { ScheduledJob } from "./jobs-types";
+import { refreshPlannerStatistics } from "./planner-statistics";
 
 /*
  * The recurring jobs of every runtime: the Worker cron triggers (worker.ts), the self-hosted scheduler
@@ -48,6 +49,7 @@ export function dailyJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 		{ name: "JMAP change retention", run: () => runJmapChangeRetention(env, now) },
 		{ name: "Deliverability daily job", run: () => runDeliverabilityDaily(env, now) },
 		{ name: "Raw mail sweep", run: () => sweepOrphanedRawMail(env, now) },
+		{ name: "Query planner statistics", run: () => refreshPlannerStatistics(env) },
 	];
 }
 
