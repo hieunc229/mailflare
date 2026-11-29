@@ -666,6 +666,20 @@
       "when": 1795027688014,
       "tag": "0103_private_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "6",
+      "when": 1795027689014,
+      "tag": "0104_primary_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "6",
+      "when": 1795958200000,
+      "tag": "0105_domain_provider_states",
+      "breakpoints": true
     }
   ]
 }

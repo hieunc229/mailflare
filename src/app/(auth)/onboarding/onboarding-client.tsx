@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { fetchSessionInfo } from "@/hooks/use-current-user";
+import { canReceiveByDefault, defaultPlatform, defaultReceivingCopy, sendsThroughCloudflare } from "@/app/(admin)/domains/platform-utils";
 import { checkDomain, createDomain, createMailbox, getDomains } from "./utils";
 import type { DomainPreflight } from "./types";
 
@@ -25,15 +26,18 @@ export function OnboardingClient() {
 	const [domainId, setDomainId] = useState("");
 	const [localPart, setLocalPart] = useState("me");
 	const [name, setName] = useState("");
+	const [platform, setPlatform] = useState(defaultPlatform);
 	// False without Cloudflare credentials: there is no zone to check, so DNS is set by hand.
-	const [managesDns, setManagesDns] = useState(true);
+	const managesDns = platform.managesDns;
+	// Only Cloudflare sending is something to switch on here; a server mailer is already set up.
+	const offersSending = managesDns && sendsThroughCloudflare(platform);
 	const [error, setError] = useState<string | null>(null);
 	const [mxConflict, setMxConflict] = useState(false);
 	const [loading, setLoading] = useState(false);
 
 	useEffect(() => {
 		void fetchSessionInfo().then((info) => {
-			setManagesDns(info?.managesDns ?? true);
+			if (info?.platform) setPlatform(info.platform);
 			setName((current) => current || (info?.user?.name ?? ""));
 		});
 	}, []);
@@ -57,7 +61,7 @@ export function OnboardingClient() {
 		try {
 			const normalized = hostname.toLowerCase().trim();
 			let checkedDomain = domainCheck;
-			let sendingRequested = managesDns ? enableSending : true;
+			let sendingRequested = offersSending ? enableSending : true;
 			if (skipDns || !managesDns) {
 				checkedDomain = { hostname: normalized, zone: { id: "manual", name: normalized } };
 			} else if (checkedDomain?.hostname !== normalized) {
@@ -67,9 +71,9 @@ export function OnboardingClient() {
 					return;
 				}
 				checkedDomain = result.domain;
-				sendingRequested = false;
+				sendingRequested = !offersSending;
 				setDomainCheck(result.domain);
-				setEnableSending(sendingRequested);
+				setEnableSending(false);
 			}
 			if (!checkedDomain) {
 				setError(t("onboarding.domainCheckFailed"));
@@ -147,7 +151,7 @@ export function OnboardingClient() {
 			title={step === 1 ? t("onboarding.connectTitle") : t("onboarding.firstMailboxTitle")}
 			description={
 				step === 1
-					? t("onboarding.connectDescription")
+					? t(platform.runtime === "cloudflare" ? "onboarding.connectDescription" : "domains.addDescriptionServer")
 					: t("onboarding.mailboxDescription")
 			}
 			steps={[
@@ -169,6 +173,11 @@ export function OnboardingClient() {
 								? t("onboarding.cloudflareDns", { token: "\u0001" }).split("\u0001").flatMap((part, index) => index === 0 ? [part] : [<code key={index} className="no-font-mono text-xs font-semibold text-blue-800">CF_TOKEN</code>, part])
 								: t("domains.manualDnsNote")}
 						</p>
+						{platform.runtime !== "cloudflare" && (
+							<p className="text-xs leading-5 text-neutral-500">
+								{canReceiveByDefault(platform) ? t(defaultReceivingCopy(platform).descriptionKey) : t("domains.receiveHintNone")}
+							</p>
+						)}
 						<div className="space-y-2">
 							<Label htmlFor="domain">{t("onboarding.domain")}</Label>
 							<Input
@@ -203,7 +212,7 @@ export function OnboardingClient() {
 								}}
 							/>
 						</div>
-						{managesDns && !skipDns && (
+						{offersSending && !skipDns && (
 						<div className="flex items-center justify-between gap-4 rounded-2xl bg-neutral-50 px-4 py-3">
 							<div>
 								<Label htmlFor="onboarding-enable-sending">{t("setup.enableSending")}</Label>

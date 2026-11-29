@@ -1,3 +1,9 @@
+import type { DomainPlatform } from "@/lib/domains/platform-types";
+
+export type { DomainPlatform };
+
+export type ProviderCopy = { titleKey: import("@/lib/i18n/types").TranslationKey; descriptionKey: import("@/lib/i18n/types").TranslationKey };
+
 export type SendingProvider = "none" | "cloudflare" | "resend" | "ses";
 export type ReceivingProvider = "none" | "cloudflare" | "resend" | "ses";
 
@@ -11,6 +17,7 @@ export type Domain = {
 	sendingProvider: SendingProvider;
 	receivingProvider: ReceivingProvider;
 	zoneId: string;
+	isPrimary?: boolean;
 	/** Added with DNS skipped: the Cloudflare zone is attached on first setup. */
 	dnsSkipped?: boolean;
 };
@@ -64,13 +71,13 @@ export type DomainDnsView = {
 	dkimSelector?: string;
 	sendingSubdomain?: { name: string; tag: string };
 	audit?: DomainDnsAudit;
+	setup?: import("@/lib/domains/setup-snapshot-types").DomainSetupSnapshot;
 };
 
 export type DomainDnsCache = Record<string, { domain: Domain; dns: DomainDnsView }>;
 
 export type DomainDnsDetailsProps = {
-	/** False without Cloudflare credentials. */
-	managesDns?: boolean;
+	platform: DomainPlatform;
 	domain: Domain;
 	dns: DomainDnsView;
 	onSendingProviderChange?: (provider: SendingProvider) => void;
@@ -79,6 +86,9 @@ export type DomainDnsDetailsProps = {
 	onReceivingProviderChange?: (provider: ReceivingProvider) => void;
 	receivingProviderBusy?: boolean;
 	receivingProviderMessage?: string | null;
+	/** Ask DNS and the providers again. */
+	onRecheck: () => Promise<void>;
+	recheckVersion: number;
 	/** Reload the DNS view after a setup that changed the zone. */
 	onDnsChanged?: () => void | Promise<void>;
 	onSetup?: (record: DnsAuthRecord) => void;
@@ -87,7 +97,7 @@ export type DomainDnsDetailsProps = {
 };
 
 export type DomainItemCardProps = {
-	managesDns?: boolean;
+	platform: DomainPlatform;
 	item: Domain;
 	dns?: DnsStatusSummary;
 	dnsDetails?: DomainDnsView;
@@ -103,7 +113,101 @@ export type DomainItemCardProps = {
 	expanded?: boolean;
 	remove: { mutate: (domain: { id: string; hostname: string }) => void; isPending: boolean };
 	onToggleDns: (id: string) => void;
+	onRecheckDns: (id: string) => void;
+	/** Same recheck, awaited by the button inside the details. */
+	onRecheckAll: (id: string) => Promise<void>;
+	recheckVersion: number;
+	rechecking?: boolean;
+	/** Only the primary admin may choose the primary domain. */
+	canSetPrimary?: boolean;
+	onSetPrimary: (domain: Domain) => void;
+	settingPrimary?: boolean;
 	onSetup?: (record: DnsAuthRecord) => void;
 	setupRecord?: DnsAuthRecord | null;
 	setupMessage?: string | null;
+};
+
+export type LoginEmailOffer = { current: string; next: string };
+
+export type SetPrimaryPreview = { loginEmail: LoginEmailOffer | null; missingAddress: string | null };
+
+export type SetPrimaryOffer = SetPrimaryPreview & { domain: Domain };
+
+export type SetPrimaryDialogProps = {
+	/** Null while closed. */
+	offer: SetPrimaryOffer | null;
+	busy: boolean;
+	onClose: () => void;
+	onConfirm: (changeLoginEmail: boolean) => void;
+};
+
+export type ProviderCleanup = { title: string; busy: boolean; disabled: boolean; onClick: () => void };
+
+export type ProviderSectionProps<T extends string> = {
+	title: string;
+	hint: string;
+	/** true = set up, false = needs setup, null = unknown or no service selected. */
+	ok: boolean | null;
+	value: T | "none";
+	options: { id: T; title: string; description: string }[];
+	disabled?: boolean;
+	onChange: (value: T | "none") => void;
+	/** Unselected services that still have configuration. */
+	cleanups: ProviderCleanup[];
+	error?: string | null;
+	/** Identifies this section when remembering whether it is open. */
+	storageKey: string;
+	/** Setup of the selected service. */
+	children?: import("react").ReactNode;
+};
+
+export type CredentialRowProps = {
+	ok: boolean;
+	label: string;
+	/** The environment variable that overrides this field. */
+	envName?: string;
+	/** Line under the label; defaults to the variable name. */
+	hint?: string;
+	/** Shown right after the label. */
+	info?: import("react").ReactNode;
+	/** Shown under the value. */
+	note?: import("react").ReactNode;
+	/** What Escape puts back. */
+	resetValue?: string;
+	badge?: import("react").ReactNode;
+	surface?: string;
+	value: string;
+	/** How an existing value reads while not being edited; empty when there is none. */
+	savedText: string;
+	placeholder: string;
+	secret?: boolean;
+	list?: string;
+	/** Read-only: the value comes from the environment. */
+	fromEnvironment?: boolean;
+	/** True while there is a typed change to save. */
+	editing: boolean;
+	busy: boolean;
+	onChange: (value: string) => void;
+	onSave: () => void;
+	/** Shown in place of the save button when nothing is being edited. */
+	extra?: import("react").ReactNode;
+};
+
+export type ProviderCheck = { id: string; label: string; title: string; ok: boolean };
+
+export type ReceivingChecklistView = { steps: import("@/lib/aws/ses-receiving-types").ReceivingStep[]; ready: boolean; mx: string | null; restrictedKey?: boolean };
+
+export type ReceivingStatusResponse = {
+	credentials?: boolean;
+	view?: { steps: import("@/lib/aws/ses-receiving-types").ReceivingStep[]; ready: boolean } | null;
+};
+
+export type SendingStatusResponse = { resendStatus?: string | null; sesVerified?: boolean | null };
+
+export type DnsTableRecord = {
+	type: string;
+	name: string;
+	value: string;
+	priority?: number | null;
+	status?: string;
 };

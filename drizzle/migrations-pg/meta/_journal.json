@@ -197,6 +197,20 @@
       "when": 1795027632043,
       "tag": "0027_private_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795958109097,
+      "tag": "0028_primary_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795969512983,
+      "tag": "0029_domain_provider_states",
+      "breakpoints": true
     }
   ]
 }

@@ -147,7 +147,7 @@ Hover and focus hint.
 ```
 
 ### Badge
-Small status label. `variant`: `success` \| `default` \| `secondary` \| `outline`.
+Small status label. `variant`: `success` \| `warning` \| `default` \| `secondary` \| `outline`.
 
 ```tsx
 <Badge variant="outline" className="gap-1">{label}</Badge>

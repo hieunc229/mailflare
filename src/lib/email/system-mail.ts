@@ -4,6 +4,7 @@ import { domains, mailboxes, users } from "@/db/schema";
 import { formatEmailAddress } from "@/lib/email/address";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
 import type { SystemMailInput } from "@/lib/email/system-mail-types";
+import { getPlatformMailer } from "@/lib/domains/platform";
 
 /**
  * Mail the application sends on its own behalf (password resets). It goes
@@ -46,6 +47,7 @@ export async function pickSystemSender(
 			role: users.role,
 			provider: domains.sendingProvider,
 			cloudflareSending: domains.sendingEnabled,
+			zoneId: domains.zoneId,
 		})
 		.from(mailboxes)
 		.innerJoin(domains, eq(mailboxes.domainId, domains.id))
@@ -58,22 +60,25 @@ export async function pickSystemSender(
 		))
 		.orderBy(asc(mailboxes.createdAt))
 		.limit(50);
-	// Cloudflare sending only works once the zone's sending subdomain is enabled;
+	// Cloudflare sending only works once the zone's sending subdomain is enabled (a server mailer needs none);
 	// Resend is verified per domain in Resend itself.
-	const usable = rows.filter((row) => row.provider !== "cloudflare" || row.cloudflareSending);
+	const mailer = getPlatformMailer(env);
+	const canSend = (row: { provider: string; cloudflareSending: boolean; zoneId: string }) =>
+		row.provider !== "cloudflare" || row.cloudflareSending || mailer === "smtp" || (mailer === "api" && row.zoneId === "manual");
+	const usable = rows.filter(canSend);
 	const chosen = usable.find((row) => row.role === "admin") ?? usable[0];
 	if (chosen) return { address: `${chosen.localPart}@${chosen.hostname}`, name: chosen.displayName ?? "Mailflare" };
 
 	// No enabled mailbox on a sending domain: system mail does not need one, so
 	// send from no-reply@ on any domain whose provider can send.
 	const sendingDomains = await db
-		.select({ hostname: domains.hostname, provider: domains.sendingProvider, cloudflareSending: domains.sendingEnabled })
+		.select({ hostname: domains.hostname, provider: domains.sendingProvider, cloudflareSending: domains.sendingEnabled, zoneId: domains.zoneId })
 		.from(domains)
 		.where(and(
 			ne(domains.sendingProvider, "none"),
 			...(hostname ? [eq(domains.hostname, hostname.toLowerCase())] : []),
 		))
 		.limit(50);
-	const domain = sendingDomains.find((row) => row.provider !== "cloudflare" || row.cloudflareSending);
+	const domain = sendingDomains.find(canSend);
 	return domain ? { address: `no-reply@${domain.hostname}`, name: "Mailflare" } : null;
 }

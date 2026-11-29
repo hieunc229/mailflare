@@ -8,14 +8,16 @@ import { StatusRow } from "./status-row";
 
 type Props = {
 	domainId: string;
+	title: string;
+	hint: string;
 	routingOk: boolean;
 	routingLabel: string;
 	manual: boolean;
 	onChanged?: () => void;
 };
 
-/** Email Routing status for the zone, with a setup that also deals with conflicting MX records. */
-export default function CloudflareReceivingConfig({ domainId, routingOk, routingLabel, manual, onChanged }: Props) {
+/** Status of the default receiver (Email Routing, or the server and relay off Workers), with a setup that also deals with conflicting MX records. */
+export default function CloudflareReceivingConfig({ domainId, title, hint, routingOk, routingLabel, manual, onChanged }: Props) {
 	const { t } = useLanguage();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
@@ -35,8 +37,8 @@ export default function CloudflareReceivingConfig({ domainId, routingOk, routing
 			<ul className="space-y-2">
 				<StatusRow
 					ok={routingOk}
-					title={t("domains.emailRouting")}
-					hint={t("domains.emailRoutingHint")}
+					title={title}
+					hint={hint}
 					action={!routingOk && !manual ? (
 						<Button size="sm" variant="outline" className="bg-white" disabled={busy} onClick={() => void setup()}>
 							{busy ? t("domains.settingUp") : t("domains.setup")}

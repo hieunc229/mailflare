@@ -3,6 +3,7 @@
 import { mobilePrimaryActionClass } from "@/components/page-header-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { Toaster } from "react-hot-toast";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { alertDialog, confirmDestructive } from "@/components/ui/confirm-dialog";
@@ -20,23 +21,21 @@ import { Switch } from "@/components/ui/switch";
 import { List } from "@/components/ui/list";
 import { CheckCircle2, LoaderCircle, Plus } from "@/components/icons";
 import { authFetch } from "@/lib/auth/client";
-import type { DnsAuthRecord, DnsStatusSummary, Domain, DomainDnsCache, DomainDnsView, DomainPreflight, ReceivingProvider, SendingProvider } from "./types";
+import type { DnsAuthRecord, DnsStatusSummary, Domain, DomainDnsCache, DomainDnsView, DomainPreflight, ReceivingProvider, SendingProvider, LoginEmailOffer, SetPrimaryOffer, SetPrimaryPreview, DomainPlatform } from "./types";
+import { canReceiveByDefault, canSendByDefault, defaultPlatform, defaultReceivingCopy, defaultReceivingHint, defaultSendingCopy, defaultSendingHint, sendsThroughCloudflare } from "./platform-utils";
 import DomainItemCard from "./DomainItemCard";
+import SetPrimaryDialog from "./SetPrimaryDialog";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
 import { checkDomain } from "./utils";
-import { confirmMxReplacement, createDomain, isMxConflictError } from "./api";
+import { confirmMxReplacement, createDomain, isMxConflictError, requestJson } from "./api";
+import { StepUpDialog } from "@/components/settings/step-up-dialog";
+import { useSecurityStatus } from "@/components/settings/security-status-store";
 import { Select } from "@/components/ui/select";
 
 export default function DomainsPage() {
   const { t } = useLanguage();
   const qc = useQueryClient();
   const [hostname, setHostname] = useState("");
-  // Self-hosted installs without Cloudflare credentials manage DNS by hand.
-  const { data: me } = useQuery({
-    queryKey: ["me"],
-    queryFn: async () => (await (await authFetch("/api/auth/me")).json()) as { managesDns?: boolean },
-  });
-  const managesDns = me?.managesDns ?? true;
   const [domainCheck, setDomainCheck] = useState<DomainPreflight | null>(null);
   const [domainChecking, setDomainChecking] = useState(false);
   const [skipDns, setSkipDns] = useState(false);
@@ -59,9 +58,16 @@ export default function DomainsPage() {
       return (await res.json()) as {
         domains: Domain[];
         dns: Record<string, DnsStatusSummary>;
+        canSetPrimary?: boolean;
+        platform?: DomainPlatform;
       };
     },
   });
+  const platform = data?.platform ?? defaultPlatform;
+  const managesDns = platform.managesDns;
+  // The default choice is dropped where nothing can serve it.
+  const sendingChoice = sendingProvider === "cloudflare" && !canSendByDefault(platform) ? "none" : sendingProvider;
+  const receivingChoice = receivingProvider === "cloudflare" && !canReceiveByDefault(platform) ? "none" : receivingProvider;
 
   const create = useMutation({
     mutationFn: async () => {
@@ -83,8 +89,8 @@ export default function DomainsPage() {
         hostname: checkedDomain.hostname,
         enableRouting: true,
         skipDns,
-        sendingProvider,
-        receivingProvider,
+        sendingProvider: sendingChoice,
+        receivingProvider: receivingChoice,
       });
     },
     onSuccess: () => {
@@ -140,8 +146,10 @@ export default function DomainsPage() {
     onError: (error) => void alertDialog(error.message),
   });
 
-  const loadDns = async (id: string, recheck = false) => {
-    const res = await authFetch(`/api/domains/${id}/dns${recheck ? "?recheck=true" : ""}`);
+  // Bumped after an explicit recheck so the open provider setup loads again.
+  const [recheckVersions, setRecheckVersions] = useState<Record<string, number>>({});
+  const loadDns = async (id: string, recheck = false, providers = false) => {
+    const res = await authFetch(`/api/domains/${id}/dns${recheck ? "?recheck=true" : ""}${providers ? "&providers=recheck" : ""}`);
     const json = (await res.json()) as {
       domain?: Domain;
       dns?: DomainDnsView;
@@ -252,6 +260,62 @@ export default function DomainsPage() {
     qc.invalidateQueries({ queryKey: ["domains"] });
   };
 
+  const recheck = useMutation({
+    mutationFn: (id: string) => loadDns(id, true, true),
+    onSuccess: (_, id) => {
+      setRecheckVersions((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }));
+      qc.invalidateQueries({ queryKey: ["domains"] });
+      qc.invalidateQueries({ queryKey: ["receiving-status", id] });
+      qc.invalidateQueries({ queryKey: ["sending-status", id] });
+    },
+    onError: (error) => void alertDialog(error.message),
+  });
+
+  const { status: securityStatus } = useSecurityStatus();
+  // The login email offered after a primary domain change, waiting for the admin to prove it is them.
+  const [loginChange, setLoginChange] = useState<LoginEmailOffer | null>(null);
+
+  // Choosing a primary domain only opens the dialog; nothing changes until it is confirmed there.
+  const [primaryOffer, setPrimaryOffer] = useState<SetPrimaryOffer | null>(null);
+  const previewPrimary = useMutation({
+    mutationFn: async (domain: Domain) => ({
+      domain,
+      ...(await requestJson<SetPrimaryPreview>(`/api/domains/${domain.id}/primary`, "GET")),
+    }),
+    onSuccess: setPrimaryOffer,
+    onError: (error) => void alertDialog(error.message),
+  });
+
+  const makePrimary = useMutation({
+    mutationFn: async ({ offer, changeEmail }: { offer: SetPrimaryOffer; changeEmail: boolean }) => {
+      await requestJson(`/api/domains/${offer.domain.id}/primary`, "PUT");
+      return changeEmail ? offer.loginEmail : null;
+    },
+    onSuccess: (emailChange) => {
+      qc.invalidateQueries({ queryKey: ["domains"] });
+      setPrimaryOffer(null);
+      setLoginChange(emailChange);
+    },
+    onError: (error) => void alertDialog(error.message),
+  });
+
+  const changeLoginEmail = async (stepUpToken: string) => {
+    if (!loginChange) return;
+    // A 401 here means the proof was refused, not that the session ended.
+    const res = await authFetch("/api/settings/login-email", {
+      method: "PATCH",
+      redirectOnUnauthorized: false,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: loginChange.next, stepUpToken }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      await alertDialog(t("domains.loginEmailFailed"));
+      return;
+    }
+    // Reload so everything that shows the account's address picks up the new one.
+    window.location.reload();
+  };
+
   const setupDns = async (record: DnsAuthRecord) => {
     if (!expandedDomainId) return;
     const dnsView = dnsViews[expandedDomainId];
@@ -283,7 +347,7 @@ export default function DomainsPage() {
         const updatedView = { domain: json.domain, dns: json.dns };
         setDnsViews((current) => ({
           ...current,
-          [dnsView.domain.id]: updatedView,
+          [dnsView.domain.id]: { ...updatedView, dns: { ...updatedView.dns, setup: current[dnsView.domain.id]?.dns.setup } },
         }));
       } else await loadDns(dnsView.domain.id, true);
       qc.invalidateQueries({ queryKey: ["domains"] });
@@ -317,9 +381,11 @@ export default function DomainsPage() {
         <div>
           <h1 className="text-2xl md:text-3xl font-medium">{t("domains.title")}</h1>
           <p className="mt-1 text-sm text-neutral-500">
-            {managesDns
-              ? t("domains.descriptionManaged")
-              : t("domains.descriptionManual")}
+            {platform.runtime === "vercel" && !managesDns
+              ? t("domains.addDescriptionServer")
+              : managesDns
+                ? t("domains.descriptionManaged")
+                : t("domains.descriptionManual")}
           </p>
         </div>
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -333,7 +399,7 @@ export default function DomainsPage() {
             <DialogHeader>
               <DialogTitle>{t("domains.addTitle")}</DialogTitle>
               <DialogDescription>
-                {t("domains.addDescription")}
+                {managesDns ? t("domains.addDescription") : t("domains.addDescriptionServer")}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -374,21 +440,23 @@ export default function DomainsPage() {
                 <div>
                   <Label htmlFor="receiving-provider">{t("domains.receiveWith")}</Label>
                   <p className="mt-1 text-xs leading-5 text-neutral-500">
-                    {receivingProvider === "cloudflare"
-                      ? t("domains.receiveHintCloudflare")
-                      : receivingProvider === "none"
+                    {receivingChoice === "cloudflare"
+                      ? t(defaultReceivingHint(platform))
+                      : receivingChoice === "none"
                         ? t("domains.receiveHintNone")
                         : t("domains.providerHintLater")}
                   </p>
                 </div>
                 <Select
                   id="receiving-provider"
-                  value={receivingProvider}
+                  value={receivingChoice}
                   onChange={(e) => setReceivingProvider(e.target.value as ReceivingProvider)}
                   containerClassName="h-9 shrink-0 rounded-md bg-white px-0"
                   className="px-3 text-sm"
                 >
-                  <option value="cloudflare">{t("domains.cloudflareRouting")}</option>
+                  {canReceiveByDefault(platform) && (
+                    <option value="cloudflare">{platform.runtime === "cloudflare" ? t("domains.cloudflareRouting") : t(defaultReceivingCopy(platform).titleKey)}</option>
+                  )}
                   <option value="resend">Resend</option>
                   <option value="ses">Amazon SES</option>
                   <option value="none">{t("domains.notSelected")}</option>
@@ -400,9 +468,9 @@ export default function DomainsPage() {
                   <p className="mt-1 text-xs leading-5 text-neutral-500">
                     {domainChecking
                       ? t("setup.checkingCloudflare")
-                      : sendingProvider === "cloudflare"
-                        ? t("domains.sendHintCloudflare")
-                        : sendingProvider === "none"
+                      : sendingChoice === "cloudflare"
+                        ? t(defaultSendingHint(platform))
+                        : sendingChoice === "none"
                           ? t("domains.sendHintNone")
                           : t("domains.providerHintLater")}
                   </p>
@@ -410,12 +478,14 @@ export default function DomainsPage() {
                 {domainChecking && <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-neutral-500" />}
                 <Select
                   id="sending-provider"
-                  value={sendingProvider}
+                  value={sendingChoice}
                   onChange={(e) => setSendingProvider(e.target.value as SendingProvider)}
                   containerClassName="h-9 shrink-0 rounded-md bg-white px-0"
                   className="px-3 text-sm"
                 >
-                  <option value="cloudflare">{t("domains.cloudflareSending")}</option>
+                  {canSendByDefault(platform) && (
+                    <option value="cloudflare">{sendsThroughCloudflare(platform) ? t("domains.cloudflareSending") : t(defaultSendingCopy(platform).titleKey)}</option>
+                  )}
                   <option value="resend">Resend</option>
                   <option value="ses">Amazon SES</option>
                   <option value="none">{t("domains.notSelected")}</option>
@@ -482,7 +552,7 @@ export default function DomainsPage() {
             return (
               <DomainItemCard
                 key={d.id}
-                managesDns={managesDns}
+                platform={platform}
                 dns={dns}
                 dnsDetails={dnsViews[d.id]?.dns}
                 onSendingProviderChange={changeSendingProvider}
@@ -496,6 +566,13 @@ export default function DomainsPage() {
                 dnsError={expandedDomainId === d.id ? dnsError : null}
                 expanded={expandedDomainId === d.id}
                 onToggleDns={toggleDns}
+                onRecheckDns={recheck.mutate}
+                onRecheckAll={(id) => recheck.mutateAsync(id)}
+                recheckVersion={recheckVersions[d.id] ?? 0}
+                rechecking={recheck.isPending && recheck.variables === d.id}
+                canSetPrimary={data?.canSetPrimary}
+                onSetPrimary={previewPrimary.mutate}
+                settingPrimary={previewPrimary.isPending || makePrimary.isPending}
                 onSetup={setupDns}
                 setupRecord={setupRecord}
                 setupMessage={setupMessage}
@@ -506,6 +583,25 @@ export default function DomainsPage() {
           })}
         </List>
       </section>
+      <SetPrimaryDialog
+        offer={primaryOffer}
+        busy={makePrimary.isPending}
+        onClose={() => setPrimaryOffer(null)}
+        onConfirm={(changeEmail) => {
+          if (primaryOffer) makePrimary.mutate({ offer: primaryOffer, changeEmail });
+        }}
+      />
+      <StepUpDialog
+        open={!!loginChange}
+        hasPassword={securityStatus?.passwordSet ?? true}
+        hasPasskey={(securityStatus?.passkeys.length ?? 0) > 0}
+        requireSecondFactor={securityStatus?.requireSecondFactor ?? false}
+        totpEnabled={securityStatus?.totpEnabled ?? false}
+        action="account.login_email"
+        onOpenChange={(open) => { if (!open) setLoginChange(null); }}
+        onAuthorized={changeLoginEmail}
+      />
+      <Toaster position="bottom-left" containerClassName="text-sm" />
     </div>
   );
 }

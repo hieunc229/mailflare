@@ -11,6 +11,7 @@ export type AuthActivityAction =
 	| "auth.passkey_renamed"
 	| "auth.password_set"
 	| "auth.password_changed"
+	| "auth.login_email_changed"
 	| "auth.password_removed"
 	| "auth.recovery_started"
 	| "auth.recovery_completed"

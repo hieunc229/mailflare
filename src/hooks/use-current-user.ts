@@ -22,6 +22,7 @@ export type SessionInfo = {
 	hasMailboxes?: boolean;
 	isSetup?: boolean;
 	managesDns?: boolean;
+	platform?: import("@/lib/domains/platform-types").DomainPlatform;
 	user?: (CurrentUser & { timeZone?: string | null }) | null;
 };
 

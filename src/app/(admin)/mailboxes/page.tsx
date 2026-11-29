@@ -93,13 +93,16 @@ export default function MailboxesPage() {
 		},
 	});
 
+	// The domain list puts the primary domain first, so it is the preselected one.
+	const selectedDomainId = domainId || (domains.data?.domains?.[0]?.id ?? "");
+
 	const create = useMutation({
 		mutationFn: async () => {
 			const res = await authFetch("/api/mailboxes", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
-					domainId,
+					domainId: selectedDomainId,
 					...(mailboxType === "personal" ? { ownerUserId } : {}),
 					localPart,
 					displayName: displayName.trim(),
@@ -218,7 +221,7 @@ export default function MailboxesPage() {
 										aria-label={t("accounts.domain")}
 										containerClassName="max-w-[55%] rounded-none border-0 p-0"
 						className="h-full rounded-none border-0 bg-transparent px-3 text-sm text-neutral-700 shadow-none"
-										value={domainId}
+										value={selectedDomainId}
 										onChange={(event) => setDomainId(event.target.value)}
 									>
 										<option value="">{t("accounts.selectDomain")}</option>
@@ -235,7 +238,7 @@ export default function MailboxesPage() {
 							)}
 							<Button
 								onClick={() => create.mutate()}
-								disabled={(mailboxType === "personal" && !ownerUserId) || !displayName.trim() || !domainId || !localPart || create.isPending}
+								disabled={(mailboxType === "personal" && !ownerUserId) || !displayName.trim() || !selectedDomainId || !localPart || create.isPending}
 							>
 								{create.isPending ? t("accounts.creating") : t("mailboxes.createButton")}
 							</Button>

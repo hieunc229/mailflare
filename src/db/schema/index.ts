@@ -603,6 +603,26 @@ export const messageTracking = sqliteTable(
 	(t) => [uniqueIndex("message_tracking_message_idx").on(t.messageId)],
 );
 
+/** The installation's primary domain (one row, id "default"). Kept in its own table so domain queries work before the migration. */
+export const primaryDomain = sqliteTable("primary_domain", {
+	id: text("id").primaryKey(),
+	domainId: text("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
+/** Last answer from a domain's provider (Resend, SES), so the Domains page asks again only on recheck or change. Derived; not backed up. */
+export const domainProviderStates = sqliteTable(
+	"domain_provider_states",
+	{
+		/** `<domain id>:<kind>` */
+		id: text("id").primaryKey(),
+		domainId: text("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
+		value: text("value").notNull(),
+		checkedAt: timestamp("checked_at").notNull().$defaultFn(() => new Date()),
+	},
+	(t) => [index("domain_provider_states_domain_idx").on(t.domainId)],
+);
+
 /** Hostname under a domain that serves its read-receipt pixels, so the pixel matches the sender. Kept out of `domains` so sending works before the migration. */
 export const domainTrackingHosts = sqliteTable(
 	"domain_tracking_hosts",
