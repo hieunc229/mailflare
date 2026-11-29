@@ -43,7 +43,7 @@ const flow = await bundle(
 	{
 		"@/lib/deliverability/mta-sts-guard": "export const assertMxChangeAllowed=async()=>{};export const republishMtaStsAfterMxChange=async()=>{};export const assertDomainRemovable=async()=>{};",
 		"drizzle-orm": "export const eq=(c,v)=>({eq:[c,v]});export const and=(...a)=>({and:a});export const or=(...a)=>({or:a});export const ne=(c,v)=>({ne:[c,v]});",
-		"@/db/schema": "export const domains={id:'domains.id'};export const mailboxes={};",
+		"@/db/schema": "export const domains={id:'domains.id'};export const mailboxes={};export const domainProviderStates={};",
 		"@/db": "export function getDb(){return {select(){throw new Error('unexpected')},update(){return {set(){return {where(){}}}}}}}",
 		"@/lib/cloudflare-api": "export async function enableEmailRouting(){globalThis.__mx.push({id:'cfmx',content:'route1.mx.cloudflare.net',priority:1});throw new Error('routing failed')}export async function getZone(){return {name:'example.com'}}export async function disableEmailRouting(){}",
 		"@/lib/cloudflare-dns": "export async function createDnsRecord(env,zone,input){if(globalThis.__failRestore)throw new Error('create rejected');globalThis.__restored.push(input)}export async function listDnsRecords(){return []}export async function listMxRecords(){return globalThis.__mx}export async function deleteDnsRecord(env,zone,id){globalThis.__deleted.push(id);globalThis.__mx=globalThis.__mx.filter((r)=>r.id!==id)}",

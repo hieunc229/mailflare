@@ -45,20 +45,23 @@ await build({
 					root.render(createElement(LanguageProvider, { initialLocale: "en" }, createElement(Panel, { need: "sending" })));
 				});
 				return async function fillAndSave() {
-					const inputs = container.querySelectorAll("input");
 					const setValue = (input, value) => {
 						const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set;
 						setter.call(input, value);
 						input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
 					};
-					await act(async () => {
-						setValue(inputs[0], "AKIAIOSFODNN7EXAMPLE");
-						setValue(inputs[1], "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
-						setValue(inputs[2], "us-east-1");
-					});
-					await act(async () => {
-						container.querySelector("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
-					});
+					// Each credential saves on Enter; the first two stay staged and the third sends them all.
+					for (const [label, value] of [["Access key ID (AKIA…)", "AKIAIOSFODNN7EXAMPLE"], ["Secret access key", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"], ["Region (us-east-1)", "us-east-1"]]) {
+						// A credential staged by an earlier save reads as text, not an input.
+						if (!container.querySelector('input[aria-label="' + label + '"]')) continue;
+						await act(async () => {
+							const input = container.querySelector('input[aria-label="' + label + '"]');
+							setValue(input, value);
+						});
+						await act(async () => {
+							container.querySelector('input[aria-label="' + label + '"]').dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+						});
+					}
 				};
 			}
 		`,
