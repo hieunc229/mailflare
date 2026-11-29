@@ -1821,6 +1821,9 @@ export const imapUids = sqliteTable("imap_uids", {
 	modseq: integer("modseq").notNull(),
 	// Drafts only: hash of the editable content, to detect an autosave that replaced the message.
 	contentHash: text("content_hash"),
+	// Who may see this UID: null for every user of the mailbox, else the user a private draft belongs to (empty when it has none, so nobody).
+	// Set when the UID is assigned and never changed: a message whose visibility changes gets a new UID, so views only change inside sync batches.
+	privateUserId: text("private_user_id"),
 }, (t) => [
 	uniqueIndex("imap_uids_uid_idx").on(t.mailboxId, t.folderKey, t.uid),
 	uniqueIndex("imap_uids_message_idx").on(t.mailboxId, t.folderKey, t.messageId),
@@ -1844,6 +1847,8 @@ export const imapExpunged = sqliteTable("imap_expunged", {
 	uid: integer("uid").notNull(),
 	modseq: integer("modseq").notNull(),
 	createdAt: integer("created_at").notNull().default(nowSeconds),
+	// The mark of the UID that was expunged, so only the users who could see it are told it vanished.
+	privateUserId: text("private_user_id"),
 }, (t) => [
 	uniqueIndex("imap_expunged_uid_idx").on(t.mailboxId, t.folderKey, t.uid),
 	index("imap_expunged_modseq_idx").on(t.mailboxId, t.folderKey, t.modseq),

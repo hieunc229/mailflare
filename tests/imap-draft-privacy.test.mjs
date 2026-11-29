@@ -399,3 +399,156 @@ test("QRESYNC tells a returning user about a hidden message and never names the 
 	assert.match(resync.text, /\* 1 EXISTS\r\n/);
 	assert.doesNotMatch(resync.text, new RegExp(`\\b${uidOf(w, "vis")}\\b`), "the private draft's new UID is not announced");
 });
+
+// ---- Visibility comes from the mark recorded with each UID (imap_uids.private_user_id), not from the live row ----
+
+/** Every UID a response names in a VANISHED line. */
+function vanishedIn(text) {
+	const uids = new Set();
+	for (const line of text.match(/VANISHED[^\r\n]*/g) ?? []) {
+		for (const part of (line.match(/[\d:,]+\s*$/)?.[0] ?? "").trim().split(",")) {
+			const [low, high] = part.split(":").map(Number);
+			for (let uid = low; uid <= (high ?? low); uid += 1) uids.add(uid);
+		}
+	}
+	return uids;
+}
+
+async function remembered(w, key, folder) {
+	const first = await loggedIn(w, key, "me@example.test");
+	assert.equal((await first.cmd("ENABLE QRESYNC")).status, "OK");
+	const select = await first.cmd(`SELECT ${TEAM}/${folder}`);
+	const state = { validity: select.text.match(/UIDVALIDITY (\d+)/)[1], modseq: select.text.match(/HIGHESTMODSEQ (\d+)/)[1] };
+	await first.end();
+	return state;
+}
+
+async function returned(t, w, key, folder, state) {
+	const again = await loggedIn(w, key, "me@example.test");
+	t.after(() => again.end());
+	assert.equal((await again.cmd("ENABLE QRESYNC")).status, "OK");
+	const resync = await again.cmd(`SELECT ${TEAM}/${folder} (QRESYNC (${state.validity} ${state.modseq}))`);
+	const fetched = await again.cmd(`UID FETCH 1:* (UID) (CHANGEDSINCE ${state.modseq} VANISHED)`);
+	return { resync, fetched, client: again };
+}
+
+test("VANISHED never names a UID that was private to another user: after release", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "pd", mailbox_id: "ms", user_id: "u2", private_draft: 1, direction: "outbound", subject: `${SECRET} filed` });
+	const key = await w.addKey({ id: "k1" });
+	const state = await remembered(w, key, "INBOX");
+	const old = uidOf(w, "pd");
+	w.sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = 'pd'").run();
+	const { resync, fetched } = await returned(t, w, key, "INBOX", state);
+	assert.notEqual(uidOf(w, "pd"), old);
+	assert.ok(!vanishedIn(resync.text).has(old), resync.text);
+	assert.ok(!vanishedIn(fetched.text).has(old), fetched.text);
+});
+
+test("VANISHED never names a UID that was private to another user: after an autosave of the private draft", async (t) => {
+	const w = await world(t);
+	seed(w);
+	const key = await w.addKey({ id: "k1" });
+	const state = await remembered(w, key, "Drafts");
+	const old = uidOf(w, "theirs");
+	w.sqlite.prepare("UPDATE messages SET text_body = 'edited' WHERE id = 'theirs'").run();
+	const { resync, fetched } = await returned(t, w, key, "Drafts", state);
+	assert.notEqual(uidOf(w, "theirs"), old, "the autosave replaced the UID");
+	assert.ok(!vanishedIn(resync.text).has(old), resync.text);
+	assert.ok(!vanishedIn(fetched.text).has(old), fetched.text);
+});
+
+test("VANISHED never names a UID that was private to another user: after it was hidden", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "pd", mailbox_id: "ms", user_id: "u2", private_draft: 1, direction: "outbound", subject: `${SECRET} filed` });
+	const key = await w.addKey({ id: "k1" });
+	const state = await remembered(w, key, "INBOX");
+	const first = uidOf(w, "pd");
+	// Released, synced by the first session, then hidden again: the first UID was private, the second one was public.
+	w.sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = 'pd'").run();
+	const opened = await selected(w, "INBOX", "me@example.test", "k9");
+	const second = uidOf(w, "pd");
+	await opened.client.end();
+	w.sqlite.prepare("UPDATE messages SET private_draft = 1 WHERE id = 'pd'").run();
+	const { resync, fetched } = await returned(t, w, key, "INBOX", state);
+	assert.ok(!vanishedIn(resync.text).has(first), resync.text);
+	assert.ok(!vanishedIn(fetched.text).has(first), fetched.text);
+	assert.ok(vanishedIn(fetched.text).has(second), "the UID that was public vanishes for everyone who may have held it");
+});
+
+test("a log too long to answer from reveals no UID private to another user", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "pd", mailbox_id: "ms", user_id: "u2", private_draft: 1, direction: "outbound", subject: `${SECRET} filed` });
+	w.addMessage({ id: "live", mailbox_id: "ms", user_id: "u2", private_draft: 1, direction: "outbound", subject: `${SECRET} still private` });
+	const key = await w.addKey({ id: "k1" });
+	const state = await remembered(w, key, "INBOX");
+	const old = uidOf(w, "pd");
+	const live = uidOf(w, "live");
+	w.sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = 'pd'").run();
+	const opened = await selected(w, "INBOX", "me@example.test", "k9");
+	await opened.client.end();
+	w.sqlite.prepare("UPDATE imap_folder_state SET expunged_floor = 100000 WHERE id = 'ms:inbox'").run();
+	const { resync, fetched } = await returned(t, w, key, "INBOX", state);
+	for (const text of [resync.text, fetched.text]) {
+		assert.ok(!vanishedIn(text).has(old), text);
+		assert.ok(!vanishedIn(text).has(live), text);
+	}
+});
+
+/** Runs `flip` right before the next read of the UID list, after the sync and the state read of that refresh. */
+function beforeNextUidRead(w, flip) {
+	const database = w.env.DB;
+	const prepare = database.prepare.bind(database);
+	let armed = true;
+	database.prepare = (sql) => {
+		if (armed && /from "imap_uids" inner join "messages"/i.test(sql) && /order by/i.test(sql)) {
+			armed = false;
+			flip();
+		}
+		return prepare(sql);
+	};
+}
+
+test("a release committed between the sync and the view read neither resets the view nor shifts sequence numbers", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "pd", mailbox_id: "ms", user_id: "u2", private_draft: 1, direction: "outbound", subject: `${SECRET} filed` });
+	w.addMessage({ id: "ok2", mailbox_id: "ms", user_id: "u2", subject: "after" });
+	const { client } = await selected(w, "INBOX");
+	t.after(() => client.end());
+	const before = (await client.cmd("UID SEARCH ALL")).text.match(/\* SEARCH ([\d ]*)\r\n/)[1].trim();
+	assert.equal(before, `${uidOf(w, "ok1")} ${uidOf(w, "ok2")}`);
+	// Mail arrives (so the view is read again) and the draft is released while that read is under way.
+	w.addMessage({ id: "ok3", mailbox_id: "ms", user_id: "u2", subject: "newest" });
+	beforeNextUidRead(w, () => w.sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = 'pd'").run());
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	const noop = await client.cmd("NOOP");
+	assert.equal(noop.status, "OK", noop.text);
+	assert.doesNotMatch(noop.text, /BYE|EXPUNGE|VANISHED/, noop.text);
+	assert.match(noop.text, /\* 3 EXISTS\r\n/, "only the new mail is announced");
+	assert.equal((await client.cmd("UID SEARCH ALL")).text.match(/\* SEARCH ([\d ]*)\r\n/)[1].trim(), `${uidOf(w, "ok1")} ${uidOf(w, "ok2")} ${uidOf(w, "ok3")}`, "sequence numbers of the held messages did not move");
+	// The next refresh syncs the release: the draft appears with a new UID above the rest.
+	const later = await client.cmd("NOOP");
+	assert.match(later.text, /\* 4 EXISTS\r\n/, later.text);
+	assert.doesNotMatch(later.text, /BYE|EXPUNGE/);
+});
+
+test("hiding a message and releasing it again before a sync leaves every view as it was", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "vis", mailbox_id: "ms", user_id: "u2", private_draft: 0, direction: "outbound", subject: "visible" });
+	const { client } = await selected(w, "INBOX");
+	t.after(() => client.end());
+	const held = uidOf(w, "vis");
+	w.sqlite.prepare("UPDATE messages SET private_draft = 1 WHERE id = 'vis'").run();
+	w.sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = 'vis'").run();
+	w.addMessage({ id: "ok2", mailbox_id: "ms", user_id: "u2", subject: "newest" });
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	const noop = await client.cmd("NOOP");
+	assert.doesNotMatch(noop.text, /BYE|EXPUNGE|VANISHED/, noop.text);
+	assert.match(noop.text, /\* 3 EXISTS\r\n/);
+	assert.equal(uidOf(w, "vis"), held);
+});

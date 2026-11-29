@@ -831,3 +831,84 @@ for (const via of ["the change log", "a floor reconcile"]) {
 		assert.ok(uids("drafts")[0].uid > first);
 	});
 }
+
+// ---- The visibility mark: imap_uids.private_user_id ----
+
+const markOf = (sqlite, id) => sqlite.prepare("SELECT private_user_id AS mark FROM imap_uids WHERE message_id = ?").get(id)?.mark;
+
+test("a UID records who may see it: the owner of a private row, nobody in particular otherwise", async (t) => {
+	const { add, sqlite, sync } = await fixture(t);
+	const pd = add({ direction: "outbound", private_draft: 1 });
+	const plain = add();
+	const draft = add({ status: "draft", direction: "outbound", private_draft: 1 });
+	await sync();
+	assert.equal(markOf(sqlite, pd), "u1");
+	assert.equal(markOf(sqlite, plain), null);
+	assert.equal(markOf(sqlite, draft), "u1");
+});
+
+test("an expunged UID keeps the mark of the UID it replaced", async (t) => {
+	const { add, sqlite, uids, sync } = await fixture(t);
+	const pd = add({ direction: "outbound", private_draft: 1 });
+	const vis = add({ direction: "outbound", private_draft: 0 });
+	await sync();
+	const [privateUid, publicUid] = [uids().find((row) => row.message_id === pd).uid, uids().find((row) => row.message_id === vis).uid];
+	sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = ?").run(pd);
+	sqlite.prepare("UPDATE messages SET private_draft = 1 WHERE id = ?").run(vis);
+	await sync();
+	const mark = (uid) => sqlite.prepare("SELECT private_user_id AS mark FROM imap_expunged WHERE folder_key = 'inbox' AND uid = ?").get(uid).mark;
+	assert.equal(mark(privateUid), "u1");
+	assert.equal(mark(publicUid), null);
+	assert.equal(markOf(sqlite, pd), null);
+	assert.equal(markOf(sqlite, vis), "u1");
+});
+
+for (const via of ["the change log", "a floor reconcile"]) {
+	test(`a private row whose owner changes gets a new UID (${via})`, async (t) => {
+		const { add, sqlite, uids, sync, expunged } = await fixture(t);
+		sqlite.exec("INSERT INTO users (id, email, password_hash, name, role, created_at) VALUES ('u2', 'u2@example.test', 'x', 'U2', 'user', 1)");
+		const pd = add({ direction: "outbound", private_draft: 1 });
+		await sync();
+		const first = uids()[0].uid;
+		sqlite.prepare("UPDATE messages SET user_id = 'u2' WHERE id = ?").run(pd);
+		if (via === "a floor reconcile") {
+			const top = sqlite.prepare("SELECT max(seq) AS seq FROM jmap_changes").get().seq;
+			sqlite.prepare("DELETE FROM jmap_changes").run();
+			sqlite.prepare("UPDATE jmap_change_floor SET seq = ? WHERE id = 1").run(top);
+		}
+		await sync();
+		assert.ok(uids()[0].uid > first);
+		assert.deepEqual(expunged().map((row) => [row.uid, sqlite.prepare("SELECT private_user_id AS mark FROM imap_expunged WHERE uid = ?").get(row.uid).mark]), [[first, "u1"]]);
+		assert.equal(markOf(sqlite, pd), "u2");
+	});
+}
+
+test("a draft's hash is the same before and after its visibility flips, and the cache survives", async (t) => {
+	const { add, sqlite, uids, sync } = await fixture(t);
+	const id = add({ status: "draft", direction: "outbound", private_draft: 1, subject: "Hello", text_body: "v1" });
+	await sync();
+	const hash = () => sqlite.prepare("SELECT content_hash FROM imap_uids WHERE message_id = ?").get(id).content_hash;
+	const before = hash();
+	const first = uids("drafts")[0].uid;
+	sqlite.prepare("INSERT INTO imap_message_cache (message_id, size, envelope, bodystructure, header_size) VALUES (?, 1, '', '', 1)").run(id);
+	sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = ?").run(id);
+	await sync();
+	assert.ok(uids("drafts")[0].uid > first, "the visibility change still gives a new UID");
+	assert.equal(hash(), before, "the hash covers content only");
+	assert.equal(sqlite.prepare("SELECT count(*) AS n FROM imap_message_cache WHERE message_id = ?").get(id).n, 1, "the bytes did not change, so the cache stays");
+});
+
+test("a draft indexed before the mark existed keeps its UID", async (t) => {
+	const { add, sqlite, uids, sync } = await fixture(t);
+	const id = add({ status: "draft", direction: "outbound", private_draft: 0, subject: "Hello", text_body: "v1", html_body: null });
+	await sync();
+	const first = uids("drafts")[0].uid;
+	const message = sqlite.prepare("SELECT * FROM messages WHERE id = ?").get(id);
+	const content = JSON.stringify([message.from_addr, message.to_addr, message.cc_addr, message.bcc_addr, message.reply_to, message.subject, message.text_body, message.html_body, message.provider_message_id, message.in_reply_to, message.references_header, []]);
+	const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+	sqlite.prepare("UPDATE imap_uids SET content_hash = ? WHERE message_id = ?").run(digest, id);
+	sqlite.prepare("UPDATE messages SET starred = 1 WHERE id = ?").run(id);
+	await sync();
+	assert.equal(uids("drafts")[0].uid, first);
+	assert.equal(sqlite.prepare("SELECT count(*) AS n FROM imap_expunged").get().n, 0);
+});

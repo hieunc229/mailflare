@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { imapMessageFlags, imapUids, messages } from "@/db/schema";
 import { DRAFT_FILTER_PARAMS, draftsVisibleTo } from "@/lib/email/draft-access";
+import { uidVisibleTo } from "./visibility";
 import { folderKeyOf } from "./folders";
 import { ensureFolderState, syncMailbox } from "./sync";
 
@@ -12,8 +13,9 @@ import { ensureFolderState, syncMailbox } from "./sync";
  * between refreshes nothing changes, so sequence numbers stay stable while a FETCH,
  * STORE or SEARCH runs (RFC 3501 section 7.4.1).
  *
- * The view is the one of a user: other users' drafts (`draftsVisibleTo`) are not in it, so every command that works from
- * the view (sequence numbers, UID sets, SEARCH, FETCH, STORE, COPY, MOVE, EXPUNGE) can neither see nor reach them.
+ * The view is the one of a user: other users' drafts are not in it (`uidVisibleTo`, from the mark recorded with each UID, so it changes only when
+ * the sync gives the message a new UID), so every command that works from the view (sequence numbers, UID sets, SEARCH, FETCH, STORE,
+ * COPY, MOVE, EXPUNGE) can neither see nor reach them. FETCH and the writes also check the live row (`draftsVisibleTo`) before they touch bytes.
  */
 export type ViewUpdate = {
 	/** Sequence numbers of removed messages, highest first, each valid when it is sent. */
@@ -42,7 +44,6 @@ export class FolderView {
 	uidvalidity = 0;
 	uidNext = 1;
 	private highestModseq = -1;
-	private previousUidNext = 1;
 
 	private constructor(private readonly env: CloudflareEnv, readonly mailboxId: string, readonly folderKey: string, readonly userId: string) {}
 
@@ -76,7 +77,7 @@ export class FolderView {
 			.select({ uid: imapUids.uid, messageId: imapUids.messageId, modseq: imapUids.modseq })
 			.from(imapUids)
 			.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
-			.where(and(eq(imapUids.mailboxId, this.mailboxId), eq(imapUids.folderKey, this.folderKey), draftsVisibleTo(this.userId)))
+			.where(and(eq(imapUids.mailboxId, this.mailboxId), eq(imapUids.folderKey, this.folderKey), uidVisibleTo(this.userId)))
 			.orderBy(asc(imapUids.uid));
 		this.uidvalidity = Number(state.uidvalidity);
 		this.uidNext = Number(state.uid_next);
@@ -104,15 +105,9 @@ export class FolderView {
 		const none: ViewUpdate = { expunged: [], exists: null, flagged: [], vanished: [], highestModseq: null, uidvalidityChanged: false };
 		if (Number(state.uidvalidity) !== this.uidvalidity) return { ...none, uidvalidityChanged: true };
 		if (Number(state.highest_modseq) === this.highestModseq && Number(state.uid_next) === this.uidNext) return none;
-		this.previousUidNext = this.uidNext;
 		const before = { uids: this.uids, modseqs: this.modseqs };
 		const announced = this.highestModseq;
 		await this.load();
-		// The sync gives a message whose visibility flipped a new UID (sync.ts PRIVATE_MARK), so a UID that is new to this view and below the
-		// UIDNEXT it knew can only come from a flip committed between the sync and this read. Showing it would shift sequence numbers
-		// without an EXPUNGE, so that rare race resets the view.
-		const known = new Set(before.uids);
-		if (this.uids.some((uid) => !known.has(uid) && uid < this.previousUidNext)) return { ...none, uidvalidityChanged: true };
 		const kept = new Map(this.uids.map((uid, index) => [uid, index]));
 		const expunged: number[] = [];
 		for (let index = before.uids.length - 1; index >= 0; index -= 1) if (!kept.has(before.uids[index])) expunged.push(index + 1);

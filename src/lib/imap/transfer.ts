@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { imapMessageFlags, imapUids, messageAttachments, messages } from "@/db/schema";
 import { DRAFT_FILTER_PARAMS, draftsVisibleTo, logMessageHidden, privateDraftForStatus } from "@/lib/email/draft-access";
+import { uidVisibleTo } from "./visibility";
 import { copyMessageAttachments } from "@/lib/email/attachments";
 import { deleteUnreferencedObjects } from "@/lib/drive/shared-objects";
 import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
@@ -250,7 +251,7 @@ export async function expungeDeleted(env: CloudflareEnv, identity: ImapIdentity,
 			.from(imapUids)
 			.innerJoin(imapMessageFlags, eq(imapMessageFlags.messageId, imapUids.messageId))
 			.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
-			.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, key), eq(imapMessageFlags.deleted, true), draftsVisibleTo(identity.userId)))
+			.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, key), eq(imapMessageFlags.deleted, true), uidVisibleTo(identity.userId), draftsVisibleTo(identity.userId)))
 			.orderBy(asc(imapUids.uid))
 			.limit(MAX_EXPUNGE_CANDIDATES)
 	).filter((row) => !only || only(Number(row.uid)));

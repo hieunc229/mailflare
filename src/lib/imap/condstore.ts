@@ -1,7 +1,8 @@
 import { and, eq, gt, inArray, max } from "drizzle-orm";
 import { getDb } from "@/db";
 import { imapUids, messages } from "@/db/schema";
-import { DRAFT_FILTER_PARAMS, draftsVisibleTo } from "@/lib/email/draft-access";
+import { DRAFT_FILTER_PARAMS } from "@/lib/email/draft-access";
+import { MARK_VISIBLE_TO_SQL, uidVisibleTo } from "./visibility";
 import type { FolderView } from "./view";
 
 /**
@@ -61,13 +62,13 @@ function lowerIndex(sorted: number[], value: number): number {
 
 export const formatRanges = (ranges: UidRange[]): string => ranges.map(([low, high]) => (low === high ? String(low) : `${low}:${high}`)).join(",");
 
-/** The folder's UIDs with their messages, for the messages `userId` may see: another user's draft has no UID here. */
+/** The folder's UIDs with their messages, for the UIDs `userId` may see (by the mark recorded with each): another user's draft has no UID here. */
 const visibleUids = (env: Env, mailboxId: string, folderKey: string, userId: string) =>
 	getDb(env as CloudflareEnv)
 		.select({ uid: imapUids.uid, modseq: imapUids.modseq })
 		.from(imapUids)
 		.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
-		.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), draftsVisibleTo(userId)));
+		.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId)));
 
 /** The mod-sequence of each of these UIDs (those the folder has and `userId` may see). */
 export async function modseqsOf(env: Env, mailboxId: string, folderKey: string, uids: number[], userId: string): Promise<Map<number, number>> {
@@ -77,7 +78,7 @@ export async function modseqsOf(env: Env, mailboxId: string, folderKey: string, 
 			.select({ uid: imapUids.uid, modseq: imapUids.modseq })
 			.from(imapUids)
 			.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
-			.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), draftsVisibleTo(userId), inArray(imapUids.uid, uids.slice(at, at + ID_CHUNK))));
+			.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId), inArray(imapUids.uid, uids.slice(at, at + ID_CHUNK))));
 		for (const row of rows) result.set(Number(row.uid), Number(row.modseq));
 	}
 	return result;
@@ -91,7 +92,7 @@ export async function maxModseqOf(env: Env, mailboxId: string, folderKey: string
 			.select({ top: max(imapUids.modseq) })
 			.from(imapUids)
 			.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
-			.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), draftsVisibleTo(userId), inArray(imapUids.uid, uids.slice(at, at + ID_CHUNK))));
+			.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId), inArray(imapUids.uid, uids.slice(at, at + ID_CHUNK))));
 		top = Math.max(top, Number(row?.top ?? 0));
 	}
 	return top;
@@ -103,7 +104,7 @@ export async function changedSince(env: Env, mailboxId: string, folderKey: strin
 		.select({ uid: imapUids.uid })
 		.from(imapUids)
 		.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
-		.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), draftsVisibleTo(userId), gt(imapUids.modseq, since)));
+		.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId), gt(imapUids.modseq, since)));
 	return new Set(rows.map((row) => Number(row.uid)));
 }
 
@@ -145,7 +146,7 @@ export async function vanishedSince(env: Env, view: FolderView, since: number, w
 	// A log over the cap is not read at all: counting up to one row more than the cap costs an index range, paging through the cap costs the cap.
 	let complete = (await countLog(env, view, since, maxLogRows + 1)) <= maxLogRows;
 	for (let cursor = 0; complete; ) {
-		const page = (await env.DB.prepare("SELECT uid FROM imap_expunged WHERE mailbox_id = ? AND folder_key = ? AND modseq > ? AND uid > ? ORDER BY uid LIMIT ?").bind(view.mailboxId, view.folderKey, since, cursor, Math.min(PAGE, maxLogRows)).all<{ uid: number }>()).results;
+		const page = (await env.DB.prepare(`SELECT uid FROM imap_expunged WHERE mailbox_id = ? AND folder_key = ? AND modseq > ? AND uid > ? AND ${MARK_VISIBLE_TO_SQL} ORDER BY uid LIMIT ?`).bind(view.mailboxId, view.folderKey, since, cursor, view.userId, Math.min(PAGE, maxLogRows)).all<{ uid: number }>()).results;
 		for (const row of page) {
 			const uid = Number(row.uid);
 			if (within && !insideAny(within, uid)) continue;
@@ -163,7 +164,7 @@ export async function vanishedSince(env: Env, view: FolderView, since: number, w
 }
 
 async function countLog(env: Env, view: FolderView, since: number, limit: number): Promise<number> {
-	const [row] = (await env.DB.prepare("SELECT count(*) AS n FROM (SELECT 1 FROM imap_expunged WHERE mailbox_id = ? AND folder_key = ? AND modseq > ? LIMIT ?) AS capped").bind(view.mailboxId, view.folderKey, since, limit).all<{ n: number }>()).results;
+	const [row] = (await env.DB.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM imap_expunged WHERE mailbox_id = ? AND folder_key = ? AND modseq > ? AND ${MARK_VISIBLE_TO_SQL} LIMIT ?) AS capped`).bind(view.mailboxId, view.folderKey, since, view.userId, limit).all<{ n: number }>()).results;
 	return Number(row?.n ?? 0);
 }
 
@@ -175,8 +176,11 @@ async function countLog(env: Env, view: FolderView, since: number, limit: number
 async function fromExistingUids(env: Env, view: FolderView, within: UidRange[] | null): Promise<UidRange[]> {
 	const [state] = (await env.DB.prepare("SELECT uid_next FROM imap_folder_state WHERE id = ?").bind(`${view.mailboxId}:${view.folderKey}`).all<{ uid_next: number }>()).results;
 	const top = Number(state?.uid_next ?? 1) - 1;
-	// Only the UIDs the user may see count as present: a message that turned into another user's draft has vanished for this user.
-	const rows = (await visibleUids(env, view.mailboxId, view.folderKey, view.userId)).sort((a, b) => Number(a.uid) - Number(b.uid));
+	// The UIDs the user may see count as present, and so do the ones private to somebody else, live or expunged: a gap this user could not have held
+	// is no news to them, and naming it would tell them a private UID exists. (A private UID whose log row was pruned cannot be told from any other gap.)
+	const rows = await visibleUids(env, view.mailboxId, view.folderKey, view.userId);
+	const others = await env.DB.prepare(`SELECT uid FROM imap_uids WHERE mailbox_id = ? AND folder_key = ? AND private_user_id IS NOT NULL AND private_user_id <> ? UNION SELECT uid FROM imap_expunged WHERE mailbox_id = ? AND folder_key = ? AND private_user_id IS NOT NULL AND private_user_id <> ?`).bind(view.mailboxId, view.folderKey, view.userId, view.mailboxId, view.folderKey, view.userId).all<{ uid: number }>();
+	const present = [...new Set([...rows, ...others.results].map((row) => Number(row.uid)))].sort((a, b) => a - b);
 	const candidates: UidRange[] = (within ?? [[1, top]]).map(([low, high]): UidRange => [Math.max(low, 1), Math.min(high, top)]).filter(([low, high]) => low <= high);
-	return subtractPresent(candidates, rows.map((row) => Number(row.uid)));
+	return subtractPresent(candidates, present);
 }

@@ -1011,6 +1011,15 @@
         "ALTER TABLE `imap_folder_state` ADD `expunged_floor` integer DEFAULT 0 NOT NULL;",
         "CREATE INDEX `imap_expunged_created_idx` ON `imap_expunged` (`created_at`,`mailbox_id`,`folder_key`,`modseq`);"
       ]
+    },
+    {
+      "name": "0105_imap_private_mark.sql",
+      "statements": [
+        "ALTER TABLE `imap_uids` ADD `private_user_id` text;",
+        "ALTER TABLE `imap_expunged` ADD `private_user_id` text;",
+        "UPDATE `imap_uids` SET `private_user_id` = (SELECT COALESCE(`messages`.`user_id`, '') FROM `messages` WHERE `messages`.`id` = `imap_uids`.`message_id` AND `messages`.`mailbox_id` = `imap_uids`.`mailbox_id` AND `messages`.`private_draft`) WHERE EXISTS (SELECT 1 FROM `messages` WHERE `messages`.`id` = `imap_uids`.`message_id` AND `messages`.`mailbox_id` = `imap_uids`.`mailbox_id` AND `messages`.`private_draft`);",
+        "UPDATE `imap_uids` SET `content_hash` = NULL WHERE `content_hash` = 'private';"
+      ]
     }
   ]
 }
