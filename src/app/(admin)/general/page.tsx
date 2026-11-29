@@ -11,8 +11,8 @@ import { loadGeneralSettings, saveGeneralSettings } from "./utils";
 
 export default function GeneralSettingsPage() {
 	const { t } = useLanguage();
-	const [maxMb, setMaxMb] = useState(25);
-	const [ceilingMb, setCeilingMb] = useState(25);
+	const [maxMb, setMaxMb] = useState(100);
+	const [ceilingMb, setCeilingMb] = useState(100);
 	const [loaded, setLoaded] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [status, setStatus] = useState("");

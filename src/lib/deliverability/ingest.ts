@@ -75,7 +75,7 @@ async function resolveHosts(report: DmarcReport, deps: IngestDeps): Promise<Map<
 
 function reportBytes(parsed: Awaited<ReturnType<typeof parseRawMime>>): Uint8Array {
 	const attachment = parsed.attachments[0];
-	if (attachment) return new Uint8Array(attachment.content);
+	if (attachment?.content) return new Uint8Array(attachment.content);
 	const body = parsed.text?.trimStart() ?? "";
 	if (body.startsWith("<?xml") || body.startsWith("<feedback")) return new TextEncoder().encode(body);
 	throw new ReportError("rejected", "No report attachment");

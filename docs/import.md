@@ -123,7 +123,7 @@ The zips are opened in your browser and each file is sent from there to your Dri
 | Limit | Value |
 | --- | --- |
 | Per-user Drive storage | The admin's limit (Settings → General); a file that does not fit stops the import with "Drive storage is full". The card warns first when the files together are larger than the free space. |
-| One file | The same as an upload in Drive (about 640 GB; 10,000 parts of 64 MiB). The 25 MB and 50 MB limits are for mail attachments and do not apply to Drive. |
+| One file | The same as an upload in Drive (about 640 GB; 10,000 parts of 64 MiB). The mail attachment limits (100 MB by default) do not apply to Drive. |
 | Files in one import | 200,000. Choose fewer zip files at a time for more. |
 | Entries in one zip, central directory | 500,000 entries, 64 MB |
 | Folder depth | 24 levels in all, counting the folder you import into and its parents. Files in deeper folders are skipped and counted on the card; the rest of the import goes on |

@@ -109,7 +109,7 @@ const requests = [];
 globalThis.__signatureTestFetch = async (url, options = {}) => {
   const method = options.method || "GET";
   requests.push({ url, method, payload: options.body ? JSON.parse(options.body) : null });
-  if (url === "/api/attachment-policy") return response({ maxMb: 25, cloudThresholdBytes: 3000000 });
+  if (url === "/api/attachment-policy") return response({ maxMb: 100, multipartThresholdBytes: 20 * 1024 * 1024, mimeBudgetBytes: 19000000 });
   if (url === "/api/drafts" && method === "POST") return response({ draft: { id: "draft-1" } });
   if (url === "/api/drafts/draft-1" && method === "PATCH") return response({ draft: { id: "draft-1" } });
   return response({ error: "Unexpected route" }, 500);

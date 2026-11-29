@@ -148,7 +148,7 @@ test("agent review does not get invalidated by autosave, and cancellation resume
   globalThis.__reviewTestFetch = async (url, options = {}) => {
     const method = options.method || "GET";
     requests.push({ url, method, payload: options.body ? JSON.parse(options.body) : null });
-    if (url === "/api/attachment-policy") return response({ maxMb: 25, cloudThresholdBytes: 3000000 });
+    if (url === "/api/attachment-policy") return response({ maxMb: 100, multipartThresholdBytes: 20 * 1024 * 1024, mimeBudgetBytes: 19000000 });
     if (url === "/api/drafts/draft-1" && method === "PATCH") {
       revision++;
       return response({ draft: { id: "draft-1" } });
@@ -201,7 +201,7 @@ test("agent review does not get invalidated by autosave, and cancellation resume
 
 test("Escape already handled by a menu or dialog does not leave the composer's expanded mode", async t => {
   globalThis.__reviewTestFetch = async url => {
-    if (url === "/api/attachment-policy") return response({ maxMb: 25, cloudThresholdBytes: 3000000 });
+    if (url === "/api/attachment-policy") return response({ maxMb: 100, multipartThresholdBytes: 20 * 1024 * 1024, mimeBudgetBytes: 19000000 });
     throw new Error("Unexpected route: " + url);
   };
   const container = document.createElement("div");

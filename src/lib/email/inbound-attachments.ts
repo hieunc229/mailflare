@@ -1,8 +1,5 @@
-import {
-	MAX_ATTACHMENT_COUNT,
-	MAX_ATTACHMENT_SIZE,
-	MAX_TOTAL_ATTACHMENT_SIZE,
-} from "@/lib/email/attachments";
+import { MAX_ATTACHMENT_COUNT } from "@/lib/email/attachments";
+import { INBOUND_ATTACHMENT_LIMIT_BYTES } from "@/lib/email/attachment-limits";
 import { MimeLimitError, parseRawMime } from "@/lib/email/parse";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 
@@ -12,12 +9,12 @@ export function inboundAttachmentLimitReason(attachments: AttachmentContent[]): 
 	}
 	let totalSize = 0;
 	for (const attachment of attachments) {
-		const size = attachment.content.byteLength;
-		if (size > MAX_ATTACHMENT_SIZE) {
+		const size = attachment.content?.byteLength ?? 0;
+		if (size > INBOUND_ATTACHMENT_LIMIT_BYTES) {
 			return "Message rejected: an attachment exceeds 25 MB. Send a download link instead.";
 		}
 		totalSize += size;
-		if (totalSize > MAX_TOTAL_ATTACHMENT_SIZE) {
+		if (totalSize > INBOUND_ATTACHMENT_LIMIT_BYTES) {
 			return "Message rejected: attachments exceed 25 MB in total. Send a download link instead.";
 		}
 	}

@@ -25,6 +25,7 @@ import { FollowUpMenu } from "@/components/follow-ups/follow-up-menu";
 import { followUpOptionKey } from "@/components/follow-ups/follow-up-client-utils";
 import { formatScheduledSendTime } from "@/components/messages/scheduled-send-utils";
 import { buildSendFormData, fetchDraft, formatAttachmentSize } from "./utils";
+import { uploadDraftAttachmentFiles } from "./attachment-upload";
 import { prepareUpload } from "@/lib/uploads/client";
 import { RecipientInput } from "./recipient-input";
 import { RichTextEditor } from "./rich-text-editor";
@@ -80,7 +81,7 @@ export function ComposeForm({
 	const [attachments, setAttachments] = useState<ComposeAttachment[]>([]);
 	// Attachments the draft already holds server-side (a forwarded message's files).
 	const [storedAttachments, setStoredAttachments] = useState<ComposeStoredAttachment[]>([]);
-	const [attachmentPolicy, setAttachmentPolicy] = useState<ComposeAttachmentPolicy>({ maxMb: 25, cloudThresholdBytes: 3_000_000 });
+	const [attachmentPolicy, setAttachmentPolicy] = useState<ComposeAttachmentPolicy>({ maxMb: 100, multipartThresholdBytes: 20 * 1024 * 1024, mimeBudgetBytes: 19_000_000 });
 	const [draggingFiles, setDraggingFiles] = useState(false);
 	const [modalMode, setModalMode] = useState(false);
 	const [minimized, setMinimized] = useState(false);
@@ -315,19 +316,11 @@ export function ComposeForm({
 				setDraftId(data.draft.id);
 				const pending = attachments.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
 				if (agentRevisionRef.current !== null || pending.length === 0) return;
-				const form = new FormData();
-				for (const attachment of pending) form.append("attachments", attachment.file);
-				const prepared = await prepareUpload(form);
-				const uploaded = await authFetch(`/api/drafts/${data.draft.id}/attachments`, { method: "POST", ...prepared });
-				const result = (await uploaded.json()) as { attachments?: ComposeStoredAttachment[]; error?: string };
-				if (!uploaded.ok) {
-					for (const attachment of pending) rejectedFiles.current.add(attachment.file);
-					setToast({ type: "error", message: result.error || t("compose.error.draftAttachments") });
-					return;
+				try {
+					await uploadAttachmentsToDraft(data.draft.id, pending);
+				} catch (error) {
+					setToast({ type: "error", message: error instanceof Error ? error.message : t("compose.error.draftAttachments") });
 				}
-				for (const attachment of pending) uploadedFiles.current.add(attachment.file);
-				setStoredAttachments((current) => [...current, ...(result.attachments ?? [])]);
-				setAttachments((current) => current.filter((attachment) => !uploadedFiles.current.has(attachment.file)));
 			}).catch(() => { setSaveFailed(true); });
 			saveQueue.current = run;
 			return run;
@@ -370,26 +363,30 @@ export function ComposeForm({
 		// Freeze autosave for an AI draft before waiting for any queued save.
 		// Otherwise a debounced PATCH can invalidate the approval snapshot.
 		if (draftId && agentRevision !== null) reviewInProgressRef.current = true;
+		const flush = pendingSave.current;
 		if (saveTimer.current) clearTimeout(saveTimer.current);
 		pendingSave.current = null;
 		setLoading(true);
 		await saveQueue.current;
+		// A debounced save still waiting on its timer would leave this send's files behind.
+		if (flush && !reviewInProgressRef.current) await flush();
 		const currentDraftId = draftIdRef.current;
+		const remaining = attachments.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
+		if (remaining.length > 0) {
+			try {
+				if (!currentDraftId) throw new Error(t("compose.error.sendFailed"));
+				await uploadAttachmentsToDraft(currentDraftId, remaining);
+			} catch (error) {
+				setLoading(false);
+				setToast({ type: "error", message: error instanceof Error ? error.message : t("compose.error.sendFailed") });
+				return;
+			}
+		}
 		const unsentAttachments = attachments.filter((attachment) => !uploadedFiles.current.has(attachment.file));
 		const fullHtml = joinQuotedHtml(html, quotedHtml);
 		if (draftId && agentRevision !== null) {
 			try {
 				if (saveTimer.current) clearTimeout(saveTimer.current);
-				if (attachments.length > 0) {
-					const form = new FormData();
-					for (const attachment of attachments) form.append("attachments", attachment.file);
-					const prepared = await prepareUpload(form);
-					const uploaded = await authFetch(`/api/drafts/${draftId}/attachments`, { method: "POST", ...prepared });
-					const result = await uploaded.json() as { attachments?: ComposeStoredAttachment[]; error?: string };
-					if (!uploaded.ok) throw new Error(result.error || t("compose.error.draftAttachments"));
-					setStoredAttachments((current) => [...current, ...(result.attachments ?? [])]);
-					setAttachments([]);
-				}
 				const updated = await authFetch(`/api/drafts/${draftId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mailboxId: selectedMailbox?.id, from: fromAddr, to: recipientsToHeader(to), cc: recipientsToHeader(cc), bcc: recipientsToHeader(bcc), subject, html: fullHtml, text: htmlToPlainText(fullHtml), inReplyTo: threading?.inReplyTo ?? null, references: threading?.references ?? null, threadId: threading?.threadId ?? null, scheduledAt: scheduledAt?.toISOString() ?? null }) });
 				if (!updated.ok) throw new Error(t("compose.error.saveForReview"));
 				const current = await fetchDraft(draftId);
@@ -679,6 +676,23 @@ export function ComposeForm({
 		setStoredAttachments((current) => current.filter((item) => item.id !== attachmentId));
 	}
 
+	async function uploadAttachmentsToDraft(targetDraftId: string, files: ComposeAttachment[]) {
+		const pending = files.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
+		try {
+			for (const attachment of pending) {
+				const stored = await uploadDraftAttachmentFiles(targetDraftId, [attachment.file], attachmentPolicy.multipartThresholdBytes);
+				uploadedFiles.current.add(attachment.file);
+				setStoredAttachments((current) => [...current, ...stored]);
+				setAttachments((current) => current.filter((item) => item.file !== attachment.file));
+			}
+		} catch (error) {
+			for (const attachment of pending) {
+				if (!uploadedFiles.current.has(attachment.file)) rejectedFiles.current.add(attachment.file);
+			}
+			throw error;
+		}
+	}
+
 	function addAttachments(files: FileList | null) {
 		if (!files) return;
 		const nextFiles = Array.from(files);
@@ -790,7 +804,7 @@ export function ComposeForm({
 				</div>
 			))}
 		</div>
-		<p className="px-3 pb-2 text-xs text-amber-700">{[...attachments.map((item) => item.file.size), ...storedAttachments.map((item) => item.size)].some((size) => size > attachmentPolicy.cloudThresholdBytes) ? t("compose.cloudWarning.will") : t("compose.cloudWarning.may")}</p>
+		<p className="px-3 pb-2 text-xs text-amber-700">{[...attachments.map((item) => item.file.size), ...storedAttachments.map((item) => item.size)].some((size) => size > attachmentPolicy.mimeBudgetBytes) ? t("compose.cloudWarning.will") : t("compose.cloudWarning.may")}</p>
 		</div>
 	);
 

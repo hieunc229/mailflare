@@ -119,7 +119,7 @@ export async function recipientInviteTimeZone(db: ReturnType<typeof getDb>, user
 export async function registerInboundInvite(env: CloudflareEnv, input: { userId: string; mailboxId: string; messageId: string; senderAddress: string; attachments: AttachmentContent[] }): Promise<void> {
 	try {
 		const attachment = findInviteAttachment(input.attachments);
-		if (!attachment || attachment.content.byteLength > MAX_INVITE_BYTES) return;
+		if (!attachment?.content || attachment.content.byteLength > MAX_INVITE_BYTES) return;
 		const db = getDb(env);
 		const recipientZone = await recipientInviteTimeZone(db, input.userId);
 		const invite = parseInvite(new TextDecoder().decode(attachment.content), { timeZone: recipientZone ?? "UTC" });
