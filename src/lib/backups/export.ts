@@ -37,6 +37,8 @@ export const INTERNAL_TABLES = [
 	"d1_migrations",
 	// Saved Resend and SES answers; the next view of the Domains page fetches them again.
 	"domain_provider_states",
+	// Scheduled domain removals: restoring one could delete a domain nobody expects to lose.
+	"domain_deletions",
 	// The migration ledger of PostgreSQL and MySQL databases.
 	"mailflare_migrations",
 	// JMAP state counters, also derived: the jmap_messages_* triggers on

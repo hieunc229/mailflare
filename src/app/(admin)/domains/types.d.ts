@@ -20,6 +20,8 @@ export type Domain = {
 	isPrimary?: boolean;
 	/** Added with DNS skipped: the Cloudflare zone is attached on first setup. */
 	dnsSkipped?: boolean;
+	/** Set while the domain waits to be removed. */
+	pendingDeletion?: import("@/lib/domains/deletion-types").PendingDomainDeletion | null;
 };
 
 export type DomainPreflight = {
@@ -111,7 +113,9 @@ export type DomainItemCardProps = {
 	dnsLoading?: boolean;
 	dnsError?: string | null;
 	expanded?: boolean;
-	remove: { mutate: (domain: { id: string; hostname: string }) => void; isPending: boolean };
+	removing: boolean;
+	onRemove: (domain: Domain) => void;
+	onKeep: (domain: Domain) => void;
 	onToggleDns: (id: string) => void;
 	onRecheckDns: (id: string) => void;
 	/** Same recheck, awaited by the button inside the details. */
@@ -216,4 +220,11 @@ export type DnsTableRecord = {
 	value: string;
 	priority?: number | null;
 	status?: string;
+};
+
+export type RemoveDomainDialogProps = {
+	domain: Domain;
+	busy: boolean;
+	onClose: () => void;
+	onConfirm: (mailboxes: Record<string, import("@/lib/domains/deletion-types").MailboxRemovalChoice>) => void;
 };

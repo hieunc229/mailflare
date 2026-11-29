@@ -25,6 +25,8 @@ import type { DnsAuthRecord, DnsStatusSummary, Domain, DomainDnsCache, DomainDns
 import { canReceiveByDefault, canSendByDefault, defaultPlatform, defaultReceivingCopy, defaultReceivingHint, defaultSendingCopy, defaultSendingHint, sendsThroughCloudflare } from "./platform-utils";
 import DomainItemCard from "./DomainItemCard";
 import SetPrimaryDialog from "./SetPrimaryDialog";
+import RemoveDomainDialog from "./RemoveDomainDialog";
+import type { MailboxRemovalChoice } from "@/lib/domains/deletion-types";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
 import { checkDomain } from "./utils";
 import { confirmMxReplacement, createDomain, isMxConflictError, requestJson } from "./api";
@@ -105,44 +107,43 @@ export default function DomainsPage() {
     },
   });
 
+  // Removing only schedules it; the dialog asks what happens to each mailbox first.
+  const [removeTarget, setRemoveTarget] = useState<Domain | null>(null);
   // A policy or TLS reports still published for the domain make the server answer 409; an admin can then force the
-  // delete by typing the host name. The answer lists the DNS records that are left to remove by hand.
+  // removal by typing the host name.
   const remove = useMutation({
-    mutationFn: async (domain: { id: string; hostname: string }) => {
+    mutationFn: async ({ domain, mailboxes }: { domain: Domain; mailboxes: Record<string, MailboxRemovalChoice> }) => {
       const send = (force: boolean) =>
         authFetch(`/api/domains/${domain.id}`, {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: force ? JSON.stringify({ force: true, confirm: domain.hostname }) : undefined,
+          body: JSON.stringify(force ? { mailboxes, force: true, confirm: domain.hostname } : { mailboxes }),
         });
       let res = await send(false);
-      let json = (await res.json().catch(() => null)) as { error?: string; code?: string; leftovers?: { name: string; type: string }[]; cachedUntil?: string | null } | null;
+      let json = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
       if (res.status === 409 && (json?.code === "MTA_STS_PUBLISHED" || json?.code === "TLS_RPT_ENABLED")) {
         const forced = await confirmDestructive({
           title: t("domains.forceRemove"),
-          message: t("domains.forceRemoveConfirm", { reason: json.error ?? "", host: domain.hostname }),
+          message: t("domains.forceScheduleConfirm", { reason: json.error ?? "", host: domain.hostname }),
           requireText: domain.hostname,
           confirmLabel: t("domains.forceRemove"),
         });
-        if (!forced) return null;
+        if (!forced) return;
         res = await send(true);
         json = (await res.json().catch(() => null)) as typeof json;
       }
       if (!res.ok) throw new Error(json?.error ?? t("domains.removeFailed"));
-      return { hostname: domain.hostname, leftovers: json?.leftovers ?? [], cachedUntil: json?.cachedUntil ?? null };
     },
-    onSuccess: async (result) => {
+    onSuccess: () => {
+      setRemoveTarget(null);
       qc.invalidateQueries({ queryKey: ["domains"] });
-      if (!result || (result.leftovers.length === 0 && !result.cachedUntil)) return;
-      const lines = result.leftovers.map((record) => `${record.type} ${record.name}`);
-      await alertDialog({
-        title: t("domains.forceRemoved", { host: result.hostname }),
-        message: [
-          lines.length > 0 ? `${t("domains.forceRemovedRecords")}\n${lines.join("\n")}` : "",
-          result.cachedUntil ? t("domains.forceRemovedCache", { date: new Date(result.cachedUntil).toLocaleDateString() }) : "",
-        ].filter(Boolean).join("\n\n"),
-      });
     },
+    onError: (error) => void alertDialog(error.message),
+  });
+
+  const keep = useMutation({
+    mutationFn: (domain: Domain) => requestJson(`/api/domains/${domain.id}/deletion`, "DELETE"),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["domains"] }),
     onError: (error) => void alertDialog(error.message),
   });
 
@@ -577,12 +578,23 @@ export default function DomainsPage() {
                 setupRecord={setupRecord}
                 setupMessage={setupMessage}
                 item={d}
-                remove={remove}
+                removing={remove.isPending || keep.isPending}
+                onRemove={setRemoveTarget}
+                onKeep={keep.mutate}
               />
             );
           })}
         </List>
       </section>
+      {removeTarget && (
+        <RemoveDomainDialog
+          key={removeTarget.id}
+          domain={removeTarget}
+          busy={remove.isPending}
+          onClose={() => setRemoveTarget(null)}
+          onConfirm={(mailboxes) => remove.mutate({ domain: removeTarget, mailboxes })}
+        />
+      )}
       <SetPrimaryDialog
         offer={primaryOffer}
         busy={makePrimary.isPending}

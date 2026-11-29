@@ -3,6 +3,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { requireUser } from "@/lib/auth/cookies";
 import { canManageDomains, isPrimaryAdmin } from "@/lib/auth/admin";
 import { getStoredPrimaryDomainId } from "@/lib/domains/primary";
+import { listPendingDeletions } from "@/lib/domains/deletion";
 import { orderByPrimary } from "@/lib/domains/primary-utils";
 import { addDomainSchema } from "@/lib/validators";
 import { addDomainForUser, listUserDomains } from "@/lib/domains/service";
@@ -57,7 +58,13 @@ export async function GET(request: NextRequest) {
 		);
 	}
 
-	return NextResponse.json({ domains: domainViews, dns: includeDns ? dns : undefined, canSetPrimary: isPrimaryAdmin(user), platform: getDomainPlatform(env) });
+	const pending = await listPendingDeletions(env);
+	// Domains waiting to be removed go to the bottom.
+	const listed = domainViews
+		.map((domain) => ({ ...domain, pendingDeletion: pending.get(domain.id) ?? null }))
+		.sort((a, b) => Number(!!a.pendingDeletion) - Number(!!b.pendingDeletion));
+
+	return NextResponse.json({ domains: listed, dns: includeDns ? dns : undefined, canSetPrimary: isPrimaryAdmin(user), platform: getDomainPlatform(env) });
 }
 
 export async function POST(request: Request) {

@@ -11,7 +11,9 @@ Adding or removing a domain from Mailflare also updates Cloudflare Email Routing
 | `GET /api/domains` | List connected domains |
 | `POST /api/domains` | Connect a domain and configure Cloudflare |
 | `GET /api/domains/[id]` | Get a connected domain |
-| `DELETE /api/domains/[id]` | Remove a domain and clean up its Cloudflare resources; `{ force: true, confirm: "<host>" }` forces it past MTA-STS (see `docs/mta-sts.md`) |
+| `DELETE /api/domains/[id]` | Schedule a domain's removal 7 days ahead (see "Removing a domain"); `{ mailboxes }` says what happens to each mailbox, `{ force: true, confirm: "<host>" }` forces it past MTA-STS (see `docs/mta-sts.md`) |
+| `GET /api/domains/[id]/deletion` | The mailboxes a removal must decide about, and where each can move |
+| `DELETE /api/domains/[id]/deletion` | Cancel a scheduled removal that has not started, or one stuck on a problem |
 | `GET /api/domains/[id]/dns` | View its routing and sending DNS status |
 | `PUT /api/domains/[id]/sending` | Choose the sending provider (`{ provider: "none" \| "cloudflare" \| "resend" \| "ses" }`) |
 | `PUT /api/domains/[id]/receiving` | Choose the receiving provider (same values) |
@@ -33,7 +35,8 @@ The same operations are available to scripts through admin API keys with the `do
 | `GET /api/v1/domains` | List connected domains with their DNS status |
 | `POST /api/v1/domains` | Connect a domain and configure Cloudflare (`{ hostname, enableRouting?, enableSending?, replaceMxRecords?, receivingProvider?, sendingProvider? }`; `receivingProvider` defaults to `cloudflare`, and with another value Email Routing is not enabled. `sendingProvider` defaults to `cloudflare` (or `none` when `enableSending` is `false`), and the Cloudflare sending subdomain is only created for `cloudflare`) |
 | `GET /api/v1/domains/[id]` | Get a connected domain |
-| `DELETE /api/v1/domains/[id]` | Remove a domain and clean up its Cloudflare resources; `{ force: true, confirm: "<host>" }` forces it past MTA-STS |
+| `DELETE /api/v1/domains/[id]` | Schedule a domain's removal; same body as the dashboard route |
+| `GET /api/v1/domains/[id]/deletion`, `DELETE /api/v1/domains/[id]/deletion` | Preview the mailbox choices; cancel a scheduled removal |
 | `GET /api/v1/domains/[id]/dns` | View its routing, sending and authentication DNS status |
 | `POST /api/v1/domains/[id]/dns/setup` | Create a missing record (`{ record: "mx" \| "spf" \| "dkim" \| "dmarc" }`) |
 
@@ -101,7 +104,7 @@ Admin API keys cannot read or send mail. Enable **Allow MCP access** when creati
 | `mailboxes` | `POST /api/v1/mailboxes` | Create a mailbox (`{ domainId, localPart, displayName?, type?, ownerUserId? }`) |
 | `mailboxes` | `GET /api/v1/mailboxes/[id]` | Get a managed mailbox |
 | `mailboxes` | `PATCH /api/v1/mailboxes/[id]` | Update mailbox settings |
-| `mailboxes` | `DELETE /api/v1/mailboxes/[id]` | Delete a mailbox and its routing rule |
+| `mailboxes` | `DELETE /api/v1/mailboxes/[id]` | Delete a mailbox and its routing rule (409 for the primary admin's primary mailbox) |
 | `storage` | `GET /api/v1/storage` | Active object storage (R2, Backblaze B2, AWS S3 or local files) |
 | `storage` | `POST /api/v1/storage` | Write, read and delete a test object to verify storage |
 
@@ -255,3 +258,17 @@ Terms combine with AND. Admins can check or rebuild the index with `GET` / `POST
 Mailflare uses a Durable Object WebSocket hub to notify connected users after an inbound message is stored. Mailbox owners, the domain administrator, and delegated users receive events for mailboxes they can access.
 
 The `REALTIME` binding and its migration are declared in `wrangler.jsonc`. When a WebSocket is temporarily unavailable, the app retries the connection and uses a slower refresh until it recovers.
+
+## Removing a domain
+
+Removing a domain is scheduled 7 days ahead. Until then the domain keeps working and the removal can be cancelled. The request must say what happens to every mailbox on the domain, or it is refused with 409 `MAILBOX_CHOICES_REQUIRED`:
+
+```json
+{ "mailboxes": { "mbx_1": { "action": "move", "domainId": "dom_2" }, "mbx_2": { "action": "delete" } } }
+```
+
+- `move` keeps the local part and the mail. The old address stops working, and the owner's login email follows when it was that address.
+- `delete` removes the mailbox and its mail for good.
+- The primary admin's primary mailbox (the first personal mailbox they own) can only be moved.
+
+The scheduled job runs the removal once the date has passed, deleting large mailboxes over several runs. If a choice can no longer be carried out (a new mailbox appeared, or the target address was taken), nothing more happens and the domain shows the reason; cancel it and schedule it again. A removal that is running without a problem cannot be cancelled.

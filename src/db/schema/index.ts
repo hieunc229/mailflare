@@ -610,6 +610,22 @@ export const primaryDomain = sqliteTable("primary_domain", {
 	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
 });
 
+/**
+ * Domains waiting to be removed, with what happens to each mailbox on them. Not backed up: restoring a
+ * schedule could delete a domain nobody is expecting to lose.
+ */
+export const domainDeletions = sqliteTable("domain_deletions", {
+	domainId: text("domain_id").primaryKey().references(() => domains.id, { onDelete: "cascade" }),
+	/** JSON `DomainDeletionPlan`. */
+	plan: text("plan").notNull(),
+	deleteAfter: timestamp("delete_after").notNull(),
+	/** Set once data is being changed; from then on the removal cannot be cancelled. */
+	startedAt: timestamp("started_at"),
+	/** Why the last run could not go on. */
+	error: text("error"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+});
+
 /** Last answer from a domain's provider (Resend, SES), so the Domains page asks again only on recheck or change. Derived; not backed up. */
 export const domainProviderStates = sqliteTable(
 	"domain_provider_states",

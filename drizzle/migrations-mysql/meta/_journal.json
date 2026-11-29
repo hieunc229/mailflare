@@ -211,6 +211,13 @@
       "when": 1795969515582,
       "tag": "0029_domain_provider_states",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "5",
+      "when": 1795973610298,
+      "tag": "0030_domain_deletions",
+      "breakpoints": true
     }
   ]
 }

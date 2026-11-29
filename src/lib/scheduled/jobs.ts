@@ -5,6 +5,7 @@ import { runScheduledDatabaseBackup } from "@/lib/backups/runner";
 import { runCalendarReminders } from "@/lib/calendar/reminders";
 import { runDavChangeRetention } from "@/lib/dav/changes";
 import { runDeliverabilityDaily } from "@/lib/deliverability/daily";
+import { runDomainDeletions } from "@/lib/domains/deletion";
 import { runDriveTrashRetention } from "@/lib/drive/retention";
 import { sweepOrphanedRawMail } from "@/lib/email/raw-sweeper";
 import { runTrashRetention } from "@/lib/email/trash-retention";
@@ -27,6 +28,7 @@ export function frequentJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 	return [
 		{ name: "Agent maintenance", run: () => runAgentMaintenance(env) },
 		{ name: "Trash retention", run: () => runTrashRetention(env, now) },
+		{ name: "Scheduled domain removals", run: () => runDomainDeletions(env, now) },
 		{ name: "Follow-up reminders", run: () => runFollowUpReminders(env, now) },
 		{ name: "Calendar reminders", run: () => runCalendarReminders(env, now) },
 		// Its daily row budget assumes one run per five minutes.

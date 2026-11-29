@@ -1,3 +1,4 @@
+import { isDomainPendingDeletion } from "@/lib/domains/deletion";
 import { NextResponse } from "next/server";
 import { isReportAddressReserved } from "@/lib/deliverability/report-address";
 import { and, eq } from "drizzle-orm";
@@ -87,6 +88,10 @@ export async function POST(request: Request) {
 	}
 	if (domainAliases.some((row) => normalizeRecipientLocalPart(row.localPart) === normalized)) {
 		return NextResponse.json({ error: "An alias already uses this address" }, { status: 409 });
+	}
+
+	if (await isDomainPendingDeletion(env, domain.id)) {
+		return NextResponse.json({ error: "This domain is scheduled for removal" }, { status: 409 });
 	}
 
 	const id = newId("mbx");

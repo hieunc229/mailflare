@@ -1006,6 +1006,12 @@
         "CREATE TABLE `domain_provider_states` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`domain_id` text NOT NULL,\n\t`value` text NOT NULL,\n\t`checked_at` integer NOT NULL,\n\tFOREIGN KEY (`domain_id`) REFERENCES `domains`(`id`) ON UPDATE no action ON DELETE cascade\n);",
         "CREATE INDEX `domain_provider_states_domain_idx` ON `domain_provider_states` (`domain_id`);"
       ]
+    },
+    {
+      "name": "0106_domain_deletions.sql",
+      "statements": [
+        "CREATE TABLE `domain_deletions` (\n\t`domain_id` text PRIMARY KEY NOT NULL,\n\t`plan` text NOT NULL,\n\t`delete_after` integer NOT NULL,\n\t`started_at` integer,\n\t`error` text,\n\t`created_at` integer NOT NULL,\n\tFOREIGN KEY (`domain_id`) REFERENCES `domains`(`id`) ON UPDATE no action ON DELETE cascade\n);"
+      ]
     }
   ]
 }

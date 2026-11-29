@@ -1,5 +1,4 @@
 import { Fragment } from "react";
-import { confirmDestructive } from "@/components/ui/confirm-dialog";
 import { useLanguage } from "@/components/language-provider";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -51,7 +50,9 @@ export default function DomainItemCard({
   dnsLoading = false,
   dnsError,
   expanded = false,
-  remove,
+  removing,
+  onRemove,
+  onKeep,
   onToggleDns,
   onRecheckDns,
   onRecheckAll,
@@ -100,6 +101,23 @@ export default function DomainItemCard({
             </span>
             {item.isPrimary && <Badge variant="outline" className="shrink-0 px-1.5 py-0">{t("domains.badge.primary")}</Badge>}
           </div>
+
+          {item.pendingDeletion && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="warning">{t("domains.badge.pendingDelete")}</Badge>
+              <span className="text-xs text-fg-muted">
+                {item.pendingDeletion.started
+                  ? t("domains.removalRunning")
+                  : t("domains.removalDate", { date: new Date(item.pendingDeletion.deleteAfter).toLocaleDateString() })}
+              </span>
+              {(!item.pendingDeletion.started || item.pendingDeletion.error) && (
+                <Button type="button" variant="outline" size="sm" disabled={removing} onClick={() => onKeep(item)}>
+                  {t("domains.keepDomain")}
+                </Button>
+              )}
+              {item.pendingDeletion.error && <p className="w-full text-xs text-danger">{item.pendingDeletion.error}</p>}
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-2">
             <Badge
@@ -209,7 +227,7 @@ export default function DomainItemCard({
             variant="ghost"
             size="sm"
             className="absolute right-4 top-4 h-8 w-8 p-0"
-            disabled={remove.isPending}
+            disabled={removing}
             aria-label={t("domains.actionsFor", { host: item.hostname })}
           >
             <MoreVertical className="h-4 w-4" />
@@ -229,7 +247,7 @@ export default function DomainItemCard({
               <RefreshCw className={cn("h-4 w-4", rechecking && "animate-spin")} />
               {t("domains.recheckDns")}
             </DropdownMenu.Item>
-            {canSetPrimary && (
+            {canSetPrimary && !item.pendingDeletion && (
               <DropdownMenu.Item
                 disabled={item.isPrimary || settingPrimary}
                 onSelect={() => onSetPrimary(item)}
@@ -239,20 +257,16 @@ export default function DomainItemCard({
                 {t("domains.setPrimary")}
               </DropdownMenu.Item>
             )}
-            <DropdownMenu.Item
-              disabled={remove.isPending}
-              onSelect={async () => {
-                // Removing a domain deletes its mailboxes (and all their mail)
-                // and disables Email Routing on the zone, so require the hostname.
-                const confirmed = await confirmDestructive({ message: t(item.zoneId === "manual" ? "domains.removeConfirmManual" : "domains.removeConfirm", { host: item.hostname }), requireText: item.hostname });
-                if (!confirmed) return;
-                remove.mutate({ id: item.id, hostname: item.hostname });
-              }}
-              className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-red-600 outline-none hover:bg-red-50 focus:bg-red-50 data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
-            >
-              <Trash2 className="h-4 w-4" />
-              {t("domains.removeDomain")}
-            </DropdownMenu.Item>
+            {!item.pendingDeletion && (
+              <DropdownMenu.Item
+                disabled={removing}
+                onSelect={() => onRemove(item)}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-red-600 outline-none hover:bg-red-50 focus:bg-red-50 data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+              >
+                <Trash2 className="h-4 w-4" />
+                {t("domains.removeDomain")}
+              </DropdownMenu.Item>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

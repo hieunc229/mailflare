@@ -680,6 +680,13 @@
       "when": 1795958200000,
       "tag": "0105_domain_provider_states",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "6",
+      "when": 1795958201000,
+      "tag": "0106_domain_deletions",
+      "breakpoints": true
     }
   ]
 }

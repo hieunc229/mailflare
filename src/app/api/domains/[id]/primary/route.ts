@@ -6,6 +6,7 @@ import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getDomainForUser } from "@/lib/domains/service";
 import { setPrimaryDomain } from "@/lib/domains/primary";
+import { isDomainPendingDeletion } from "@/lib/domains/deletion";
 import { isMissingTableError } from "@/lib/database-errors";
 import { findLoginEmailChange } from "@/lib/profile/login-email";
 
@@ -42,6 +43,10 @@ export async function PUT(request: Request, context: Params) {
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const auth = await authorize(request, context);
 	if ("error" in auth) return auth.error;
+
+	if (await isDomainPendingDeletion(auth.env, auth.domain.id)) {
+		return NextResponse.json({ error: "This domain is scheduled for removal" }, { status: 409 });
+	}
 
 	try {
 		await setPrimaryDomain(auth.env, auth.domain.id);
