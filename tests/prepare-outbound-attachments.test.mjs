@@ -37,21 +37,22 @@ const message = { subject: "Report", html: "<p>Hi</p>", text: "Hi", headers: {},
 const makeEnv = (extra = {}) => ({ linked: [], ASSETS: { fetch: async () => new Response(JSON.stringify(de)) }, ...extra });
 
 for (const provider of ["resend", "ses"]) {
-	test(`${provider}: a file past the 20 MB direct limit becomes a Shared Files link, small files stay attached`, async () => {
+	test(`${provider}: a file past the encoded message budget becomes a download card, small files stay attached`, async () => {
 		const env = makeEnv();
 		const small = file("small.pdf", 2 * MB, "att_small");
 		const out = await prepareOutboundAttachments(env, provider, [small, file("big.pdf", 30 * MB, "att_big")], message);
 		assert.deepEqual(out.attachments, [small]);
 		assert.deepEqual(env.linked, ["att_big"]);
-		assert.match(out.html, /^<p>Hi<\/p><div>.*big\.pdf \(30\.0 MB\): <a href="https:\/\/mail\.example\.com\/api\/shared-files\/link_att_big">/s);
+		assert.match(out.html, /^<p>Hi<\/p><div><a href="https:\/\/mail\.example\.com\/api\/shared-files\/link_att_big"[^>]*>.*big\.pdf/s);
 		assert.match(out.text, /^Hi\n\n.*big\.pdf \(30\.0 MB\): https:\/\/mail\.example\.com\/api\/shared-files\/link_att_big/s);
+		assert.doesNotMatch(out.html, /Mailflare|shared through/i);
 	});
 
-	test(`${provider}: an over-threshold file without a storageId is refused, not dropped`, async () => {
+	test(`${provider}: an over-budget file without a storageId is refused, not dropped`, async () => {
 		await assert.rejects(prepareOutboundAttachments(makeEnv(), provider, [file("big.pdf", 30 * MB)], message), /not stored in object storage/);
 	});
 
-	test(`${provider}: nothing over the threshold leaves the body untouched and creates no links`, async () => {
+	test(`${provider}: nothing over the budget leaves the body untouched and creates no links`, async () => {
 		const env = makeEnv();
 		const out = await prepareOutboundAttachments(env, provider, [file("a.pdf", 10 * MB, "a")], message);
 		assert.equal(out.html, message.html);
@@ -60,8 +61,19 @@ for (const provider of ["resend", "ses"]) {
 	});
 }
 
+test("Cloudflare attaches a 15.9 MB PDF that used to become a download link", async () => {
+	const env = makeEnv();
+	const pdf = file("report.pdf", 15_900_000, "att_pdf");
+	const out = await prepareOutboundAttachments(env, "cloudflare", [pdf], message);
+	assert.deepEqual(out.attachments, [pdf]);
+	assert.equal(out.html, message.html);
+	assert.equal(out.text, message.text);
+	assert.deepEqual(env.linked, []);
+});
+
 test("the notice follows the sender's locale", async () => {
 	const localized = await prepareOutboundAttachments(makeEnv(), "resend", [file("big.pdf", 30 * MB, "x")], { ...message, locale: "de" });
-	assert.ok(localized.text.includes(de["attachment.sharedIntro"].replace("{days}", "30")));
-	assert.ok(localized.html.includes(`>${de["attachment.sharedDownload"]}</a>`));
+	assert.doesNotMatch(localized.text, /Mailflare|geteilte Dateien/);
+	assert.ok(localized.text.includes("big.pdf (30.0 MB): https://mail.example.com/api/shared-files/link_x"));
+	assert.ok(localized.html.includes(`>${de["attachment.sharedDownload"]}</span>`));
 });

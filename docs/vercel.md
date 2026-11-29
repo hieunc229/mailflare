@@ -162,7 +162,7 @@ Resend or Amazon SES per domain, `SMTP_URL`, or `CF_ACCOUNT_ID` with `CF_TOKEN`,
   `VAPID_*` variables.
 - **API requests stop at 4.5 MB.** The web app works around it; the REST API, MCP and JMAP clients cannot. JMAP
   advertises a 4 MB upload limit.
-- **Attachments** stay limited to 25 MB per message.
+- **Attachments** upload in parts up to the same 100 MB cap; files too large for the provider's encoded message go as download cards.
 - **No IMAP import.** Import `.eml`, `.mbox` or Google Takeout files instead.
 - **Rate limits** fall back to per-instance counting if the database (or Redis) is unreachable.
 - **Vercel Blob** keeps no custom object metadata (an unnamed JMAP upload loses its file name), and an abandoned

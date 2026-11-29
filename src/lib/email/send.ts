@@ -10,7 +10,7 @@ import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { getEmailAddress, getEmailAddressList, joinEmailAddressList, splitEmailAddressList } from "@/lib/email/address";
 import { formatMessageIdHeader, normalizeMessageId, parseMessageIdList } from "@/lib/email/threading";
 import { createAuditLog } from "@/lib/mailboxes/audit";
-import { loadMessageAttachmentContents, storeMessageAttachments, validateAttachments } from "@/lib/email/attachments";
+import { hydrateOutboundAttachmentContents, loadMessageAttachmentRefs, storeMessageAttachments, validateAttachments } from "@/lib/email/attachments";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
@@ -151,7 +151,11 @@ export async function sendEmail(
 	});
 	try {
 		const stored = await storeMessageAttachments(env, messageId, attachments, { validate: false });
-		stored.forEach((attachment, index) => { attachments[index].storageId = attachment.id; });
+		stored.forEach((attachment, index) => {
+			attachments[index].storageId = attachment.id;
+			attachments[index].r2Key = attachment.r2Key;
+			attachments[index].size = attachment.size;
+		});
 	} catch (error) {
 		await db.delete(messages).where(eq(messages.id, messageId));
 		throw error;
@@ -246,9 +250,10 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		}
 		const toAddr = joinEmailAddressList(to);
 		const provider = await getOutboundProviderConfig(env, from);
-		// Files the provider cannot carry (Cloudflare's 5 MiB cap, or past 25 MB on Resend/SES)
-		// go out as download links; the admin's outgoing limit still applies.
-		const prepared = await prepareOutboundAttachments(env, provider.provider, attachments, {
+		// Files past the provider and Gmail-safe encoded budget go out as download cards; the admin's
+		// outgoing limit still applies. Only files that can still be attached are read into memory.
+		const hydrated = await hydrateOutboundAttachmentContents(env, attachments);
+		const prepared = await prepareOutboundAttachments(env, provider.provider, hydrated, {
 			subject: input.subject,
 			html: input.html,
 			text: input.text,
@@ -275,7 +280,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 				attachments: prepared.attachments.map((attachment) => ({
 					filename: attachment.filename,
 					type: attachment.type,
-					content: attachment.content,
+					content: attachment.content!,
 					disposition: attachment.disposition === "inline" && attachment.contentId ? "inline" : "attachment",
 					contentId: attachment.contentId,
 				})),
@@ -451,7 +456,7 @@ export async function sendScheduledMessageNow(env: CloudflareEnv, messageId: str
 	if (!job) return false;
 	const delivery = deliveryFromJob(job.id, messageId, job.payload);
 	// Load first: a failure here must leave the job queued so the scheduled send can retry.
-	delivery.attachments = await loadMessageAttachmentContents(env, messageId);
+	delivery.attachments = await hydrateOutboundAttachmentContents(env, await loadMessageAttachmentRefs(env, messageId));
 	const claimed = await claimJob(db, job.id);
 	if (!claimed.length) return false;
 	await deliverEmail(env, delivery);
@@ -478,7 +483,7 @@ export async function processOutboundQueue(
 		return;
 	}
 	// Load first: a failure here must leave the job queued so the queue retry can send it.
-	delivery.attachments = await loadMessageAttachmentContents(env, payload.messageId);
+	delivery.attachments = await hydrateOutboundAttachmentContents(env, await loadMessageAttachmentRefs(env, payload.messageId));
 	// Claim the job before delivering. Cancelling deletes only a job that is still
 	// "queued", so exactly one of cancel and delivery wins.
 	const claimed = await claimJob(db, payload.jobId, job.scheduledAt);
