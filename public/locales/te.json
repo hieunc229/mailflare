@@ -2312,6 +2312,7 @@
 	"message.allowRemote": "రిమోట్ కంటెంట్‌ను అనుమతించండి",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "పూర్తికాని అప్‌లోడ్‌లు",
 	"drive.new": "కొత్తది",
 	"drive.newFolder": "కొత్త ఫోల్డర్",
 	"drive.fileUpload": "ఫైల్ అప్‌లోడ్",

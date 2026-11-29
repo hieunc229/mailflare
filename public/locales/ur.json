@@ -2312,6 +2312,7 @@
 	"message.allowRemote": "بیرونی مواد کی اجازت دیں",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "نامکمل اپ لوڈز",
 	"drive.new": "نیا",
 	"drive.newFolder": "نیا فولڈر",
 	"drive.fileUpload": "فائل اپ لوڈ",

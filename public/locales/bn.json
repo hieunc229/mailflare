@@ -2312,6 +2312,7 @@
 	"message.allowRemote": "দূরবর্তী বিষয়বস্তুর অনুমতি দিন",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "অসম্পূর্ণ আপলোড",
 	"drive.new": "নতুন",
 	"drive.newFolder": "নতুন ফোল্ডার",
 	"drive.fileUpload": "ফাইল আপলোড",

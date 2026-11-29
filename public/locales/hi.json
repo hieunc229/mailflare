@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "बाहरी सामग्री की अनुमति दें",
 	"account.drive": "ड्राइव",
 	"drive.title": "ड्राइव",
+	"drive.pendingUploads": "अधूरे अपलोड",
 	"drive.new": "नया",
 	"drive.newFolder": "नया फ़ोल्डर",
 	"drive.fileUpload": "फ़ाइल अपलोड",

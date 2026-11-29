@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "Externe inhoud toestaan",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Onvoltooide uploads",
 	"drive.new": "Nieuw",
 	"drive.newFolder": "Nieuwe map",
 	"drive.fileUpload": "Bestand uploaden",

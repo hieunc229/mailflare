@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "اجازه محتوای راه دور",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "بارگذاری‌های ناتمام",
 	"drive.new": "جدید",
 	"drive.newFolder": "پوشه جدید",
 	"drive.fileUpload": "آپلود فایل",

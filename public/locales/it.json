@@ -2330,6 +2330,7 @@
 	"message.allowRemote": "Consenti contenuti remoti",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Caricamenti non completati",
 	"drive.new": "Nuovo",
 	"drive.newFolder": "Nuova cartella",
 	"drive.fileUpload": "Carica file",

@@ -2298,6 +2298,7 @@
 	"message.allowRemote": "外部コンテンツを許可",
 	"account.drive": "ドライブ",
 	"drive.title": "ドライブ",
+	"drive.pendingUploads": "未完了のアップロード",
 	"drive.new": "新規",
 	"drive.newFolder": "新しいフォルダ",
 	"drive.fileUpload": "ファイルのアップロード",

@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "Externe Inhalte zulassen",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Unvollständige Uploads",
 	"drive.new": "Neu",
 	"drive.newFolder": "Neuer Ordner",
 	"drive.fileUpload": "Datei hochladen",

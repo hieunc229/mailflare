@@ -2298,6 +2298,7 @@
 	"message.allowRemote": "Izinkan konten jarak jauh",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Unggahan belum selesai",
 	"drive.new": "Baru",
 	"drive.newFolder": "Folder baru",
 	"drive.fileUpload": "Unggah file",

@@ -2371,6 +2371,7 @@
 	"message.allowRemote": "Allow remote content",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Unfinished uploads",
 	"drive.new": "New",
 	"drive.newFolder": "New folder",
 	"drive.fileUpload": "File upload",

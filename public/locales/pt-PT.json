@@ -2330,6 +2330,7 @@
 	"message.allowRemote": "Permitir conteúdo remoto",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Carregamentos por concluir",
 	"drive.new": "Novo",
 	"drive.newFolder": "Nova pasta",
 	"drive.fileUpload": "Carregar ficheiro",

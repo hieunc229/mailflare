@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "വിദൂര ഉള്ളടക്കം അനുവദിക്കുക",
 	"account.drive": "ഡ്രൈവ്",
 	"drive.title": "ഡ്രൈവ്",
+	"drive.pendingUploads": "പൂർത്തിയാകാത്ത അപ്‌ലോഡുകൾ",
 	"drive.new": "പുതിയത്",
 	"drive.newFolder": "പുതിയ ഫോൾഡർ",
 	"drive.fileUpload": "ഫയൽ അപ്‌ലോഡ്",

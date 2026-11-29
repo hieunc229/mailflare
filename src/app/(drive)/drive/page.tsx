@@ -32,6 +32,7 @@ import type { DriveCategory } from "@/lib/drive/category-names";
 import { uploadDriveFile } from "../drive-upload";
 import type { DriveUploadEntry } from "../drive-upload-types";
 import { DriveUploadPanel } from "../drive-upload-panel";
+import { DrivePendingUploads } from "../drive-pending-uploads";
 import { clearDriveListings, readDriveListing, saveDriveListing } from "../drive-cache";
 import type { DriveListing } from "../drive-cache";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -305,6 +306,7 @@ export default function DrivePage() {
 						<DriveTypeFilter value={types} onChange={setTypes} />
 					</div>
 				</div>
+				{view === "my" && !folder && !query && <DrivePendingUploads onChanged={() => void refresh()} />}
 				{view === "trash" && !folder && <p className="shrink-0 border-b border-neutral-200 bg-neutral-50 px-5 py-2 text-xs text-neutral-600">{t("drive.trashNotice", { days: 30 })}</p>}
 				<div style={gridStyle} className="grid shrink-0 grid-cols-[2rem_minmax(0,1fr)_2.5rem] items-center gap-x-4 border-b border-neutral-200 px-5 py-2 text-sm md:grid-cols-[var(--drive-columns)]">
 					<Checkbox ref={selectAllRef} checked={allSelected} onChange={() => setSelectedIds(allSelected ? new Set() : new Set(selectable.map((item) => item.id)))} disabled={selectable.length === 0} aria-label={t("drive.selectAll")} className="ml-1" />

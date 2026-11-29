@@ -2378,6 +2378,7 @@
 	"message.allowRemote": "السماح بالمحتوى الخارجي",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "عمليات رفع غير مكتملة",
 	"drive.new": "جديد",
 	"drive.newFolder": "مجلد جديد",
 	"drive.fileUpload": "رفع ملف",

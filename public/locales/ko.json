@@ -2313,6 +2313,7 @@
 	"message.allowRemote": "원격 콘텐츠 허용",
 	"account.drive": "드라이브",
 	"drive.title": "드라이브",
+	"drive.pendingUploads": "완료되지 않은 업로드",
 	"drive.new": "새로 만들기",
 	"drive.newFolder": "새 폴더",
 	"drive.fileUpload": "파일 업로드",

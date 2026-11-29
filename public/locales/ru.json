@@ -2346,6 +2346,7 @@
 	"message.allowRemote": "Разрешить внешнее содержимое",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Незавершённые загрузки",
 	"drive.new": "Создать",
 	"drive.newFolder": "Новая папка",
 	"drive.fileUpload": "Загрузить файл",

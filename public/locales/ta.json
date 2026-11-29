@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "தொலைநிலை உள்ளடக்கத்தை அனுமதி",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "முடிவடையாத பதிவேற்றங்கள்",
 	"drive.new": "புதியது",
 	"drive.newFolder": "புதிய கோப்புறை",
 	"drive.fileUpload": "கோப்பைப் பதிவேற்று",

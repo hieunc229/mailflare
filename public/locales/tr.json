@@ -2314,6 +2314,7 @@
 	"licenses.seatsUnlimited": "Sınırsız hesap koltuğu",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Tamamlanmamış yüklemeler",
 	"drive.new": "Yeni",
 	"drive.newFolder": "Yeni klasör",
 	"drive.fileUpload": "Dosya yükle",

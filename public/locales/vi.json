@@ -2298,6 +2298,7 @@
 	"message.allowRemote": "Cho phép nội dung từ xa",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Nội dung tải lên chưa hoàn tất",
 	"drive.new": "Mới",
 	"drive.newFolder": "Thư mục mới",
 	"drive.fileUpload": "Tải tệp lên",

@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "ರಿಮೋಟ್ ವಿಷಯವನ್ನು ಅನುಮತಿಸಿ",
 	"account.drive": "ಡ್ರೈವ್",
 	"drive.title": "ಡ್ರೈವ್",
+	"drive.pendingUploads": "ಅಪೂರ್ಣ ಅಪ್‌ಲೋಡ್‌ಗಳು",
 	"drive.new": "ಹೊಸದು",
 	"drive.newFolder": "ಹೊಸ ಫೋಲ್ಡರ್",
 	"drive.fileUpload": "ಫೈಲ್ ಅಪ್‌ಲೋಡ್",

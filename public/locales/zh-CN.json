@@ -2298,6 +2298,7 @@
 	"message.allowRemote": "允许远程内容",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "未完成的上传",
 	"drive.new": "新建",
 	"drive.newFolder": "新建文件夹",
 	"drive.fileUpload": "上传文件",

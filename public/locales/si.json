@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "දුරස්ථ අන්තර්ගතයට ඉඩ දෙන්න",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "අසම්පූර්ණ උඩුගත කිරීම්",
 	"drive.new": "නව",
 	"drive.newFolder": "නව ෆෝල්ඩරය",
 	"drive.fileUpload": "ගොනු උඩුගත කිරීම",

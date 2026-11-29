@@ -2346,6 +2346,7 @@
 	"message.allowRemote": "Zezwalaj na zawartość zdalną",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Niedokończone przesyłania",
 	"drive.new": "Nowy",
 	"drive.newFolder": "Nowy folder",
 	"drive.fileUpload": "Prześlij plik",

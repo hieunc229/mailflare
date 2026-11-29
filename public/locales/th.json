@@ -2313,6 +2313,7 @@
 	"message.allowRemote": "อนุญาตเนื้อหาระยะไกล",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "การอัปโหลดที่ยังไม่เสร็จ",
 	"drive.new": "ใหม่",
 	"drive.newFolder": "โฟลเดอร์ใหม่",
 	"drive.fileUpload": "อัปโหลดไฟล์",

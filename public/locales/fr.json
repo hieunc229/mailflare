@@ -2330,6 +2330,7 @@
 	"message.allowRemote": "Autoriser le contenu distant",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Importations inachevées",
 	"drive.new": "Nouveau",
 	"drive.newFolder": "Nouveau dossier",
 	"drive.fileUpload": "Importer un fichier",

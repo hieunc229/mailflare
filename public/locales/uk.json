@@ -2346,6 +2346,7 @@
 	"message.allowRemote": "Дозволити віддалений вміст",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Незавершені завантаження",
 	"drive.new": "Створити",
 	"drive.newFolder": "Нова папка",
 	"drive.fileUpload": "Завантажити файл",

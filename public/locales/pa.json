@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "ਰਿਮੋਟ ਸਮੱਗਰੀ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "ਅਧੂਰੇ ਅੱਪਲੋਡ",
 	"drive.new": "ਨਵਾਂ",
 	"drive.newFolder": "ਨਵਾਂ ਫੋਲਡਰ",
 	"drive.fileUpload": "ਫ਼ਾਈਲ ਅੱਪਲੋਡ",

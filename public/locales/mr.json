@@ -2312,6 +2312,7 @@
 	"message.allowRemote": "रिमोट मजकुराला परवानगी द्या",
 	"account.drive": "ड्राइव्ह",
 	"drive.title": "ड्राइव्ह",
+	"drive.pendingUploads": "अपूर्ण अपलोड",
 	"drive.new": "नवीन",
 	"drive.newFolder": "नवीन फोल्डर",
 	"drive.fileUpload": "फाइल अपलोड",

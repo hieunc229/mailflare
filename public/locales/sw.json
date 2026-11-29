@@ -2314,6 +2314,7 @@
 	"message.allowRemote": "Ruhusu maudhui ya mbali",
 	"account.drive": "Drive",
 	"drive.title": "Drive",
+	"drive.pendingUploads": "Vipakiwa ambavyo havijakamilika",
 	"drive.new": "Mpya",
 	"drive.newFolder": "Folda mpya",
 	"drive.fileUpload": "Pakia faili",
