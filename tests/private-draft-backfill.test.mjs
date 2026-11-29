@@ -18,9 +18,9 @@ test("existing drafts, and moved never-sent outbound mail, become private; sent 
 	// A database as it was before the migration: everything up to it, applied.
 	const source = join(root, "drizzle", "migrations");
 	mkdirSync(join(staging, "meta"));
-	for (const name of readdirSync(source)) if (name.endsWith(".sql") && !name.startsWith("0090_security_hardening")) cpSync(join(source, name), join(staging, name));
+	for (const name of readdirSync(source)) if (name.endsWith(".sql") && name < "0090_security_hardening") cpSync(join(source, name), join(staging, name));
 	const journal = JSON.parse(readFileSync(join(source, "meta", "_journal.json"), "utf8"));
-	journal.entries = journal.entries.filter((entry) => entry.tag !== "0090_security_hardening");
+	journal.entries = journal.entries.filter((entry) => entry.tag < "0090_security_hardening");
 	writeFileSync(join(staging, "meta", "_journal.json"), JSON.stringify(journal));
 	const database = new app.SqliteDatabase(":memory:");
 	t.after(() => database.db.close());
@@ -49,7 +49,7 @@ test("existing drafts, and moved never-sent outbound mail, become private; sent 
 	const before = await app.currentChangeScope(newCtx());
 	assert.ok(before.seq > 0);
 	assert.ok(!("type" in await app.emailChangesSince(newCtx(), { sinceState: before.state })), "valid before the migration");
-	assert.deepEqual(await app.applyMigrations(database, join(root, "drizzle", "migrations")), ["0090_security_hardening.sql"]);
+	assert.equal((await app.applyMigrations(database, join(root, "drizzle", "migrations")))[0], "0090_security_hardening.sql");
 	// The migration raises the change floor past every state issued before it, so such clients resync.
 	const floor = database.db.prepare("SELECT seq FROM jmap_change_floor WHERE id = 1").get().seq;
 	assert.equal(floor, database.db.prepare("SELECT max(seq) AS seq FROM jmap_changes").get().seq);
