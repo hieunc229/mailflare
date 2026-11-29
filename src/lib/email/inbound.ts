@@ -269,7 +269,7 @@ export async function processInboundMessage(
 
 	// A returned message is still delivered to the mailbox; recording its failed recipients is best effort.
 	try {
-		await recordDsnBounces(env, { mailboxId: decision.mailbox.mailboxId, raw: buffer });
+		await recordDsnBounces(env, { mailboxId: decision.mailbox.mailboxId, raw: buffer, authenticated: readTrustedDmarcResult(payload.headers, payload.verdicts) === "pass" });
 	} catch (error) {
 		console.error(`Bounce recording failed for ${messageId}`, error);
 	}
