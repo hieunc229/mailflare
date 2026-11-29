@@ -1,3 +1,5 @@
+import { assertPublicAgentEndpoint, isOperatorAgentEndpoint } from "@/lib/agent/endpoint-guard";
+import { publicFetch } from "@/lib/security/public-fetch";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
@@ -79,7 +81,12 @@ export async function getAgentModel(env: CloudflareEnv, requestedModel?: string 
 			return { model: wrapLanguageModel({ model, middleware: defaultSettingsMiddleware({ settings: { providerOptions: { anthropic: { effort: "low" } } } }) }), ...details };
 		}
 		// A redirect could point the request, and the mail in it, at another host; model listing refuses them too.
-		const provider = createOpenAICompatible({ name: "mailflare", baseURL: config.baseUrl, apiKey: config.apiKey, fetch: (input, init) => fetch(input, { ...init, redirect: "manual" }) });
+		const guarded = config.preset === "custom" && !isOperatorAgentEndpoint(env, config.baseUrl);
+		const provider = createOpenAICompatible({ name: "mailflare", baseURL: config.baseUrl, apiKey: config.apiKey, fetch: async (input, init) => {
+			if (!guarded) return fetch(input, { ...init, redirect: "manual" });
+			await assertPublicAgentEndpoint(config.baseUrl);
+			return publicFetch(input instanceof Request ? input.url : input, { ...init, redirect: "manual" });
+		} });
 		return { model: provider.chatModel(modelId), ...details };
 	}
 	return null;

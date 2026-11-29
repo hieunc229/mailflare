@@ -38,13 +38,16 @@ export function buildTrackingPixelUrl(origin: string, token: string): string {
 	return `${origin.replace(/\/+$/, "")}/api/i/${token}.gif`;
 }
 
-/** Picks the public origin for pixel URLs, or null when only a non-HTTP origin is known. */
+/**
+ * Picks the public origin for pixel URLs: the configured `APP_URL`, else the request's own origin if it is HTTPS.
+ * Pass `publicOrigin` only where the platform vouches for the request's host.
+ */
 export function resolveTrackingOrigin(appUrl: string | undefined, publicOrigin: string | undefined): string | null {
-	for (const candidate of [appUrl?.trim(), publicOrigin?.trim()]) {
+	for (const [candidate, configured] of [[appUrl?.trim(), true], [publicOrigin?.trim(), false]] as const) {
 		if (!candidate) continue;
 		try {
 			const url = new URL(candidate);
-			if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
+			if (url.protocol === "https:" || (configured && url.protocol === "http:")) return url.origin;
 		} catch {
 			// Try the next candidate.
 		}

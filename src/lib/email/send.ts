@@ -1,3 +1,4 @@
+import { isNodeRuntime } from "@/lib/runtime";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { conversationNotes, mailboxes, messages, outboundJobs } from "@/db/schema";
@@ -346,7 +347,9 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 async function withTrackingPixel(env: CloudflareEnv, messageId: string, from: string, html: string, publicOrigin: string | undefined): Promise<string> {
 	try {
 		const host = await getTrackingHostForSender(env, from);
-		const origin = host ? `https://${host}` : resolveTrackingOrigin(env.APP_URL, publicOrigin);
+		const origin = host ? `https://${host}` : resolveTrackingOrigin(env.APP_URL,
+			// The self-hosted server takes the host from whatever the client sent, so only `APP_URL` is trusted there.
+			isNodeRuntime(env) ? undefined : publicOrigin);
 		if (!origin) return html;
 		const token = await ensureTrackingToken(env, messageId);
 		return injectTrackingPixel(html, buildTrackingPixelUrl(origin, token));

@@ -1,4 +1,5 @@
 import { queryDns } from "@/lib/dns-query";
+import { publicFetch } from "@/lib/security/public-fetch";
 import { assertResolvesPublic, isPublicHttpsUrl } from "@/lib/security/public-url";
 import { registrableDomain } from "../domain-utils";
 import { cachedLookup } from "../lookup-cache";
@@ -61,7 +62,7 @@ export class ExternalSpamIntelligenceProvider implements SpamIntelligenceProvide
 	constructor(
 		private readonly config: SpamIntelligenceConfig,
 		private readonly bucket?: Pick<R2Bucket, "get" | "put">,
-		private readonly fetcher: typeof fetch = fetch,
+		private readonly fetcher: typeof fetch = (input, init) => publicFetch(input as string, init),
 	) {}
 
 	async check(input: SpamIntelligenceInput): Promise<SpamSignal[]> {
