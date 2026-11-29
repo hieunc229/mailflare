@@ -34,8 +34,9 @@ trigger `message.inbound`. A webhook copies message content to the URL, so creat
 ## Forwarding loop guard
 
 Mail Mailflare forwards carries `X-Mailflare-Forwarded`, an HMAC keyed with a server secret
-(`CF_TOKEN`, `CF_API_KEY` or `INBOUND_WEBHOOK_SECRET`). A sender cannot switch forwarding
-off by adding the header. With none of those set the header falls back to `1`.
+(`CF_TOKEN`, `CF_API_KEY` or `INBOUND_WEBHOOK_SECRET`) over the message's Message-ID and From
+address. A sender cannot switch forwarding off by adding the header, and a marker copied from
+one forwarded message does not work on another. With none of those set the header falls back to `1`.
 
 ## Attachments
 

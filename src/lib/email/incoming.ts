@@ -53,7 +53,7 @@ export async function forwardMessage(
 ): Promise<boolean> {
 	try {
 		const headers = new Headers();
-		headers.set(MAILFLARE_FORWARDED_HEADER, await forwardedMarker(env));
+		headers.set(MAILFLARE_FORWARDED_HEADER, await forwardedMarker(env, Object.fromEntries(message.headers)));
 		await message.forward(destination, headers);
 		return true;
 	} catch (error) {

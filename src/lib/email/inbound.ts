@@ -68,7 +68,7 @@ export async function processInboundMessage(
 	// The sender is passed so that sender-based block rules resolve the same way here as they
 	// do in the Worker email handler.
 	const marker = Object.entries(payload.headers ?? {}).find(([name]) => name.toLowerCase() === MAILFLARE_FORWARDED_HEADER.toLowerCase())?.[1];
-	const decision = await resolveInboundAddress(db, payload.to, payload.from, { headers: payload.headers, alreadyForwarded: await isForwardedMarkerValid(env, marker) });
+	const decision = await resolveInboundAddress(db, payload.to, payload.from, { headers: payload.headers, alreadyForwarded: await isForwardedMarkerValid(env, marker, payload.headers ?? {}) });
 
 	// Nothing references the raw object on these paths, so keep it from piling up in storage.
 	const dropRaw = () => env.BUCKET.delete(payload.rawR2Key).catch((error) => console.error(`Raw cleanup failed for ${payload.rawR2Key}`, error));
