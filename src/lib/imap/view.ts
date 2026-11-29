@@ -76,7 +76,6 @@ export class FolderView {
 		const rows = await getDb(this.env)
 			.select({ uid: imapUids.uid, messageId: imapUids.messageId, modseq: imapUids.modseq })
 			.from(imapUids)
-			.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
 			.where(and(eq(imapUids.mailboxId, this.mailboxId), eq(imapUids.folderKey, this.folderKey), uidVisibleTo(this.userId)))
 			.orderBy(asc(imapUids.uid));
 		this.uidvalidity = Number(state.uidvalidity);

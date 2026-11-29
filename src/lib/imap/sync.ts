@@ -44,7 +44,7 @@ type SyncEnv = Pick<CloudflareEnv, "DB">;
 /** Changes read, and so messages applied, per atomic step. */
 export const SYNC_STEP = 50;
 const ID_CHUNK = 90;
-/** Nine bound parameters per row (two of them inside the derived UID and mod-sequence), 10 rows stay under 100. */
+/** Nine bound parameters per row (four of them inside the derived UID and mod-sequence), 10 rows stay under 100. */
 const UID_ROWS_PER_INSERT = 10;
 const RECONCILE_CHUNK = 150;
 /** UIDs given a new mod-sequence per statement when a reconcile announces possibly missed flag changes. */

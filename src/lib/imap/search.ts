@@ -8,7 +8,7 @@ import { draftsVisibleTo } from "@/lib/email/draft-access";
 import { uidVisibleTo } from "./visibility";
 import { MimeIndexError, getMessageIndex, readSection } from "./fetch";
 import { parseSequenceSet, selectByNumber, selectByUid, type SetRange } from "./sets";
-import type { FolderView } from "./view";
+import { loadMessageRows, type FolderView } from "./view";
 
 /**
  * SEARCH (RFC 3501 section 6.4.4). The criteria become a small tree; each leaf is
@@ -338,10 +338,13 @@ export class SearchEvaluator {
 	private async byMessage(within: Set<number>, test: (messageId: string) => Promise<boolean>): Promise<Set<number>> {
 		if (within.size > this.budget) throw no("The search is too broad; narrow it", "LIMIT");
 		this.budget -= within.size;
+		// The view is as of the last sync: a row that became private to someone else since is not read (its bytes would answer the search).
+		const ids = [...within].flatMap((uid) => { const index = this.indexOfUid.get(uid); return index === undefined ? [] : [this.view.messageIds[index]]; });
+		const visible = await loadMessageRows(this.env as CloudflareEnv, this.view.mailboxId, this.view.userId, ids);
 		const result = new Set<number>();
 		for (const uid of within) {
 			const index = this.indexOfUid.get(uid);
-			if (index !== undefined && (await test(this.view.messageIds[index]))) result.add(uid);
+			if (index !== undefined && visible.has(this.view.messageIds[index]) && (await test(this.view.messageIds[index]))) result.add(uid);
 		}
 		return result;
 	}

@@ -371,17 +371,19 @@ const [released] = await db.all<{ uid: number; mark: string | null }>(sql`SELECT
 const [privateExpunge] = await db.all<{ mark: string | null }>(sql`SELECT private_user_id AS mark FROM imap_expunged WHERE mailbox_id = ${imapMailbox} AND folder_key = 'inbox' AND uid = ${Number(marked.uid)}`);
 check("imap release gives a new UID and the expunge row keeps the old mark (change-log sync)", Number(released.uid) > Number(marked.uid) && released.mark === null && privateExpunge?.mark === userId);
 const strangerView = await FolderView.open(env, imapMailbox, "inbox", stranger);
+await db.run(sql`UPDATE imap_folder_state SET expunged_floor = 0 WHERE id = ${`${imapMailbox}:inbox`}`);
 const strangerFromLog = await vanishedSince(env, strangerView, 0, null);
-await db.run(sql`UPDATE imap_folder_state SET expunged_floor = 2000000000 WHERE id = ${`${imapMailbox}:inbox`}`);
-const strangerFromUids = await vanishedSince(env, strangerView, 0, null);
 const names = (ranges: Array<[number, number]>, uid: number) => ranges.some(([low, high]) => uid >= low && uid <= high);
-check("imap vanished answers for another user (log and existing UIDs) never name the private UID", !names(strangerFromLog, Number(marked.uid)) && !names(strangerFromUids, Number(marked.uid)));
+check("imap vanished answer from the log for another user never names the private UID", !names(strangerFromLog, Number(marked.uid)));
 await db.run(sql`UPDATE imap_folder_state SET expunged_floor = 0 WHERE id = ${`${imapMailbox}:inbox`}`);
 await db.update(messages).set({ privateDraft: true }).where(eq(messages.id, privateId));
 await db.run(sql`DELETE FROM imap_mailbox_state WHERE mailbox_id = ${imapMailbox}`);
 await syncMailbox(env, imapMailbox);
 const [hidden] = await db.all<{ uid: number; mark: string | null }>(sql`SELECT uid, private_user_id AS mark FROM imap_uids WHERE mailbox_id = ${imapMailbox} AND message_id = ${privateId}`);
 check("imap reconcile finds a UID whose recorded mark differs from the row (join on the mark expression)", Number(hidden.uid) > Number(released.uid) && hidden.mark === userId);
+await db.run(sql`UPDATE imap_folder_state SET expunged_floor = 2000000000 WHERE id = ${`${imapMailbox}:inbox`}`);
+check("imap vanished answer from the existing UIDs for another user never names a live private UID", !names(await vanishedSince(env, strangerView, 0, null), Number(hidden.uid)));
+await db.run(sql`UPDATE imap_folder_state SET expunged_floor = 0 WHERE id = ${`${imapMailbox}:inbox`}`);
 
 await db.run(sql`INSERT INTO imap_message_flags (message_id, answered, keywords) VALUES (${`imsg_${stamp}`}, ${true}, ${'["$label1"]'})`);
 const backup = await exportDatabaseRecords(d1);

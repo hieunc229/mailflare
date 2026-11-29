@@ -478,7 +478,7 @@ test("VANISHED never names a UID that was private to another user: after it was 
 	assert.ok(vanishedIn(fetched.text).has(second), "the UID that was public vanishes for everyone who may have held it");
 });
 
-test("a log too long to answer from reveals no UID private to another user", async (t) => {
+test("a log too long to answer from does not name a live UID private to another user", async (t) => {
 	const w = await world(t);
 	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
 	w.addMessage({ id: "pd", mailbox_id: "ms", user_id: "u2", private_draft: 1, direction: "outbound", subject: `${SECRET} filed` });
@@ -492,9 +492,10 @@ test("a log too long to answer from reveals no UID private to another user", asy
 	await opened.client.end();
 	w.sqlite.prepare("UPDATE imap_folder_state SET expunged_floor = 100000 WHERE id = 'ms:inbox'").run();
 	const { resync, fetched } = await returned(t, w, key, "INBOX", state);
+	// A live private UID is never named. An expunged one is an ordinary gap in the user's own list (the log rows of private drafts are unbounded), so it may be.
 	for (const text of [resync.text, fetched.text]) {
-		assert.ok(!vanishedIn(text).has(old), text);
 		assert.ok(!vanishedIn(text).has(live), text);
+		assert.ok(vanishedIn(text).has(old), "the answer reads no expunge rows: the gap is told like any other");
 	}
 });
 
@@ -504,7 +505,7 @@ function beforeNextUidRead(w, flip) {
 	const prepare = database.prepare.bind(database);
 	let armed = true;
 	database.prepare = (sql) => {
-		if (armed && /from "imap_uids" inner join "messages"/i.test(sql) && /order by/i.test(sql)) {
+		if (armed && /^select [^]*"message_id"[^]* from "imap_uids"/i.test(sql) && /order by/i.test(sql)) {
 			armed = false;
 			flip();
 		}
@@ -551,4 +552,38 @@ test("hiding a message and releasing it again before a sync leaves every view as
 	assert.doesNotMatch(noop.text, /BYE|EXPUNGE|VANISHED/, noop.text);
 	assert.match(noop.text, /\* 3 EXISTS\r\n/);
 	assert.equal(uidOf(w, "vis"), held);
+});
+
+test("a message made private after the last sync is not read by a search that looks at message data", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "vis", mailbox_id: "ms", user_id: "u2", private_draft: 0, direction: "outbound", subject: "PIVOTSUBJECT here" });
+	const { client } = await selected(w, "INBOX");
+	t.after(() => client.end());
+	const found = async (criteria) => (await client.cmd(`UID SEARCH ${criteria}`)).text.match(/\* SEARCH ([\d ]*)\r\n/)?.[1].trim() ?? "";
+	assert.equal(await found("HEADER Subject PIVOTSUBJECT"), String(uidOf(w, "vis")), "visible until it is made private");
+	w.sqlite.prepare("UPDATE messages SET private_draft = 1 WHERE id = 'vis'").run();
+	assert.equal(await found("HEADER Subject PIVOTSUBJECT"), "", "the stale view does not read the bytes of a row that is private now");
+	assert.equal(await found("LARGER 1"), String(uidOf(w, "ok1")));
+});
+
+test("a message moved to another mailbox and back between two syncs is not expunged and re-announced", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "mv", mailbox_id: "ms", user_id: "u2", subject: "moved away and back" });
+	const { client } = await selected(w, "INBOX");
+	t.after(() => client.end());
+	const held = uidOf(w, "mv");
+	w.addMessage({ id: "ok3", mailbox_id: "ms", user_id: "u2", subject: "newest" });
+	let moved = false;
+	beforeNextUidRead(w, () => { moved = true; w.sqlite.prepare("UPDATE messages SET mailbox_id = 'm2' WHERE id = 'mv'").run(); });
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	const first = await client.cmd("NOOP");
+	assert.ok(moved, "the move happened while the view was being read");
+	assert.doesNotMatch(first.text, /EXPUNGE|VANISHED|BYE/, first.text);
+	w.sqlite.prepare("UPDATE messages SET mailbox_id = 'ms' WHERE id = 'mv'").run();
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	const second = await client.cmd("NOOP");
+	assert.doesNotMatch(second.text, /EXPUNGE|VANISHED|BYE|EXISTS/, second.text);
+	assert.equal(uidOf(w, "mv"), held);
 });

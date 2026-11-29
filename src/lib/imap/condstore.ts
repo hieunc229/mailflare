@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, max } from "drizzle-orm";
 import { getDb } from "@/db";
-import { imapUids, messages } from "@/db/schema";
+import { imapUids } from "@/db/schema";
 import { DRAFT_FILTER_PARAMS } from "@/lib/email/draft-access";
 import { MARK_VISIBLE_TO_SQL, uidVisibleTo } from "./visibility";
 import type { FolderView } from "./view";
@@ -67,7 +67,6 @@ const visibleUids = (env: Env, mailboxId: string, folderKey: string, userId: str
 	getDb(env as CloudflareEnv)
 		.select({ uid: imapUids.uid, modseq: imapUids.modseq })
 		.from(imapUids)
-		.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
 		.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId)));
 
 /** The mod-sequence of each of these UIDs (those the folder has and `userId` may see). */
@@ -77,8 +76,7 @@ export async function modseqsOf(env: Env, mailboxId: string, folderKey: string, 
 		const rows = await getDb(env as CloudflareEnv)
 			.select({ uid: imapUids.uid, modseq: imapUids.modseq })
 			.from(imapUids)
-			.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
-			.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId), inArray(imapUids.uid, uids.slice(at, at + ID_CHUNK))));
+				.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId), inArray(imapUids.uid, uids.slice(at, at + ID_CHUNK))));
 		for (const row of rows) result.set(Number(row.uid), Number(row.modseq));
 	}
 	return result;
@@ -91,8 +89,7 @@ export async function maxModseqOf(env: Env, mailboxId: string, folderKey: string
 		const [row] = await getDb(env as CloudflareEnv)
 			.select({ top: max(imapUids.modseq) })
 			.from(imapUids)
-			.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
-			.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId), inArray(imapUids.uid, uids.slice(at, at + ID_CHUNK))));
+				.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId), inArray(imapUids.uid, uids.slice(at, at + ID_CHUNK))));
 		top = Math.max(top, Number(row?.top ?? 0));
 	}
 	return top;
@@ -103,7 +100,6 @@ export async function changedSince(env: Env, mailboxId: string, folderKey: strin
 	const rows = await getDb(env as CloudflareEnv)
 		.select({ uid: imapUids.uid })
 		.from(imapUids)
-		.innerJoin(messages, and(eq(messages.id, imapUids.messageId), eq(messages.mailboxId, imapUids.mailboxId)))
 		.where(and(eq(imapUids.mailboxId, mailboxId), eq(imapUids.folderKey, folderKey), uidVisibleTo(userId), gt(imapUids.modseq, since)));
 	return new Set(rows.map((row) => Number(row.uid)));
 }
@@ -176,10 +172,11 @@ async function countLog(env: Env, view: FolderView, since: number, limit: number
 async function fromExistingUids(env: Env, view: FolderView, within: UidRange[] | null): Promise<UidRange[]> {
 	const [state] = (await env.DB.prepare("SELECT uid_next FROM imap_folder_state WHERE id = ?").bind(`${view.mailboxId}:${view.folderKey}`).all<{ uid_next: number }>()).results;
 	const top = Number(state?.uid_next ?? 1) - 1;
-	// The UIDs the user may see count as present, and so do the ones private to somebody else, live or expunged: a gap this user could not have held
-	// is no news to them, and naming it would tell them a private UID exists. (A private UID whose log row was pruned cannot be told from any other gap.)
+	// The UIDs the user may see count as present, and so do the live ones private to somebody else (bounded by the folder's rows): a live UID this user
+	// cannot hold is no news to them, and naming it would tell them a private UID exists. Expunged private UIDs are not read: the log has a row for every
+	// autosave of a private draft, so it is unbounded, and those numbers are gaps in the user's own list that this answer would show anyway.
 	const rows = await visibleUids(env, view.mailboxId, view.folderKey, view.userId);
-	const others = await env.DB.prepare(`SELECT uid FROM imap_uids WHERE mailbox_id = ? AND folder_key = ? AND private_user_id IS NOT NULL AND private_user_id <> ? UNION SELECT uid FROM imap_expunged WHERE mailbox_id = ? AND folder_key = ? AND private_user_id IS NOT NULL AND private_user_id <> ?`).bind(view.mailboxId, view.folderKey, view.userId, view.mailboxId, view.folderKey, view.userId).all<{ uid: number }>();
+	const others = await env.DB.prepare(`SELECT uid FROM imap_uids WHERE mailbox_id = ? AND folder_key = ? AND private_user_id IS NOT NULL AND private_user_id <> ?`).bind(view.mailboxId, view.folderKey, view.userId).all<{ uid: number }>();
 	const present = [...new Set([...rows, ...others.results].map((row) => Number(row.uid)))].sort((a, b) => a - b);
 	const candidates: UidRange[] = (within ?? [[1, top]]).map(([low, high]): UidRange => [Math.max(low, 1), Math.min(high, top)]).filter(([low, high]) => low <= high);
 	return subtractPresent(candidates, present);
