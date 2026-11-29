@@ -1,6 +1,8 @@
 export type SetupStatus = {
 	hasAdminAccount: boolean;
 	hasPrimaryDomain: boolean;
+	managesDns?: boolean;
+	platform?: import("@/lib/domains/platform-types").DomainPlatform;
 	primaryDomain?: { hostname: string; sendingRequested: boolean } | null;
 	error?: string;
 };

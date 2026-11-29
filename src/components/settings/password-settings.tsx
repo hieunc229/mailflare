@@ -28,7 +28,7 @@ export function PasswordSettings() {
 	const [message, setMessage] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
-	const [pending, setPending] = useState<"set" | "remove" | null>(null);
+	const [pending, setPending] = useState<"set" | "remove" | "change" | null>(null);
 	const [confirmRemove, setConfirmRemove] = useState(false);
 	const [passwordProof, setPasswordProof] = useState<string | null>(null);
 
@@ -40,14 +40,13 @@ export function PasswordSettings() {
 			setError(t("settings.password.mismatch"));
 			return;
 		}
+		if (status?.requireSecondFactor) {
+			setPending("change");
+			return;
+		}
 		setBusy(true);
 		try {
-			await updatePassword(currentPassword, newPassword);
-			setCurrentPassword("");
-			setNewPassword("");
-			setConfirmPassword("");
-			setMessage(t("settings.password.changed"));
-			await refreshSecurityStatus(true);
+			await saveChange();
 		} catch (err) {
 			setError(authErrorText(err instanceof ClientRequestError ? err.code : undefined, t, "settings.password.failed"));
 		} finally {
@@ -55,10 +54,23 @@ export function PasswordSettings() {
 		}
 	}
 
+	async function saveChange(stepUpToken?: string) {
+		await updatePassword(currentPassword, newPassword, stepUpToken);
+		setCurrentPassword("");
+		setNewPassword("");
+		setConfirmPassword("");
+		setMessage(t("settings.password.changed"));
+		await refreshSecurityStatus(true);
+	}
+
 	async function authorized(token: string) {
 		setError(null);
 		if (pending === "set") {
 			setPasswordProof(token);
+			setPending(null);
+			return;
+		} else if (pending === "change") {
+			await saveChange(token);
 			setPending(null);
 			return;
 		} else {
@@ -197,7 +209,7 @@ export function PasswordSettings() {
 				hasPasskey={status.passkeys.length > 0}
 				requireSecondFactor={status.requireSecondFactor}
 				totpEnabled={status.totpEnabled}
-				action={pending === "set" ? "password.set" : "password.remove"}
+				action={pending === "set" ? "password.set" : pending === "change" ? "password.change" : "password.remove"}
 				onOpenChange={(open) => !open && setPending(null)}
 				onAuthorized={authorized}
 			/>

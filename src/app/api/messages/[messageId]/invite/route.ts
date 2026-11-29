@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { calendarEvents, messages } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/cookies";
-import { authorizeCalendarRequest, calendarKeyCanSendInvitations } from "@/lib/calendar/api-auth";
+import { authorizeCalendarRequest, calendarAccessError, calendarKeyCanSendInvitations } from "@/lib/calendar/api-auth";
 import type { ApiAuthResult } from "@/lib/api/key-auth-types";
 import { getEnv } from "@/lib/cloudflare";
 import { buildCounterIcs, buildReplyIcs, buildReplyText, parseCounterProposal, parseInvite, type InviteResponse, type ParsedInvite } from "@/lib/calendar/invite";
@@ -14,6 +14,7 @@ import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getEmailAddress, splitEmailAddressList } from "@/lib/email/address";
 import { getAttachmentForUser, listMessageAttachments } from "@/lib/email/attachments";
 import { sendEmail } from "@/lib/email/send";
+import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { getRequestTimeZone } from "@/lib/time/utils";
 import type { InviteRouteParams } from "./types";
 
@@ -56,7 +57,9 @@ async function inviteCaller(env: CloudflareEnv, request: Request, messageId: str
 	const authorization = request.headers.get("Authorization") ?? "";
 	if (!authorization.startsWith("Bearer ep_") && !authorization.startsWith("Basic ")) {
 		const user = await getCurrentUser(env, request);
-		return user ? { user, key: null, error: null } : { user: null, key: null, error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+		if (!user) return { user: null, key: null, error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+		const denied = calendarAccessError(user);
+		return denied ? { user: null, key: null, error: denied } : { user, key: null, error: null };
 	}
 	const { user, key, error } = await authorizeCalendarRequest(env, request, scope);
 	if (error || !user || !key) return { user: null, key: null, error: error ?? NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
@@ -158,7 +161,10 @@ export async function POST(request: Request, { params }: InviteRouteParams) {
 		eventId = id;
 	}
 
-	await db.update(messages).set({ inviteResponse: response }).where(eq(messages.id, messageId));
+	// The answer on the message is shared with everyone on the mailbox, so a read-only delegate does not set it.
+	if (message.mailboxId && (await getMailboxAccessLevel(db, user, message.mailboxId))?.canSendOnBehalf) {
+		await db.update(messages).set({ inviteResponse: response }).where(eq(messages.id, messageId));
+	}
 
 	let replySent = false;
 	// ORGANIZER is written by the sender, so it is trusted only when it is on the sender's own domain

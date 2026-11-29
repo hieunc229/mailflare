@@ -1,4 +1,4 @@
-import { and, eq, gt, ne } from "drizzle-orm";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { mailboxes, messageAttachments, messages, sharedAttachmentLinks } from "@/db/schema";
 import { getEnv } from "@/lib/cloudflare";
@@ -14,8 +14,8 @@ export async function GET(_request: Request, { params }: SharedFileParams) {
 		.innerJoin(messageAttachments, eq(sharedAttachmentLinks.attachmentId, messageAttachments.id))
 		.innerJoin(messages, eq(messageAttachments.messageId, messages.id))
 		.innerJoin(mailboxes, eq(messages.mailboxId, mailboxes.id))
-		// A link dies with the message going to trash or spam, or the mailbox being disabled.
-		.where(and(eq(sharedAttachmentLinks.id, id), gt(sharedAttachmentLinks.expiresAt, new Date()), ne(messages.status, "trash"), ne(messages.status, "spam"), eq(mailboxes.disabled, false)))
+		// A link dies with the attachment or its message going to trash, the message going to spam, or the mailbox being disabled.
+		.where(and(eq(sharedAttachmentLinks.id, id), gt(sharedAttachmentLinks.expiresAt, new Date()), ne(messages.status, "trash"), ne(messages.status, "spam"), eq(mailboxes.disabled, false), isNull(messageAttachments.trashedAt)))
 		.limit(1);
 	if (!file) return new Response("Link expired or not found", { status: 404 });
 	const object = await env.BUCKET.get(file.r2Key);

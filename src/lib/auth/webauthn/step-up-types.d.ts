@@ -7,16 +7,21 @@ export type StepUpAction =
 	| "passkey.remove"
 	| "password.set"
 	| "password.remove"
+	| "password.change"
 	| "mfa.enroll"
 	| "mfa.disable"
 	| "mfa.codes"
 	| "second_factor.toggle"
 	| "admin.password_reset"
 	| "admin.recovery_link"
+	| "admin.transfer_primary"
 	| "admin.forwarding_email"
 	| "profile.recovery_email"
+	| "account.login_email"
 	| "routing.forward"
-	| "webhook.change";
+	| "webhook.change"
+	| "app_password.create"
+	| "api_key.create";
 
 export type StepUpGrantInput = {
 	token: string;

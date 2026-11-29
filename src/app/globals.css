@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@import "../design-system/tokens/theme.css";
+
+/* Documentation holds example class strings; they must not generate CSS. */
+@source not "../../docs";
+@source not "../design-system/DESIGN_SYSTEM.md";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -511,7 +516,7 @@ button {
 
 /* On phones the settings/admin body is already white and padded, so white cards drop their own side padding to line up with the page header. */
 @media (max-width: 767px) {
-	.page-flush :is(.bg-white.p-6, .bg-white.p-5) {
+	.page-flush :is(.bg-white.p-6, .bg-white.p-5, .bg-surface.p-6, .bg-surface.p-5) {
 		padding-inline: 0;
 	}
 }

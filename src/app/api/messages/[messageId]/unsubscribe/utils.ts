@@ -2,6 +2,7 @@ import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { LIKE_ESCAPE, escapeLike } from "@/db/sql";
 import { messages } from "@/db/schema";
 import { assertResolvesPublic, isPublicHttpsUrl } from "@/lib/security/public-url";
+import { publicFetch } from "@/lib/security/public-fetch";
 
 const ONE_CLICK_TIMEOUT_MS = 10_000;
 const WINDOW_MS = 60_000;
@@ -33,7 +34,7 @@ export async function postOneClickUnsubscribe(url: string): Promise<boolean> {
 		return false;
 	}
 	try {
-		const response = await fetch(url, {
+		const response = await publicFetch(url, {
 			method: "POST",
 			headers: { "Content-Type": "application/x-www-form-urlencoded" },
 			body: "List-Unsubscribe=One-Click",

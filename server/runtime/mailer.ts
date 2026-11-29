@@ -32,9 +32,9 @@ function messageIdFor(from: Builder["from"]): string {
 
 /**
  * The `send_email` binding's builder API over SMTP (any provider, or your
- * own MTA) or Cloudflare's Email Sending REST endpoint. A Message-ID is
- * generated here and passed as a header so threading behaves the same as on
- * Workers, where Cloudflare returns the id it assigned.
+ * own MTA) or Cloudflare's Email Sending REST endpoint. Over SMTP a
+ * Message-ID is generated here; Cloudflare rejects a custom one (error 10202)
+ * and returns the id it assigned, as on Workers.
  */
 export class Mailer {
 	private transporter: Transporter | null = null;
@@ -47,13 +47,17 @@ export class Mailer {
 		}
 	}
 
+	get kind() {
+		return this.config.kind;
+	}
+
 	get configured() {
 		return this.config.kind !== "none";
 	}
 
 	async send(message: Builder): Promise<{ messageId: string }> {
 		const messageId = message.headers?.["Message-ID"] ?? messageIdFor(message.from);
-		const headers = { ...(message.headers ?? {}), "Message-ID": messageId };
+		const headers = Object.fromEntries(Object.entries(message.headers ?? {}).filter(([key]) => key.toLowerCase() !== "message-id"));
 
 		if (this.config.kind === "smtp" && this.transporter) {
 			await this.transporter.sendMail({
@@ -65,7 +69,7 @@ export class Mailer {
 				subject: message.subject,
 				text: message.text,
 				html: message.html,
-				headers: Object.fromEntries(Object.entries(headers).filter(([key]) => key !== "Message-ID")),
+				headers,
 				messageId,
 				attachments: (message.attachments ?? []).map((attachment) => ({
 					filename: attachment.filename,
@@ -91,7 +95,7 @@ export class Mailer {
 					subject: message.subject,
 					text: message.text,
 					html: message.html,
-					headers,
+					headers: Object.keys(headers).length ? headers : undefined,
 					attachments: (message.attachments ?? []).map((attachment) => ({
 						filename: attachment.filename,
 						type: attachment.type,
@@ -105,7 +109,9 @@ export class Mailer {
 				const detail = await response.text().catch(() => "");
 				throw new Error(`Cloudflare Email Sending failed (${response.status}): ${detail.slice(0, 300)}`);
 			}
-			return { messageId };
+			// The mail is already accepted here, so an unreadable body must not fail the send.
+			const sent = (await response.json().catch(() => null)) as { result?: { message_id?: string } } | null;
+			return { messageId: sent?.result?.message_id || messageId };
 		}
 
 		throw new Error("Outbound mail is not configured. Set SMTP_URL, or CF_ACCOUNT_ID and CF_TOKEN.");
@@ -127,6 +133,17 @@ function toBuffer(content: ArrayBuffer | ArrayBufferView | string): Buffer {
 	if (typeof content === "string") return Buffer.from(content);
 	if (content instanceof ArrayBuffer) return Buffer.from(new Uint8Array(content));
 	return Buffer.from(content.buffer, content.byteOffset, content.byteLength);
+}
+
+/** SMTP_URL wins; otherwise Cloudflare Email Sending when the account id and token are both set. */
+export function mailerConfigFromEnv(): MailerConfig {
+	const read = (name: string) => process.env[name]?.trim() || undefined;
+	const smtp = read("SMTP_URL");
+	if (smtp) return { kind: "smtp", url: smtp };
+	const accountId = read("CF_ACCOUNT_ID");
+	const token = read("CF_TOKEN");
+	if (accountId && token) return { kind: "cloudflare", accountId, token };
+	return { kind: "none" };
 }
 
 export function openMailer(config: MailerConfig): SendEmail & Mailer {

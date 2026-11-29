@@ -23,6 +23,9 @@ import { List, ListRow } from "@/components/ui/list";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
 import { McpAgentInstructions } from "@/components/settings/mcp-agent-instructions";
 import { authFetch } from "@/lib/auth/client";
+import { requestError } from "@/lib/http/client-error";
+import { useSecurityStatus } from "@/components/settings/security-status-store";
+import { StepUpDialog } from "@/components/settings/step-up-dialog";
 import type { AdminApiKeyScope } from "@/lib/api/scopes-types";
 import type { ApiKey } from "./types";
 import { ADMIN_KEY_PERMISSIONS, parseApiKeyScopes } from "./utils";
@@ -37,6 +40,8 @@ export default function ApiKeysPage() {
 	const [newKey, setNewKey] = useState<string | null>(null);
 	const [copied, setCopied] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
+	const [confirming, setConfirming] = useState(false);
+	const { status } = useSecurityStatus();
 
 	const { data, isLoading } = useQuery({
 		queryKey: ["admin-api-keys"],
@@ -48,14 +53,16 @@ export default function ApiKeysPage() {
 	});
 
 	const create = useMutation({
-		mutationFn: async () => {
+		mutationFn: async (stepUpToken: string) => {
+			// A 401 here means the confirmation was refused, not that the session ended.
 			const res = await authFetch("/api/admin/api-keys", {
 				method: "POST",
+				redirectOnUnauthorized: false,
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ name: name.trim(), scopes, mcpAllowed }),
+				body: JSON.stringify({ name: name.trim(), scopes, mcpAllowed, stepUpToken }),
 			});
-			const json = (await res.json()) as { key?: string; error?: string };
-			if (!res.ok || !json.key) throw new Error(typeof json.error === "string" ? json.error : t("apiKeys.createFailed"));
+			const json = (await res.json()) as { key?: string; error?: unknown; code?: unknown };
+			if (!res.ok || !json.key) throw requestError(json, t("apiKeys.createFailed"));
 			setNewKey(json.key ?? null);
 			setCreatedMcpAllowed(mcpAllowed);
 			setCopied(false);
@@ -121,7 +128,7 @@ export default function ApiKeysPage() {
 							<p role="alert" className="text-sm text-red-600">{(create.error as Error).message}</p>
 						)}
 						<Button
-							onClick={() => create.mutate()}
+							onClick={() => setConfirming(true)}
 							disabled={!name.trim() || scopes.length === 0 || create.isPending}
 						>
 							{create.isPending ? t("accounts.creating") : t("adminKeys.createKey")}
@@ -130,6 +137,16 @@ export default function ApiKeysPage() {
 						{newKey && <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4"><code className="block break-all rounded bg-white p-2 text-xs">{newKey}</code>{createdMcpAllowed && <McpAgentInstructions mode="admin" apiKey={newKey} />}<div className="flex gap-2"><Button type="button" size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(newKey).then(() => setCopied(true))}><Copy className="h-4 w-4" />{copied ? t("common.copied") : t("apiKeys.copyKey")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => { setCreateOpen(false); setNewKey(null); setCopied(false); }}>{t("common.done")}</Button></div></div>}
 					</DialogContent>
 				</Dialog>
+				<StepUpDialog
+					open={confirming}
+					hasPassword={status?.passwordSet ?? false}
+					hasPasskey={(status?.passkeys.length ?? 0) > 0}
+					requireSecondFactor={status?.requireSecondFactor ?? false}
+					totpEnabled={status?.totpEnabled ?? false}
+					action="api_key.create"
+					onOpenChange={setConfirming}
+					onAuthorized={async (stepUpToken) => { await create.mutateAsync(stepUpToken); }}
+				/>
 			</div>
 			<section className="space-y-3">
 				{revoke.isError && <p role="alert" className="text-sm text-red-600">{revoke.error.message}</p>}

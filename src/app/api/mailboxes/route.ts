@@ -1,9 +1,12 @@
+import { isDomainPendingDeletion } from "@/lib/domains/deletion";
 import { NextResponse } from "next/server";
+import { isReportAddressReserved } from "@/lib/deliverability/report-address";
 import { and, eq } from "drizzle-orm";
 import { getEnv } from "@/lib/cloudflare";
 import { getDb } from "@/db";
 import { domains, mailboxAliases, mailboxes, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth/cookies";
+import { canManageUserAccount } from "@/lib/auth/admin";
 import { newId } from "@/lib/ids";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { tracksAccountIdentity } from "@/lib/profile/identity-utils";
@@ -52,11 +55,11 @@ export async function POST(request: Request) {
 			return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 		}
 		const [owner] = await db
-			.select({ id: users.id })
+			.select({ id: users.id, role: users.role, isPrimaryAdmin: users.isPrimaryAdmin })
 			.from(users)
 			.where(and(eq(users.id, ownerUserId), eq(users.createdByUserId, user.id)))
 			.limit(1);
-		if (!owner) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+		if (!owner || !canManageUserAccount(user, owner)) return NextResponse.json({ error: "Account not found" }, { status: 404 });
 	}
 	const [domain] = await db
 		.select()
@@ -72,6 +75,7 @@ export async function POST(request: Request) {
 	}
 
 	const localPart = parsed.data.localPart.toLowerCase();
+	if (await isReportAddressReserved(env, domain.id, localPart)) return NextResponse.json({ error: "This address is reserved for DMARC reports" }, { status: 409 });
 	// Inbound routing resolves normalized local parts, so a mailbox that only
 	// differs by dots or a +tag would shadow the existing address either way.
 	const [domainMailboxes, domainAliases] = await Promise.all([
@@ -84,6 +88,10 @@ export async function POST(request: Request) {
 	}
 	if (domainAliases.some((row) => normalizeRecipientLocalPart(row.localPart) === normalized)) {
 		return NextResponse.json({ error: "An alias already uses this address" }, { status: 409 });
+	}
+
+	if (await isDomainPendingDeletion(env, domain.id)) {
+		return NextResponse.json({ error: "This domain is scheduled for removal" }, { status: 409 });
 	}
 
 	const id = newId("mbx");
@@ -104,6 +112,12 @@ export async function POST(request: Request) {
 	}
 
 	const address = `${localPart}@${domain.hostname}`;
+
+	// The primary mailbox shows the account's name, so a name given for it belongs to the account.
+	const displayName = parsed.data.displayName?.trim();
+	if (displayName && ownerUserId === user.id && address === user.email) {
+		await db.update(users).set({ name: displayName }).where(eq(users.id, user.id));
+	}
 
 	return NextResponse.json({
 		id,

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import { domains, mailboxAliases, mailboxes } from "@/db/schema";
 import { deleteEmailRoutingRuleForAddress, ensureEmailRoutingRuleToWorker, type EmailRoutingRuleCache } from "@/lib/cloudflare-api";
@@ -115,6 +115,21 @@ export async function getMailboxDomainAddresses(
 			...aliasAddresses,
 		]),
 	];
+}
+
+/** Another mailbox that receives this address through "Use all domains", which an alias would silently take over. */
+export async function findAllDomainsMailboxFor(db: AppDatabase, mailboxId: string, address: string) {
+	const target = parseRecipientAddress(address)?.normalizedAddress;
+	if (!target) return null;
+	const candidates = await db
+		.select({ id: mailboxes.id, domainId: mailboxes.domainId, localPart: mailboxes.localPart, useAllDomains: mailboxes.useAllDomains })
+		.from(mailboxes)
+		.where(and(eq(mailboxes.useAllDomains, true), ne(mailboxes.id, mailboxId)));
+	for (const candidate of candidates) {
+		const addresses = await getMailboxDomainAddresses(db, candidate);
+		if (addresses.some((item) => parseRecipientAddress(item)?.normalizedAddress === target)) return candidate;
+	}
+	return null;
 }
 
 export async function ensureMailboxDomainRouting(

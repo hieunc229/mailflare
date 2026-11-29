@@ -47,7 +47,8 @@ export async function GET(request: Request) {
 			.where(and(eq(driveShares.userId, user.id), isNull(driveItems.trashedAt), isNull(driveItems.uploadId), typeFilter))
 			.orderBy(desc(driveShares.createdAt));
 		const roles = new Map(rows.map((row) => [row.item.id, row.role as DriveRole]));
-		return respond(await toDriveItemDtos(db, rows.map((row) => row.item), user.id, (row) => roles.get(row.id) ?? "view"), { role: "view" });
+		const visible = await withoutTrashedAncestors(db, rows.map((row) => row.item));
+		return respond(await toDriveItemDtos(db, visible, user.id, (row) => roles.get(row.id) ?? "view"), { role: "view" });
 	}
 
 	if (view === "trash") {

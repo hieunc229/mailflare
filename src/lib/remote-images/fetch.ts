@@ -1,5 +1,6 @@
 import { queryDns } from "@/lib/dns-query";
 import { isPublicIpv4 } from "@/lib/spam/domain-utils";
+import { publicFetch } from "@/lib/security/public-fetch";
 
 export const REMOTE_IMAGE_MAX_URL_LENGTH = 4096;
 export const REMOTE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -231,7 +232,7 @@ async function assertPublicHost(resolve: (hostname: string) => Promise<string[]>
 }
 
 export async function fetchRemoteImage(value: string, options: RemoteImageFetchOptions = {}): Promise<RemoteImageResult> {
-	const fetchImpl = options.fetch ?? fetch;
+	const fetchImpl = options.fetch ?? publicFetch;
 	const blockedOrigins = [...(options.blockedOrigins ?? [])];
 	const maxBytes = options.maxBytes ?? REMOTE_IMAGE_MAX_BYTES;
 	const maxRedirects = options.maxRedirects ?? REMOTE_IMAGE_MAX_REDIRECTS;

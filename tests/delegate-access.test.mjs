@@ -79,12 +79,21 @@ test("a shared-inbox manager cannot delete the owner's own contact or its avatar
 	assert.equal(f.sql.prepare("SELECT count(*) AS count FROM contacts WHERE id='c-owner'").get().count, 1);
 });
 
-test("a shared-inbox manager can still delete an ordinary contact", async t => {
+test("a shared-inbox manager can still delete an ordinary contact seen on that inbox", async t => {
 	const f = await fixture(t, "full_access");
 	f.sql.exec("INSERT INTO contacts (id, user_id, email, display_name, source, created_at) VALUES ('c-friend', 'primary', 'friend@example.net', 'Friend', 'inbound', 1)");
+	f.sql.exec("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, status, created_at) VALUES ('msg-friend', 'primary', 'm-shared', 'inbound', 'friend@example.net', 'support@one.test', 's', 'received', 1)");
 	const response = await contactsRoute.DELETE(f.request("/api/contacts?mailboxId=m-shared&address=friend%40example.net", "DELETE"));
 	assert.equal(response.status, 200);
 	assert.equal(f.sql.prepare("SELECT count(*) AS count FROM contacts WHERE id='c-friend'").get().count, 0);
+});
+
+test("a shared-inbox manager cannot delete a contact never seen on that inbox", async t => {
+	const f = await fixture(t, "full_access");
+	f.sql.exec("INSERT INTO contacts (id, user_id, email, display_name, source, created_at) VALUES ('c-private', 'primary', 'private@example.net', 'Private', 'manual', 1)");
+	const response = await contactsRoute.DELETE(f.request("/api/contacts?mailboxId=m-shared&address=private%40example.net", "DELETE"));
+	assert.equal(response.status, 403);
+	assert.equal(f.sql.prepare("SELECT count(*) AS count FROM contacts WHERE id='c-private'").get().count, 1);
 });
 
 async function callMcpTool(f, principal, name, args) {
