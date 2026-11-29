@@ -4,7 +4,8 @@ import type { SQL } from "drizzle-orm";
 import { getEnv } from "@/lib/cloudflare";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getDb } from "@/db";
-import { messages, outboundJobs } from "@/db/schema";
+import { messageAttachments, messages, outboundJobs } from "@/db/schema";
+import { isInviteAttachment } from "@/lib/calendar/invite-attachment";
 import { getContactDisplayNameMap } from "@/lib/contacts/service";
 import { getPartyDisplayName } from "@/lib/contacts/utils";
 import { getFirstEmailAddressEntry, normalizeEmailAddress } from "@/lib/email/address";
@@ -21,6 +22,7 @@ import { summarizeNotesForRows } from "@/lib/notes/service";
 import { isMissingTableError } from "@/lib/database-errors";
 import { parseLimit, parseOffset } from "@/lib/api/query-params";
 import { draftsVisibleTo } from "@/lib/email/draft-access";
+import { categoryScopeCondition } from "@/lib/promotions/settings";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -38,6 +40,7 @@ export async function GET(request: Request) {
 	const title = url.searchParams.get("title")?.trim();
 	const read = url.searchParams.get("read");
 	const starred = url.searchParams.get("starred");
+	const category = url.searchParams.get("category");
 	const snoozed = url.searchParams.get("snoozed");
 	const scheduled = url.searchParams.get("scheduled");
 	const limit = parseLimit(url.searchParams.get("limit"), 50, 100);
@@ -45,6 +48,10 @@ export async function GET(request: Request) {
 	// Conversation view: one row per thread, represented by its newest message
 	// that matches the filter. Drafts are never grouped.
 	const groupByThread = url.searchParams.get("group") === "thread" && status !== "draft";
+
+	if (category && (category !== "promotions" || status !== "received" || folderId)) {
+		return NextResponse.json({ error: "category=promotions needs status=received and no folderId" }, { status: 400 });
+	}
 
 	const db = getDb(env);
 	const accessibleMailboxes = await listAccessibleMailboxes(db, user);
@@ -84,6 +91,9 @@ export async function GET(request: Request) {
 	if (status === "received" && !folderId) {
 		conditions.push(isNull(messages.folderId));
 		conditions.push(or(isNull(messages.snoozedUntil), lte(messages.snoozedUntil, new Date()))!);
+		// Promotions is its own view, only for mailboxes that turned it on; the Inbox hides what `separate` mailboxes moved there.
+		const hidden = await categoryScopeCondition(db, mailboxId ? [mailboxId] : accessibleMailboxIds, category ? "promotions" : "inbox");
+		if (hidden) conditions.push(hidden);
 	}
 	if (starred === "true") {
 		conditions.push(eq(messages.starred, true));
@@ -115,6 +125,8 @@ export async function GET(request: Request) {
 	const messageListColumns = getMessageListColumns();
 
 	let total = 0;
+	// Messages behind those rows; differs from `total` when rows are conversations.
+	let messageTotal = 0;
 	let rows: ListMessage[];
 	// Which stored messages each visible row stands for, so acting on a
 	// conversation row acts on the whole conversation within this folder.
@@ -125,6 +137,7 @@ export async function GET(request: Request) {
 	if (groupByThread) {
 		const page = await loadConversationPage({ db, where, offset, limit });
 		total = page.total;
+		messageTotal = page.messageTotal;
 		rows = page.ids.length
 			? await selectInBatches(page.ids, (batch) => db.select(messageListColumns).from(messages).where(and(where, inArray(messages.id, batch))))
 			: [];
@@ -158,6 +171,7 @@ export async function GET(request: Request) {
 				.offset(offset),
 		]);
 		total = totals[0]?.total ?? 0;
+		messageTotal = total;
 		rows = pageRows;
 	}
 	// Conversation sizes for the rows on this page, so the list can show "(3)"
@@ -169,7 +183,7 @@ export async function GET(request: Request) {
 			? inArray(messages.mailboxId, accessibleMailboxIds)
 			: eq(messages.userId, user.id);
 	// These enrichments depend only on the selected page, not on each other.
-	const [countRows, jobs, openCounts, noteSummaries, contactMaps] = await Promise.all([
+	const [countRows, jobs, openCounts, noteSummaries, contactMaps, attachmentRows] = await Promise.all([
 		threadIds.length > 0
 			? selectInBatches(threadIds, (batch) => db
 				.select({
@@ -205,7 +219,13 @@ export async function GET(request: Request) {
 				),
 			] as const),
 		),
+		// A conversation row shows the invitation of any message it stands for.
+		selectInBatches(rows.flatMap((row) => threadMessageIds.get(row.threadId ?? row.id) ?? [row.id]), (batch) => db
+			.select({ messageId: messageAttachments.messageId, type: messageAttachments.contentType, filename: messageAttachments.filename })
+			.from(messageAttachments)
+			.where(inArray(messageAttachments.messageId, batch))),
 	]);
+	const inviteMessageIds = new Set(attachmentRows.filter(isInviteAttachment).map((row) => row.messageId));
 	const threadCounts = new Map<string, { total: number; unread: number }>();
 	for (const row of countRows) {
 		if (row.threadId) threadCounts.set(row.threadId, { total: row.total, unread: Number(row.unread ?? 0) });
@@ -236,6 +256,7 @@ export async function GET(request: Request) {
 			...message,
 			snippet: message.snippet,
 			...(scheduledAtByMessageId.has(message.id) ? { scheduledAt: scheduledAtByMessageId.get(message.id) } : {}),
+			...((threadMessageIds.get(message.threadId ?? message.id) ?? [message.id]).some((id) => inviteMessageIds.has(id)) ? { hasInvite: true } : {}),
 			...(openCounts.has(message.id) ? { openCount: openCounts.get(message.id) } : {}),
 			...(noteSummaries.has(message.id) ? { noteCount: noteSummaries.get(message.id)!.count, notePreview: noteSummaries.get(message.id)!.preview } : {}),
 			fromContactName:
@@ -250,5 +271,5 @@ export async function GET(request: Request) {
 		};
 	});
 
-	return NextResponse.json({ messages: enrichedRows, total, limit, offset, grouped: groupByThread });
+	return NextResponse.json({ messages: enrichedRows, total, messageTotal, limit, offset, grouped: groupByThread });
 }

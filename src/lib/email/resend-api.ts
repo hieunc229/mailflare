@@ -85,11 +85,20 @@ export class ResendRestrictedKeyError extends Error {
 	}
 }
 
+const RATE_LIMIT_RETRIES = 3;
+
 async function resendRequest<T>(client: ResendClient, path: string, init?: RequestInit): Promise<T> {
-	const response = await fetch(`${client.baseUrl}${path}`, {
+	const send = () => fetch(`${client.baseUrl}${path}`, {
 		...init,
 		headers: { Authorization: `Bearer ${client.apiKey}`, "Content-Type": "application/json", ...init?.headers },
 	});
+	let response = await send();
+	// A rate-limited request was not processed, so sending it again is safe.
+	for (let attempt = 1; response.status === 429 && attempt <= RATE_LIMIT_RETRIES; attempt += 1) {
+		const seconds = Number(response.headers.get("retry-after")) || 1;
+		await new Promise((resolve) => setTimeout(resolve, Math.min(seconds, 3) * 1000));
+		response = await send();
+	}
 	const body = (await response.json().catch(() => null)) as { message?: string; name?: string } | null;
 	if (!response.ok) {
 		// A send-only key cannot manage domains; say so instead of a bare 401.
@@ -134,8 +143,8 @@ export async function listResendWebhooks(client: ResendClient): Promise<ResendWe
 	return (await resendRequest<{ data: ResendWebhook[] }>(client, "/webhooks")).data;
 }
 
-export function createResendWebhook(client: ResendClient, endpoint: string): Promise<{ id: string; signing_secret: string }> {
-	return resendRequest(client, "/webhooks", { method: "POST", body: JSON.stringify({ endpoint, events: ["email.received"] }) });
+export function createResendWebhook(client: ResendClient, endpoint: string, events: string[] = ["email.received"]): Promise<{ id: string; signing_secret: string }> {
+	return resendRequest(client, "/webhooks", { method: "POST", body: JSON.stringify({ endpoint, events }) });
 }
 
 export async function deleteResendWebhook(client: ResendClient, id: string): Promise<void> {

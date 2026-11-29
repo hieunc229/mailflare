@@ -1,6 +1,7 @@
-import { eq, desc, and } from "drizzle-orm";
+import { eq, asc, desc, and } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages, domains, mailboxes } from "@/db/schema";
+import { getStoredPrimaryDomainId } from "@/lib/domains/primary";
 import { isOthersDraft, logMessageHidden, privateDraftForStatus } from "@/lib/email/draft-access";
 import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@/lib/mailboxes/access";
 import { createAuditLog } from "@/lib/mailboxes/audit";
@@ -51,7 +52,12 @@ export async function hasPrimaryDomain(env: CloudflareEnv): Promise<boolean> {
 
 export async function getPrimaryDomain(env: CloudflareEnv) {
 	const db = getDb(env);
-	const [row] = await db.select().from(domains).limit(1);
+	const storedId = await getStoredPrimaryDomainId(env);
+	if (storedId) {
+		const [stored] = await db.select().from(domains).where(eq(domains.id, storedId)).limit(1);
+		if (stored) return stored;
+	}
+	const [row] = await db.select().from(domains).orderBy(asc(domains.createdAt)).limit(1);
 	return row ?? null;
 }
 

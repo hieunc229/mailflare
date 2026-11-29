@@ -1,7 +1,6 @@
 import type { ImportMessageInput } from "./types";
 import type { ImapImportInput } from "./imap-types";
 import {
-	assertSafeImapHost,
 	encodeImapMailboxName,
 	getLiteralLength,
 	planImapFetchGroups,
@@ -12,6 +11,7 @@ import {
 	quoteImapString,
 	selectImapUidBatch,
 } from "./imap-utils";
+import { assertImapHostResolvesPublic, assertSafeImapHost } from "./imap-host";
 
 type CloudflareSocketConnect = (
 	address: { hostname: string; port: number },
@@ -32,6 +32,12 @@ async function getCloudflareSocketConnect(): Promise<CloudflareSocketConnect> {
 	}
 }
 
+// The server is chosen by the user, so what it can make us hold and for how long is bounded.
+const MAX_IMAP_LINE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAP_LITERAL_BYTES = 64 * 1024 * 1024;
+const MAX_IMAP_RESPONSE_CHARS = 16 * 1024 * 1024;
+const IMAP_CONNECTION_TIMEOUT_MS = 5 * 60 * 1000;
+
 class ImapConnection {
 	private reader: ReadableStreamDefaultReader<Uint8Array>;
 	private writer: WritableStreamDefaultWriter<Uint8Array>;
@@ -44,6 +50,7 @@ class ImapConnection {
 	private end = 0;
 	private scanned = 0;
 	private tagCounter = 0;
+	private deadline = Date.now() + IMAP_CONNECTION_TIMEOUT_MS;
 
 	constructor(socket: Socket) {
 		this.reader = socket.readable.getReader();
@@ -67,8 +74,11 @@ class ImapConnection {
 		const tag = this.nextTag();
 		await this.write(`${tag} ${command}\r\n`);
 		const lines: string[] = [];
+		let received = 0;
 		while (true) {
 			const line = await this.readLine();
+			received += line.length;
+			if (received > MAX_IMAP_RESPONSE_CHARS) throw new Error("IMAP response is too large");
 			lines.push(line);
 			if (isTaggedCompletion(line, tag)) {
 				if (!line.toUpperCase().includes(" OK")) {
@@ -150,12 +160,14 @@ class ImapConnection {
 				this.scanned = this.start;
 				return line;
 			}
+			if (this.end - this.start > MAX_IMAP_LINE_BYTES) throw new Error("IMAP response line is too long");
 			this.scanned = Math.max(this.start, this.end - 1);
 			await this.readMore();
 		}
 	}
 
 	private async readBytes(length: number): Promise<ArrayBuffer> {
+		if (length > MAX_IMAP_LITERAL_BYTES) throw new Error("IMAP message is too large");
 		while (this.end - this.start < length) {
 			await this.readMore();
 		}
@@ -166,7 +178,11 @@ class ImapConnection {
 	}
 
 	private async readMore(): Promise<void> {
-		const { value, done } = await this.reader.read();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timeout = new Promise<never>((_, reject) => {
+			timer = setTimeout(() => reject(new Error("IMAP connection timed out")), Math.max(0, this.deadline - Date.now()));
+		});
+		const { value, done } = await Promise.race([this.reader.read(), timeout]).finally(() => clearTimeout(timer));
 		if (done || !value) throw new Error("IMAP connection closed unexpectedly");
 		this.ensureCapacity(value.byteLength);
 		this.buffer.set(value, this.end);
@@ -208,6 +224,7 @@ export type ImapFetchResult = {
 
 export async function fetchImapMessages(input: ImapImportInput): Promise<ImapFetchResult> {
 	assertSafeImapHost(input.host);
+	await assertImapHostResolvesPublic(input.host);
 	const connect = await getCloudflareSocketConnect();
 	const socket = connect(
 		{ hostname: input.host, port: input.port },
@@ -250,6 +267,7 @@ export async function fetchImapMessages(input: ImapImportInput): Promise<ImapFet
 
 export async function listImapFolders(input: Omit<ImapImportInput, "folder" | "limit" | "offset">): Promise<string[]> {
 	assertSafeImapHost(input.host);
+	await assertImapHostResolvesPublic(input.host);
 	const connect = await getCloudflareSocketConnect();
 	const socket = connect(
 		{ hostname: input.host, port: input.port },

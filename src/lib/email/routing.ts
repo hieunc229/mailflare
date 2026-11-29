@@ -1,9 +1,12 @@
 import { eq, and, asc, desc } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
-import { domains, folders, mailboxAliases, mailboxes, routingRules } from "@/db/schema";
+import { domains, folders, mailboxAliases, mailboxes, routingRules, users } from "@/db/schema";
 import { getEmailAddress } from "@/lib/email/address";
 import { getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
+import { isBulkMail, type MailHeaders } from "@/lib/email/bulk-mail";
+import { MAIL_TYPE_BULK } from "@/lib/email/mail-type-rule";
 import { normalizeRecipientLocalPart, parseRecipientAddress } from "@/lib/email/recipient-address";
+import { isBacktrackingRisk, MAX_REGEX_INPUT } from "@/lib/email/rule-regex-utils";
 
 export type ResolvedMailbox = {
 	mailboxId: string;
@@ -38,9 +41,15 @@ export type RuleMatchInput = {
 	fromAddress?: string | null;
 	subject?: string | null;
 	content?: string | null;
+	/** Message headers, for rules on the `mail_type` field. Without them such a rule never matches. */
+	headers?: MailHeaders | null;
 };
 
 export type ResolveInboundOptions = {
+	/** Message headers, so domain and mailbox-forward rules can match `mail_type`. */
+	headers?: MailHeaders | null;
+	/** The message carries our forward marker: no rule forwards it again. */
+	alreadyForwarded?: boolean;
 	/**
 	 * Apply the mailbox owner's own forwarding rules. Only the receiving handlers set this:
 	 * they can still forward the live message, and they know the subject.
@@ -80,12 +89,14 @@ export async function resolveInboundAddress(
 	if (!domain) return null;
 
 	const domainRules = await listDomainRules(db, domain.id);
-	const matchInput: RuleMatchInput = { toAddress, fromAddress };
+	const matchInput: RuleMatchInput = { toAddress, fromAddress, headers: options.headers };
 
 	// Phase 1 — block rules run before any mailbox lookup so they can block a sender
 	// even when the recipient is a real mailbox.
 	for (const rule of domainRules) {
 		if (rule.action !== "reject") continue;
+		// Backstop: the API refuses this combination; a stored row must never bounce bulk-matched mail.
+		if (rule.matchField === "mail_type") continue;
 		if (!matchesRule(rule, matchInput)) continue;
 		return {
 			action: "reject",
@@ -112,7 +123,7 @@ export async function resolveInboundAddress(
 
 	if (mailbox) {
 		const resolved = toResolvedMailbox(mailbox, domain.id, domain.hostname);
-		const forward = options.mailboxForwards
+		const matched = options.mailboxForwards
 			? await findMailboxForward(
 				db,
 				mailbox.id,
@@ -120,11 +131,13 @@ export async function resolveInboundAddress(
 				options.mailboxForwards.from,
 			)
 			: null;
+		// A disabled or deleted owner's own rules stop applying; the mail is still stored.
+		const forward = matched && await isActiveUser(db, mailbox.userId) ? matched : null;
 		if (forward?.forwardTo) {
 			return {
 				action: "forward",
 				forwardTo: forward.forwardTo,
-				keepCopy: forward.keepCopy,
+				keepCopy: forward.keepCopy || forward.matchField === "mail_type",
 				mailbox: resolved,
 				ruleId: forward.id,
 			};
@@ -141,10 +154,18 @@ export async function resolveInboundAddress(
 			const forwardTo = rule.forwardTo?.trim();
 			if (!forwardTo) continue;
 			const catchAll = rule.mailboxId ? await getRuleMailbox(db, rule.mailboxId, domain.id) : null;
+			// Mail that was already forwarded is not sent on again; it stays in the rule's copy mailbox.
+			if (options.alreadyForwarded) {
+				if (catchAll) return { action: "store", mailbox: catchAll, ruleId: rule.id };
+				continue;
+			}
+			const bulkRule = rule.matchField === "mail_type";
+			// Backstop: a mail_type forward always keeps a copy; without a copy target it is skipped.
+			if (bulkRule && !catchAll) continue;
 			return {
 				action: "forward",
 				forwardTo,
-				keepCopy: rule.keepCopy && !!catchAll,
+				keepCopy: (rule.keepCopy || bulkRule) && !!catchAll,
 				mailbox: catchAll ?? undefined,
 				ruleId: rule.id,
 			};
@@ -157,6 +178,11 @@ export async function resolveInboundAddress(
 	}
 
 	return null;
+}
+
+async function isActiveUser(db: AppDatabase, userId: string): Promise<boolean> {
+	const [user] = await db.select({ disabled: users.disabled, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId)).limit(1);
+	return !!user && !user.disabled && !user.deletedAt;
 }
 
 /**
@@ -312,6 +338,7 @@ export async function resolveInboxRuleDestination(
 		fromAddress?: string | null;
 		subject?: string | null;
 		content?: string | null;
+		headers?: MailHeaders | null;
 	},
 ): Promise<InboxRuleDestination> {
 	const rules = await db
@@ -351,6 +378,10 @@ type MatchableRule = {
 };
 
 export function matchesRule(rule: MatchableRule, input: RuleMatchInput): boolean {
+	// The condition is the field itself ("is bulk mail"); operator and "*" do not apply.
+	if (rule.matchField === "mail_type") {
+		return (rule.matchValue || rule.pattern).trim().toLowerCase() === MAIL_TYPE_BULK && isBulkMail(input.headers).bulk;
+	}
 	const rawValue = (rule.matchValue || rule.pattern).trim();
 	// "*" is the catch-all pattern used by catch-all and block-everything rules.
 	if (rawValue === "*") return true;
@@ -391,8 +422,12 @@ function compareRuleValue(
  * an invalid pattern must not throw and take down inbound processing.
  */
 function matchesRegex(value: string, pattern: string): boolean {
+	if (isBacktrackingRisk(pattern)) {
+		console.warn("Routing rule skipped: its pattern can backtrack catastrophically");
+		return false;
+	}
 	try {
-		return new RegExp(pattern, "i").test(value);
+		return new RegExp(pattern, "i").test(value.slice(0, MAX_REGEX_INPUT));
 	} catch {
 		return false;
 	}

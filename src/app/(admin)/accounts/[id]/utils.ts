@@ -156,10 +156,14 @@ export async function fetchTransferCandidates(): Promise<TransferCandidate[]> {
 	}));
 }
 
-export async function transferPrimaryAdmin(accountId: string): Promise<void> {
-	const response = await authFetch(`/api/accounts/${accountId}/transfer-primary`, { method: "POST" });
-	const data = (await response.json()) as { error?: string };
-	if (!response.ok) throw new Error(data.error ?? "Unable to transfer the primary admin role");
+export async function transferPrimaryAdmin(accountId: string, stepUpToken: string): Promise<void> {
+	const response = await authFetch(`/api/accounts/${accountId}/transfer-primary`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ stepUpToken }),
+	});
+	const data = (await response.json()) as { error?: string; code?: string };
+	if (!response.ok) throw requestError(data, "Unable to transfer the primary admin role");
 }
 
 export async function uploadManagedAccountAvatar(accountId: string, file: File): Promise<void> {

@@ -10,7 +10,7 @@ import { listEventOverrides } from "./invite-store";
 import { chunkIds } from "./chunks";
 import { DEFAULT_REPEAT_DAYS, normalizeCalendarRepeatDays, normalizeRepeatInterval, normalizeRepeatWeek, normalizeRepeatWeekday, parseCalendarOccurrenceId } from "./recurrence";
 import { expandToolEvents } from "./tool-occurrences";
-import { CONFIRMED_CALENDAR_TOOLS, createCalendarConfirmation } from "./confirmation";
+import { createCalendarConfirmation, needsCalendarConfirmation } from "./confirmation";
 import type { CalendarToolContext, CalendarToolName } from "./tool-types";
 
 const id = z.string().min(1).max(160);
@@ -39,7 +39,7 @@ export const calendarToolDescriptions: Record<CalendarToolName, string> = {
 	get_schedule: "List the user's calendar events and recurring occurrences in an ISO 8601 time range, up to 90 days.",
 	search_events: "Search event title, description, and location in an ISO 8601 time range, up to 90 days.",
 	get_event: "Get an event or recurring occurrence by ID. Returns its series ID for edits.",
-	create_event: "Create an event in the user's personal calendar. This saves immediately; attendees are recorded but invitations are not sent.",
+	create_event: "Create an event in the user's personal calendar. In chat this only proposes the event: nothing is saved until the user approves it at the returned reviewUrl in Mailflare. Elsewhere it saves immediately. Attendees are recorded but invitations are not sent.",
 	update_events: "Propose changes to up to 20 owned event series by series ID. Nothing changes until the user approves it at the returned reviewUrl in Mailflare; changes apply to whole series and no invitations are sent.",
 	delete_events: "Propose deleting up to 20 owned event series by series ID. Nothing is deleted until the user approves it at the returned reviewUrl in Mailflare; no cancellations are sent.",
 	find_free_time: "Find available slots using the user's events in an ISO 8601 time range, up to 90 days. Returns UTC instants.",
@@ -79,13 +79,13 @@ export async function runCalendarTool(context: CalendarToolContext, name: Calend
 	if (!context.user.calendarEnabled) throw new Error("Calendar is disabled for this account");
 	const input = calendarToolSchemas[name].parse(rawInput) as Record<string, unknown>;
 	const db = getDb(context.env);
-	// Editing or deleting events is only proposed by an assistant; the user approves it in the app.
-	if (CONFIRMED_CALENDAR_TOOLS.has(name) && !context.confirmed) {
+	// Editing or deleting events (and, in chat, creating one) is only proposed; the user approves it in the app.
+	if (needsCalendarConfirmation(name, context.origin) && !context.confirmed) {
 		const token = await createCalendarConfirmation(context.env, context.user.id, name, rawInput);
-		const count = ((input.updates ?? input.eventIds) as unknown[]).length;
+		const count = ((input.updates ?? input.eventIds) as unknown[] | undefined)?.length ?? 1;
 		return {
 			status: "confirmation_required",
-			message: `${count} event series would be ${name === "delete_events" ? "deleted" : "changed"}. Nothing happened yet: ask the user to review and approve it in Mailflare.`,
+			message: `${count} event series would be ${name === "delete_events" ? "deleted" : name === "create_event" ? "created" : "changed"}. Nothing happened yet: ask the user to review and approve it in Mailflare.`,
 			reviewUrl: `/agent/calendar-review?token=${encodeURIComponent(token)}`,
 			expiresInMinutes: 15,
 		};

@@ -49,7 +49,7 @@ export async function runAutoUpdate(env: CloudflareEnv) {
 		if (!status.available || !target) return;
 		const [row] = await getDb(env).select({ version: appSettings.autoUpdateDispatchedVersion }).from(appSettings).where(eq(appSettings.id, SETTINGS_ID)).limit(1);
 		if (row?.version === target) return;
-		await dispatchUpdateWorkflow();
+		await dispatchUpdateWorkflow(status.targetCommit ?? status.targetTag);
 		await getDb(env).update(appSettings).set({ autoUpdateDispatchedVersion: target }).where(eq(appSettings.id, SETTINGS_ID));
 	} catch (error) {
 		console.error("Auto-update dispatch failed", error);

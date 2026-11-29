@@ -32,6 +32,12 @@ export async function getAgentChatHistory(context: AgentToolContext, conversatio
 	return getDb(context.env).select().from(agentChatMessages).where(eq(agentChatMessages.conversationId, conversationId)).orderBy(asc(agentChatMessages.createdAt)).limit(200);
 }
 
+/** Tool results are trimmed for storage, but a proposal is applied from the stored copy and must stay whole. */
+function storedToolOutput(output: unknown): string {
+	const content = JSON.stringify(output) ?? "null";
+	return (output as { status?: unknown } | null)?.status === "pending_approval" ? content : content.slice(0, 12_000);
+}
+
 export async function createAgentChatStream(context: AgentToolContext, text: string, conversationId?: string, signal?: AbortSignal, timeZone?: string, currentMessageId?: string) {
 	timeZone = normalizeTimeZone(timeZone ?? context.timeZone);
 	context = { ...context, timeZone };
@@ -95,7 +101,7 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 						emit({ type: "tool", id: part.toolCallId, name: part.toolName, state: "running" });
 					} else if (part.type === "tool-result") {
 						const recordId = newId("chat");
-						await db.insert(agentChatMessages).values({ id: recordId, conversationId: id, role: "tool", toolName: part.toolName, content: (JSON.stringify(part.output) ?? "null").slice(0, 12_000) });
+						await db.insert(agentChatMessages).values({ id: recordId, conversationId: id, role: "tool", toolName: part.toolName, content: storedToolOutput(part.output) });
 						emit({ type: "tool", id: part.toolCallId, name: part.toolName, state: "complete", result: part.output, recordId });
 					} else if (part.type === "tool-error") {
 						const message = agentProviderErrorMessage(part.error);

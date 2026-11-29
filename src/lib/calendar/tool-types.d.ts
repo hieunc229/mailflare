@@ -4,6 +4,8 @@ export type CalendarToolContext = {
 	env: CloudflareEnv;
 	user: SessionUser;
 	timeZone?: string;
+	/** Where an assistant call came from; in chat, creating an event is only proposed. */
+	origin?: "chat" | "auto" | "mcp";
 	/** Set only by the in-app confirmation endpoint after the signed-in user approved this exact change. */
 	confirmed?: boolean;
 };

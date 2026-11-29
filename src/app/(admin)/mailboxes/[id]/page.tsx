@@ -477,6 +477,7 @@ export default function MailboxSettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-5">
+          {mailbox.data?.isProtected && <p className="mb-4 text-sm text-fg-muted">{t("mailbox.primaryProtected")}</p>}
           {removeMailbox.isError && (
             <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {removeMailbox.error instanceof Error
@@ -487,7 +488,7 @@ export default function MailboxSettingsPage() {
           <Button
             type="button"
             variant="destructive"
-            disabled={!mailbox.data || removeMailbox.isPending}
+            disabled={!mailbox.data || mailbox.data.isProtected || removeMailbox.isPending}
             onClick={async () => {
               if (!await confirmDestructive(t("mailbox.deleteConfirm", { address }))) return;
               removeMailbox.mutate();
