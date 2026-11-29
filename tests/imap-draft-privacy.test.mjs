@@ -340,7 +340,7 @@ test("CONDSTORE and QRESYNC never report another user's draft", async (t) => {
 	assert.doesNotMatch(vanished.text, new RegExp(`VANISHED[^\\r\\n]*\\b${uidOf(w, "theirs")}\\b`));
 });
 
-test("a private draft released in place ends the session instead of shifting sequence numbers", async (t) => {
+test("a private draft released in place reaches other users as a new message, without ending the session", async (t) => {
 	const w = await world(t);
 	// A private draft its author filed in the inbox (kept private wherever it is moved), then ordinary mail.
 	w.addMessage({ id: "pd", mailbox_id: "ms", user_id: "u2", private_draft: 1, direction: "outbound", subject: `${SECRET} filed` });
@@ -348,9 +348,54 @@ test("a private draft released in place ends the session instead of shifting seq
 	const { client } = await selected(w, "INBOX");
 	t.after(() => client.end());
 	assert.deepEqual((await client.cmd("UID SEARCH ALL")).text.match(/\* SEARCH ([\d ]*)\r\n/)?.[1].trim(), String(uidOf(w, "ok1")), "the private draft is not in the view");
+	const known = Number(w.sqlite.prepare("SELECT uid_next FROM imap_folder_state WHERE id = 'ms:inbox'").get().uid_next);
 	w.sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = 'pd'").run();
 	await new Promise((resolve) => setTimeout(resolve, 300));
-	const noop = await client.cmd("NOOP").catch((error) => ({ text: String(error.message) }));
-	assert.match(noop.text, /BYE|closed/, "the view is reset rather than renumbered");
-	assert.doesNotMatch(noop.text, /\* 2 EXISTS/);
+	const noop = await client.cmd("NOOP");
+	assert.equal(noop.status, "OK", noop.text);
+	assert.match(noop.text, /\* 2 EXISTS\r\n/);
+	assert.doesNotMatch(noop.text, /EXPUNGE|VANISHED|BYE/, "the UID the user never saw is not expunged");
+	assert.ok(uidOf(w, "pd") >= known, "the released draft has a UID the client could not hold yet");
+	assert.match((await client.cmd("UID SEARCH ALL")).text, new RegExp(`\\* SEARCH ${uidOf(w, "ok1")} ${uidOf(w, "pd")}\\r\n`));
+});
+
+test("a message hidden by turning into a private draft in place is expunged for other users", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "vis", mailbox_id: "ms", user_id: "u2", private_draft: 0, direction: "outbound", subject: "visible for now" });
+	w.addMessage({ id: "ok2", mailbox_id: "ms", user_id: "u2", subject: "after" });
+	const { client } = await selected(w, "INBOX");
+	t.after(() => client.end());
+	const old = uidOf(w, "vis");
+	w.sqlite.prepare("UPDATE messages SET private_draft = 1 WHERE id = 'vis'").run();
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	const noop = await client.cmd("NOOP");
+	assert.match(noop.text, /\* 2 EXPUNGE\r\n/, noop.text);
+	assert.doesNotMatch(noop.text, /EXISTS/, "the count follows from the EXPUNGE alone");
+	assert.doesNotMatch(noop.text, /BYE/);
+	assert.doesNotMatch((await client.cmd("UID SEARCH ALL")).text, new RegExp(`\\b${uidOf(w, "vis")}\\b`), "the new UID is private too");
+	assert.notEqual(uidOf(w, "vis"), old);
+	assert.equal(count(w, "SELECT count(*) AS n FROM imap_expunged WHERE uid = ?", old), 1);
+});
+
+test("QRESYNC tells a returning user about a hidden message and never names the private draft", async (t) => {
+	const w = await world(t);
+	w.addMessage({ id: "ok1", mailbox_id: "ms", user_id: "u2", subject: "ordinary" });
+	w.addMessage({ id: "vis", mailbox_id: "ms", user_id: "u2", private_draft: 0, direction: "outbound", subject: "visible for now" });
+	const key = await w.addKey({ id: "k1" });
+	const first = await loggedIn(w, key, "me@example.test");
+	assert.equal((await first.cmd("ENABLE QRESYNC")).status, "OK");
+	const select = await first.cmd(`SELECT ${TEAM}/INBOX`);
+	const validity = select.text.match(/UIDVALIDITY (\d+)/)[1];
+	const modseq = select.text.match(/HIGHESTMODSEQ (\d+)/)[1];
+	const hidden = uidOf(w, "vis");
+	await first.end();
+	w.sqlite.prepare("UPDATE messages SET private_draft = 1 WHERE id = 'vis'").run();
+	const again = await loggedIn(w, key, "me@example.test");
+	t.after(() => again.end());
+	assert.equal((await again.cmd("ENABLE QRESYNC")).status, "OK");
+	const resync = await again.cmd(`SELECT ${TEAM}/INBOX (QRESYNC (${validity} ${modseq} 1:${hidden}))`);
+	assert.match(resync.text, new RegExp(`VANISHED \\(EARLIER\\) [^\\r\\n]*\\b${hidden}\\b`), resync.text);
+	assert.match(resync.text, /\* 1 EXISTS\r\n/);
+	assert.doesNotMatch(resync.text, new RegExp(`\\b${uidOf(w, "vis")}\\b`), "the private draft's new UID is not announced");
 });

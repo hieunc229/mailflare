@@ -108,8 +108,9 @@ export class FolderView {
 		const before = { uids: this.uids, modseqs: this.modseqs };
 		const announced = this.highestModseq;
 		await this.load();
-		// A message that became visible without a new UID (a private draft released in place) would sit among UIDs the client already
-		// holds, which shifts their sequence numbers without an EXPUNGE and sits below the UIDNEXT the client knows: the view is reset.
+		// The sync gives a message whose visibility flipped a new UID (sync.ts PRIVATE_MARK), so a UID that is new to this view and below the
+		// UIDNEXT it knew can only come from a flip committed between the sync and this read. Showing it would shift sequence numbers
+		// without an EXPUNGE, so that rare race resets the view.
 		const known = new Set(before.uids);
 		if (this.uids.some((uid) => !known.has(uid) && uid < this.previousUidNext)) return { ...none, uidvalidityChanged: true };
 		const kept = new Map(this.uids.map((uid, index) => [uid, index]));

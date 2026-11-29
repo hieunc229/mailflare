@@ -781,3 +781,53 @@ test("every write batch carries the guard right after the mailbox lock and remov
 	}
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM imap_uids WHERE folder_key LIKE 'guard:%'").get().n, 0);
 });
+
+// A message another user's private draft flag hides (or releases) in place keeps no UID: like an autosave, the old one is
+// expunged and the message gets a new one, so every user's view sees an ordinary EXPUNGE or EXISTS.
+for (const via of ["the change log", "a floor reconcile"]) {
+	const settle = async (sqlite, sync) => {
+		if (via === "the change log") return sync();
+		const top = sqlite.prepare("SELECT max(seq) AS seq FROM jmap_changes").get().seq;
+		sqlite.prepare("DELETE FROM jmap_changes").run();
+		sqlite.prepare("UPDATE jmap_change_floor SET seq = ? WHERE id = 1").run(top);
+		return sync();
+	};
+	test(`a private row released in place gets a new UID (${via})`, async (t) => {
+		const { add, sqlite, uids, sync, expunged } = await fixture(t);
+		const pd = add({ direction: "outbound", private_draft: 1 });
+		const other = add();
+		await sync();
+		const first = Object.fromEntries(uids().map((row) => [row.message_id, row.uid]));
+		sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = ?").run(pd);
+		await settle(sqlite, sync);
+		const after = Object.fromEntries(uids().map((row) => [row.message_id, row.uid]));
+		assert.equal(after[other], first[other]);
+		assert.ok(after[pd] > Math.max(...Object.values(first)), "the released row has a UID above every UID handed out");
+		assert.deepEqual(expunged().map((row) => row.uid), [first[pd]]);
+		sqlite.prepare("UPDATE messages SET starred = 1 WHERE id = ?").run(pd);
+		await sync();
+		assert.equal(uids().find((row) => row.message_id === pd).uid, after[pd], "a later flag change keeps the new UID");
+	});
+	test(`a visible row hidden in place gets a new UID (${via})`, async (t) => {
+		const { add, sqlite, uids, sync, expunged } = await fixture(t);
+		const pd = add({ direction: "outbound", private_draft: 0 });
+		await sync();
+		const first = uids()[0].uid;
+		sqlite.prepare("UPDATE messages SET private_draft = 1 WHERE id = ?").run(pd);
+		await settle(sqlite, sync);
+		assert.ok(uids()[0].uid > first);
+		assert.deepEqual(expunged().map((row) => row.uid), [first]);
+		await sync();
+		assert.equal(uids().length, 1);
+		assert.equal(expunged().length, 1, "nothing flips again once the new UID is recorded");
+	});
+	test(`a draft whose private flag flips is replaced (${via})`, async (t) => {
+		const { add, sqlite, uids, sync } = await fixture(t);
+		const id = add({ status: "draft", direction: "outbound", private_draft: 1 });
+		await sync();
+		const first = uids("drafts")[0].uid;
+		sqlite.prepare("UPDATE messages SET private_draft = 0 WHERE id = ?").run(id);
+		await settle(sqlite, sync);
+		assert.ok(uids("drafts")[0].uid > first);
+	});
+}

@@ -201,6 +201,14 @@ async function resetFolder(env: SyncEnv, mailboxId: string, folderKey: string): 
 // ---- Drafts ----
 
 /**
+ * `imap_uids.content_hash` of a row outside Drafts that only its author may see (`messages.private_draft`). The UIDs of a mailbox
+ * are shared by all its users and each user's view filters the private ones out, so a message whose flag flips in place would
+ * appear among UIDs a client holds (shifting its sequence numbers) or vanish without a record. Like a draft that changed (8.4),
+ * it is expunged and gets a new UID, which every view and QRESYNC already know how to report. Rows of Drafts keep the flag inside their hash.
+ */
+const PRIVATE_MARK = "private";
+
+/**
  * SHA-256 of what the composer edits, so an autosave that changes the draft replaces its UID (spec 8.4).
  * It covers every column the synthesized bytes are built from (fetch.ts `contentKey`) and the attachments
  * still in the message, since a trashed attachment is left out of them.
@@ -209,12 +217,12 @@ async function draftHashes(env: SyncEnv, ids: string[]): Promise<Map<string, str
 	const hashes = new Map<string, string>();
 	for (const chunk of chunks(ids, ID_CHUNK)) {
 		const marks = placeholders(chunk.length);
-		type DraftColumns = { id: string; from_addr: string; to_addr: string; cc_addr: string | null; bcc_addr: string | null; reply_to: string | null; subject: string | null; text_body: string | null; html_body: string | null; provider_message_id: string | null; in_reply_to: string | null; references_header: string | null };
-		const messages = await rows<DraftColumns>(env, `SELECT id, from_addr, to_addr, cc_addr, bcc_addr, reply_to, subject, text_body, html_body, provider_message_id, in_reply_to, references_header FROM messages WHERE id IN (${marks})`, ...chunk);
+		type DraftColumns = { id: string; from_addr: string; to_addr: string; cc_addr: string | null; bcc_addr: string | null; reply_to: string | null; subject: string | null; text_body: string | null; html_body: string | null; provider_message_id: string | null; in_reply_to: string | null; references_header: string | null; private_draft: unknown };
+		const messages = await rows<DraftColumns>(env, `SELECT id, from_addr, to_addr, cc_addr, bcc_addr, reply_to, subject, text_body, html_body, provider_message_id, in_reply_to, references_header, private_draft FROM messages WHERE id IN (${marks})`, ...chunk);
 		const attachments = await rows<{ message_id: string; id: string }>(env, `SELECT message_id, id FROM message_attachments WHERE message_id IN (${marks}) AND trashed_at IS NULL ORDER BY id`, ...chunk);
 		for (const message of messages) {
 			const attached = attachments.filter((attachment) => attachment.message_id === message.id).map((attachment) => attachment.id);
-			const content = JSON.stringify([message.from_addr, message.to_addr, message.cc_addr, message.bcc_addr, message.reply_to, message.subject, message.text_body, message.html_body, message.provider_message_id, message.in_reply_to, message.references_header, attached]);
+			const content = JSON.stringify([message.from_addr, message.to_addr, message.cc_addr, message.bcc_addr, message.reply_to, message.subject, message.text_body, message.html_body, message.provider_message_id, message.in_reply_to, message.references_header, attached, Boolean(Number(message.private_draft))]);
 			const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
 			hashes.set(message.id, [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join(""));
 		}
@@ -250,12 +258,12 @@ const advanceTo = (env: SyncEnv, mailboxId: string, lastSeq: number) =>
  */
 async function applyChanges(env: SyncEnv, mailboxId: string, fromSeq: number, messageIds: string[], lastSeq: number): Promise<void> {
 	const state = (await readState(env, mailboxId))!;
-	const current = new Map<string, { mailboxId: string | null; folderId: string | null; status: string }>();
+	const current = new Map<string, { mailboxId: string | null; folderId: string | null; status: string; isPrivate: boolean }>();
 	const existing = new Map<string, UidRow[]>();
 	for (const chunk of chunks(messageIds, ID_CHUNK)) {
 		const marks = placeholders(chunk.length);
-		for (const row of await rows<{ id: string; mailbox_id: string | null; folder_id: string | null; status: string }>(env, `SELECT id, mailbox_id, folder_id, status FROM messages WHERE mailbox_id = ? AND id IN (${marks})`, mailboxId, ...chunk)) {
-			current.set(row.id, { mailboxId: row.mailbox_id, folderId: row.folder_id, status: row.status });
+		for (const row of await rows<{ id: string; mailbox_id: string | null; folder_id: string | null; status: string; private_draft: unknown }>(env, `SELECT id, mailbox_id, folder_id, status, private_draft FROM messages WHERE mailbox_id = ? AND id IN (${marks})`, mailboxId, ...chunk)) {
+			current.set(row.id, { mailboxId: row.mailbox_id, folderId: row.folder_id, status: row.status, isPrivate: Boolean(Number(row.private_draft)) });
 		}
 		for (const row of await rows<UidRow>(env, `SELECT folder_key, uid, message_id, content_hash FROM imap_uids WHERE mailbox_id = ? AND message_id IN (${marks})`, mailboxId, ...chunk)) {
 			existing.set(row.message_id, [...(existing.get(row.message_id) ?? []), row]);
@@ -267,17 +275,18 @@ async function applyChanges(env: SyncEnv, mailboxId: string, fromSeq: number, me
 	type Plan = { expunge: Array<{ key: string; uid: number }>; bump?: { key: string; uid: number; hash: string | null }; assign?: { key: string; hash: string | null }; dropCache: boolean };
 	const plans = messageIds.map((id): [string, Plan] => {
 		const key = target.get(id) ?? null;
-		const hash = hashes.get(id) ?? null;
+		// What the UID's content_hash must say now: the content for a draft, the visibility mark for any other row.
+		const hash = hashes.get(id) ?? (key !== "drafts" && current.get(id)?.isPrivate ? PRIVATE_MARK : null);
 		const plan: Plan = { expunge: [], dropCache: false };
 		let kept = false;
 		for (const row of existing.get(id) ?? []) {
-			const replaced = key === "drafts" && row.folder_key === "drafts" && row.content_hash !== null && row.content_hash !== hash;
+			const replaced = row.folder_key === key && (key === "drafts" ? row.content_hash !== null && row.content_hash !== hash : row.content_hash !== hash);
 			if (row.folder_key === key && !replaced) {
-				plan.bump = { key: row.folder_key, uid: num(row.uid), hash: key === "drafts" ? hash : null };
+				plan.bump = { key: row.folder_key, uid: num(row.uid), hash };
 				kept = true;
 			} else {
 				plan.expunge.push({ key: row.folder_key, uid: num(row.uid) });
-				if (replaced) plan.dropCache = true;
+				if (replaced && key === "drafts") plan.dropCache = true;
 			}
 		}
 		if (key && !kept) plan.assign = { key, hash };
@@ -354,6 +363,15 @@ async function reconcileFolder(env: SyncEnv, mailboxId: string, folderKey: strin
 		const work = stale.flatMap(({ uid }, index) => expungeStatements(env, mailboxId, folderKey, num(uid), index + 1 - stale.length));
 		await lockedBatch(env, mailboxId, marker, { modseq: stale.length }, [...work, raiseHighest(env, mailboxId, folderKey, 0)]);
 	}
+	if (folderKey !== "drafts") {
+		// The change log that would have shown a flip of `private_draft` is gone: expunge the UIDs whose recorded visibility differs from the message's.
+		for (;;) {
+			const flipped = await db.all<{ uid: number }>(sql`SELECT imap_uids.uid AS uid FROM imap_uids JOIN messages ON messages.id = imap_uids.message_id AND messages.mailbox_id = imap_uids.mailbox_id WHERE imap_uids.mailbox_id = ${mailboxId} AND imap_uids.folder_key = ${folderKey} AND (CASE WHEN messages.private_draft THEN 1 ELSE 0 END) <> (CASE WHEN imap_uids.content_hash = ${PRIVATE_MARK} THEN 1 ELSE 0 END) ORDER BY imap_uids.uid LIMIT ${SYNC_STEP}`);
+			if (!flipped.length) break;
+			const work = flipped.flatMap(({ uid }, index) => expungeStatements(env, mailboxId, folderKey, num(uid), index + 1 - flipped.length));
+			await lockedBatch(env, mailboxId, marker, { modseq: flipped.length }, [...work, raiseHighest(env, mailboxId, folderKey, 0)]);
+		}
+	}
 	if (folderKey === "drafts") {
 		// The change log that would have shown an autosave is gone: compare what the draft says now with the hash recorded for its UID.
 		for (let cursor = 0; ; ) {
@@ -370,12 +388,12 @@ async function reconcileFolder(env: SyncEnv, mailboxId: string, folderKey: strin
 		}
 	}
 	for (;;) {
-		const missing = await db.all<{ id: string }>(sql`SELECT messages.id AS id FROM messages WHERE ${condition} AND NOT EXISTS (SELECT 1 FROM imap_uids WHERE imap_uids.mailbox_id = ${mailboxId} AND imap_uids.folder_key = ${folderKey} AND imap_uids.message_id = messages.id) ORDER BY messages.created_at, messages.id LIMIT ${RECONCILE_CHUNK}`);
+		const missing = await db.all<{ id: string; hidden: unknown }>(sql`SELECT messages.id AS id, CASE WHEN messages.private_draft THEN 1 ELSE 0 END AS hidden FROM messages WHERE ${condition} AND NOT EXISTS (SELECT 1 FROM imap_uids WHERE imap_uids.mailbox_id = ${mailboxId} AND imap_uids.folder_key = ${folderKey} AND imap_uids.message_id = messages.id) ORDER BY messages.created_at, messages.id LIMIT ${RECONCILE_CHUNK}`);
 		if (!missing.length) break;
 		const ids = missing.map((row) => row.id);
 		const hashes = folderKey === "drafts" ? await draftHashes(env, ids) : new Map<string, string>();
 		await assertFolderConsistent(env, mailboxId, folderKey);
-		const items = ids.map((id, index): NewUid => ({ folderKey, uidOffset: index - ids.length, messageId: id, modseqOffset: index + 1 - ids.length, hash: hashes.get(id) ?? null }));
+		const items = ids.map((id, index): NewUid => ({ folderKey, uidOffset: index - ids.length, messageId: id, modseqOffset: index + 1 - ids.length, hash: hashes.get(id) ?? (folderKey !== "drafts" && Number(missing[index].hidden) ? PRIVATE_MARK : null) }));
 		// A message indexed here for the first time was not flagged \Deleted in this folder, whatever an earlier folder's flag says.
 		const unflag = chunks(ids, ID_CHUNK).map((part) => statement(env, `UPDATE imap_message_flags SET deleted = ? WHERE message_id IN (${placeholders(part.length)})`, false, ...part));
 		await lockedBatch(env, mailboxId, marker, { modseq: ids.length, uids: new Map([[folderKey, ids.length]]) }, [...insertUidStatements(env, mailboxId, items), ...unflag, raiseHighest(env, mailboxId, folderKey, 0)]);
