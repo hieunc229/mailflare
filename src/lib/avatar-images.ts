@@ -9,7 +9,9 @@ export function getOptimizedAvatarFiles(form: FormData): { full: File; preview: 
 	const full = form.get("file");
 	const preview = form.get("preview");
 	if (!(full instanceof File) || !(preview instanceof File)) return null;
-	if (full.type !== "image/webp" || preview.type !== "image/webp") return null;
+	// WebKit falls back to PNG when asked to encode WebP on a canvas, so both
+	// types are valid optimized uploads. Mismatched pairs are still rejected.
+	if (full.type !== preview.type || (full.type !== "image/webp" && full.type !== "image/png")) return null;
 	if (!full.size || full.size > MAX_STORED_AVATAR_SIZE) return null;
 	if (!preview.size || preview.size > MAX_PREVIEW_AVATAR_SIZE) return null;
 	return { full, preview };
@@ -22,10 +24,10 @@ export async function storeAvatarImages(
 	preview: File,
 ): Promise<void> {
 	await bucket.put(avatarPreviewKeyFor(key), await preview.arrayBuffer(), {
-		httpMetadata: { contentType: "image/webp" },
+		httpMetadata: { contentType: preview.type },
 	});
 	await bucket.put(key, await full.arrayBuffer(), {
-		httpMetadata: { contentType: "image/webp" },
+		httpMetadata: { contentType: full.type },
 	});
 }
 
