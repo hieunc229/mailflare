@@ -45,13 +45,14 @@ export function parseListFile(text) {
 
 /**
  * The ids to build, in catalog order, plus warnings. `catalog` is `[{ id, legacy, requires, mailflare }]`.
- * A former core feature is never dropped unless the running app has checked it.
+ * A former core feature is never dropped unless the running app has checked it. `required` are the ids the
+ * build environment cannot do without, whatever else says.
  */
-export function selectPlugins({ catalog, list, preset, coreVersion }) {
+export function selectPlugins({ catalog, list, preset, coreVersion, required = [] }) {
 	if (preset && !PRESETS.includes(preset)) throw new Error(`Unknown plugin preset "${preset}" (use ${PRESETS.join(", ")})`);
 	const byId = new Map(catalog.map((plugin) => [plugin.id, plugin]));
 	const warnings = [];
-	const selected = new Set();
+	const selected = new Set(required);
 	for (const id of list?.include ?? []) {
 		if (!byId.has(id)) throw new Error(`The plugin list includes "${id}", which is not a known plugin`);
 		selected.add(id);
@@ -70,8 +71,8 @@ export function selectPlugins({ catalog, list, preset, coreVersion }) {
 	for (const id of selected) {
 		const plugin = byId.get(id);
 		if (plugin.mailflare && !satisfies(coreVersion, plugin.mailflare)) throw new Error(`Plugin ${id} supports Mailflare ${plugin.mailflare}, not ${coreVersion}`);
-		for (const required of plugin.requires ?? []) {
-			if (!selected.has(required)) throw new Error(`Plugin ${id} requires ${required}, which is not in this build`);
+		for (const needed of plugin.requires ?? []) {
+			if (!selected.has(needed)) throw new Error(`Plugin ${id} requires ${needed}, which is not in this build`);
 		}
 	}
 	return { ids: catalog.map((plugin) => plugin.id).filter((id) => selected.has(id)), warnings };
@@ -92,4 +93,22 @@ export function importViolation(specifier, { dependencies, inside }) {
 
 export function patchesGlobals(source) {
 	return PATCHED_GLOBALS.test(source);
+}
+
+/**
+ * The database driver the build environment names, if any: MAILFLARE_DB_DRIVER, else what the runtime
+ * variables say. `resolve` is `resolveDatabaseConfig` of src/db/dialect.ts.
+ */
+export function buildDatabaseDriver(env, resolve) {
+	const named = env.MAILFLARE_DB_DRIVER?.trim();
+	const url = env.DATABASE_URL?.trim() || env.TURSO_DATABASE_URL?.trim();
+	try {
+		if (named) return resolve({ DATABASE_DRIVER: named, DATABASE_URL: url || "unset:" }).driver;
+		if (url) return resolve({ DATABASE_URL: url, DATABASE_DRIVER: env.DATABASE_DRIVER }).driver;
+		// A driver without a URL is the Hyperdrive case.
+		if (env.DATABASE_DRIVER?.trim()) return resolve({ DATABASE_DRIVER: env.DATABASE_DRIVER, DATABASE_URL: "unset:" }).driver;
+	} catch (error) {
+		if (named) throw error;
+	}
+	return null;
 }

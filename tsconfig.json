@@ -21,6 +21,7 @@
 		],
 		"paths": {
 			"@mailflare/plugin-*/ui": ["./packages/plugin-*/src/ui"],
+			"@mailflare/plugin-*/driver": ["./packages/plugin-*/src/driver"],
 			"@mailflare/plugin-*": ["./packages/plugin-*/src/index"],
 			"@/*": ["./src/*"]
 		},

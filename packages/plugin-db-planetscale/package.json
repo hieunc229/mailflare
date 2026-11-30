@@ -1,0 +1,25 @@
+{
+	"name": "@mailflare/plugin-db-planetscale",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./driver": "./src/driver.ts"
+	},
+	"mailflare": {
+		"id": "db-planetscale",
+		"name": "PlanetScale",
+		"description": "PlanetScale over HTTP.",
+		"kind": "database",
+		"driver": "planetscale",
+		"legacy": true,
+		"requires": [],
+		"mailflare": ">=0.1.0",
+		"capabilities": []
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*",
+		"@planetscale/database": "^2.0.0"
+	}
+}

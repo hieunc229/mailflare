@@ -172,3 +172,5 @@ export type PluginDefinition = {
 	routes?: PluginRoute[];
 	settingsSchema?: Record<string, PluginSettingField>;
 };
+
+export type DatabaseDriverConnector = { driver: string; load: () => Promise<unknown> };

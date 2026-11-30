@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { importViolation, parseListFile, patchesGlobals, satisfies, selectPlugins } from "../scripts/resolve-plugins-utils.mjs";
+import { resolveDatabaseConfig } from "../src/db/dialect.ts";
+import { buildDatabaseDriver, importViolation, parseListFile, patchesGlobals, satisfies, selectPlugins } from "../scripts/resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(join(root, "tests", ".tmp-plugin-list-"));
@@ -134,4 +135,16 @@ test("reading and writing the list file", async () => {
 	assert.equal(await readListFile(target, missingFile), null);
 	const noAccess = async () => Response.json({ message: "Not Found" }, { status: 404 });
 	await assert.rejects(readListFile(target, noAccess), /404/);
+});
+
+test("the database named at build time always gets its connector", () => {
+	const driver = (env) => buildDatabaseDriver(env, resolveDatabaseConfig);
+	assert.equal(driver({}), null);
+	assert.equal(driver({ DATABASE_URL: "postgres://u:p@db.example.com/x" }), "node-postgres");
+	assert.equal(driver({ TURSO_DATABASE_URL: "libsql://x.turso.io" }), "libsql");
+	assert.equal(driver({ DATABASE_DRIVER: "tidb" }), "mysql2");
+	assert.equal(driver({ MAILFLARE_DB_DRIVER: "neon" }), "neon");
+	assert.equal(driver({ DATABASE_URL: "ftp://x" }), null);
+	assert.throws(() => driver({ MAILFLARE_DB_DRIVER: "oracle" }), /Unsupported/);
+	assert.deepEqual(select({ preset: "minimal", required: ["extra"] }).ids, ["extra"]);
 });

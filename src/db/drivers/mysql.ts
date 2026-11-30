@@ -1,4 +1,5 @@
 import type { OpenOptions, SqlExecutor } from "./types";
+import { loadDriver } from "./load";
 import { lazyExecutor, normalizeParam } from "./types";
 
 const params = (values: unknown[]) => values.map(normalizeParam);
@@ -28,7 +29,7 @@ function mysqlExecutor(queryable: Queryable, transaction?: SqlExecutor["transact
 /** mysql2: MySQL, MariaDB, TiDB, Aurora. */
 export function openMysql2({ url, shared }: OpenOptions): SqlExecutor {
 	return lazyExecutor("mysql", async () => {
-		const mysql = await import("mysql2/promise");
+		const mysql = await loadDriver<typeof import("mysql2/promise")>("mysql2");
 		const lib = (mysql as unknown as { default?: typeof mysql }).default ?? mysql;
 		const options = {
 			uri: url.replace(/^mysql2:/i, "mysql:").replace(/^mariadb:/i, "mysql:"),
@@ -83,7 +84,7 @@ export function openMysql2({ url, shared }: OpenOptions): SqlExecutor {
 /** PlanetScale's HTTP driver (fetch, so it runs on Workers without sockets). */
 export function openPlanetScale({ url }: OpenOptions): SqlExecutor {
 	return lazyExecutor("mysql", async () => {
-		const { connect } = await import("@planetscale/database");
+		const { connect } = await loadDriver<typeof import("@planetscale/database")>("planetscale");
 		const cast = (field: { type: string }, value: string | null) => {
 			if (value === null) return null;
 			if (/^(INT|UINT|YEAR|DECIMAL|FLOAT|DOUBLE)/.test(field.type)) return Number(value);

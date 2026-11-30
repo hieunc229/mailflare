@@ -1,5 +1,5 @@
 /** The Mailflare plugin SDK. Server safe: UI lives in `./ui`, so server code never reaches the browser. */
-import type { PluginDefinition } from "./types";
+import type { DatabaseDriverConnector, PluginDefinition } from "./types";
 
 export type * from "./types";
 export { isMissingTableError, isUniqueConstraintError } from "../../../src/lib/database-errors";
@@ -11,4 +11,12 @@ export function definePlugin(plugin: PluginDefinition): PluginDefinition {
 		throw new Error(`Plugin ${plugin.id}: email:beforeDeliver needs the email:transformHtml capability`);
 	}
 	return plugin;
+}
+
+/**
+ * A database connector: the library behind one `DATABASE_DRIVER`. Mailflare keeps the dialect logic and loads
+ * the library only when that driver is in use.
+ */
+export function defineDatabaseDriver(connector: DatabaseDriverConnector): DatabaseDriverConnector {
+	return connector;
 }

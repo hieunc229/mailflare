@@ -55,6 +55,8 @@ export async function setPluginEnabled(env: CloudflareEnv, actor: { userId: stri
 	const states = await getPluginStates(env);
 	const isOn = (pluginId: string) => states.get(pluginId)?.enabled ?? true;
 	if (!enabled) {
+		// A connector is either in the build or not; switching one off would only break what uses it.
+		if (catalog.available.some((entry) => entry.id === id && entry.kind !== "feature")) throw new PluginChangeError("Connectors cannot be turned off; remove one that is not in use", 409);
 		const dependent = buildPlugins().find((other) => other.requires?.includes(id) && isOn(other.id));
 		if (dependent) throw new PluginChangeError(`${dependent.name} needs this plugin; turn it off first`, 409);
 	} else {

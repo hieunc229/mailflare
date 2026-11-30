@@ -70,7 +70,7 @@ export default function PluginsPage() {
 										{t("plugins.install")}
 									</Button>
 								)}
-								{plugin.inBuild && (
+								{plugin.inBuild && plugin.kind === "feature" && (
 									<Switch
 										checked={plugin.enabled}
 										disabled={change.isPending}

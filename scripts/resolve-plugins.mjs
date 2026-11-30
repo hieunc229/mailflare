@@ -10,8 +10,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
-import { importViolation, parseListFile, patchesGlobals, selectPlugins } from "./resolve-plugins-utils.mjs";
+import { build, transform } from "esbuild";
+import { buildDatabaseDriver, importViolation, parseListFile, patchesGlobals, selectPlugins } from "./resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const packagesDir = join(root, "packages");
@@ -25,14 +25,14 @@ function readCatalog() {
 			if (!existsSync(manifest)) return [];
 			const pkg = readJson(manifest);
 			if (!pkg.mailflare) return [];
-			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(packagesDir, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"] }];
+			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(packagesDir, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"], databaseDriver: !!pkg.exports?.["./driver"] }];
 		});
 }
 
 /** Fails the build when a plugin imports anything but the SDK and its own dependencies, or patches a global. */
 async function guardImports(plugin) {
 	const violations = [];
-	const entries = [join(plugin.directory, "src", "index.ts"), ...(plugin.ui ? [join(plugin.directory, "src", "ui.tsx")] : [])];
+	const entries = [join(plugin.directory, "src", "index.ts"), ...(plugin.ui ? [join(plugin.directory, "src", "ui.tsx")] : []), ...(plugin.databaseDriver ? [join(plugin.directory, "src", "driver.ts")] : [])];
 	await build({
 		entryPoints: entries,
 		bundle: true,
@@ -65,6 +65,15 @@ async function guardImports(plugin) {
 	if (violations.length) throw new Error(`Plugin ${plugin.id} breaks the import rules:\n  ${violations.join("\n  ")}`);
 }
 
+/** The connector the database named in the build environment needs. */
+async function requiredPlugins(catalog) {
+	// src/db/dialect.ts has no imports, so it can be loaded on its own.
+	const { code } = await transform(readFileSync(join(root, "src", "db", "dialect.ts"), "utf8"), { loader: "ts", format: "esm" });
+	const { resolveDatabaseConfig } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+	const driver = buildDatabaseDriver(process.env, resolveDatabaseConfig);
+	return catalog.filter((plugin) => driver && plugin.driver === driver).map((plugin) => plugin.id);
+}
+
 const identifier = (id) => id.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()).replace(/^\w/, (letter) => `plugin${letter.toUpperCase()}`);
 
 async function main() {
@@ -81,7 +90,7 @@ async function main() {
 	}
 	const coreVersion = readJson(join(root, "package.json")).version;
 	const preset = process.env.MAILFLARE_PLUGINS_PRESET?.trim() || undefined;
-	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion });
+	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion, required: await requiredPlugins(catalog) });
 	for (const warning of warnings) console.warn(warning);
 	const selected = catalog.filter((plugin) => ids.includes(plugin.id));
 	for (const plugin of selected) await guardImports(plugin);
@@ -100,7 +109,13 @@ import type { PluginUi } from "@mailflare/plugin-sdk/ui";
 ${withUi.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/ui";\n`).join("")}
 export const pluginUis: PluginUi[] = [${withUi.map((plugin) => identifier(plugin.id)).join(", ")}];
 `);
-	const available = catalog.map(({ id, name, description, version, kind, legacy, requires, capabilities }) => ({ id, name, description: description ?? null, version, kind: kind ?? "feature", legacy: !!legacy, requires: requires ?? [], capabilities: capabilities ?? [] }));
+	const drivers = selected.filter((plugin) => plugin.databaseDriver);
+	writeFileSync(join(output, "generated-db.ts"), `// Written by scripts/resolve-plugins.mjs. Database connectors, loaded before any plugin host exists.
+import type { DatabaseDriverConnector } from "@mailflare/plugin-sdk";
+${drivers.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/driver";\n`).join("")}
+export const databaseDrivers: DatabaseDriverConnector[] = [${drivers.map((plugin) => identifier(plugin.id)).join(", ")}];
+`);
+	const available = catalog.map(({ id, name, description, version, kind, legacy, requires, capabilities, driver }) => ({ ...(driver ? { driver } : {}), id, name, description: description ?? null, version, kind: kind ?? "feature", legacy: !!legacy, requires: requires ?? [], capabilities: capabilities ?? [] }));
 	const buildId = createHash("sha256").update(JSON.stringify([coreVersion, ids, available.map((plugin) => [plugin.id, plugin.version])])).digest("hex").slice(0, 16);
 	writeFileSync(join(output, "catalog.json"), `${JSON.stringify({ buildId, preset: preset ?? null, included: ids, available }, null, "\t")}\n`);
 	console.log(`Plugins in this build: ${ids.join(", ") || "none"}`);

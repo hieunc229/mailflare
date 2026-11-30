@@ -1,4 +1,5 @@
 import type { OpenOptions, QueryResult, SqlExecutor } from "./types";
+import { loadDriver } from "./load";
 import { lazyExecutor, normalizeParam } from "./types";
 
 const sqliteParam = (value: unknown) => {
@@ -9,7 +10,7 @@ const sqliteParam = (value: unknown) => {
 /** libSQL / Turso: remote (`libsql://`, `https://`) and local `file:` databases. */
 export function openLibsql({ url, authToken }: OpenOptions): SqlExecutor {
 	return lazyExecutor("sqlite", async () => {
-		const { createClient } = await import("@libsql/client");
+		const { createClient } = await loadDriver<typeof import("@libsql/client")>("libsql");
 		const client = createClient({ url, authToken });
 		type Executable = { execute(statement: { sql: string; args: unknown[] }): Promise<{ rows: Array<Record<string, unknown>>; columns: string[]; rowsAffected: number; lastInsertRowid?: bigint }> };
 		const executorFor = (target: Executable, transaction?: SqlExecutor["transaction"]): SqlExecutor => ({

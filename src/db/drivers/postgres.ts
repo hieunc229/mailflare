@@ -1,4 +1,5 @@
 import type { QueryResult, RowMode, SqlExecutor, OpenOptions } from "./types";
+import { loadDriver } from "./load";
 import { lazyExecutor, normalizeParam } from "./types";
 
 /** bigint and numeric arrive as strings by default; every count, sum and timestamp in the app is a number. */
@@ -28,7 +29,7 @@ function pgExecutor(queryable: PgQueryable, types: unknown, inTransaction?: <T>(
 
 export function openNodePostgres({ url, shared }: OpenOptions): SqlExecutor {
 	return lazyExecutor("postgres", async () => {
-		const pg = await import("pg");
+		const pg = await loadDriver<typeof import("pg")>("node-postgres");
 		const { Pool, Client, types: pgTypes } = (pg as unknown as { default?: typeof pg }).default ?? pg;
 		const types = {
 			getTypeParser: (oid: number, format?: "text" | "binary") =>
@@ -91,8 +92,7 @@ export function openNodePostgres({ url, shared }: OpenOptions): SqlExecutor {
 
 export function openPostgresJs({ url, shared }: OpenOptions): SqlExecutor {
 	return lazyExecutor("postgres", async () => {
-		const imported = await import("postgres");
-		const postgres = (imported as unknown as { default: typeof imported.default }).default;
+		const { default: postgres } = await loadDriver<{ default: typeof import("postgres") }>("postgres-js");
 		const make = () =>
 			postgres(url, {
 				max: shared ? 10 : 1,
@@ -150,7 +150,7 @@ export function openPostgresJs({ url, shared }: OpenOptions): SqlExecutor {
 
 export function openNeon({ url }: OpenOptions): SqlExecutor {
 	return lazyExecutor("postgres", async () => {
-		const { neon } = await import("@neondatabase/serverless");
+		const { neon } = await loadDriver<typeof import("@neondatabase/serverless")>("neon");
 		const sql = neon(url, { fullResults: true });
 		return {
 			dialect: "postgres",
@@ -183,9 +183,7 @@ export function openNeon({ url }: OpenOptions): SqlExecutor {
 
 export function openPglite({ url }: OpenOptions): SqlExecutor {
 	return lazyExecutor("postgres", async () => {
-		// Variable specifier: PGlite is large and Node-only, so bundlers must not pull it into the Worker.
-		const name = "@electric-sql/pglite";
-		const { PGlite } = (await import(/* @vite-ignore */ name)) as typeof import("@electric-sql/pglite");
+		const { PGlite } = await loadDriver<typeof import("@electric-sql/pglite")>("pglite");
 		const location = url.replace(/^pglite:(\/\/)?/i, "");
 		const dataDir = !location || location === "memory" || location === "memory:" ? undefined : location;
 		const db = await PGlite.create(dataDir, { parsers: { [INT8]: (value: string) => Number(value), [NUMERIC]: (value: string) => Number(value) } });

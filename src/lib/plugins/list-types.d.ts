@@ -9,6 +9,8 @@ export type CatalogPlugin = {
 	legacy: boolean;
 	requires: string[];
 	capabilities: string[];
+	/** For database connectors, the `DATABASE_DRIVER` it provides. */
+	driver?: string;
 };
 
 export type PluginCatalog = { buildId: string; preset: string | null; included: string[]; available: CatalogPlugin[] };

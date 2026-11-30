@@ -73,5 +73,6 @@ skills-lock.json
 
 # Written by scripts/resolve-plugins.mjs before every build
 /src/plugins/generated.ts
+src/plugins/generated-db.ts
 /src/plugins/generated-ui.tsx
 /src/plugins/catalog.json

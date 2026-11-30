@@ -1,5 +1,6 @@
 import { eq, gte } from "drizzle-orm";
 import { getDb } from "@/db";
+import { isExternalDatabase } from "@/db/external";
 import { domainTrackingHosts, messageTracking, userComposePreferences } from "@/db/schema";
 import { isMissingColumnError, isMissingTableError } from "@/lib/database-errors";
 import type { CatalogPlugin, PluginUsage } from "./list-types";
@@ -9,6 +10,10 @@ import type { CatalogPlugin, PluginUsage } from "./list-types";
  * feature is in use, or null. Queries are read only and bounded; a missing table or column means not used.
  */
 export type UsageDetector = (env: CloudflareEnv) => Promise<string | null>;
+
+/** A database connector is in use when it is what this installation runs on. */
+const databaseUsage = (driver: string): UsageDetector => async (env) =>
+	isExternalDatabase(env.DB) && env.DB.config.driver === driver ? "This installation's database uses it" : null;
 
 /** How far back sends with a pixel still count as using read receipts. */
 const TRACKING_WINDOW_MS = 180 * 24 * 60 * 60 * 1000;
@@ -36,7 +41,7 @@ export const usageDetectors: Record<string, UsageDetector> = {
 
 export async function detectUsage(env: CloudflareEnv, available: CatalogPlugin[], detectors: Record<string, UsageDetector> = usageDetectors): Promise<Map<string, PluginUsage>> {
 	const entries = await Promise.all(available.map(async (plugin): Promise<[string, PluginUsage]> => {
-		const detector = detectors[plugin.id];
+		const detector = plugin.driver ? databaseUsage(plugin.driver) : detectors[plugin.id];
 		if (!detector) return [plugin.id, { used: false, reason: null }];
 		try {
 			const reason = await detector(env);

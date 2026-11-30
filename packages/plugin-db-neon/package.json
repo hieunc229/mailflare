@@ -1,0 +1,25 @@
+{
+	"name": "@mailflare/plugin-db-neon",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./driver": "./src/driver.ts"
+	},
+	"mailflare": {
+		"id": "db-neon",
+		"name": "Neon",
+		"description": "Neon and Vercel Postgres over HTTP.",
+		"kind": "database",
+		"driver": "neon",
+		"legacy": true,
+		"requires": [],
+		"mailflare": ">=0.1.0",
+		"capabilities": []
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*",
+		"@neondatabase/serverless": "^1.2.0"
+	}
+}
