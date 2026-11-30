@@ -1,18 +1,92 @@
 # Email assistant and MCP
 
-Configure the AI provider in **Admin → Agent**. Mailflare supports Cloudflare Workers AI and OpenAI-compatible providers. A custom provider URL saved in the app must be a public HTTPS host; to use a private endpoint (for example a local model), set it with the `AI_BASE_URL` and `AI_API_KEY` environment variables. You can configure multiple models, then choose a model for each mailbox in the assistant's **Settings** view. Assistant chat is available by default once a provider is configured; an admin can turn it off in **Admin → Agent**. The assistant works within the selected mailbox. Mailbox managers can set writing instructions, a draft reviewer, and a daily auto-draft limit. Automatic reply drafts are off until enabled for that mailbox, and a person must review a draft before sending it. **Admin → Agent → View Usage** shows AI request totals, estimated spend, daily usage, and a paginated activity log.
+Use the built-in AI assistant, or connect your own AI tool through **MCP** (Model Context Protocol, a standard way for AI tools to use other apps).
 
-The `list_emails` tool uses cursor pagination: omit `cursor` or set it to `null` for the first page, then pass the exact `nextCursor` returned by the previous page for the same mailbox and folder. A `null` `nextCursor` means there are no more pages. Cursors are message IDs, not page numbers or offsets; an invalid or inaccessible cursor returns retry guidance rather than restarting pagination silently.
+## Connect an external AI tool
 
-You can follow up on an assistant draft in chat. The assistant can revise its body, subject, sender, recipients, and send time, copy an attachment from an email in the selected mailbox, or remove a draft attachment. It reads the latest draft revision before editing. A requested send time does not queue delivery on its own: the assistant creates a review link, and the user confirms the exact draft and time in Mailflare. The composer can also edit an assistant draft, add local files, and request the same review. Apply the latest database migration before using scheduled assistant drafts.
+MCP mail tools need no AI provider in Mailflare.
 
-While the assistant is responding, you can enter more messages. They appear in a queue above the prompt and run in order after the current response. You can edit or remove a queued message, or choose **Steer** to stop the current response and send that queued message next. Switching chats or closing the assistant clears the local queue.
+1. Open **Settings → API keys** and create a key with **Allow MCP access**.
+2. Choose the mailboxes and mail permissions.
+3. Copy the key or the ready-made agent instructions. **The key is shown only once.**
+4. Connect the client with:
 
-To connect an external AI client, create a key in **Settings → API keys** and enable **Allow MCP access**. Choose the permitted mailboxes and mail tools. After creation, copy the key or the ready-made AI agent instructions; the key is shown only once. Connect the client to `https://<your-mailflare-origin>/mcp` using Streamable HTTP and `Authorization: Bearer <key>`. Mail MCP access is limited to the selected mailboxes and the key owner's current permissions. An alias shares its parent mailbox, so selecting that mailbox also includes mail delivered to its aliases. The MCP `request_send` tool creates a review request; sending still requires confirmation in Mailflare. MCP mail tools do not require an AI provider.
+   | Setting | Value |
+   | --- | --- |
+   | URL | `https://<your-mailflare-origin>/mcp` |
+   | Transport | Streamable HTTP |
+   | Header | `Authorization: Bearer <key>` |
 
-MCP clients can use `update_draft` for the same draft fields and attachments, then `request_send` to create a human review for immediate or scheduled delivery. Attachment additions copy an existing file from an email in the key's permitted mailbox; local files are added through the composer.
+Keys can also be created, listed and revoked through the signed-in endpoint `/api/agent/mcp-keys`.
 
-Mail tools on `/mcp`, by the permission a key needs:
+The key can use only the chosen mailboxes, with your current permissions. A mailbox includes its aliases. The tool cannot send: `request_send` creates a review that you confirm in Mailflare.
+
+## Set up the built-in assistant
+
+1. In **Admin → Agent**, set a provider: Cloudflare Workers AI or an OpenAI-compatible service. You can add several models.
+2. In the assistant, open **Settings** and choose a model for each mailbox.
+
+- A custom provider URL saved in the app must be public HTTPS. For a private endpoint, such as a local model, set `AI_BASE_URL` and `AI_API_KEY`.
+- Chat is on once a provider is set. Admins can turn it off in **Admin → Agent**.
+- The assistant works only in the selected mailbox.
+- Mailbox managers set writing instructions, a draft reviewer and a daily auto-draft limit.
+- **Auto-drafts** are off until enabled per mailbox. A person must review each draft before it is sent.
+- **Admin → Agent → View Usage** shows requests, estimated cost, daily use and an activity log.
+
+## Work with drafts
+
+- Ask follow-up changes in chat: body, subject, sender, recipients, send time, or attachments (copied from an email in the mailbox).
+- A send time does not schedule anything. The assistant creates a review link, and you confirm the draft and time.
+- In the composer you can also edit the draft, add local files and request the review.
+- Scheduled assistant drafts need the latest database migration.
+
+While the assistant replies, new messages wait in a queue and run in order. Edit or remove them, or select **Steer** to stop the reply and send one next. Switching chats or closing the assistant clears the queue.
+
+## What the assistant can do
+
+### Read the open email
+
+It reads the email you have open, and its conversation when needed, only when it uses the `get_current_email` tool. Nothing about the email reaches the AI provider before that.
+
+### Questions about Mailflare
+
+Ask how to do something or where a setting is. It searches these docs with the `search_docs` tool (chat assistant only).
+
+### Templates, files and bulk email
+
+- **Templates:** reads your saved composer templates. Links appear as `text (address)`. The template tools also work over MCP.
+- **Files:** attach with the paperclip. CSV, TSV, text formats (txt, md, JSON, XML, YAML, HTML, eml, ics, vcf) and `.docx`. No PDF, images or Excel; save a spreadsheet as CSV. Up to 5 files, 5 MB each, about 1,000,000 characters in total.
+- **Privacy:** your browser turns files into text. Parts the assistant reads go to the AI provider. Files are gone when you switch chats or reload.
+- **File and bulk tools** (`read_file`, `propose_emails`) are in the chat assistant only.
+- **Several emails:** a table of up to 50. Open a row to edit it, untick rows to skip, then **Send**, **Save as drafts** or **Cancel**. Send asks for confirmation and names new recipients. Only these buttons send. A failed row can be retried. Edits last until reload. Saved drafts need the usual review.
+
+### Read tools (chat only)
+
+| Tool | Reads |
+| --- | --- |
+| `read_attachment` | An email attachment (CSV, TSV, text, `.docx`; up to 5 MB). The text goes to the AI provider. |
+| `search_contacts` | Contacts by name or address |
+| `list_folders` | Custom folders of the mailbox |
+| `list_follow_ups` | Reminders on sent emails with no reply |
+
+### Changes you approve (chat only)
+
+Nothing happens until you press **Approve**. Permissions are checked again then.
+
+| Tool | Change |
+| --- | --- |
+| `star_emails` | Star or unstar up to 20 emails |
+| `snooze_emails` | Snooze inbox emails or end a snooze |
+| `move_to_folder` | Move received emails to a custom folder |
+| `set_follow_up` | Set (1–30 days) or remove a reminder |
+| `create_inbox_rule` | File future mail to a folder, Spam or Trash (no forward or reject) |
+| `unsubscribe_sender` | Unsubscribe; web-page-only lists give you a link |
+| `save_template` | Save a template |
+| `add_note` | Add a conversation note, visible to all mailbox readers |
+
+## MCP tool reference
+
+### Mail tools
 
 | Permission | Tools |
 | --- | --- |
@@ -21,60 +95,67 @@ Mail tools on `/mcp`, by the permission a key needs:
 | Organize | `mark_email_read`, `move_email`, `move_emails`, `add_conversation_note`, `update_conversation_note`, `delete_conversation_note` |
 | Request send | `request_send`, `get_send_request` |
 
-`list_templates` and `get_template` return only templates saved under the key's mailboxes.
+- Template tools return only templates saved under the key's mailboxes.
+- Use `update_draft`, then `request_send`, for immediate or scheduled delivery. Attachments are copied from emails in the allowed mailbox; add local files in the composer.
+- `list_emails` pages with a cursor. Omit `cursor` (or use `null`) first, then pass the returned `nextCursor` with the same mailbox and folder. `null` means the end. A cursor is a message ID; an invalid one returns retry instructions.
 
-Calendar access uses separate **Read calendar** and **Manage calendar** MCP permissions. The personal calendar exposes `get_calendars`, `get_schedule`, `search_events`, `get_event`, `find_free_time`, `create_event`, `update_events`, and `delete_events`. Calendar-only keys need no mailbox selection. With an MCP key, `create_event` saves immediately; in the in-app assistant it is only proposed, as are draft edits, until you approve them. Updates and deletes are proposals everywhere. Event updates and deletes use series IDs and affect the entire recurring series; these tools record attendees but do not send invitations or cancellations. Supply absolute ISO 8601 times with offsets. Schedule and availability ranges are limited to 90 days.
+### Calendar tools
 
-For management tools, create a separate MCP key in **Admin → API keys**. Its selected domain, account, and mailbox management permissions do not grant access to mail content. This page also provides copyable AI agent instructions after key creation.
+Needs the **Read calendar** or **Manage calendar** permission. Calendar-only keys need no mailbox.
 
-## Assistant: the open email
+Tools: `get_calendars`, `get_schedule`, `search_events`, `get_event`, `find_free_time`, `create_event`, `update_events`, `delete_events`.
 
-The chat assistant has a `get_current_email` tool that reads the email you have open, when it needs it, along with the rest of its conversation when you ask about the thread or the task needs earlier messages. Nothing about the open email reaches the AI provider unless the assistant calls the tool.
+- With an MCP key, `create_event` saves at once. In the assistant, it is a proposal you approve. Updates and deletes are always proposals.
+- Updates and deletes affect the **whole recurring series**.
+- No invitations or cancellations are sent.
+- Use ISO 8601 times with offsets. Schedule and free-time ranges are limited to 90 days.
 
-## Assistant: templates, files and emails to several people
+### Admin tools
 
-The two template tools are also on Mailflare's MCP server (see above). `read_file` and `propose_emails` are in the chat assistant only.
+Create a separate key in **Admin → API keys**. It manages domains, accounts, mailboxes and storage, but cannot read mail. See [API](api.md#account-and-mailbox-management).
 
-- `list_templates` and `get_template` read your saved templates (the ones in the composer). Links appear as `text (address)`.
-- Attach files with the paperclip: CSV or TSV, text formats (txt, md, JSON, XML, YAML, HTML, eml, ics, vcf) and Word `.docx`. PDF, images and Excel files are not supported; save a spreadsheet as CSV. Up to 5 files, 5 MB each, and about 1,000,000 characters of text in total. The browser turns each file into text; `read_file` reads it a page at a time, and the parts it reads go to your AI provider. Files are not stored: they stay with the open chat and are gone after you switch chats or reload.
-- `propose_emails` shows a table of up to 50 emails. Open a row to read or edit it, untick rows to leave out, then **Send** (after a confirmation that names recipients you have never emailed or saved), **Save as drafts** or **Cancel**. Only these buttons send; the assistant cannot. Rows are handled one at a time and a failed row can be tried again. Edits are kept until you reload; rows already handled stay marked. Saved drafts need the usual review before sending.
+## Add outside MCP servers to the assistant
 
-## Assistant: attachments, contacts, folders and follow-ups
+The chat assistant can use remote MCP servers (Streamable HTTP, public `https://`).
 
-These tools are in the chat assistant only, not on Mailflare's MCP server. Four of them only read:
-
-- `read_attachment` reads an attachment of an email, a page at a time: CSV or TSV, text formats and Word `.docx`, up to 5 MB. PDF, images and spreadsheets cannot be read. The parts it reads go to your AI provider.
-- `search_contacts` finds your contacts by name or address.
-- `list_folders` lists the selected mailbox's custom folders.
-- `list_follow_ups` lists your reminders on sent emails that have had no reply, due or still waiting. It only knows about emails that have a reminder.
-
-The rest only propose a change. The panel shows it with an **Approve** button, and nothing happens until you press it; permissions are checked again at that point.
-
-| Tool | Change |
-| --- | --- |
-| `star_emails` | Star or unstar up to 20 emails |
-| `snooze_emails` | Snooze received inbox emails, or end a snooze |
-| `move_to_folder` | Move received emails into a custom folder |
-| `set_follow_up` | Set (1 to 30 days) or remove a reminder on a sent email |
-| `create_inbox_rule` | File future mail into a folder, spam or trash. Cannot forward or reject |
-| `unsubscribe_sender` | Unsubscribe the way the reader's button does. If the list only offers a web page, a link appears for you to finish there |
-| `save_template` | Save a new email template |
-| `add_note` | Add a conversation note, visible to everyone who can read the mailbox |
-
-## Assistant: outside MCP servers
-
-The chat assistant can use remote MCP servers (Streamable HTTP, on a public `https://` address). This is separate from Mailflare's own MCP server described above.
-
-- Add a server under **Settings → MCP credentials**, where it can also be edited and tested before saving. Leaving the token empty while editing keeps the saved one, unless the address changed.
-- Or paste its details into the chat: `mcpServers` JSON, `url:` / `token:` lines, an address and token in a sentence, or just an address in a message that mentions MCP. The token is removed from the message before it is stored or sent to the AI provider, and Mailflare asks whether to save it. A server you do not save is used only in the open chat and can be saved later from the panel. **Always save** (also a switch in settings, kept per browser) stops the question.
-- A message containing something shaped like a token that cannot be matched to a server address is not sent.
-- Servers are saved per account (up to 20). Saved tokens are never shown again.
-- A tool the server does not mark as read-only runs only after you choose **Run**; **Deny** refuses it. **Always allow this tool** skips the question for that tool on a saved server; **Ask again** in settings undoes it. The assistant carries on once every question is answered.
+- **Add:** **Settings → MCP credentials** (edit and test before saving), or paste details into chat: `mcpServers` JSON, `url:` / `token:` lines, or an address in a message mentioning MCP.
+- **Tokens:** removed from chat messages before storage or AI use. A token-like text with no server address is not sent.
+- **Saving:** Mailflare asks whether to save. Unsaved servers last for that chat. **Always save** (per browser) stops asking. Up to 20 per account. Saved tokens are never shown again. An empty token on edit keeps the old one, unless the address changed.
+- **Approval:** a tool not marked read-only runs only after **Run**; **Deny** refuses. **Always allow this tool** works for saved servers; **Ask again** in settings undoes it.
 
 ### Token encryption
 
-Set `MCP_ENCRYPTION_KEY` to a random string of at least 16 characters (for example `openssl rand -base64 32`): `npx wrangler secret put MCP_ENCRYPTION_KEY` on Cloudflare, an environment variable when self-hosted or on Vercel. Tokens are then stored with AES-256-GCM, so a leaked database or backup does not reveal them. It does not protect against someone who can read the server's environment.
+1. Create a key of at least 16 characters:
 
-Without the key, Mailflare warns before saving and stores the token in plain text; database backups then contain it. Tokens saved earlier stay as they were until you add them again. If the key changes or is lost, remove and re-add the servers.
+   ```bash
+   openssl rand -base64 32
+   ```
 
-This needs database migration `0107_mcp_credentials` (PostgreSQL and MySQL: `0031`).
+2. Set it as `MCP_ENCRYPTION_KEY`. On Cloudflare:
+
+   ```bash
+   npx wrangler secret put MCP_ENCRYPTION_KEY
+   ```
+
+   Self-hosted or Vercel: set an environment variable.
+
+3. Apply database migration `0107_mcp_credentials` (PostgreSQL and MySQL: `0031`).
+
+Tokens are then stored with AES-256-GCM, so a leaked database or backup does not reveal them. It does not protect against someone who can read the server's environment.
+
+> **Warning:** Without the key, tokens are stored as plain text (and in backups). Old tokens stay plain until added again. If you lose or change the key, remove and re-add the servers.
+
+## Troubleshooting
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| No chat | No provider, or turned off | Check **Admin → Agent** |
+| Private model URL refused | App allows public HTTPS only | Use `AI_BASE_URL` |
+| MCP key sees no mail | Mailbox not selected or no permission | Create a key with the right mailboxes |
+| MCP cannot send | By design | Confirm the review link |
+| Attachment not readable | PDF, image or Excel | Convert to a supported format |
+
+## Related
+
+- [API](api.md)
+- [Deployment](deploy-cloudflare.md#email-assistant-and-mcp)

@@ -1,6 +1,6 @@
 # Deploying Mailflare to Vercel — plan
 
-Status: **implemented**, 2026-11-27. User docs: [docs/vercel.md](docs/vercel.md). Not yet run on real Vercel, Vercel Queues, Turso, Neon, S3, QStash or Upstash.
+Status: **implemented**, 2026-11-27. User docs: [docs/deploy-vercel.md](docs/deploy-vercel.md). Not yet run on real Vercel, Vercel Queues, Turso, Neon, S3, QStash or Upstash.
 
 ## What was built, where it differs from the plan
 
@@ -13,7 +13,7 @@ Status: **implemented**, 2026-11-27. User docs: [docs/vercel.md](docs/vercel.md)
 | Rate limiters over Upstash Redis | Counters in the database; Upstash when its variables are set |
 | S3 or B2 storage | Also a private Vercel Blob store (`server/runtime/vercel-blob.ts`), on Vercel only; not tried against a real store |
 | IMAP: encrypt or drop | Dropped on Vercel |
-| "Deploy to Vercel" button | In [docs/vercel.md](docs/vercel.md); not tried |
+| "Deploy to Vercel" button | In [docs/deploy-vercel.md](docs/deploy-vercel.md); not tried |
 | Pro required for five-minute cron | Hobby works: a delayed queue message every five minutes (QStash: schedule created by hand), daily cron fallback in `vercel.json` |
 
 ## Checked locally
@@ -72,7 +72,7 @@ Mailflare already runs off Cloudflare in the self-hosted Node runtime (`server/i
 
 ### Phase 6 — inbound mail + docs
 - Inbound: document two paths — Cloudflare Email Routing + relay Worker → `/api/inbound`, or Resend/SES inbound (already built).
-- `docs/vercel.md` (user-facing), add to `docs/deployment.md`, a "Deploy to Vercel" button with required env vars.
+- `docs/deploy-vercel.md` (user-facing), add to `docs/deployment.md`, a "Deploy to Vercel" button with required env vars.
 - Smoke script against a preview deployment (queue round-trip, cron, inbound webhook, large upload).
 
 ## Pros

@@ -1,46 +1,88 @@
 # Bounce and complaint suppression list
 
-Mailflare can remember addresses that bounced permanently or reported your mail as spam, per sending domain, and optionally stop sending to them. It is **off by default**, on upgrades and on new installations. Nothing changes until the primary administrator picks a mode under **Admin → Email → Deliverability**.
+Remember addresses that **bounced permanently** or reported your mail as spam, and optionally stop sending to them. Off by default. For the primary administrator.
 
-## Modes
+## Prerequisites
 
-| Mode | Provider events and returned bounces | Sending |
-|---|---|---|
-| Off (default) | Verified, answered `200`, not recorded (no replay marker is written either). Returned messages are not parsed. | Unchanged |
-| Record only | Stored in the list | Unchanged |
-| Skip suppressed recipients | Stored in the list | Refused or filtered, see below |
+- For Resend: a full-access API key and a public HTTPS `APP_URL`.
+- For SES: the IAM policy shown on the SES card ([Amazon SES](provider-ses.md)).
 
-The mode applies to the whole installation. The list itself is per sending domain: a complaint about mail from `a.example` does not block the same person on `b.example`.
+## Turn it on
 
-## Where events come from
+1. Open **Admin → Email → Deliverability**.
+2. Choose a mode. It applies to the whole installation.
+3. Connect Resend or SES on the same page.
 
-- **Resend**: a second webhook, separate from the receiving one, for `email.bounced` and `email.complained`, posting to `/api/provider-events/resend`. It has its own Svix signing secret. Soft bounces (`bounce.type` `Temporary` or `Transient`) are ignored; a bounce without a type counts as permanent. Resend's payload lists every recipient of the message (`to`) but does not say which one bounced or complained: with one recipient the entry is enforced, with several they are stored **unconfirmed** (see below). Needs a full-access API key and a public HTTPS `APP_URL`.
-- **Amazon SES**: one SNS topic (`mailflare-feedback`) subscribed to `/api/provider-events/ses?token=…`. Mailflare points the Bounce and Complaint notifications of every SES sending domain at it (`ses:SetIdentityNotificationTopic` is part of the IAM policy shown in the SES card). Only permanent bounces and complaints count. The URL token, the topic ARN and the SNS signature are all checked.
-- **Returned bounce messages** (Cloudflare and self-hosted sending, which have no event feed): a delivery status notification that reaches a mailbox is read only if it names a `Message-ID` of a message sent from that mailbox in the last 30 days, and only for recipients that message was addressed to (To, Cc, Bcc). The message itself stays in the mailbox. At most 50 distinct addresses are taken from one message.
+| Mode | Bounces and complaints | Sending |
+| --- | --- | --- |
+| Off (default) | Verified and accepted, not saved | Unchanged |
+| Record only | Saved | Unchanged |
+| Skip suppressed recipients | Saved | Refused or filtered |
 
-  A returned message alone is **not enforced**. A co-recipient of a message you sent knows its `Message-ID` and the other addresses, so it can forge a bounce for them. These entries are stored **unconfirmed** and start to count once two returned messages that passed DMARC name the same address for *different* original messages, or an administrator confirms the entry. A returned message that failed DMARC is kept as a hint only. A person who received two of your messages and controls a domain that passes DMARC could still forge both, so review the list.
+The list is **per sending domain**: a complaint about `a.example` does not block that person on `b.example`.
 
-Connect or disconnect Resend and SES on the Deliverability page. Providers retry unacknowledged events, so with the mode off the endpoints still answer `200`.
+## Where entries come from
 
-## What "skip suppressed recipients" does
+| Source | How it works |
+| --- | --- |
+| Resend | A second webhook (`email.bounced`, `email.complained`) to `/api/provider-events/resend`, with its own secret. Soft bounces (`Temporary`, `Transient`) are ignored; untyped ones count as permanent. |
+| Amazon SES | SNS topic `mailflare-feedback` to `/api/provider-events/ses?token=…`. Only permanent bounces and complaints. Token, topic and signature are checked. |
+| Returned bounce emails (Cloudflare and self-hosted sending) | Read only if they name a message sent from that mailbox in the last 30 days, and only for its To, Cc and Bcc addresses (up to 50). The email stays in the mailbox. |
 
-- The composer and `POST /api/send` / `POST /api/v1/send` answer `422` with `{ "code": "SUPPRESSED_RECIPIENT", "addresses": [...] }` before anything is stored.
-- JMAP `EmailSubmission/set` returns `notCreated` with type `invalidRecipients`.
-- Scheduled and undo-send messages are checked again at delivery. Suppressed recipients are dropped and the drop is written to the audit log (`email.suppressed_recipients_dropped`). If no To recipient is left the message fails.
-- Calendar invitations created with `POST /api/calendar/events` are checked before the event is saved and answer the same `422`, so a refused invitation leaves nothing behind and a retry creates no duplicate.
-- Auto-replies to a suppressed address are skipped.
-- Only **confirmed** entries are enforced; unconfirmed ones (see below) never block a send.
-- The stored message keeps every recipient you wrote (history). Recipients dropped at delivery appear only in the `email.suppressed_recipients_dropped` audit entry, with the addresses in its metadata.
-- System mail (password reset and similar) is not affected.
+## Confirmed and unconfirmed entries
 
-## Managing the list
+Only **confirmed** entries block sending.
 
-The Deliverability page lists a domain's entries (address, reason, source, event count, last event), with search and a reason filter. **Remove** deletes an entry, after which the next message to that address is attempted again; removals are audit-logged (`deliverability.suppression_removed`). If the same address bounces again it returns to the list.
+| Confirmed from the start | Starts unconfirmed |
+| --- | --- |
+| SES events | Returned bounce emails |
+| Resend events with one recipient | Resend events with several recipients (it does not say which one bounced) |
+| Manual entries | |
 
-Unconfirmed entries show an **Unconfirmed** badge. **Confirm** makes one enforceable (audit-logged as `deliverability.suppression_confirmed`); **Remove** deletes it. Entries from signed provider events (SES, Resend with one recipient) and manual entries are confirmed from the start, and a later confirmed event confirms an unconfirmed entry. An unconfirmed event never changes an entry that is already confirmed.
+An unconfirmed entry becomes confirmed when:
 
-An address that complained stays a complaint; a later bounce does not downgrade it.
+- two returned emails that passed DMARC name the address for **different** original messages, or
+- a confirmed event arrives, or
+- you press **Confirm**.
+
+> **Warning:** A co-recipient knows your message's ID and can forge a bounce. Someone with two of your messages and a DMARC-passing domain could forge both. Review the list.
+
+## What gets blocked
+
+In **Skip suppressed recipients** mode:
+
+| Path | Result |
+| --- | --- |
+| Composer, `POST /api/send`, `POST /api/v1/send` | `422` with `{ "code": "SUPPRESSED_RECIPIENT", "addresses": [...] }`; nothing saved |
+| JMAP `EmailSubmission/set` | `notCreated`, type `invalidRecipients` |
+| Scheduled and undo-send mail | Checked again; recipient dropped. Fails if no To recipient is left. |
+| Calendar invites (`POST /api/calendar/events`) | `422`; the event is not saved |
+| Auto-replies | Skipped |
+| System mail (password reset) | Not affected |
+
+Saved messages keep all recipients. Dropped addresses appear in the audit log (`email.suppressed_recipients_dropped`).
+
+## Manage the list
+
+The Deliverability page shows address, reason, source, event count and last event, with search and a reason filter.
+
+- **Remove** deletes an entry; the next message is tried again. A new bounce adds it back. Logged as `deliverability.suppression_removed`.
+- **Confirm** enforces an unconfirmed entry. Logged as `deliverability.suppression_confirmed`.
+- A complaint is never downgraded to a bounce. An unconfirmed event never changes a confirmed entry.
 
 ## Data
 
-Table `email_suppressions` (address, reason, source, `confirmed`, the `Message-ID` that first reported it (`evidence_ref`, used to tell a second DSN from a repeat of the first), a diagnostic text truncated to 300 characters, counters and times). It is included in backups and restores before its migration is applied. The settings live in four `app_settings` columns: `suppression_mode`, `resend_events_webhook_id`, `resend_events_webhook_secret` and `ses_feedback`. As with the other provider secrets, the Resend signing secret is stored in plain text in `app_settings`, so protect backups.
+Table `email_suppressions` stores the address, reason, source, confirmation, first reporting Message-ID, a short diagnostic (300 characters), counts and times. It is in backups. Settings are in `app_settings`: `suppression_mode`, `resend_events_webhook_id`, `resend_events_webhook_secret`, `ses_feedback`. **The Resend secret is stored as plain text**, so protect backups.
+
+## Troubleshooting
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Nothing recorded | Mode is Off | Choose another mode |
+| Address listed but still sent to | Record only, or unconfirmed | Change mode, or **Confirm** |
+| Good address blocked | Old or forged entry | **Remove** it |
+
+## Related
+
+- [Providers](providers.md)
+- [DMARC reports](dmarc-reports.md)
