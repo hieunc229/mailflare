@@ -889,7 +889,7 @@ export function MessageFolderPage({
 				{!isLoading && messages.length === 0 && promotionsOff && (
 					<p className="px-6 py-4 text-sm text-neutral-500">
 						{t("folder.empty.promotionsOff")}{" "}
-						<Link href="/settings/inbox" className="font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+						<Link href="?settings=inbox" className="font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
 							{t("folder.empty.promotionsOffLink")}
 						</Link>
 					</p>

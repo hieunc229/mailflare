@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsHeading } from "@/components/settings/settings-heading";
 import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
 import { Folder, Server, Upload } from "@/components/icons";
@@ -201,14 +202,7 @@ export default function SettingsImportPage() {
       <ImportJobs refreshKey={jobsRefresh} />
 
       <section className="space-y-4">
-        <div>
-          <h2 className="text-xl font-semibold text-neutral-900">
-            {t("importPage.title")}
-          </h2>
-          <p className="mt-1 text-sm text-neutral-500">
-            {t("importPage.description")}
-          </p>
-        </div>
+        <SettingsHeading title={t("importPage.title")} description={t("importPage.description")} />
         <div className="space-y-1 overflow-hidden rounded-3xl">
           <CardContent className="space-y-6 rounded-b-lg rounded-t-3xl bg-white p-6">
             <div className="flex flex-col gap-2">

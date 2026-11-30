@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Switch } from "@/components/ui/switch";
@@ -59,7 +60,8 @@ export function PushNotificationSettings() {
 		(!state.configured && !state.subscribed) ||
 		(state.permission === "denied" && !state.subscribed);
 	let description = t("settings.push.description");
-	if (!state.supported) description = t("settings.push.unsupported");
+	if (state === initialState) description = t("settings.push.description");
+	else if (!state.supported) description = t("settings.push.unsupported");
 	else if (!state.configured) description = t("settings.push.notConfigured");
 	else if (state.permission === "denied") description = t("settings.push.blocked");
 
@@ -70,7 +72,7 @@ export function PushNotificationSettings() {
 					<span className="block text-sm font-medium text-neutral-900">{t("settings.push.title")}</span>
 					<span className="mt-1 block text-sm text-neutral-500">{description}</span>
 				</span>
-				<Switch
+				{state === initialState ? <Skeleton className="h-6 w-11 rounded-full" /> : <Switch
 					checked={state.subscribed}
 					disabled={disabled}
 					onCheckedChange={(enabled) => {
@@ -87,7 +89,7 @@ export function PushNotificationSettings() {
 							});
 					}}
 					aria-label={t("settings.push.toggleLabel")}
-				/>
+				/>}
 			</label>
 			{state.error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{state.error}</p>}
 		</div>

@@ -1,11 +1,14 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { confirmDestructive } from "@/components/ui/confirm-dialog";
 import { AtSign, Check, Copy, Save, Sparkles, Trash2, UserPlus } from "@/components/icons";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
+import { useSettingsModal } from "@/components/settings/settings-modal-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,9 +41,11 @@ import { getMailboxesBase } from "../utils";
 import MailboxAvatarForm from "./MailboxAvatarForm";
 
 export default function MailboxSettingsPage() {
+	const headerClass = useSettingsHeaderClass();
   const { t } = useLanguage();
   const params = useParams<{ id: string }>();
-  const mailboxId = params.id;
+  const settingsModal = useSettingsModal();
+  const mailboxId = settingsModal?.mailboxId ?? params.id;
   const qc = useQueryClient();
   const [displayName, setDisplayName] = useState("");
   const [useAllDomains, setUseAllDomains] = useState(true);
@@ -76,7 +81,8 @@ export default function MailboxSettingsPage() {
   });
 
   const router = useRouter();
-  const base = getMailboxesBase(usePathname());
+  const routeBase = getMailboxesBase(usePathname());
+  const base = settingsModal?.mailboxesBase ?? routeBase;
   const removeMailbox = useMutation({
     mutationFn: () => deleteMailbox(mailboxId),
     onSuccess: async () => {
@@ -152,9 +158,9 @@ export default function MailboxSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className={cn("flex items-start justify-between gap-4", headerClass)}>
         <div className="min-w-0">
-          <h1 className="truncate text-2xl md:text-3xl font-medium text-neutral-900">
+          <h1 className={settingsModal ? "truncate text-xl font-semibold text-fg" : "truncate text-2xl md:text-3xl font-medium text-neutral-900"}>
             {t("mailbox.title")}
           </h1>
           {address ? (

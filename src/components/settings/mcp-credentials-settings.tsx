@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { Alert, Badge, Button, confirmDestructive, EmptyState, Field, InfoRow, Input, Select, Switch } from "@/design-system";
+import { Alert, Badge, Button, confirmDestructive, EmptyState, Field, InfoRow, Input, Select, Skeleton, Switch } from "@/design-system";
 import type { McpAuth, McpCredentialList, McpCredentialSummary } from "@/lib/agent/mcp/types";
 import { loadMcpCredentials, mcpCredentialRequest, saveMcpServer, testMcpServer } from "./mcp-credentials-utils";
 import { readAlwaysSaveMcp, writeAlwaysSaveMcp } from "./mcp-preferences-utils";
@@ -87,6 +87,7 @@ export function McpCredentialsSettings() {
 				</div>
 				<Switch checked={alwaysSave} onCheckedChange={(checked) => { setAlwaysSave(checked); writeAlwaysSaveMcp(checked); }} aria-label={t("mcp.settings.alwaysSave")} />
 			</InfoRow>
+			{!list && !error && <Skeleton className="h-12 w-full" />}
 			{list && list.servers.length === 0 && <EmptyState>{t("mcp.settings.empty")}</EmptyState>}
 			{list && list.servers.length > 0 && (
 				<ul className="space-y-4">

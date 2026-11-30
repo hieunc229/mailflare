@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,13 @@ export function TimeZoneForm({ userId, initialTimeZone }: TimeZoneFormProps) {
 	const { t } = useLanguage();
 	const [timeZone, setTimeZone] = useState(initialTimeZone ?? "");
 	const [savedTimeZone, setSavedTimeZone] = useState(initialTimeZone ?? "");
+	const loading = !userId;
+	const [synced, setSynced] = useState({ userId, initialTimeZone });
+	if (synced.userId !== userId || synced.initialTimeZone !== initialTimeZone) {
+		setSynced({ userId, initialTimeZone });
+		setTimeZone(initialTimeZone ?? "");
+		setSavedTimeZone(initialTimeZone ?? "");
+	}
 	const [saving, setSaving] = useState(false);
 	const [status, setStatus] = useState<string | null>(null);
 	const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -24,6 +32,7 @@ export function TimeZoneForm({ userId, initialTimeZone }: TimeZoneFormProps) {
 
 	return <form className="space-y-4 rounded-lg bg-white p-6" onSubmit={(event) => {
 		event.preventDefault();
+		if (!userId) return;
 		setSaving(true);
 		setStatus(null);
 		void updateUserTimeZone(timeZone).then((saved) => {
@@ -39,12 +48,12 @@ export function TimeZoneForm({ userId, initialTimeZone }: TimeZoneFormProps) {
 		</div>
 		<div className="space-y-2">
 			<Label htmlFor="account-time-zone">{t("settings.timeZone.title")}</Label>
-			<Input id="account-time-zone" list="account-time-zone-options" value={timeZone} onChange={(event) => { setTimeZone(event.target.value); setStatus(null); }} placeholder={t("settings.timeZone.placeholder", { zone: deviceTimeZone })} autoComplete="off" />
+			{loading ? <Skeleton className="h-10 w-full" /> : <Input id="account-time-zone" list="account-time-zone-options" value={timeZone} onChange={(event) => { setTimeZone(event.target.value); setStatus(null); }} placeholder={t("settings.timeZone.placeholder", { zone: deviceTimeZone })} autoComplete="off" />}
 			<datalist id="account-time-zone-options">{listTimeZones(deviceTimeZone).map((zone) => <option key={zone} value={zone} />)}</datalist>
-			{validZone && <p className="text-sm text-neutral-500">{t("settings.timeZone.current", { time: validZone })}</p>}
+			{!loading && validZone && <p className="text-sm text-neutral-500">{t("settings.timeZone.current", { time: validZone })}</p>}
 		</div>
 		<div className="flex items-center gap-3">
-			<Button type="submit" disabled={saving || timeZone.trim() === savedTimeZone || !validZone}>{saving ? t("common.saving") : t("settings.timeZone.save")}</Button>
+			<Button type="submit" disabled={loading || saving || timeZone.trim() === savedTimeZone || !validZone}>{saving ? t("common.saving") : t("settings.timeZone.save")}</Button>
 			{status && <p className="text-sm text-neutral-500" role="status">{status}</p>}
 		</div>
 	</form>;
