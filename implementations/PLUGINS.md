@@ -40,14 +40,15 @@ Goal: move optional features and connectors out of the core build. A plugin is i
 | --- | --- |
 | Plugin packages live in `packages/` in this repo | **Decided** |
 | Tracking is the first extracted plugin | Planned |
-| Database connectors become connector plugins | Planned |
+| Database connectors become connector plugins | **Decided**, done |
 | Sending and receiving providers become connector plugins (same type as database connectors) | **Decided** |
 | Plugin list: a file in the installation repo, written and committed by the running app ([section 10.2](#102-automatic-upgrade-for-existing-installations)). Replaces the build-time call to the live app | **Decided** |
-| File name, and whether manual additions live in the same file | Open |
+| One file, `mailflare.plugins.json`, with two keys: `app` (written by the app) and `include` (the admin's own list, never touched by the app) | **Decided** |
+| The self-update workflow stays unchanged and does not keep the file (see [section 10.2](#102-automatic-upgrade-for-existing-installations)) | **Decided** |
 | Existing installs keep an extracted feature's plugin **only if the feature is used** (see [section 10](#10-migrating-existing-features-to-plugins)) | **Decided** |
 | Single package manager for workspaces: **npm** workspaces (`packages/*`), `yarn.lock` removed | **Decided** |
 
-**Past decisions affected.** Extracting tracking alters the read-receipts design (migrations 0068/0069, `domain_tracking_hosts`, the hardening in commit `509024b4`). Extracting providers alters the per-domain provider design (`domains.sending_provider` / `receiving_provider`). The plugin list file also alters the self-update workflow, which replaces the whole tracked tree (commit `15697a79`): it must keep that one file. Per AGENTS.md, each such PR needs explicit approval and must start with `**Override past decision**: ...` referencing the original decision.
+**Past decisions affected.** Extracting tracking alters the read-receipts design (migrations 0068/0069, `domain_tracking_hosts`, the hardening in commit `509024b4`). Extracting providers alters the per-domain provider design (`domains.sending_provider` / `receiving_provider`). The self-update workflow replaces the whole tracked tree (commit `15697a79`); changing it to keep the plugin list file was not approved. Per AGENTS.md, each such PR needs explicit approval and must start with `**Override past decision**: ...` referencing the original decision.
 
 ---
 
@@ -167,7 +168,7 @@ Users start from a preset and add or remove plugins instead of choosing each one
 
 ### Installing a plugin means redeploying
 
-Adding a plugin needs a rebuild. When a feature that needs a missing plugin is turned on, the app commits the updated plugin list to the installation repo, and the connected Git integration builds it ([section 10.2](#102-automatic-upgrade-for-existing-installations)). The self-update workflow must keep that file when it replaces the tree.
+Adding a plugin needs a rebuild. When a feature that needs a missing plugin is turned on, the app commits the updated plugin list to the installation repo, and the connected Git integration builds it ([section 10.2](#102-automatic-upgrade-for-existing-installations)). A self-update removes that file; the next build uses the `legacy` preset and the app writes the file again.
 
 ---
 
@@ -210,7 +211,8 @@ Connectors are a plugin type (`defineConnector`) with a fixed interface per kind
 ### 6.1 Database connectors
 
 - Drivers are already lazy-loaded (`src/db/drivers/*`); each executor becomes a connector: `pg`, `postgres`, `neon`, `mysql2`, `planetscale`, `libsql`, `pglite`.
-- **D1 and better-sqlite3 stay in core.**
+- **As built:** a connector is the lazy loader of one library; the executors stay in `src/db/drivers/*`.
+- **D1, better-sqlite3 and bun:sqlite stay in core.**
 - Dialect logic stays in core: schema kit, `compat.ts`, `sql.ts`, `introspect.ts`, migrations. Only executors move.
 - `DATABASE_URL` is usually a runtime secret, invisible at build time on Cloudflare. A build var (`MAILFLARE_DB_DRIVER`) or the plugin list file must name the connector.
 - At runtime, a clear error when the URL needs a connector that is not in the build.
@@ -346,7 +348,7 @@ The running app decides which plugins the next build includes, and tells the bui
 3. **The commit triggers the build** through the connected Cloudflare or Vercel Git integration. No build secret, no network call from the build and no workflow dispatch.
 4. **The build includes** the plugins in the file. The file records both the features it was computed for and the plugins to include: a former core feature the file does not know about (extracted by a newer release) is included until the app has checked it.
 5. **When the build cannot tell** (no file, unreadable file), it keeps every plugin for a feature that used to be in core (the `legacy` preset). A failed check never removes a feature.
-6. **Self-update keeps the file.** `deploy-update.yml` replaces the tracked tree, so it must preserve this file.
+6. **Self-update removes the file.** `deploy-update.yml` replaces the tracked tree and stays unchanged. The build after an update uses the `legacy` preset (nothing is lost), then the app writes the file again, which starts one more build. The admin's `include` list is removed too and must be added again.
 
 Without a GitHub token the app cannot write the file: the installation stays on `legacy` (nothing is trimmed), and turning on a feature whose plugin is not in the build shows "redeploy needed". With a token, the Domains page shows "installing, redeploying" until the new build is live.
 
@@ -408,7 +410,7 @@ Plugins can be installed and removed by the in-app AI assistant, MCP clients and
 
 ### 11.2 Where installs and removals are stored
 
-Explicit choices are stored in `app_settings.plugin_choices` (plugin id, `install` or `remove`, who, when, through which surface). The plugin list the app commits ([section 10.2](#102-automatic-upgrade-for-existing-installations)) is:
+Explicit choices are stored in `plugin_states` (plugin id, `install` or `remove`, who, when, through which surface). The plugin list the app commits ([section 10.2](#102-automatic-upgrade-for-existing-installations)) is:
 
 > plugins in use **+** plugins explicitly installed **−** plugins explicitly removed
 
@@ -448,7 +450,7 @@ so every surface goes through the same commit and rebuild, and nothing writes th
 
 1. Phase 0: settle the open decisions in [section 2](#2-decisions).
 2. Phase 1: SDK and host (hook bus, routes, slots, scoped `ctx`, storage, admin page).
-3. Phase 2: build-time resolver, import guard, presets (`minimal`, `full`, `legacy`), usage checks, the app-written plugin list file and the self-update change that keeps it ([section 10](#10-migrating-existing-features-to-plugins)).
+3. Phase 2: build-time resolver, import guard, presets (`minimal`, `full`, `legacy`), usage checks and the app-written plugin list file ([section 10](#10-migrating-existing-features-to-plugins)).
    Plugin management from the AI assistant, MCP (`manage_plugins`) and `/api/v1/plugins` with the `plugins` scope ([section 11](#11-managing-plugins-from-the-ai-assistant-mcp-and-api)).
 4. Phase 3: tracking plugin.
 5. Phase 4: connectors, one at a time: Resend, then SES, then database connectors, then Cloudflare (riskiest last).

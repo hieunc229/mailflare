@@ -53,10 +53,12 @@ export default function PluginsPage() {
 									{plugin.description && <p className="text-sm text-fg-muted">{plugin.description}</p>}
 									<p className="text-xs text-fg-muted">{t("plugins.version", { version: plugin.version })}</p>
 								</div>
-								<div className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
-									<span>{t("plugins.permissions")}</span>
-									{plugin.capabilities.map((capability) => <Badge key={capability}>{capability}</Badge>)}
-								</div>
+								{plugin.capabilities.length > 0 && (
+									<div className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
+										<span>{t("plugins.permissions")}</span>
+										{plugin.capabilities.map((capability) => <Badge key={capability}>{capability}</Badge>)}
+									</div>
+								)}
 								{plugin.requires.length > 0 && <p className="text-xs text-fg-muted">{t("plugins.requires")} {plugin.requires.join(", ")}</p>}
 								{plugin.usedBecause && <p className="text-xs text-fg-muted">{t("plugins.inUse")} {plugin.usedBecause}</p>}
 							</div>
