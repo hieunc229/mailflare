@@ -7,6 +7,7 @@ import {
   Mail,
   Settings,
   Palette,
+  Puzzle,
   BadgeDollarSign,
   Users,
   Route,
@@ -60,6 +61,7 @@ const sections: { id?: string; labelKey?: TranslationKey; links: AdminNavLink[] 
     labelKey: "admin.nav.administration",
     links: [
       { href: "/api-keys", labelKey: "admin.nav.apiKeys", icon: KeyRound, permission: "primary" },
+      { href: "/plugins", labelKey: "admin.nav.plugins", icon: Puzzle, permission: "primary" },
       { href: "/general", labelKey: "admin.nav.general", icon: Settings, permission: "primary" },
       { href: "/agent", labelKey: "admin.nav.agent", icon: Bot, permission: "primary" },
       { href: "/accounts", labelKey: "admin.nav.accounts", icon: Users },

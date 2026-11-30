@@ -1,6 +1,7 @@
 import { isExternalDatabase } from "@/db/external";
 import type { DatabaseDialect } from "@/db/dialect";
 import sqliteBundle from "./bundle.json";
+import { applyPluginMigrations, getPendingPluginMigrations } from "@/lib/plugins/migrations";
 import mysqlBundle from "./bundle-mysql.json";
 import postgresBundle from "./bundle-postgres.json";
 import type { BundledMigration, MigrationNameRow, MigrationResult, MigrationStatus } from "./types";
@@ -47,7 +48,10 @@ export async function getMigrationStatus(db: D1Database): Promise<MigrationStatu
 	const migrations = BUNDLES[migrationDialect(db)];
 	const applied = new Set(await getAppliedMigrationNames(db));
 	const committed = new Set(migrations.map((migration) => migration.name));
-	const pending = migrations.filter((migration) => !applied.has(migration.name)).map((migration) => migration.name);
+	const pending = [
+		...migrations.filter((migration) => !applied.has(migration.name)).map((migration) => migration.name),
+		...(await getPendingPluginMigrations(db, migrationDialect(db))),
+	];
 	const unknown = [...applied].filter((name) => !committed.has(name)).sort();
 
 	return { ready: pending.length === 0 && unknown.length === 0, pending, unknown };
@@ -91,5 +95,7 @@ export async function applyPendingMigrations(db: D1Database): Promise<MigrationR
 		}
 	}
 
+	// After core: plugin tables may reference core tables.
+	applied.push(...(await applyPluginMigrations(db, dialect)));
 	return { ...(await getMigrationStatus(db)), applied };
 }

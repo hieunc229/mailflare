@@ -14,6 +14,7 @@ import { sweepImportJobs } from "@/lib/import/jobs";
 import { runJmapChangeRetention } from "@/lib/jmap/changes";
 import { pruneJmapQueryCache } from "@/lib/jmap/query-cache-store";
 import { pruneExpiredMessageActionUndoClaims } from "@/lib/messages/actions/claims";
+import { installNewPlugins, runPluginCron } from "@/lib/plugins/host";
 import { runPromotionsBackfill } from "@/lib/promotions/backfill";
 import type { ScheduledJob } from "./jobs-types";
 import { refreshPlannerStatistics } from "./planner-statistics";
@@ -39,6 +40,7 @@ export function frequentJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 		{ name: "Undo claim prune", run: () => pruneExpiredMessageActionUndoClaims(env, now) },
 		// Takes a small slice per run (one collection, 90 rows), so it runs on every tick.
 		{ name: "DAV change retention", run: () => runDavChangeRetention(env, now) },
+		{ name: "Plugin jobs", run: () => runPluginCron(env, now, "frequent") },
 	];
 }
 
@@ -54,6 +56,8 @@ export function dailyJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 		{ name: "Raw mail sweep", run: () => sweepOrphanedRawMail(env, now) },
 		{ name: "JMAP query cache prune", run: () => pruneJmapQueryCache(env, now) },
 		{ name: "Query planner statistics", run: () => refreshPlannerStatistics(env) },
+		{ name: "Plugin installation", run: () => installNewPlugins(env) },
+		{ name: "Daily plugin jobs", run: () => runPluginCron(env, now, "daily") },
 	];
 }
 

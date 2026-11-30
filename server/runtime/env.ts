@@ -45,6 +45,7 @@ export function createNodeRuntime(): NodeRuntime {
 		AI_BASE_URL: optional("AI_BASE_URL"),
 		AI_API_KEY: optional("AI_API_KEY"),
 		MCP_ENCRYPTION_KEY: optional("MCP_ENCRYPTION_KEY"),
+		PLUGIN_ENCRYPTION_KEY: optional("PLUGIN_ENCRYPTION_KEY"),
 		REALTIME: realtime.namespace(),
 		ASSETS: openAssets(publicDir),
 		IMAGES: undefined as unknown as CloudflareEnv["IMAGES"],

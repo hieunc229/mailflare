@@ -1,0 +1,10 @@
+{
+	"name": "@mailflare/plugin-sdk",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./ui": "./src/ui.ts"
+	}
+}

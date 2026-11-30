@@ -14,6 +14,7 @@ import {
 	ArrowUpIcon as HugeArrowUpIcon,
 	AtSignIcon as HugeAtSignIcon,
 	StarAward02Icon as HugeBadgeDollarSignIcon,
+	PuzzleIcon as HugePuzzleIcon,
 	BanIcon as HugeBanIcon,
 	BellIcon as HugeBellIcon,
 	BellOffIcon as HugeBellOffIcon,
@@ -205,6 +206,7 @@ export const ArrowLeft02 = createIcon(HugeArrowLeft02Icon, "ArrowLeft02");
 export const ArrowRight = createIcon(HugeArrowRightIcon, "ArrowRight");
 export const ArrowUp = createIcon(HugeArrowUpIcon, "ArrowUp");
 export const AtSign = createIcon(HugeAtSignIcon, "AtSign");
+export const Puzzle = createIcon(HugePuzzleIcon, "Puzzle");
 export const BadgeDollarSign = createIcon(HugeBadgeDollarSignIcon, "BadgeDollarSign");
 export const Ban = createIcon(HugeBanIcon, "Ban");
 export const Bell = createIcon(HugeBellIcon, "Bell");

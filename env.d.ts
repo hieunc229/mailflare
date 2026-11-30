@@ -20,11 +20,14 @@ interface CloudflareEnv {
 	AI_API_KEY?: string;
 	/** Encrypts saved MCP tokens (at least 16 characters). Without it they are stored in plain text after a warning. */
 	MCP_ENCRYPTION_KEY?: string;
+	/** Encrypts secret plugin settings (at least 16 characters); falls back to MCP_ENCRYPTION_KEY. */
+	PLUGIN_ENCRYPTION_KEY?: string;
 	// The outbound queue also carries webhook retries and import job chunks so that scheduled redelivery needs no extra binding.
 	OUTBOUND_QUEUE: Queue<
 		| import("./src/lib/email/send").OutboundQueueMessage
 		| import("./src/lib/email/webhooks").WebhookRetryMessage
 		| import("./src/lib/import/jobs-types").ImportJobMessage
+		| import("./src/lib/plugins/jobs-types").PluginJobMessage
 	>;
 	ASSETS: Fetcher;
 	IMAGES: ImagesBinding;

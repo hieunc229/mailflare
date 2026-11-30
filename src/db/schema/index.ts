@@ -1851,6 +1851,34 @@ export const importJobs = sqliteTable("import_jobs", {
 	finishedAt: timestamp("finished_at"),
 }, (t) => [index("import_jobs_user_idx").on(t.userId, t.createdAt), index("import_jobs_status_idx").on(t.status, t.updatedAt)]);
 
+/** Runtime state of a plugin: whether it runs, and the admin's explicit wish to have it in or out of the build. */
+export const pluginStates = sqliteTable("plugin_states", {
+	pluginId: text("plugin_id").primaryKey(),
+	enabled: bool("enabled").notNull().default(true),
+	/** The version whose install hook last ran. */
+	installedVersion: text("installed_version"),
+	choice: text("choice", { enum: ["install", "remove"] }),
+	choiceBy: text("choice_by"),
+	choiceSurface: text("choice_surface"),
+	choiceAt: timestamp("choice_at"),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
+/** Generic storage for plugins that do not need their own tables. `id` is `<plugin>/<collection>/<record>`. */
+export const pluginRecords = sqliteTable("plugin_records", {
+	id: text("id").primaryKey(),
+	pluginId: text("plugin_id").notNull(),
+	collection: text("collection").notNull(),
+	recordId: text("record_id").notNull(),
+	data: text("data").notNull(),
+	indexKey: text("index_key"),
+	sortValue: integer("sort_value"),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [
+	index("plugin_records_key_idx").on(t.pluginId, t.collection, t.indexKey, t.sortValue),
+	index("plugin_records_sort_idx").on(t.pluginId, t.collection, t.sortValue),
+]);
+
 export const schema = {
 	users,
 	domains,
@@ -1893,6 +1921,8 @@ export const schema = {
 	agentConversations,
 	agentChatMessages,
 	mcpCredentials,
+	pluginStates,
+	pluginRecords,
 	agentJobs,
 	agentDraftMetadata,
 	agentSendApprovals,

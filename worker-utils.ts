@@ -4,6 +4,7 @@ import { isMissingColumnError, isMissingTableError } from "./src/lib/database-er
 import type { InboundQueueMessage } from "./src/lib/email/inbound";
 import type { WebhookRetryMessage } from "./src/lib/email/webhooks";
 import type { ImportJobMessage } from "./src/lib/import/jobs-types";
+import type { PluginJobMessage } from "./src/lib/plugins/jobs-types";
 
 export function isInboundQueueMessage(payload: unknown): payload is InboundQueueMessage {
 	return (
@@ -30,6 +31,16 @@ export function isImportJobMessage(payload: unknown): payload is ImportJobMessag
 		payload !== null &&
 		(payload as { kind?: unknown }).kind === "import.run" &&
 		typeof (payload as { jobId?: unknown }).jobId === "string"
+	);
+}
+
+export function isPluginJobMessage(payload: unknown): payload is PluginJobMessage {
+	return (
+		typeof payload === "object" &&
+		payload !== null &&
+		(payload as { kind?: unknown }).kind === "plugin.job" &&
+		typeof (payload as { pluginId?: unknown }).pluginId === "string" &&
+		typeof (payload as { job?: unknown }).job === "string"
 	);
 }
 

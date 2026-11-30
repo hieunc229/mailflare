@@ -232,6 +232,13 @@
       "when": 1796004385348,
       "tag": "0032_add_jmap_query_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796004386348,
+      "tag": "0033_add_plugins",
+      "breakpoints": true
     }
   ]
 }

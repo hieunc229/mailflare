@@ -4,7 +4,8 @@ import { processInboundMessage } from "@/lib/email/inbound";
 import { processOutboundQueue, type OutboundQueueMessage } from "@/lib/email/send";
 import { processWebhookRetry, type WebhookRetryMessage } from "@/lib/email/webhooks";
 import { processImportJob } from "@/lib/import/jobs";
-import { isImportJobMessage, isInboundQueueMessage, isWebhookRetryMessage, settleFailedInboundMessage } from "../../worker-utils";
+import { processPluginJob } from "@/lib/plugins/host";
+import { isImportJobMessage, isInboundQueueMessage, isPluginJobMessage, isWebhookRetryMessage, settleFailedInboundMessage } from "../../worker-utils";
 import { isQueueName, publishToQStash, queueDestination, QUEUE_MAX_RETRIES, type QStashConfig, type QueueName, type VercelQueueMessage, type VercelQueues } from "./vercel-queue";
 
 /** Routes a message by its shape, exactly as the `queue` handler in worker.ts does. */
@@ -14,6 +15,7 @@ async function dispatch(env: CloudflareEnv, body: unknown, attempt: number): Pro
 	else if (kind === "agent.draft" && typeof (body as { jobId?: unknown }).jobId === "string") await processAgentDraftJob(env, (body as { jobId: string }).jobId);
 	else if (isWebhookRetryMessage(body)) await processWebhookRetry(env, body as WebhookRetryMessage);
 	else if (isImportJobMessage(body)) await processImportJob(env, { ...body, attempt });
+	else if (isPluginJobMessage(body)) await processPluginJob(env, body);
 	else if (kind === "email.scheduled") await processOutboundQueue(env, body as OutboundQueueMessage);
 	else throw new Error("Unknown queue message type");
 }

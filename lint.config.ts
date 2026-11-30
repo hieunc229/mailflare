@@ -7,7 +7,10 @@ const designSystemMigrated = [
   "src/components/messages/message-source-dialog.tsx",
   "src/components/message-actions/message-actions.tsx",
   "src/components/messages/bulk-message-toolbar.tsx",
-  "src/design-system/patterns/**"
+  "src/design-system/patterns/**",
+  "src/app/**/plugins/page.tsx",
+  "src/plugins/**",
+  "packages/**"
 ];
 
 function designSystemRules(level: "off" | "warn" | "error") {

@@ -555,6 +555,15 @@
         "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` varchar(191) NOT NULL,\n\t`scope` varchar(191) NOT NULL,\n\t`seq` bigint NOT NULL,\n\t`value` longtext NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `jmap_query_cache_cache_key` PRIMARY KEY(`cache_key`)\n);",
         "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
       ]
+    },
+    {
+      "name": "0033_add_plugins.sql",
+      "statements": [
+        "CREATE TABLE `plugin_states` (\n\t`plugin_id` varchar(191) NOT NULL,\n\t`enabled` boolean NOT NULL DEFAULT true,\n\t`installed_version` longtext,\n\t`choice` varchar(64),\n\t`choice_by` longtext,\n\t`choice_surface` longtext,\n\t`choice_at` bigint,\n\t`updated_at` bigint NOT NULL,\n\tCONSTRAINT `plugin_states_plugin_id` PRIMARY KEY(`plugin_id`)\n);",
+        "CREATE TABLE `plugin_records` (\n\t`id` varchar(191) NOT NULL,\n\t`plugin_id` varchar(191) NOT NULL,\n\t`collection` varchar(191) NOT NULL,\n\t`record_id` longtext NOT NULL,\n\t`data` longtext NOT NULL,\n\t`index_key` varchar(191),\n\t`sort_value` bigint,\n\t`updated_at` bigint NOT NULL,\n\tCONSTRAINT `plugin_records_id` PRIMARY KEY(`id`)\n);",
+        "CREATE INDEX `plugin_records_key_idx` ON `plugin_records` (`plugin_id`,`collection`,`index_key`,`sort_value`);",
+        "CREATE INDEX `plugin_records_sort_idx` ON `plugin_records` (`plugin_id`,`collection`,`sort_value`);"
+      ]
     }
   ]
 }

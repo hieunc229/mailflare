@@ -9,6 +9,8 @@ ENV NEXT_TELEMETRY_DISABLED=1 MAILFLARE_RUNTIME=node
 FROM base AS deps
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
+# npm workspaces: npm ci needs every package manifest.
+COPY packages ./packages
 RUN npm ci --ignore-scripts && npm rebuild better-sqlite3
 
 FROM deps AS build
@@ -26,6 +28,8 @@ RUN npm prune --omit=dev --ignore-scripts \
 FROM base AS runtime
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000 SMTP_INBOUND_PORT=25
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
+# node_modules links to the workspace packages.
+COPY --chown=node:node --from=build /app/packages ./packages
 COPY --chown=node:node --from=build /app/.next-node ./.next-node
 COPY --chown=node:node --from=build /app/dist ./dist
 COPY --chown=node:node --from=build /app/public ./public

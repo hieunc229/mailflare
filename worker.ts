@@ -10,6 +10,7 @@ import { processOutboundQueue, type OutboundQueueMessage } from "./src/lib/email
 import {
 	isImportJobMessage,
 	isInboundQueueMessage,
+	isPluginJobMessage,
 	isWebhookRetryMessage,
 	settleFailedInboundMessage,
 	withD1BookmarkCookie,
@@ -17,6 +18,7 @@ import {
 } from "./worker-utils";
 import { runWithD1Session } from "./src/lib/d1-session-context";
 import { processImportJob } from "./src/lib/import/jobs";
+import { processPluginJob } from "./src/lib/plugins/host";
 import { autoUpdateJob } from "./src/lib/scheduled/auto-update-job";
 import { dailyJobs, frequentJobs, runScheduledJob } from "./src/lib/scheduled/jobs";
 import { processWebhookRetry, type WebhookRetryMessage } from "./src/lib/email/webhooks";
@@ -150,6 +152,8 @@ export default {
 					await processWebhookRetry(env, msg.body as WebhookRetryMessage);
 				} else if (isImportJobMessage(msg.body)) {
 					await processImportJob(env, { ...msg.body, attempt: msg.attempts });
+				} else if (isPluginJobMessage(msg.body)) {
+					await processPluginJob(env, msg.body);
 				} else if (typeof msg.body === "object" && msg.body !== null && (msg.body as { kind?: unknown }).kind === "email.scheduled") {
 					await processOutboundQueue(env, msg.body as OutboundQueueMessage);
 				} else {
