@@ -83,7 +83,7 @@ const PATCHED_GLOBALS = /\b(?:globalThis|self|window|global)\s*(?:\.\s*(?:fetch|
 /** Why a plugin may not make this import, or null when it may. `inside` says the target stays in the package. */
 export function importViolation(specifier, { dependencies, inside }) {
 	if (specifier.startsWith(".") || specifier.startsWith("/")) return inside ? null : "reaches outside the plugin package";
-	if (specifier === "@mailflare/plugin-sdk" || specifier === "@mailflare/plugin-sdk/ui") return null;
+	if (specifier === "@mailflare/plugin-sdk" || specifier === "@mailflare/plugin-sdk/ui" || specifier === "@mailflare/plugin-sdk/mail") return null;
 	if (specifier.startsWith("@/")) return "imports core code; use the plugin SDK";
 	if (specifier.startsWith("cloudflare:")) return "reaches platform bindings directly";
 	const parts = specifier.split("/");

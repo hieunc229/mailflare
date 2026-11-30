@@ -1,50 +1,34 @@
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { appSettings } from "@/db/schema";
-import { isManualZone } from "@/lib/domains/provision";
-import { hasMx, hasMxMatching, isResendInboundMx, publishMx, removeMx } from "@/lib/domains/receiving-dns";
-import { getResendClient, getResendKeyStatus } from "@/lib/email/outbound-provider";
+import { isPublicHttps, isResendInboundMx, type ConnectorDomain, type MailHost, type ReceivingStep, type ResendReceivingView } from "@mailflare/plugin-sdk/mail";
 import {
 	createResendDomain, createResendWebhook, deleteResendDomain, deleteResendWebhook, findResendDomain, getResendDomain,
 	listResendWebhooks, ResendRestrictedKeyError, resendClient, updateResendCapabilities, verifyResendDomain, type ResendClient,
-} from "@/lib/email/resend-api";
-import type { ReceivingStep } from "@/lib/aws/ses-receiving-types";
-import type { DomainRow } from "@/lib/domains/types";
-import type { ResendReceivingView } from "@/lib/domains/resend-receiving-types";
-import type { ResendDomainRecord } from "@/lib/email/resend-api-types";
+} from "./api";
+import type { ResendDomainRecord } from "./api-types";
+import { getResendClient, getResendKeyStatus } from "./key";
 
 export const resendWebhookUrl = (origin: string) => `${origin.replace(/\/$/, "")}/api/inbound/resend`;
 
-export async function getResendWebhookSecret(env: CloudflareEnv): Promise<string | null> {
-	const [row] = await getDb(env).select({ secret: appSettings.resendWebhookSecret }).from(appSettings).where(eq(appSettings.id, "default")).limit(1);
-	return row?.secret ?? null;
+export async function getResendWebhookSecret(host: MailHost): Promise<string | null> {
+	return (await host.settings.get("resendWebhookSecret")).resendWebhookSecret;
 }
 
-async function storeWebhook(env: CloudflareEnv, id: string | null, secret: string | null): Promise<void> {
-	const values = { resendWebhookId: id, resendWebhookSecret: secret, updatedAt: new Date() };
-	await getDb(env).insert(appSettings).values({ id: "default", ...values }).onConflictDoUpdate({ target: appSettings.id, set: values });
+async function storeWebhook(host: MailHost, id: string | null, secret: string | null): Promise<void> {
+	await host.settings.set({ resendWebhookId: id, resendWebhookSecret: secret });
 }
 
 function inboundMx(records: ResendDomainRecord[] | undefined) {
 	return (records ?? []).find((record) => record.type === "MX" && (record.record === "Receiving" || isResendInboundMx(record.value))) ?? null;
 }
 
-export function isPublicHttps(origin: string): boolean {
-	try {
-		const url = new URL(origin);
-		return url.protocol === "https:" && !/^(localhost|127\.|\[::1\]|.*\.localhost$|.*\.test$)/.test(url.hostname);
-	} catch { return false; }
-}
-
 /** One webhook serves every domain; creating it returns the signing secret exactly once, so keep it. */
-async function ensureWebhook(env: CloudflareEnv, client: ResendClient, origin: string): Promise<void> {
+async function ensureWebhook(host: MailHost, client: ResendClient, origin: string): Promise<void> {
 	const endpoint = resendWebhookUrl(origin);
 	const existing = (await listResendWebhooks(client)).find((webhook) => webhook.endpoint === endpoint);
-	if (existing && await getResendWebhookSecret(env)) return;
+	if (existing && await getResendWebhookSecret(host)) return;
 	// Resend only shows the secret at creation, so a hook we have no secret for is useless: replace it.
 	if (existing) await deleteResendWebhook(client, existing.id);
 	const created = await createResendWebhook(client, endpoint);
-	await storeWebhook(env, created.id, created.signing_secret);
+	await storeWebhook(host, created.id, created.signing_secret);
 }
 
 /**
@@ -52,15 +36,15 @@ async function ensureWebhook(env: CloudflareEnv, client: ResendClient, origin: s
  * its MX at Resend, register the `email.received` webhook, and ask Resend to verify.
  */
 export async function setupResendReceiving(
-	env: CloudflareEnv,
-	domain: DomainRow,
+	host: MailHost,
+	domain: ConnectorDomain,
 	origin: string,
 	options: { replaceMx: boolean },
 ): Promise<void> {
 	if (!isPublicHttps(origin)) {
 		throw new Error("Resend delivers mail by calling this app over public HTTPS. Set APP_URL to your public address (localhost will not work).");
 	}
-	const client = await getResendClient(env);
+	const client = await getResendClient(host);
 	let resend = await findResendDomain(client, domain.hostname);
 	if (!resend) {
 		const created = await createResendDomain(client, domain.hostname, { sending: domain.sendingProvider === "resend", receiving: true });
@@ -71,17 +55,17 @@ export async function setupResendReceiving(
 	}
 	const mx = inboundMx(resend.records);
 	if (!mx) throw new Error("Resend did not return a receiving MX record for this domain.");
-	await publishMx(env, domain, mx.value, { replace: options.replaceMx, priority: mx.priority });
-	await ensureWebhook(env, client, origin);
+	await host.dns.publishMx(domain, mx.value, { replace: options.replaceMx, priority: mx.priority });
+	await ensureWebhook(host, client, origin);
 	await verifyResendDomain(client, resend.id).catch(() => undefined);
 }
 
-export async function getResendReceivingView(env: CloudflareEnv, domain: DomainRow, origin: string): Promise<ResendReceivingView> {
-	const base = { dnsManaged: !isManualZone(domain.zoneId) };
-	const key = await getResendKeyStatus(env);
+export async function getResendReceivingView(host: MailHost, domain: ConnectorDomain, origin: string): Promise<ResendReceivingView> {
+	const base = { dnsManaged: host.dns.isManaged(domain) };
+	const key = await getResendKeyStatus(host);
 	const steps: ReceivingStep[] = [{ key: "key", label: "Resend API key", ok: key.configured, detail: key.configured ? undefined : "Add a key under Sending or here" }];
 	if (!key.configured || !key.apiKey) return { ...base, steps, ready: false, mx: null, restrictedKey: false };
-	const client = resendClient(env, key.apiKey);
+	const client = resendClient(host.env, key.apiKey);
 	try {
 		const resend = await findResendDomain(client, domain.hostname);
 		const enabled = resend?.capabilities?.receiving === "enabled";
@@ -92,12 +76,12 @@ export async function getResendReceivingView(env: CloudflareEnv, domain: DomainR
 		const mxOk = mx?.status === "verified"
 			? true
 			: mx
-				? await hasMx(env, domain, mx.value)
-				: await hasMxMatching(env, domain, isResendInboundMx);
+				? await host.dns.hasMx(domain, mx.value)
+				: await host.dns.hasMxMatching(domain, isResendInboundMx);
 		steps.push({ key: "mx", label: "MX record points to Resend", ok: mxOk === true, detail: mxOk === null ? "Could not check DNS from here" : mx?.value ?? undefined });
 		steps.push({ key: "verified", label: "Domain verified", ok: resend?.status === "verified", detail: resend ? resend.status.replace(/_/g, " ") : undefined });
 		const hooks = await listResendWebhooks(client);
-		const hookOk = hooks.some((webhook) => webhook.endpoint === resendWebhookUrl(origin)) && !!(await getResendWebhookSecret(env));
+		const hookOk = hooks.some((webhook) => webhook.endpoint === resendWebhookUrl(origin)) && !!(await getResendWebhookSecret(host));
 		steps.push({ key: "webhook", label: "Webhook delivering mail to Mailflare", ok: hookOk });
 		return { ...base, steps, ready: steps.every((step) => step.ok), mx: mx?.value ?? null, restrictedKey: false };
 	} catch (error) {
@@ -106,18 +90,18 @@ export async function getResendReceivingView(env: CloudflareEnv, domain: DomainR
 	}
 }
 
-export async function hasResendReceivingConfig(env: CloudflareEnv, domain: DomainRow): Promise<boolean | null> {
-	const { apiKey } = await getResendKeyStatus(env);
+export async function hasResendReceivingConfig(host: MailHost, domain: ConnectorDomain): Promise<boolean | null> {
+	const { apiKey } = await getResendKeyStatus(host);
 	if (!apiKey) return null;
-	try { return (await findResendDomain(resendClient(env, apiKey), domain.hostname))?.capabilities?.receiving === "enabled"; }
+	try { return (await findResendDomain(resendClient(host.env, apiKey), domain.hostname))?.capabilities?.receiving === "enabled"; }
 	catch { return null; }
 }
 
 /** Switches receiving off for the domain and removes the MX. The shared webhook stays for other domains. */
-export async function removeResendReceiving(env: CloudflareEnv, domain: DomainRow): Promise<void> {
-	const client = await getResendClient(env);
+export async function removeResendReceiving(host: MailHost, domain: ConnectorDomain): Promise<void> {
+	const client = await getResendClient(host);
 	const resend = await findResendDomain(client, domain.hostname);
-	await removeMx(env, domain, isResendInboundMx);
+	await host.dns.removeMx(domain, isResendInboundMx);
 	if (!resend) return;
 	if (domain.sendingProvider === "resend") await updateResendCapabilities(client, resend.id, { receiving: false });
 	else await deleteResendDomain(client, resend.id);

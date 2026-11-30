@@ -27,7 +27,7 @@ async function bundle(entry, outfile) {
 const sigv4 = await bundle("src/lib/aws/sigv4.ts", "sigv4.mjs");
 const xml = await bundle("src/lib/aws/xml.ts", "xml.mjs");
 const notification = await bundle("src/lib/aws/ses-notification.ts", "notification.mjs");
-const svix = await bundle("src/lib/email/svix.ts", "svix.mjs");
+const svix = await bundle("packages/plugin-resend/src/svix.ts", "svix.mjs");
 const config = await bundle("src/lib/aws/config.ts", "config.mjs").catch(() => null);
 const validate = await bundle("src/lib/aws/validate.ts", "validate.mjs");
 const sesLib = await bundle("src/lib/aws/ses.ts", "ses.mjs");

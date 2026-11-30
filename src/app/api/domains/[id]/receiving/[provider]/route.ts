@@ -9,7 +9,7 @@ import { getSesReceivingView } from "@/lib/aws/ses-receiving";
 import { getDomainForUser } from "@/lib/domains/service";
 import { setupReceiving } from "@/lib/domains/receiving";
 import { MxConflictError } from "@/lib/domains/receiving-dns";
-import { getResendReceivingView } from "@/lib/domains/resend-receiving";
+import { mailConnector } from "@/lib/mail-connectors/registry";
 import { clearProviderStates, readProviderState } from "@/lib/domains/provider-state";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
 
@@ -34,7 +34,8 @@ export async function GET(request: Request, { params }: Params) {
 			if (!(await getAwsConfig(env))) return NextResponse.json({ credentials: false, view: null }, { headers: noStore });
 			return NextResponse.json({ credentials: true, view: await readProviderState(env, domain, "ses-receiving-view", () => getSesReceivingView(env, domain), options) }, { headers: noStore });
 		}
-		return NextResponse.json({ credentials: true, view: await readProviderState(env, domain, "resend-receiving-view", () => getResendReceivingView(env, domain, originOf(env, request)), options) }, { headers: noStore });
+		const { connector, host } = mailConnector(env, "resend");
+		return NextResponse.json({ credentials: true, view: await readProviderState(env, domain, "resend-receiving-view", () => connector.receiving.view(host, domain, originOf(env, request)), options) }, { headers: noStore });
 	} catch (error) {
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Could not reach the provider" }, { status: 502 });
 	}

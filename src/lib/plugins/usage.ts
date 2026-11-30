@@ -1,7 +1,7 @@
-import { eq, gte } from "drizzle-orm";
+import { eq, gte, isNotNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { isExternalDatabase } from "@/db/external";
-import { domainTrackingHosts, messageTracking, userComposePreferences } from "@/db/schema";
+import { appSettings, domains, domainTrackingHosts, messageTracking, userComposePreferences } from "@/db/schema";
 import { isMissingColumnError, isMissingTableError } from "@/lib/database-errors";
 import type { CatalogPlugin, PluginUsage } from "./list-types";
 
@@ -28,7 +28,19 @@ async function found(query: () => Promise<unknown[]>): Promise<boolean> {
 	}
 }
 
+/** A provider is in use while a domain names it or its credentials are set. */
+const providerUsage = (provider: "resend" | "ses", variables: string[], settings: (keyof typeof appSettings.$inferSelect)[]): UsageDetector => async (env) => {
+	const db = getDb(env);
+	if (await found(() => db.select({ id: domains.id }).from(domains).where(or(eq(domains.sendingProvider, provider), eq(domains.receivingProvider, provider))).limit(1))) return "A domain sends or receives through it";
+	if (variables.some((name) => !!(env as unknown as Record<string, string | undefined>)[name]?.trim())) return "Its credentials are set in the environment";
+	for (const setting of settings) {
+		if (await found(() => db.select({ id: appSettings.id }).from(appSettings).where(isNotNull(appSettings[setting])).limit(1))) return "Its credentials are saved";
+	}
+	return null;
+};
+
 export const usageDetectors: Record<string, UsageDetector> = {
+	resend: providerUsage("resend", ["RESEND_API_KEY"], ["resendApiKey"]),
 	tracking: async (env) => {
 		const db = getDb(env);
 		const since = new Date(Date.now() - TRACKING_WINDOW_MS);

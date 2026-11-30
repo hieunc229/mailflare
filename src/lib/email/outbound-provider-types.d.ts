@@ -4,7 +4,7 @@ export type SendingProvider = "none" | "cloudflare" | "resend" | "ses";
 
 export type OutboundProviderConfig =
 	| { provider: "cloudflare" }
-	| { provider: "resend"; apiKey: string }
+	| { provider: "resend"; config: unknown }
 	| { provider: "ses"; config: AwsConfig };
 
 export type OutboundProviderAttachment = {
@@ -25,10 +25,4 @@ export type OutboundProviderMessage = {
 	text?: string;
 	headers?: Record<string, string>;
 	attachments?: OutboundProviderAttachment[];
-};
-
-export type ResendKeyStatus = {
-	configured: boolean;
-	/** Where the key in use comes from; the key itself never leaves the server. */
-	source: "settings" | "environment" | null;
 };

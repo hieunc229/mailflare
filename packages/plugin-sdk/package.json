@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./ui": "./src/ui.ts"
+		"./ui": "./src/ui.ts",
+		"./mail": "./src/mail.ts"
 	}
 }

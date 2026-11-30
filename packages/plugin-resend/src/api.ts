@@ -1,4 +1,4 @@
-import type { ResendDomain, ResendReceivedEmail, ResendWebhook } from "@/lib/email/resend-api-types";
+import type { ResendDomain, ResendReceivedEmail, ResendWebhook } from "./api-types";
 
 const RESEND_DEFAULT_BASE_URL = "https://api.resend.com";
 

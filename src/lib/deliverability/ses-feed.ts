@@ -5,7 +5,7 @@ import { requireAwsConfig } from "@/lib/aws/config";
 import { setIdentityNotificationTopic } from "@/lib/aws/ses";
 import { createTopic, listSubscriptions, setTopicPolicy, subscribeHttps } from "@/lib/aws/sns";
 import { getCallerIdentity } from "@/lib/aws/sts";
-import { isPublicHttps } from "@/lib/domains/resend-receiving";
+import { isPublicHttps } from "@/lib/domains/public-origin";
 import type { AwsConfig } from "@/lib/aws/aws-types";
 
 const TOPIC_NAME = "mailflare-feedback";

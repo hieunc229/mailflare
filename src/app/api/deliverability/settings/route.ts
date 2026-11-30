@@ -5,7 +5,7 @@ import { requireSessionUser } from "@/lib/api/auth";
 import { canManageDomains, isPrimaryAdmin } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { isMissingColumnError } from "@/lib/database-errors";
-import { getResendEventsSecret } from "@/lib/deliverability/provider-events";
+import { connectorQuery } from "@/lib/mail-connectors/registry";
 import { getSesFeedState } from "@/lib/deliverability/ses-feed";
 import { getSuppressionMode, setSuppressionMode } from "@/lib/deliverability/suppression";
 
@@ -13,8 +13,8 @@ const MIGRATION_REQUIRED = { error: "Apply pending database migrations first", c
 const schema = z.object({ suppressionMode: z.enum(["off", "record", "enforce"]) });
 
 async function view(env: CloudflareEnv, canEdit: boolean) {
-	const [mode, resendSecret, ses] = await Promise.all([getSuppressionMode(env), getResendEventsSecret(env), getSesFeedState(env)]);
-	return { suppressionMode: mode, canEdit, feeds: { resend: !!resendSecret, ses: ses ? { identities: ses.identities } : null } };
+	const [mode, resend, ses] = await Promise.all([getSuppressionMode(env), connectorQuery(env, "resend", "eventsConfigured", false), getSesFeedState(env)]);
+	return { suppressionMode: mode, canEdit, feeds: { resend, ses: ses ? { identities: ses.identities } : null } };
 }
 
 export async function GET(request: Request) {

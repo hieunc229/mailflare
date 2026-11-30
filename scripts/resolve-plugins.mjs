@@ -25,14 +25,14 @@ function readCatalog() {
 			if (!existsSync(manifest)) return [];
 			const pkg = readJson(manifest);
 			if (!pkg.mailflare) return [];
-			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(packagesDir, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"], databaseDriver: !!pkg.exports?.["./driver"] }];
+			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(packagesDir, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"], databaseDriver: !!pkg.exports?.["./driver"], mailConnector: !!pkg.exports?.["./mail"] }];
 		});
 }
 
 /** Fails the build when a plugin imports anything but the SDK and its own dependencies, or patches a global. */
 async function guardImports(plugin) {
 	const violations = [];
-	const entries = [join(plugin.directory, "src", "index.ts"), ...(plugin.ui ? [join(plugin.directory, "src", "ui.tsx")] : []), ...(plugin.databaseDriver ? [join(plugin.directory, "src", "driver.ts")] : [])];
+	const entries = [join(plugin.directory, "src", "index.ts"), ...(plugin.ui ? [join(plugin.directory, "src", "ui.tsx")] : []), ...(plugin.databaseDriver ? [join(plugin.directory, "src", "driver.ts")] : []), ...(plugin.mailConnector ? [join(plugin.directory, "src", "mail.ts")] : [])];
 	await build({
 		entryPoints: entries,
 		bundle: true,
@@ -114,6 +114,13 @@ export const pluginUis: PluginUi[] = [${withUi.map((plugin) => identifier(plugin
 import type { DatabaseDriverConnector } from "@mailflare/plugin-sdk";
 ${drivers.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/driver";\n`).join("")}
 export const databaseDrivers: DatabaseDriverConnector[] = [${drivers.map((plugin) => identifier(plugin.id)).join(", ")}];
+`);
+	const connectors = selected.filter((plugin) => plugin.mailConnector);
+	writeFileSync(join(output, "generated-mail.ts"), `// Written by scripts/resolve-plugins.mjs. Mail provider connectors. Server only.
+import type { MailConnector } from "@mailflare/plugin-sdk/mail";
+${connectors.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/mail";\n`).join("")}
+// Each connector types its own send config; core only passes it back.
+export const mailConnectors = [${connectors.map((plugin) => identifier(plugin.id)).join(", ")}] as unknown as MailConnector[];
 `);
 	const available = catalog.map(({ id, name, description, version, kind, legacy, requires, capabilities, driver }) => ({ ...(driver ? { driver } : {}), id, name, description: description ?? null, version, kind: kind ?? "feature", legacy: !!legacy, requires: requires ?? [], capabilities: capabilities ?? [] }));
 	const buildId = createHash("sha256").update(JSON.stringify([coreVersion, ids, available.map((plugin) => [plugin.id, plugin.version])])).digest("hex").slice(0, 16);

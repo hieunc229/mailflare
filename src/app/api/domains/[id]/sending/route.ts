@@ -16,7 +16,7 @@ import { findCloudflareSending, removeCloudflareSending } from "@/lib/domains/cl
 import { getAwsConfig } from "@/lib/aws/config";
 import { getSesIdentity } from "@/lib/aws/ses";
 import { removeSesSending } from "@/lib/aws/ses-sending";
-import { getResendDomainStatus, removeResendConfig } from "@/lib/domains/resend-domain";
+import { connectorQuery, mailConnector } from "@/lib/mail-connectors/registry";
 import { setupDomainDnsRecord } from "@/lib/domains/dns-setup";
 import { MxConflictError } from "@/lib/domains/receiving-dns";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
@@ -81,7 +81,7 @@ export async function GET(request: Request, { params }: Params) {
 	if (!domain) return NextResponse.json({ error: "Not found" }, { status: 404 });
 	const [cloudflare, resendStatus, ses] = await Promise.all([
 		findCloudflareSending(env, domain),
-		readProviderState(env, domain, "resend-status", () => getResendDomainStatus(env, domain)),
+		readProviderState(env, domain, "resend-status", () => connectorQuery<string | null>(env, "resend", "domainStatus", null, domain)),
 		readProviderState(env, domain, "ses-identity", () => sesSendingStatus(env, domain.hostname)),
 	]);
 	const resend = resendStatus === null ? null : resendStatus !== "not_registered";
@@ -112,7 +112,10 @@ export async function DELETE(request: Request, { params }: Params) {
 	}
 	try {
 		if (parsed.data.target === "cloudflare") await removeCloudflareSending(env, domain);
-		else if (parsed.data.target === "resend") await removeResendConfig(env, domain);
+		else if (parsed.data.target === "resend") {
+			const { connector, host } = mailConnector(env, "resend");
+			await connector.sending.remove(host, domain);
+		}
 		else await removeSesSending(env, domain);
 		return NextResponse.json({ ok: true });
 	} catch (error) {
