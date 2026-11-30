@@ -50,6 +50,8 @@ export const INTERNAL_TABLES = [
 	// after a restore clients resync because their states no longer apply.
 	"jmap_changes",
 	"jmap_change_floor",
+	// Cached JMAP answers, keyed by a state that a restore leaves behind.
+	"jmap_query_cache",
 	// The CalDAV/CardDAV change log is derived the same way (dav_changes_* triggers fire as calendar events and
 	// cards are restored). dav_sync_state is left out on purpose: a restore into a fresh database then gets a new
 	// random epoch, so sync tokens issued by another database are refused instead of trusted.

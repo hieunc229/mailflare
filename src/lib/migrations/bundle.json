@@ -1019,6 +1019,13 @@
         "CREATE TABLE `mcp_credentials` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`user_id` text NOT NULL,\n\t`name` text NOT NULL,\n\t`url` text NOT NULL,\n\t`auth` text DEFAULT 'bearer' NOT NULL,\n\t`header_name` text,\n\t`secret` text,\n\t`encrypted` integer DEFAULT false NOT NULL,\n\t`allowed_tools` text,\n\t`created_at` integer NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);",
         "CREATE INDEX `mcp_credentials_user_idx` ON `mcp_credentials` (`user_id`);"
       ]
+    },
+    {
+      "name": "0108_add_jmap_query_cache.sql",
+      "statements": [
+        "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` text PRIMARY KEY NOT NULL,\n\t`scope` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`value` text NOT NULL,\n\t`created_at` integer NOT NULL\n);",
+        "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
+      ]
     }
   ]
 }

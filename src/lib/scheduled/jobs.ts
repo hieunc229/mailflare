@@ -12,9 +12,11 @@ import { runTrashRetention } from "@/lib/email/trash-retention";
 import { runFollowUpReminders } from "@/lib/follow-ups/service";
 import { sweepImportJobs } from "@/lib/import/jobs";
 import { runJmapChangeRetention } from "@/lib/jmap/changes";
+import { pruneJmapQueryCache } from "@/lib/jmap/query-cache-store";
 import { pruneExpiredMessageActionUndoClaims } from "@/lib/messages/actions/claims";
 import { runPromotionsBackfill } from "@/lib/promotions/backfill";
 import type { ScheduledJob } from "./jobs-types";
+import { refreshPlannerStatistics } from "./planner-statistics";
 
 /*
  * The recurring jobs of every runtime: the Worker cron triggers (worker.ts), the self-hosted scheduler
@@ -50,6 +52,8 @@ export function dailyJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 		{ name: "JMAP change retention", run: () => runJmapChangeRetention(env, now) },
 		{ name: "Deliverability daily job", run: () => runDeliverabilityDaily(env, now) },
 		{ name: "Raw mail sweep", run: () => sweepOrphanedRawMail(env, now) },
+		{ name: "JMAP query cache prune", run: () => pruneJmapQueryCache(env, now) },
+		{ name: "Query planner statistics", run: () => refreshPlannerStatistics(env) },
 	];
 }
 

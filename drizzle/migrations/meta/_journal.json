@@ -694,6 +694,13 @@
       "when": 1795958202000,
       "tag": "0107_mcp_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "6",
+      "when": 1795958203000,
+      "tag": "0108_add_jmap_query_cache",
+      "breakpoints": true
     }
   ]
 }
