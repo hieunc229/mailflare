@@ -36,6 +36,7 @@ Raw SQL must also work on all three dialects; see "The database is D1 unless `DA
 ## Design system
 
 - All UI must use components from `@/design-system`. Icons come from `@/components/icons`.
+- Any new or edited component must use the `@/design-system` component wherever one is available. When editing existing UI, replace the raw elements or one-off UI you touch with the matching design system component, even if the surrounding file has not been migrated.
 - Do not write raw `<button>`, `<input>`, `<textarea>` or `<select>`, and do not import `@radix-ui/*` outside `src/design-system`.
 - Do not use raw hex/rgb colours, Tailwind palette colours or arbitrary values for colour, spacing, radius, shadow, type size or z-index. Use the tokens (`text-fg-muted`, `bg-surface`, `zLayer`). No inline styles for token values.
 - Before creating any component, check `src/design-system/DESIGN_SYSTEM.md`. If nothing fits, extend the design system and that file instead of building one-off UI.
