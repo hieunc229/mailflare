@@ -68,7 +68,7 @@ export type PluginContext = {
 	log: (message: string, detail?: unknown) => void;
 	storage?: PluginStorage;
 	/** SQL on the plugin's own declared tables only. Must run on SQLite, PostgreSQL and MySQL. */
-	db?: { prepare(sql: string): PluginStatement };
+	db?: { dialect: PluginDialect; prepare(sql: string): PluginStatement };
 	settings?: PluginSettings;
 	/** The declared environment variables, read only. */
 	env?: Readonly<Record<string, string | undefined>>;

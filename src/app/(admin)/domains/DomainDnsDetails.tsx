@@ -9,7 +9,7 @@ import { SetupSnapshotContext } from "./setup-snapshot-context";
 import CloudflareReceivingConfig from "./CloudflareReceivingConfig";
 import ReceivingSetupSection from "./ReceivingSetupSection";
 import SendingSetupSection from "./SendingSetupSection";
-import TrackingHostSection from "./TrackingHostSection";
+import { PluginSlot } from "@/plugins/plugin-slot";
 import { defaultReceivingCopy, defaultSendingCopy, sendsThroughCloudflare } from "./platform-utils";
 import type { DnsAuthRecord, DomainDnsDetailsProps } from "./types";
 
@@ -178,7 +178,7 @@ export default function DomainDnsDetails({
 				cloudflareConfig={cloudflareConfig}
 				cloudflareOk={!!sendingOk && (!needsDkim || audit?.dkim.status === "ok")}
 			/>
-			{domain.sendingProvider !== "none" && <TrackingHostSection domain={domain} runtime={platform.runtime} />}
+			<PluginSlot name="domains.detail" domain={domain} runtime={platform.runtime} />
 		</div>
 		</SetupSnapshotContext.Provider>
 	);

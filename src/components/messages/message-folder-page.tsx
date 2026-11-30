@@ -33,7 +33,7 @@ import { dispatchMessageCountsDelta, toggleMessageStar } from "./message-list-ro
 import { useMessageNavigation } from "./message-navigation";
 import { rememberOpenedUnreadMessage } from "./message-detail-navigation-utils";
 import { useConversationView } from "./use-conversation-view";
-import { OpenedIndicator } from "./message-open-status";
+import { PluginListIndicators } from "@/plugins/list-indicators";
 import { MessageNotesPopover, NoteBadge } from "./message-notes-popover";
 import type { MessageFolderConfig, MessageFolderPageProps, MessageListRowProps, RowMessageAction } from "./types";
 import {
@@ -252,7 +252,7 @@ function MessageListRowComponent({
 							{promotionChip}
 						</span>
 						<span className={clsx(unread ? "font-medium" : "text-neutral-500", "shrink-0 text-[11px]", "flex flex-row items-center gap-2")}>
-							<OpenedIndicator count={message.openCount} />
+							<PluginListIndicators plugins={message.plugins} />
 							{message.hasInvite && <Calendar04 role="img" aria-label={t("list.hasInvite")} className="inline-block align-text-bottom" size={12} />}
 							{message.scheduledAt ? formatScheduledSendTime(message.scheduledAt, t) : formatMessageListTimestamp(message.createdAt, todayKey)}
 						</span>
@@ -364,7 +364,7 @@ function MessageListRowComponent({
 				className={`min-w-[96px] whitespace-nowrap text-right text-xs group-hover:opacity-0 ${unread ? "font-semibold text-neutral-800" : "text-neutral-500"
 					}`}
 			>
-				<OpenedIndicator count={message.openCount} />
+				<PluginListIndicators plugins={message.plugins} />
 				{message.hasInvite && <Calendar04 role="img" aria-label={t("list.hasInvite")} className="mr-1 inline-block h-3.5 w-3.5 align-text-bottom" />}
 				{message.scheduledAt ? formatScheduledSendTime(message.scheduledAt, t) : formatMessageListTimestamp(message.createdAt, todayKey)}
 			</time>

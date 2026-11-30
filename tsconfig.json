@@ -20,6 +20,8 @@
 			}
 		],
 		"paths": {
+			"@mailflare/plugin-*/ui": ["./packages/plugin-*/src/ui"],
+			"@mailflare/plugin-*": ["./packages/plugin-*/src/index"],
 			"@/*": ["./src/*"]
 		},
 		"types": [

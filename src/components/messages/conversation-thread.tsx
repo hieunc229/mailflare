@@ -16,7 +16,7 @@ import type { ConversationMessageCardProps, ConversationThreadProps } from "./co
 import { ThreadMessageActions } from "./thread-message-actions";
 import { MessageDetailsPopover } from "./message-details-panel";
 import { SenderCheckBadge, SenderCheckNotice } from "./sender-check-notice";
-import { MessageOpenStatus } from "./message-open-status";
+import { PluginSlot } from "@/plugins/plugin-slot";
 import { MessageFollowUpStatus } from "@/components/follow-ups/message-follow-up-status";
 import {
 	getConversationRecipients,
@@ -269,7 +269,7 @@ export function ConversationMessageCard({
 				)}
 				{expanded && body && (
 					<div className="pb-4 pt-2 sm:pl-[var(--reader-indent,30px)]">
-						{outbound && <MessageOpenStatus messageId={message.id} />}
+						<PluginSlot name="message.reader.panel" messageId={message.id} direction={outbound ? "outbound" : "inbound"} />
 						{outbound && message.status !== "draft" && <MessageFollowUpStatus messageId={message.id} />}
 						{body.html ? (
 							<EmailHtmlRenderer html={body.html} autoAllowRemote={remote.autoAllow} onAllowRemote={remote.allowSender} />

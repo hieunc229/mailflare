@@ -42,7 +42,8 @@ export async function parseSendRequest(request: Request, maxBytes: number): Prom
 		draftId: getOptionalFormValue(form, "draftId"),
 		scheduledAt: getOptionalFormValue(form, "scheduledAt"),
 		undoSend: form.get("undoSend") === "true",
-		trackOpens: form.get("trackOpens") === "true",
+		trackOpens: form.has("trackOpens") ? form.get("trackOpens") === "true" : undefined,
+		pluginOptions: parseJsonField(getOptionalFormValue(form, "pluginOptions")),
 		followUpDays: parseFollowUpDays(form.get("followUpDays")) ?? undefined,
 		subject: String(form.get("subject") ?? ""),
 		text: getOptionalFormValue(form, "text"),
@@ -50,4 +51,14 @@ export async function parseSendRequest(request: Request, maxBytes: number): Prom
 		mailboxId: getOptionalFormValue(form, "mailboxId"),
 		attachments,
 	};
+}
+
+/** Unreadable JSON is passed through so validation rejects it. */
+function parseJsonField(value: string | undefined): unknown {
+	if (value === undefined) return undefined;
+	try {
+		return JSON.parse(value);
+	} catch {
+		return value;
+	}
 }

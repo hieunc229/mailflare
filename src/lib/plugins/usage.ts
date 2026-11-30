@@ -1,3 +1,6 @@
+import { eq, gte } from "drizzle-orm";
+import { getDb } from "@/db";
+import { domainTrackingHosts, messageTracking, userComposePreferences } from "@/db/schema";
 import { isMissingColumnError, isMissingTableError } from "@/lib/database-errors";
 import type { CatalogPlugin, PluginUsage } from "./list-types";
 
@@ -7,7 +10,29 @@ import type { CatalogPlugin, PluginUsage } from "./list-types";
  */
 export type UsageDetector = (env: CloudflareEnv) => Promise<string | null>;
 
-export const usageDetectors: Record<string, UsageDetector> = {};
+/** How far back sends with a pixel still count as using read receipts. */
+const TRACKING_WINDOW_MS = 180 * 24 * 60 * 60 * 1000;
+
+async function found(query: () => Promise<unknown[]>): Promise<boolean> {
+	try {
+		return (await query()).length > 0;
+	} catch (error) {
+		// Each table came with its own migration.
+		if (isMissingTableError(error) || isMissingColumnError(error)) return false;
+		throw error;
+	}
+}
+
+export const usageDetectors: Record<string, UsageDetector> = {
+	tracking: async (env) => {
+		const db = getDb(env);
+		const since = new Date(Date.now() - TRACKING_WINDOW_MS);
+		if (await found(() => db.select({ id: messageTracking.token }).from(messageTracking).where(gte(messageTracking.createdAt, since)).limit(1))) return "Mail was sent with read receipts";
+		if (await found(() => db.select({ id: domainTrackingHosts.domainId }).from(domainTrackingHosts).limit(1))) return "A domain has a read-receipt address";
+		if (await found(() => db.select({ id: userComposePreferences.userId }).from(userComposePreferences).where(eq(userComposePreferences.trackOpensDefault, true)).limit(1))) return "Someone has read receipts on by default";
+		return null;
+	},
+};
 
 export async function detectUsage(env: CloudflareEnv, available: CatalogPlugin[], detectors: Record<string, UsageDetector> = usageDetectors): Promise<Map<string, PluginUsage>> {
 	const entries = await Promise.all(available.map(async (plugin): Promise<[string, PluginUsage]> => {

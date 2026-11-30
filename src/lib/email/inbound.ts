@@ -1,4 +1,5 @@
 import { and, eq, isNotNull } from "drizzle-orm";
+import { emitAfterReceive } from "@/lib/plugins/host";
 import { getDb } from "@/db";
 import { messages, outboundJobs, users } from "@/db/schema";
 import { newId } from "@/lib/ids";
@@ -266,6 +267,8 @@ export async function processInboundMessage(
 		await db.delete(messages).where(eq(messages.id, messageId));
 		throw error;
 	}
+
+	await emitAfterReceive(env, { messageId, mailboxId: decision.mailbox.mailboxId });
 
 	// A returned message is still delivered to the mailbox; recording its failed recipients is best effort.
 	try {

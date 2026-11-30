@@ -3,7 +3,13 @@ import type { PluginUi } from "./ui-types";
 
 export type { PluginSlotName, PluginSlotProps, PluginUi } from "./ui-types";
 export * from "../../../src/design-system";
-export { Eye, EyeOff, Puzzle } from "../../../src/components/icons";
+export { Eye, EyeOff, Info, Link2, Puzzle } from "../../../src/components/icons";
+export { cn } from "../../../src/lib/utils";
+export { authFetch as apiFetch } from "../../../src/lib/auth/client";
+export { getCachedComposePreferences, loadComposePreferences, updateComposePreferences } from "../../../src/components/compose/compose-preferences-utils";
+/** The status cards of the Domains page, for the `domains.detail` slot. */
+export { default as CredentialRow } from "../../../src/app/(admin)/domains/CredentialRow";
+export { StatusBadge, StatusRow } from "../../../src/app/(admin)/domains/status-row";
 export { useLanguage } from "../../../src/components/language-provider";
 export { formatUserDate } from "../../../src/lib/time/utils";
 

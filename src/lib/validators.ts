@@ -40,6 +40,7 @@ export const sendEmailSchema = z.object({
 	scheduledAt: z.string().datetime().optional(),
 	undoSend: z.boolean().optional(),
 	trackOpens: z.boolean().optional(),
+	pluginOptions: z.record(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/), z.record(z.string().max(64), z.union([z.string().max(1000), z.number(), z.boolean(), z.null()]))).optional(),
 	followUpDays: z.number().int().min(1).max(MAX_FOLLOW_UP_DAYS).optional(),
 	attachments: z
 		.array(

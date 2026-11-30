@@ -10,6 +10,7 @@ import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { assertOwnTables, createPluginContext, restrictedFetch, type ServiceFactories } from "./context-utils";
 import { createPluginSettings } from "./settings";
 import { createPluginStorage } from "./storage";
+import { migrationDialect } from "./dialect";
 
 // Kept before any plugin code runs, so a plugin that patches the global cannot widen its own access.
 const nativeFetch: typeof fetch = globalThis.fetch.bind(globalThis);
@@ -50,6 +51,7 @@ function factories(env: CloudflareEnv): ServiceFactories {
 	return {
 		storage: (plugin) => createPluginStorage(env, plugin.id),
 		db: (plugin) => ({
+			dialect: migrationDialect(env.DB),
 			prepare: (sql: string) => {
 				assertOwnTables(sql, plugin.tables ?? []);
 				return statement(env, sql, []);

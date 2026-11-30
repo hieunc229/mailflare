@@ -1,10 +1,10 @@
-import { authFetch } from "@/lib/auth/client";
-import type { MessageOpenEvent, MessageTrackingSummary } from "@/lib/tracking/types";
+import { apiFetch } from "@mailflare/plugin-sdk/ui";
+import type { MessageOpenEvent, MessageTrackingSummary } from "../types";
 
 export async function fetchMessageTracking(messageId: string): Promise<MessageTrackingSummary | null> {
-	const res = await authFetch(`/api/messages/${messageId}/opens`, { cache: "no-store" });
-	if (!res.ok) return null;
-	const json = (await res.json()) as { tracking?: MessageTrackingSummary | null };
+	const response = await apiFetch(`/api/plugins/tracking/messages/${messageId}/opens`, { cache: "no-store" });
+	if (!response.ok) return null;
+	const json = (await response.json()) as { tracking?: MessageTrackingSummary | null };
 	return json.tracking ?? null;
 }
 

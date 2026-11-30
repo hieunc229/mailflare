@@ -16,7 +16,7 @@ const mocks = {
 	"@/lib/cloudflare": "export function getEnv() { return globalThis.messagesRouteFixture.env; }",
 	"@/lib/auth/cookies": "export async function getCurrentUser() { return globalThis.messagesRouteFixture.user; }",
 	"@/lib/contacts/service": "export function getContactDisplayNameMap(env, userId, addresses) { return globalThis.messagesRouteFixture.contacts(userId, addresses); }",
-	"@/lib/tracking/open-tracking": "export function getOpenCounts(env, ids) { return globalThis.messagesRouteFixture.opens(ids); }",
+	"@/lib/plugins/host": "export async function decorateMessageList(env, event) { const counts = await globalThis.messagesRouteFixture.opens(event.messages.map((message) => message.id)); return new Map([...counts].map(([id, openCount]) => [id, { tracking: { openCount } }])); }",
 };
 await build({
 	entryPoints: {
@@ -190,7 +190,7 @@ test("thread, schedule, tracking and contact enrichment reads overlap", async (t
 	});
 	const [message] = body.messages;
 	assert.equal(message.scheduledAt, "2033-05-18T03:33:20.000Z");
-	assert.equal(message.openCount, 3);
+	assert.equal(message.plugins.tracking.openCount, 3);
 	assert.equal(message.fromContactName, "Owner");
 	assert.equal(message.toContactName, "Friend of owner");
 	assert.equal(message.snippet, "preview");

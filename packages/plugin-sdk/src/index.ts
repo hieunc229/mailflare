@@ -2,6 +2,7 @@
 import type { PluginDefinition } from "./types";
 
 export type * from "./types";
+export { isMissingTableError, isUniqueConstraintError } from "../../../src/lib/database-errors";
 
 /** Checks the parts of a definition that would otherwise only fail at runtime. */
 export function definePlugin(plugin: PluginDefinition): PluginDefinition {

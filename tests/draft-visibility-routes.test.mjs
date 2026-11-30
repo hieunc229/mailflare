@@ -13,7 +13,6 @@ const { app, newDatabase } = await loadApp("draft-routes", `
 	export * as zip from "./src/app/api/messages/[messageId]/attachments.zip/route.ts";
 	export * as original from "./src/app/api/messages/[messageId]/original/route.ts";
 	export * as sendStatus from "./src/app/api/messages/[messageId]/send-status/route.ts";
-	export * as opens from "./src/app/api/messages/[messageId]/opens/route.ts";
 	export * as counts from "./src/app/api/messages/counts/route.ts";
 	export { conversationForUser } from "./src/lib/notes/service.ts";
 `, { mocks });
@@ -41,7 +40,6 @@ test("a reader gets 404 for another user's draft on the by-id routes", async (t)
 	assert.equal((await app.zip.GET(get("/z"), ctx())).status, 404);
 	assert.equal((await app.original.GET(get("/o"), ctx())).status, 404);
 	assert.equal((await app.sendStatus.GET(get("/s"), ctx())).status, 404);
-	assert.equal((await app.opens.GET(get("/p"), ctx())).status, 404);
 	assert.equal(await app.conversationForUser(db, user("delegate"), "draft-1"), null);
 });
 
