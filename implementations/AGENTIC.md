@@ -1,3 +1,5 @@
+[completed]
+
 # Agentic email and MCP implementation plan
 
 Status: initial implementation added September 24, 2026. The feature contract and acceptance checklist below describe the intended complete design. The implementation status at the end distinguishes shipped code from remaining work. No build or validation commands were run, per the project's `AGENTS.md` instruction.
