@@ -427,7 +427,6 @@ export function MessageActions({
 	return (
 		<Toolbar aria-label={t("toolbar.messageActions")} className="ml-4 flex-1">
 			{error && <span role="alert" className="text-xs text-danger">{error}</span>}
-
 			<ToolbarOverflow
 				// Hints name keyboard shortcuts, so they show only while shortcuts are on.
 				actions={inlineActions.map((action) => ({ ...action, hint: shortcutsEnabled ? action.hint : undefined }))}
