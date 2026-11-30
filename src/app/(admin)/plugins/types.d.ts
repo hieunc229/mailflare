@@ -1,1 +1,1 @@
-export type PluginListResponse = { plugins: import("@/lib/plugins/types").PluginSummary[] };
+export type { PluginOverview } from "@/lib/plugins/list-types";

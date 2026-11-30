@@ -15,6 +15,7 @@ import { runJmapChangeRetention } from "@/lib/jmap/changes";
 import { pruneJmapQueryCache } from "@/lib/jmap/query-cache-store";
 import { pruneExpiredMessageActionUndoClaims } from "@/lib/messages/actions/claims";
 import { installNewPlugins, runPluginCron } from "@/lib/plugins/host";
+import { syncPluginList } from "@/lib/plugins/sync";
 import { runPromotionsBackfill } from "@/lib/promotions/backfill";
 import type { ScheduledJob } from "./jobs-types";
 import { refreshPlannerStatistics } from "./planner-statistics";
@@ -41,6 +42,7 @@ export function frequentJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 		// Takes a small slice per run (one collection, 90 rows), so it runs on every tick.
 		{ name: "DAV change retention", run: () => runDavChangeRetention(env, now) },
 		{ name: "Plugin jobs", run: () => runPluginCron(env, now, "frequent") },
+		{ name: "Plugin list sync", run: () => syncPluginList(env, now) },
 	];
 }
 

@@ -20,6 +20,7 @@ async function authorize(env: CloudflareEnv, request: Request, route: PluginRout
 	if (key) {
 		if (!requireScope(key.scopes, "plugins")) return { error: failure("This API key lacks the plugins scope", 403) };
 		user = key.user as unknown as SessionUser;
+		if (!isPrimaryAdmin(user)) return { error: failure("Forbidden", 403) };
 	} else {
 		user = await getCurrentUser(env, request);
 		if (!user) return { error: failure("Unauthorized", 401) };

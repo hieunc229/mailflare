@@ -3,21 +3,39 @@ import { getDb } from "@/db";
 import { auditLogs } from "@/db/schema";
 import { buildPlugins, runLifecycleHook } from "./host";
 import { getPluginStates, savePluginState } from "./state";
-import type { PluginSummary } from "./types";
+import type { PluginOverview } from "./list-types";
+import { removalBlocker, wantedPlugins } from "./list-utils";
+import { createRateLimiter } from "./routes-utils";
+import { catalog, getSyncStatus, pluginChoices } from "./sync";
+import { detectUsage } from "./usage";
 
-/** The plugins in this build with their runtime state. */
-export async function listBuildPlugins(env: CloudflareEnv): Promise<PluginSummary[]> {
+/** Every plugin this release knows, with what this build, the installation and the admin say about it. */
+export async function getPluginOverview(env: CloudflareEnv): Promise<PluginOverview> {
 	const states = await getPluginStates(env);
-	return buildPlugins().map((plugin) => ({
-		id: plugin.id,
-		name: plugin.name,
-		description: plugin.description ?? null,
-		version: plugin.version,
-		capabilities: plugin.capabilities,
-		requires: plugin.requires ?? [],
-		enabled: states.get(plugin.id)?.enabled ?? true,
-		settingsSchema: Object.fromEntries(Object.entries(plugin.settingsSchema ?? {}).map(([name, field]) => [name, { type: field.type, label: field.label }])),
-	}));
+	const usage = await detectUsage(env, catalog.available);
+	const wanted = wantedPlugins(catalog.available, usage, await pluginChoices(env));
+	const built = new Map(buildPlugins().map((plugin) => [plugin.id, plugin]));
+	return {
+		buildId: catalog.buildId,
+		sync: await getSyncStatus(env),
+		plugins: catalog.available.map((plugin) => {
+			const state = states.get(plugin.id);
+			const choice = state?.choice ?? null;
+			const inBuild = built.has(plugin.id);
+			return {
+				...plugin,
+				inBuild,
+				enabled: inBuild && (state?.enabled ?? true),
+				used: usage.get(plugin.id)?.used ?? false,
+				usedBecause: usage.get(plugin.id)?.reason ?? null,
+				choice,
+				// An unused plugin that is merely still in the build is not a problem to report.
+				needsRedeploy: inBuild ? choice === "remove" && !wanted.includes(plugin.id) : wanted.includes(plugin.id),
+				removalBlockedBy: removalBlocker(plugin.id, catalog.available, usage, wanted),
+				settingsSchema: Object.fromEntries(Object.entries(built.get(plugin.id)?.settingsSchema ?? {}).map(([name, field]) => [name, { type: field.type, label: field.label }])),
+			};
+		}),
+	};
 }
 
 export async function auditPluginChange(env: CloudflareEnv, userId: string, action: string, metadata: Record<string, unknown>): Promise<void> {
@@ -25,7 +43,7 @@ export async function auditPluginChange(env: CloudflareEnv, userId: string, acti
 }
 
 export class PluginChangeError extends Error {
-	constructor(message: string, readonly status: 400 | 404 | 409) {
+	constructor(message: string, readonly status: 400 | 404 | 409 | 429) {
 		super(message);
 	}
 }
@@ -49,4 +67,35 @@ export async function setPluginEnabled(env: CloudflareEnv, actor: { userId: stri
 	await savePluginState(env, id, { enabled });
 	if (enabled) await runLifecycleHook(env, id, "plugin:enable");
 	await auditPluginChange(env, actor.userId, enabled ? "enable" : "disable", { pluginId: id, surface: actor.surface });
+}
+
+// Repeating install and remove of one plugin would only churn builds.
+const allowChoice = createRateLimiter();
+const CHOICES_PER_MINUTE = 4;
+
+/**
+ * Records that an admin wants a plugin in or out of the build. The five-minute job commits the resulting list,
+ * so several changes make one rebuild. Removing keeps the plugin's data.
+ */
+export async function setPluginChoice(env: CloudflareEnv, actor: { userId: string; surface: string; keyId?: string }, id: string, choice: "install" | "remove"): Promise<void> {
+	const plugin = catalog.available.find((candidate) => candidate.id === id);
+	if (!plugin) throw new PluginChangeError("Only plugins from the Mailflare catalog can be installed", 404);
+	if (choice === "remove") {
+		const usage = await detectUsage(env, catalog.available);
+		const blocker = removalBlocker(id, catalog.available, usage, wantedPlugins(catalog.available, usage, await pluginChoices(env)));
+		if (blocker) throw new PluginChangeError(blocker, 409);
+	}
+	if (!allowChoice(`${actor.keyId ?? actor.userId}:${id}`, CHOICES_PER_MINUTE)) throw new PluginChangeError("This plugin was changed too often; wait a minute", 429);
+	if (choice === "remove") await runLifecycleHook(env, id, "plugin:uninstall");
+	await savePluginState(env, id, { choice, choiceBy: actor.userId, choiceSurface: actor.surface, choiceAt: new Date(), ...(choice === "remove" ? { installedVersion: null } : {}) });
+	await auditPluginChange(env, actor.userId, choice, { pluginId: id, surface: actor.surface, ...(actor.keyId ? { keyId: actor.keyId } : {}) });
+}
+
+export type PluginAction = "install" | "remove" | "enable" | "disable";
+
+/** The one entry point of every surface that changes plugins. */
+export async function changePlugin(env: CloudflareEnv, actor: { userId: string; surface: string; keyId?: string }, id: string, action: PluginAction): Promise<PluginOverview> {
+	if (action === "enable" || action === "disable") await setPluginEnabled(env, actor, id, action === "enable");
+	else await setPluginChoice(env, actor, id, action);
+	return getPluginOverview(env);
 }

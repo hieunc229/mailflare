@@ -70,3 +70,8 @@ skills-lock.json
 
 # Written for the length of `npm run build:vercel` by scripts/build-vercel.mjs
 /src/pages/
+
+# Written by scripts/resolve-plugins.mjs before every build
+/src/plugins/generated.ts
+/src/plugins/generated-ui.tsx
+/src/plugins/catalog.json

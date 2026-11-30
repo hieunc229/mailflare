@@ -17,6 +17,9 @@ FROM deps AS build
 COPY . .
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
+# The published image carries every first-party plugin, so `docker pull` never removes a feature.
+ARG MAILFLARE_PLUGINS_PRESET=full
+ENV MAILFLARE_PLUGINS_PRESET=$MAILFLARE_PLUGINS_PRESET
 RUN npm run build:node && rm -rf .next-node/cache
 
 # Production dependencies only. The Workers toolchain arrives as transitive
