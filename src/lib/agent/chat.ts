@@ -17,6 +17,7 @@ import { chatFilesNote } from "./file-utils";
 import { emailBatchTool } from "./email-batch-tool";
 import { readTools } from "./read-tools";
 import { changeTools } from "./change-tools";
+import { docsTools } from "./docs-tool";
 import { hideSecrets, parseMcpText } from "./mcp/parse-utils";
 import { MAX_RESULT_CHARS } from "./mcp/client";
 import { listUsableMcpServers } from "./mcp/service";
@@ -103,7 +104,7 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 		description: calendarToolDescriptions[name], inputSchema: calendarToolSchemas[name],
 		execute: async (input: unknown) => runCalendarTool(context, name, input),
 	}])) : {};
-	const result = streamText({ model: selection.model, system: agentSystemPrompt(settings?.instructions ?? "", timeZone) + mcpSystemPrompt(mcpServers), messages: prompt, tools: { ...tools, ...calendarTools, get_current_email: currentEmailTool(context, openEmailId), ...templateTools(context), ...readTools(context), ...changeTools(context), propose_emails: emailBatchTool(context), ...(files.length ? fileTools(files) : {}), ...(mcpServers.length ? mcpTools(context, mcpServers) : {}) }, stopWhen: stepCountIs(7), maxOutputTokens: MAX_OUTPUT_TOKENS, abortSignal: signal, onStepFinish: async ({ usage }) => { await recordAiUsage({ env: context.env, details: selection, usage, source: "chat" }); } });
+	const result = streamText({ model: selection.model, system: agentSystemPrompt(settings?.instructions ?? "", timeZone) + mcpSystemPrompt(mcpServers), messages: prompt, tools: { ...tools, ...calendarTools, get_current_email: currentEmailTool(context, openEmailId), ...templateTools(context), ...readTools(context), ...changeTools(context), ...docsTools(), propose_emails: emailBatchTool(context), ...(files.length ? fileTools(files) : {}), ...(mcpServers.length ? mcpTools(context, mcpServers) : {}) }, stopWhen: stepCountIs(7), maxOutputTokens: MAX_OUTPUT_TOKENS, abortSignal: signal, onStepFinish: async ({ usage }) => { await recordAiUsage({ env: context.env, details: selection, usage, source: "chat" }); } });
 	const encoder = new TextEncoder();
 	const id = conversation.id;
 	const stream = new ReadableStream<Uint8Array>({
