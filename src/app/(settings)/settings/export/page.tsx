@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsHeading } from "@/components/settings/settings-heading";
 import { useState } from "react";
 import { Download } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
@@ -36,12 +37,7 @@ export default function SettingsExportPage() {
 			</div> */}
 
 			<section className="space-y-4">
-				<div>
-					<h2 className="text-xl font-semibold text-neutral-900">{t("export.title")}</h2>
-					<p className="mt-1 text-sm text-neutral-500">
-						{t("export.description")}
-					</p>
-				</div>
+				<SettingsHeading title={t("export.title")} description={t("export.description")} />
 				<div className="space-y-3 rounded-3xl bg-white p-6">
 					<Button type="button" variant="outline" disabled={!selectedMailbox || exportState.loading} onClick={onExport}>
 						{exportState.loading ? t("export.preparing") : t("export.download")}

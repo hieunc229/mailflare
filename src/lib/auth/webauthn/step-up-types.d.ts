@@ -17,6 +17,7 @@ export type StepUpAction =
 	| "admin.transfer_primary"
 	| "admin.forwarding_email"
 	| "profile.recovery_email"
+	| "account.login_email"
 	| "routing.forward"
 	| "webhook.change"
 	| "app_password.create"

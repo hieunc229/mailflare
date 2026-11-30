@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { domains, mailboxes } from "@/db/schema";
+import { domains, mailboxAliases, mailboxes } from "@/db/schema";
 import { authenticateAppPasswordRequest } from "@/lib/auth/app-passwords";
 import { getSecurityHeaders } from "@/lib/security/headers";
 import { MAX_XML_BODY, readBodyText } from "./body";
@@ -69,7 +69,14 @@ async function userAddresses(env: CloudflareEnv, user: DavUser): Promise<string[
 		.innerJoin(domains, eq(mailboxes.domainId, domains.id))
 		.where(eq(mailboxes.userId, user.id))
 		.limit(MAX_ADDRESSES);
-	return [...new Set([user.email, ...owned.map((row) => `${row.localPart}@${row.hostname}`)].map((address) => address.toLowerCase()))];
+	const aliases = await getDb(env)
+		.select({ localPart: mailboxAliases.localPart, hostname: domains.hostname })
+		.from(mailboxAliases)
+		.innerJoin(mailboxes, eq(mailboxAliases.mailboxId, mailboxes.id))
+		.innerJoin(domains, eq(mailboxAliases.domainId, domains.id))
+		.where(eq(mailboxes.userId, user.id))
+		.limit(MAX_ADDRESSES);
+	return [...new Set([user.email, ...[...owned, ...aliases].map((row) => `${row.localPart}@${row.hostname}`)].map((address) => address.toLowerCase()))];
 }
 
 function properties(kind: "root" | "principal" | "calendars" | "addressbooks", user: DavUser, addresses: string[]): { href: string; props: Property[] } {

@@ -1,4 +1,4 @@
--- JMAP answers kept per account state so any server process can reuse them; see the SQLite twin 0112.
+-- JMAP answers kept per account state so any server process can reuse them; see the SQLite twin 0108.
 CREATE TABLE `jmap_query_cache` (
 	`cache_key` varchar(191) NOT NULL,
 	`scope` varchar(191) NOT NULL,

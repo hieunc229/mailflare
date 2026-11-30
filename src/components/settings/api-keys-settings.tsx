@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
 import { mobilePrimaryActionAboveNavClass } from "@/components/page-header-utils";
 import { confirmDestructive } from "@/components/ui/confirm-dialog";
 import { useEffect, useState } from "react";
@@ -24,6 +26,7 @@ import { StepUpDialog } from "./step-up-dialog";
 import { createManagedApiKey, keyPermissions, loadManagedApiKeys, MCP_KEY_SCOPES, revokeManagedApiKey, STANDARD_KEY_SCOPES } from "./api-keys-settings-utils";
 
 export function ApiKeysSettings() {
+	const headerClass = useSettingsHeaderClass();
 	const { t } = useLanguage();
 	const { mailboxes, selectedMailbox } = useSelectedMailbox();
 	const { status } = useSecurityStatus();
@@ -91,8 +94,8 @@ export function ApiKeysSettings() {
 	}
 
 	return <div className="space-y-6">
-		<div className="flex items-center justify-between gap-4">
-			<h1 className="text-2xl md:text-3xl font-medium">{t("apiKeys.title")}</h1>
+		<div className={cn("flex items-center justify-between gap-4", headerClass)}>
+			<h2 className="text-xl font-semibold text-fg">{t("apiKeys.title")}</h2>
 		<Dialog open={createOpen} onOpenChange={(open) => { if (busy) return; setCreateOpen(open); setError(null); if (open && mailboxIds.length === 0) setMailboxIds([selectedMailbox?.id ?? mailboxes[0]?.id].filter((id): id is string => !!id)); if (!open) { setNewKey(null); setCopied(false); } }}>
 			<DialogTrigger asChild><Button type="button" className={mobilePrimaryActionAboveNavClass}><Plus className="h-4 w-4" />{t("apiKeys.new")}</Button></DialogTrigger>
 			<DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto">

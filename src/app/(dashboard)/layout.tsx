@@ -1,7 +1,7 @@
 "use client";
 
 import { SkipToContent } from "@/components/skip-to-content";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import {  Sparkles } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { AuthGuard } from "@/components/auth/auth-guard";
@@ -30,6 +30,7 @@ import { useAppBadge } from "@/hooks/use-app-badge";
 import { UndoToasts } from "@/components/messages/undo-toasts";
 import { Toaster } from "react-hot-toast";
 import { PromotionToast } from "@/components/messages/promotion-toast";
+import { SettingsModal } from "@/components/settings/settings-modal";
 
 export default function DashboardLayout({
   children,
@@ -80,6 +81,7 @@ export default function DashboardLayout({
                         <HelpCircle className="h-5 w-5" />
                       </Link> */}
                       <LicenseIndicator />
+                      <Suspense fallback={null}><SettingsModal /></Suspense>
                       {assistantEnabled && <Button type="button" variant="ghost" size="sm" className={assistantOpen ? "bg-blue-50 text-blue-700" : "text-neutral-600"} onClick={() => { setAssistantOpen((current) => !current); setAssistantFullSize(false); }} aria-label={assistantOpen ? t("agent.assistant.close") : t("agent.assistant.open")} aria-expanded={assistantOpen} aria-controls="email-assistant-panel"><Sparkles className="h-5 w-5" /></Button>}
                       <MailboxSelector />
                     </header>

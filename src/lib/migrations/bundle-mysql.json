@@ -520,7 +520,37 @@
       ]
     },
     {
-      "name": "0036_add_jmap_query_cache.sql",
+      "name": "0028_primary_domain.sql",
+      "statements": [
+        "CREATE TABLE `primary_domain` (\n\t`id` varchar(191) NOT NULL,\n\t`domain_id` varchar(191) NOT NULL,\n\t`updated_at` bigint NOT NULL,\n\tCONSTRAINT `primary_domain_id` PRIMARY KEY(`id`)\n);",
+        "ALTER TABLE `primary_domain` ADD CONSTRAINT `primary_domain_domain_id_domains_id_fk` FOREIGN KEY (`domain_id`) REFERENCES `domains`(`id`) ON DELETE cascade ON UPDATE no action;"
+      ]
+    },
+    {
+      "name": "0029_domain_provider_states.sql",
+      "statements": [
+        "CREATE TABLE `domain_provider_states` (\n\t`id` varchar(191) NOT NULL,\n\t`domain_id` varchar(191) NOT NULL,\n\t`value` longtext NOT NULL,\n\t`checked_at` bigint NOT NULL,\n\tCONSTRAINT `domain_provider_states_id` PRIMARY KEY(`id`)\n);",
+        "ALTER TABLE `domain_provider_states` ADD CONSTRAINT `domain_provider_states_domain_id_domains_id_fk` FOREIGN KEY (`domain_id`) REFERENCES `domains`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "CREATE INDEX `domain_provider_states_domain_idx` ON `domain_provider_states` (`domain_id`);"
+      ]
+    },
+    {
+      "name": "0030_domain_deletions.sql",
+      "statements": [
+        "CREATE TABLE `domain_deletions` (\n\t`domain_id` varchar(191) NOT NULL,\n\t`plan` longtext NOT NULL,\n\t`delete_after` bigint NOT NULL,\n\t`started_at` bigint,\n\t`error` longtext,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `domain_deletions_domain_id` PRIMARY KEY(`domain_id`)\n);",
+        "ALTER TABLE `domain_deletions` ADD CONSTRAINT `domain_deletions_domain_id_domains_id_fk` FOREIGN KEY (`domain_id`) REFERENCES `domains`(`id`) ON DELETE cascade ON UPDATE no action;"
+      ]
+    },
+    {
+      "name": "0031_mcp_credentials.sql",
+      "statements": [
+        "CREATE TABLE `mcp_credentials` (\n\t`id` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`name` longtext NOT NULL,\n\t`url` longtext NOT NULL,\n\t`auth` varchar(64) NOT NULL DEFAULT 'bearer',\n\t`header_name` longtext,\n\t`secret` longtext,\n\t`encrypted` boolean NOT NULL DEFAULT false,\n\t`allowed_tools` longtext,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `mcp_credentials_id` PRIMARY KEY(`id`)\n);",
+        "ALTER TABLE `mcp_credentials` ADD CONSTRAINT `mcp_credentials_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "CREATE INDEX `mcp_credentials_user_idx` ON `mcp_credentials` (`user_id`);"
+      ]
+    },
+    {
+      "name": "0032_add_jmap_query_cache.sql",
       "statements": [
         "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` varchar(191) NOT NULL,\n\t`scope` varchar(191) NOT NULL,\n\t`seq` bigint NOT NULL,\n\t`value` longtext NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `jmap_query_cache_cache_key` PRIMARY KEY(`cache_key`)\n);",
         "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"

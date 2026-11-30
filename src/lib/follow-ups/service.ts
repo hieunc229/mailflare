@@ -11,7 +11,7 @@ const REMINDER_BATCH = 200;
 const MAX_LISTED = 50;
 
 /** An inbound message joined the sent message's thread after it was sent. Mirrors `isReplyTo`. */
-const hasReply = sql<number>`exists (
+export const hasReply = sql<number>`exists (
 	select 1 from messages reply
 	where reply.thread_id = ${messages.threadId}
 		and reply.mailbox_id = ${messages.mailboxId}

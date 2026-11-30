@@ -201,8 +201,36 @@
     {
       "idx": 28,
       "version": "7",
-      "when": 1795027633043,
-      "tag": "0036_add_jmap_query_cache",
+      "when": 1795958109097,
+      "tag": "0028_primary_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795969512983,
+      "tag": "0029_domain_provider_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795973606695,
+      "tag": "0030_domain_deletions",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796004384348,
+      "tag": "0031_mcp_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796004385348,
+      "tag": "0032_add_jmap_query_cache",
       "breakpoints": true
     }
   ]

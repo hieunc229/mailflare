@@ -51,6 +51,7 @@ next-env.d.ts
 # vinext
 /.vinext
 /src/lib/migrations/bundle.json
+/src/lib/agent/docs-bundle.json
 
 # wrangler files
 .wrangler

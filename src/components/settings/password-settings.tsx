@@ -106,11 +106,14 @@ export function PasswordSettings() {
 		}
 	}
 
-	if (!status) return <p role={loadFailed ? "alert" : undefined} className="text-sm text-neutral-500">{loadFailed ? t("settings.password.failed") : t("mfa.loading")}</p>;
+	if (!status && loadFailed) return <p role="alert" className="text-sm text-neutral-500">{t("settings.password.failed")}</p>;
+	// Most accounts have a password, so that form shows while the status loads; its buttons wait for it.
+	const passwordSet = status?.passwordSet ?? true;
+	const hasPasskeys = !status || status.passkeys.length > 0;
 
 	return (
 		<div className="space-y-4">
-			{status.passwordSet ? (
+			{passwordSet ? (
 				<form onSubmit={change} className="space-y-4">
 					<div className="space-y-2">
 						<Label htmlFor="currentPassword">{t("settings.password.current")}</Label>
@@ -125,18 +128,18 @@ export function PasswordSettings() {
 						<Input id="confirmPassword" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
 					</div>
 					<div className="flex flex-wrap items-center gap-3">
-						<Button type="submit" disabled={busy}>{busy ? t("settings.password.changing") : t("settings.password.change")}</Button>
+						<Button type="submit" disabled={!status || busy}>{busy ? t("settings.password.changing") : t("settings.password.change")}</Button>
 						<Button
 							type="button"
 							variant="outline"
 							onClick={() => setConfirmRemove(true)}
-							disabled={busy || status.passkeys.length === 0}
-							title={status.passkeys.length === 0 ? t("passkey.addBeforeRemovingPassword") : undefined}
+							disabled={!status || busy || status.passkeys.length === 0}
+							title={!hasPasskeys ? t("passkey.addBeforeRemovingPassword") : undefined}
 						>
 							{t("passkey.removePassword")}
 						</Button>
 					</div>
-					{status.passkeys.length === 0 ? (
+					{!status ? null : !hasPasskeys ? (
 						<p className="text-xs leading-5 text-neutral-500">{t("passkey.addBeforeRemovingPassword")}</p>
 					) : (
 						// Without a second step the password is the weakest factor, so the
@@ -203,7 +206,7 @@ export function PasswordSettings() {
 				</DialogContent>
 			</Dialog>
 
-			<StepUpDialog
+			{status && <><StepUpDialog
 				open={!!pending}
 				hasPassword={status.passwordSet}
 				hasPasskey={status.passkeys.length > 0}
@@ -220,7 +223,7 @@ export function PasswordSettings() {
 				busy={busy}
 				onOpenChange={() => {}}
 				onChoose={(choice) => void choosePasswordPolicy(choice)}
-			/>
+			/></>}
 		</div>
 	);
 }

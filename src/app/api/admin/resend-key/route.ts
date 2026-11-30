@@ -6,6 +6,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { requireSessionUser } from "@/lib/api/auth";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
+import { clearProviderStates } from "@/lib/domains/provider-state";
 import { getResendKeyStatus } from "@/lib/email/outbound-provider";
 import { checkResendKey, resendClient } from "@/lib/email/resend-api";
 
@@ -44,6 +45,7 @@ export async function PUT(request: Request) {
 	if (!check.valid) return Response.json({ error: "Resend rejected this API key" }, { status: 400 });
 	const values = { resendApiKey: parsed.data.apiKey, updatedAt: new Date() };
 	await getDb(access.env).insert(appSettings).values({ id: "default", ...values }).onConflictDoUpdate({ target: appSettings.id, set: values });
+	await clearProviderStates(access.env);
 	return Response.json({ ...(await status(access.env)), canManageDomains: check.canManageDomains }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -51,5 +53,6 @@ export async function DELETE(request: Request) {
 	const access = await authorize(request, true);
 	if (access.error) return access.error;
 	await getDb(access.env).update(appSettings).set({ resendApiKey: null, updatedAt: new Date() }).where(eq(appSettings.id, "default"));
+	await clearProviderStates(access.env);
 	return Response.json(await status(access.env), { headers: { "Cache-Control": "no-store" } });
 }

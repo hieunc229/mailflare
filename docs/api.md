@@ -1,163 +1,41 @@
 # API and integrations
 
-Mailflare exposes APIs for domain, account, and mailbox management, and for sending email. Authentication and mailbox permissions still apply to these routes.
+Send mail and manage domains, accounts, mailboxes, calendars and bookings from your own code.
 
-## Domain management
+## Create API keys
 
-Adding or removing a domain from Mailflare also updates Cloudflare Email Routing and sending resources. Each domain has a `sendingProvider` and a `receivingProvider` (`none`, `cloudflare`, `resend` or `ses`); see [Sending and receiving providers](providers.md).
-
-| Mailflare route | Purpose |
-| --- | --- |
-| `GET /api/domains` | List connected domains |
-| `POST /api/domains` | Connect a domain and configure Cloudflare |
-| `GET /api/domains/[id]` | Get a connected domain |
-| `DELETE /api/domains/[id]` | Remove a domain and clean up its Cloudflare resources; `{ force: true, confirm: "<host>" }` forces it past MTA-STS (see `docs/mta-sts.md`) |
-| `GET /api/domains/[id]/dns` | View its routing and sending DNS status |
-| `PUT /api/domains/[id]/sending` | Choose the sending provider (`{ provider: "none" \| "cloudflare" \| "resend" \| "ses" }`) |
-| `PUT /api/domains/[id]/receiving` | Choose the receiving provider (same values) |
-| `GET /api/domains/[id]/sending`, `GET /api/domains/[id]/receiving` | Which providers still have configuration for the domain |
-| `DELETE /api/domains/[id]/sending`, `DELETE /api/domains/[id]/receiving` | Remove an unselected provider's configuration (`{ target }`) |
-| `GET/POST /api/domains/[id]/resend`, `/api/domains/[id]/ses` | Sending status, setup, verify and test email for Resend or SES |
-| `GET/POST /api/domains/[id]/receiving/[provider]` | Receiving checklist and setup for `resend` or `ses`; `POST` also accepts `cloudflare`, and answers `409 MX_CONFLICT` with the records until called with `{ replaceMx: true }` |
-| `GET/PUT/DELETE /api/admin/resend-key` | The shared Resend API key (primary administrator) |
-| `GET/PUT/POST/DELETE /api/admin/aws` | The shared AWS credentials: `PUT` validates before saving and `POST` re-checks permissions (primary administrator) |
-
-The hostname must be the apex of a zone available to the configured Cloudflare credentials, or a subdomain of that zone. Creating a mailbox also creates the Cloudflare Email Routing rule that delivers its address to the `mailflare` Worker.
-
-### Domain management over the API
-
-The same operations are available to scripts through admin API keys with the `domains` scope, using `Authorization: Bearer <key>`. Create these keys in Admin > API keys, which asks you to confirm it is you. All of an account's keys (API, MCP, admin, device and app passwords, including calendar subscription links) are deleted when its password is changed or reset or its two-step sign-in changes. The owner must retain the admin role; personal mail keys from Settings cannot grant domain access.
-
-| Mailflare route | Purpose |
-| --- | --- |
-| `GET /api/v1/domains` | List connected domains with their DNS status |
-| `POST /api/v1/domains` | Connect a domain and configure Cloudflare (`{ hostname, enableRouting?, enableSending?, replaceMxRecords?, receivingProvider?, sendingProvider? }`; `receivingProvider` defaults to `cloudflare`, and with another value Email Routing is not enabled. `sendingProvider` defaults to `cloudflare` (or `none` when `enableSending` is `false`), and the Cloudflare sending subdomain is only created for `cloudflare`) |
-| `GET /api/v1/domains/[id]` | Get a connected domain |
-| `DELETE /api/v1/domains/[id]` | Remove a domain and clean up its Cloudflare resources; `{ force: true, confirm: "<host>" }` forces it past MTA-STS |
-| `GET /api/v1/domains/[id]/dns` | View its routing, sending and authentication DNS status |
-| `POST /api/v1/domains/[id]/dns/setup` | Create a missing record (`{ record: "mx" \| "spf" \| "dkim" \| "dmarc" }`) |
-
-`GET /api/v1/domains` returns `{ domains, dns }`, where `dns[id].auth` reports `ok` / `missing` / `unknown` for MX, SPF, DKIM and DMARC. `GET /api/v1/domains/[id]/dns` returns the full audit, including the names queried and the values found. The `setup` route provisions MX/SPF through Email Routing, DKIM through the sending subdomain, and a `v=DMARC1; p=none` TXT for DMARC; on a self-hosted install where DNS is managed manually it returns an error, since Mailflare cannot write the zone.
-
-### Inbound provider endpoints
-
-Resend and Amazon SES deliver mail by calling the app, so these routes are public and authenticate themselves rather than using a session or API key:
-
-| Route | Authenticated by |
-| --- | --- |
-| `POST /api/inbound/resend` | The Svix signature of the webhook secret Resend returned when Mailflare created the webhook |
-| `POST /api/inbound/ses?token=…` | The secret token in the subscription URL, the SNS topic ARN, and reading the message from the account's own S3 bucket |
-| `POST /api/inbound` | The HMAC from the Cloudflare relay Worker, used by self-hosted installs ([self-hosting](self-hosting.md)) |
-
-## Calendar and booking
-
-### Calendar
-
-Each user has a personal calendar at **Calendar** in the dashboard. Events have a title, description, location, attendees, color, time zone and an optional repeat (`daily`, `weekly`, `monthly` or `weekdays`, with an end date and skipped occurrences). Changing or deleting a repeating event affects the whole series unless you choose a starting occurrence.
-
-When you add attendees and choose a sending mailbox, Mailflare emails each attendee an invitation with a calendar (`.ics`) file from that mailbox, and sends updates and cancellations the same way. Events created through MCP tools or the assistant record attendees but do not send invitations.
-
-| Mailflare route | Purpose |
-| --- | --- |
-| `GET /api/calendar/events?start=&end=` | List events in an ISO 8601 range (default: the next 31 days). Repeating events are returned once, with their rule |
-| `POST /api/calendar/events` | Create an event (`{ title, startsAt, endsAt, description?, location?, attendees?, color?, repeat?, repeatDays?, timeZone?, mailboxId?, from? }`). If the event is saved but some invitations fail to send, the response is still successful and includes `inviteErrors`, the list of attendee addresses that were not emailed |
-| `PATCH /api/calendar/events/[eventId]` | Update an event or series. For a repeating event, pass an occurrence ID or `effectiveFrom` to change it from that occurrence onward. Like `POST`, the response carries `inviteErrors` when some updated invitations could not be sent |
-| `DELETE /api/calendar/events/[eventId]` | Delete an event, or a series from an occurrence onward |
-
-These routes accept the dashboard session or an API key (`Authorization: Bearer <key>`) with the **Read calendar** (`calendar:read`) or **Manage calendar** (`calendar:write`) scope, which you choose when creating the key in **Settings → API keys**. A key can only send invitations if it also has the `send` scope for the chosen mailbox. MCP and the assistant use separate calendar tools, described in [Email assistant and MCP](email-assistant-and-mcp.md).
-
-### Booking pages
-
-Open **Booking** to create booking events: a name, link (slug), duration, location, weekdays, one or more daily time ranges, a time zone and an on/off switch. Two disabled templates (15 and 30 minute meetings) are offered to start from. Each user gets a booking username, derived from their email and unique across the instance; an administrator can change it. Booking events are served at `/book/<username>` (the list) and `/book/<username>/<event>` (one event), with no login.
-
-A guest picks a slot, enters a name, email, optional extra guest emails and notes, and the booking is added to the host's calendar with the guest as attendee. Slots come from the host's availability: every 15 minutes inside the allowed ranges, up to 60 days ahead, at least an hour from now, and only where the host's calendar is free, repeating events included. The booking is inserted in one statement that re-checks for conflicts, so two guests cannot take the same slot. Mailflare emails the booker a confirmation with a calendar file, sent from the event owner's mailbox (customizable per event); extra guests are not emailed. The booking page also confirms on screen.
-
-On a Team license an administrator can add other users as hosts of a booking event. The booking is created on every host's calendar, and a slot is offered only when all hosts are free.
-
-| Mailflare route | Purpose |
-| --- | --- |
-| `GET /api/booking`, `POST /api/booking` | List or create the signed-in user's booking events |
-| `PATCH /api/booking/[eventId]`, `DELETE /api/booking/[eventId]` | Update or delete one |
-| `PATCH /api/booking/settings` | Change the booking username (administrators) |
-| `GET /api/public/booking?username=` | Public: the host's name and enabled events |
-| `GET /api/public/booking/[eventId]?username=` | Public: one event and its open slots |
-| `POST /api/public/booking/[eventId]?username=` | Public: book a slot (`{ name, email, startsAt, guestEmails?, notes? }`) |
-
-## Account and mailbox management
-
-Admin > API keys can also grant the `accounts`, `mailboxes` and `storage` scopes independently. These routes use `Authorization: Bearer <key>` and require the key owner to retain the admin role. Account management requires a Pro or Team license; creating a shared mailbox requires a Team license. Each key can access only accounts created by its owner and mailboxes owned by those accounts or the admin.
-
-The `storage` scope reports and tests object storage: `GET /api/v1/storage` returns `{ storage: { provider: "backblaze" | "s3" | "r2" | "files", configured, bucket, endpoint }, warning }` (credentials are never returned; `warning` explains a half-set `B2_*` configuration), and `POST /api/v1/storage` round-trips a small object and returns `{ ok, error?, latencyMs, storage }` (HTTP 502 on failure). Backblaze B2 (`B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_ENDPOINT`) or AWS S3 (`S3_BUCKET`, `S3_REGION`, credentials) replaces R2 for all stored objects when configured.
-
-Admin API keys cannot read or send mail. Enable **Allow MCP access** when creating an admin key to use its selected `domains`, `accounts`, `mailboxes`, and `storage` permissions through `/mcp`. The `manage_domains`, `manage_accounts`, `manage_mailboxes`, and `manage_storage` (`status`, `test`) tools expose the corresponding management actions below. Admin MCP keys do not expose mail tools. Use Settings > API keys for mail and mail MCP access.
-
-| Scope | Mailflare route | Purpose |
+| Key | Create it in | Scopes |
 | --- | --- | --- |
-| `accounts` | `GET /api/v1/accounts` | List managed accounts |
-| `accounts` | `POST /api/v1/accounts` | Create an account and its mailbox (`{ username, domainId, password, role?, useAllDomains?, aliases? }`) |
-| `accounts` | `GET /api/v1/accounts/[id]` | Get a managed account |
-| `accounts` | `PATCH /api/v1/accounts/[id]` | Update an account (`{ name, role, disabled, canManageMailboxes, calendarEnabled?, driveEnabled?, forwardingEmail?, password? }`). An admin API key may set `forwardingEmail` on the accounts it manages without a step-up proof (by design: it already has the authority to reset their passwords). A `PATCH` that changes the forwarding address of the key's own owner account returns `403` with `code: "verification_required"`; change it in the web app, which asks the owner to confirm |
-| `mailboxes` | `GET /api/v1/mailboxes` | List managed mailboxes |
-| `mailboxes` | `POST /api/v1/mailboxes` | Create a mailbox (`{ domainId, localPart, displayName?, type?, ownerUserId? }`) |
-| `mailboxes` | `GET /api/v1/mailboxes/[id]` | Get a managed mailbox |
-| `mailboxes` | `PATCH /api/v1/mailboxes/[id]` | Update mailbox settings |
-| `mailboxes` | `DELETE /api/v1/mailboxes/[id]` | Delete a mailbox and its routing rule |
-| `storage` | `GET /api/v1/storage` | Active object storage (R2, Backblaze B2, AWS S3 or local files) |
-| `storage` | `POST /api/v1/storage` | Write, read and delete a test object to verify storage |
+| Personal | **Settings → API keys** | Such as `send`, `read`, `calendar:read`, `calendar:write`, `jmap`, MCP mail access |
+| Admin | **Admin → API keys** (asks you to confirm identity) | `domains`, `accounts`, `mailboxes`, `storage` |
 
-### Choose aliases when creating an account
+Creating a key that reaches mail or administers the installation asks you to confirm your identity (calendar-only keys do not). Admin keys need an owner who is still an admin, and cannot read or send mail. **All keys are deleted** when the password or two-step sign-in changes.
 
-In **Admin > Accounts > New account**, the primary address is assigned by default.
-Add optional aliases by choosing each username and domain, or enable **Use all domains**
-to also receive and send as the primary username on every available active domain owned
-by the same admin, including domains added later.
+## Send email
 
-The dashboard, admin API, and MCP `manage_accounts` create action share the same
-creation handler. For example, this API body creates `sam@example.com` with just
-`sales@example.net` as an additional alias:
-
-```json
-{
-  "username": "sam",
-  "domainId": "dom_example_com",
-  "password": "REPLACE_WITH_A_STRONG_PASSWORD",
-  "useAllDomains": false,
-  "aliases": [
-    { "domainId": "dom_example_net", "localPart": "sales" }
-  ]
-}
+```bash
+curl https://mail.example.com/api/v1/send \
+  -H "Authorization: Bearer $MAILFLARE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mailboxId": "<mailbox id>",
+    "from": "support@example.com",
+    "to": "user@example.net",
+    "subject": "Report",
+    "text": "Hello."
+  }'
 ```
 
-Pass the same object as `data` to `manage_accounts` with `action: "create"`.
-`aliases` defaults to an empty list. Alias domains must
-be active and owned by the admin creating the account. Duplicate addresses and conflicts
-with existing mailboxes or aliases are rejected, including equivalent dot/plus variants.
-An alias shares its mailbox's delivery, message storage, and sending permissions.
+| Field | Notes |
+| --- | --- |
+| `mailboxId` | Required: the sending mailbox. Limited keys get 404 without it. |
+| `from` | Sender address |
+| `to`, `cc`, `bcc` | Comma-separated string or array; names allowed (`"Maya Chen" <maya@example.net>`). 50 recipients in total. |
+| `subject`, `text` | Message |
+| `attachments` | `[{ "filename", "type", "contentBase64" }]` |
+| `inReplyTo`, `references` | Parent Message-ID and chain, to thread replies |
 
-For backward compatibility, API/MCP requests that omit `useAllDomains` still default
-to `true`; pass `false` explicitly for primary-only or selected-alias accounts. The
-dashboard sends `false` unless the checkbox is enabled. This changes initial address
-assignment, not existing mailbox management permissions. Existing accounts are not
-modified and no database migration is required.
-
-Creation validates all selected addresses before provisioning. Account, mailbox, and
-alias records are inserted atomically. If Cloudflare routing fails, the new records
-are removed and routing changes from that attempt are rolled back, preserving existing
-rules. If cleanup itself fails, the response reports that manual checking is needed.
-
-### Masked addresses ("Hide My Email")
-
-Each mailbox's settings page can also mint **masked** aliases: a random address on an
-active domain with an optional label, created via **Generate masked address**. Sending
-from a masked alias uses the label — or the bare address when it has none — so the
-account and mailbox names never reach the recipient. Replies to mail delivered to a
-masked alias default to replying from it. Toggling an alias off stops its incoming
-mail, including through catch-all rules, and removes it from the sender list until it
-is re-enabled.
-
-## Sending email
-
-Send email through `POST /api/v1/send`. `to`, `cc` and `bcc` accept either a comma-separated header string or an array of addresses; each entry may carry a display name (`"Maya Chen" <maya@example.net>`). A message can reach up to 50 recipients across the three fields. `mailboxId` is required: it is the id of the mailbox you send from, and a key limited to specific mailboxes must include it (otherwise the request is refused with 404). Attachments are optional and use Base64-encoded content:
+Request body with copies and an attachment:
 
 ```json
 {
@@ -169,16 +47,12 @@ Send email through `POST /api/v1/send`. `to`, `cc` and `bcc` accept either a com
   "subject": "Report",
   "text": "Attached.",
   "attachments": [
-    {
-      "filename": "report.pdf",
-      "type": "application/pdf",
-      "contentBase64": "<base64 data>"
-    }
+    { "filename": "report.pdf", "type": "application/pdf", "contentBase64": "<base64 data>" }
   ]
 }
 ```
 
-To send a reply that threads correctly in the recipient's client, pass the parent's Message-ID as `inReplyTo` and its chain as `references` (a header string or an array). Mailflare writes the `In-Reply-To` and `References` headers, files the sent copy in the same conversation, and stores `threadId`, `inReplyTo` and `references` on every message.
+Threaded reply:
 
 ```json
 {
@@ -192,66 +66,294 @@ To send a reply that threads correctly in the recipient's client, pass the paren
 }
 ```
 
-`GET /api/messages/{id}/thread` (session auth) returns every stored message in the same conversation, oldest first, excluding drafts and trash. `GET /api/messages?group=thread` collapses a list to one row per conversation (its newest message matching the filter) and adds `threadCount`, `threadUnread` and `threadMessageIds`, the ids that row stands for within the current filter, so bulk actions can act on the whole conversation.
+### Size limits
 
-`POST /api/messages/bulk` (session auth) with `action: "delete"` permanently removes the given messages, including their raw MIME and attachment objects, but only those already in Trash or Spam; others are skipped and counted in `skipped`. `POST /api/messages/empty` with `{ mailboxId, folder: "trash" | "spam" }` permanently deletes that folder's messages in batches of 100 and returns `{ deleted, remaining }`; call it again until `remaining` is 0. Both write an `email.delete` audit entry per message with `permanent: true`.
+| Limit | Value |
+| --- | --- |
+| `/api/v1/send` JSON body | 40 MiB (about 30 MB of files) |
+| Composer attachments | 10 files |
+| Outgoing per file and total | Admin sets on **General**: 1 MB up to 25 MB (Workers) or 50 MB (Node/Docker); default 25 MB |
+| Incoming | 25 MB decoded attachments (and a count limit), else rejected. Cloudflare also caps the raw message at 25 MiB. |
 
-Each user can also choose **Settings > Inbox > Trash and Spam clean-up** to delete Trash and Spam automatically after a number of days (`GET`/`PATCH /api/settings/trash-retention` with `{ days: number | null }`, 1 to 365, `null` for never). It applies to messages in mailboxes the user owns. `messages.trashed_at` records when a message entered either folder; database triggers keep it current, and the scheduled maintenance run deletes expired messages in batches of 200, with `source: "retention"` in the audit entry.
+**Cloudflare sending** caps the whole message at 5 MiB (25 MiB to verified addresses), 50 recipients, 998-character subject and 16 KB headers. Files over 3 MB, or over the message budget, become download links valid 30 days. **Anyone with the link can download.** Admins can change the sentence above the links on **General** (`{days}` is the lifetime; empty removes the sentence, not the links). It defaults to the sender's language.
 
-Messages composed in Mailflare are sent as HTML with a plain-text alternative derived from it. Quoted or forwarded content is wrapped in `<div class="mailflare-quote" data-mailflare-quote="1">` so the reader can fold it. `POST /api/drafts` accepts `forwardOfMessageId`, which copies that message's attachments onto the new draft; `DELETE /api/drafts/{id}/attachments/{attachmentId}` removes one, and `POST /api/send` with `draftId` sends the draft's stored files along with any uploaded in the request.
+Resend and SES attach files directly, and use links above 20 MB.
 
-The dashboard composer accepts up to 10 attachments. An administrator sets the outgoing per-file and combined limit from 1 MB up to the runtime's ceiling on **General** (`/general`): 25 MB on Cloudflare Workers (each file is held in a 128 MB isolate while it is read and sent) and 50 MB on Node/Docker. The default is 25 MB; a stored value above the ceiling is clamped when it is saved and when it is used. `POST /api/v1/send` takes attachments as base64 in a JSON body capped at 40 MiB (about 30 MB of files), which is the effective limit there whatever the setting. Attachment metadata is stored in D1 and file content is stored in R2. Normal message downloads require access to the mailbox containing the message.
-The limits below apply to domains that send through Cloudflare. Resend and Amazon SES take attachments directly, within the same administrator limit; files over 20 MB, or that would take the message past 20 MB, are sent as the same download links (so receiving servers that refuse large encoded messages are not hit). Raising the limit above 25 MB is only possible on Node/Docker. Cloudflare Email Sending limits the entire encoded message, including attachments, to 5 MiB for general recipients, or 25 MiB for verified destination addresses. To stay under the general limit, files over 3 MB and smaller files that would exceed the message budget are sent as R2 download links. The recipient can download them for 30 days; anyone with the link can access the file during that time. The outgoing cap still applies to those files. The sentence added above the links defaults to the sender's interface language; an administrator can replace it on **General** (`{days}` is the link lifetime, an empty text adds no sentence, the links are always included, and HTML in it is escaped). Cloudflare also limits recipient count to 50, subject length to 998 characters, and headers to 16 KB.
-Incoming mail that exceeds the attachment count or 25 MB decoded attachment limit is rejected during delivery, so the sender's mail provider can report a delivery failure. Cloudflare Email Routing also limits the entire raw message to 25 MiB, including MIME encoding, and may reject it before Mailflare runs.
+The web composer sends HTML with a plain-text copy. Quotes are wrapped in `<div class="mailflare-quote" data-mailflare-quote="1">`.
+
+## Search
+
+`GET /api/messages?q=...` (session) or `GET /api/v1/messages?q=...` (key with `read`).
+
+| Syntax | Meaning |
+| --- | --- |
+| `invoice` | Prefix match (`inv` finds "invoice") |
+| `"private window"` | Exact phrase |
+| `-word` | Exclude |
+| `from:maya`, `to:sam`, `subject:report` | One field (`to:` includes Cc) |
+| `has:attachment` | Has a non-inline attachment |
+| `is:unread`, `is:read`, `is:starred` | Flags |
+| `after:2026-09-01`, `before:2026-09-30` | Dates, at midnight in your time zone (or `X-Time-Zone`); `before` excludes the day |
+
+Terms combine with AND. Search uses a full-text index on SQLite/D1 ([other databases differ](databases.md#differences-between-databases)). Admins check or rebuild it with `GET`/`POST /api/admin/search-index`, needed only after restoring a very old backup.
+
+## Messages and drafts
+
+These use a signed-in session.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/messages/{id}/thread` | Conversation, oldest first, without drafts and trash |
+| `GET /api/messages?group=thread` | One row per conversation, with `threadCount`, `threadUnread`, `threadMessageIds` |
+| `POST /api/messages/bulk` (`action: "delete"`) | Permanently delete messages already in Trash or Spam; others counted in `skipped` |
+| `POST /api/messages/empty` (`{ mailboxId, folder: "trash" \| "spam" }`) | Delete 100 at a time; returns `{ deleted, remaining }`. Repeat until `remaining` is 0. |
+| `GET`/`PATCH /api/settings/trash-retention` (`{ days }`) | Auto-delete after 1–365 days; `null` for never |
+| `POST /api/drafts` (`forwardOfMessageId`) | Draft with the source's attachments |
+| `DELETE /api/drafts/{id}/attachments/{attachmentId}` | Remove one |
+| `POST /api/send` (`draftId`) | Send the draft with stored and uploaded files |
+
+Permanent deletes are audit-logged (`email.delete`). Auto-delete (**Settings → Inbox → Trash and Spam clean-up**) covers your own mailboxes and runs in batches of 200. Message downloads require mailbox access.
+
+## Domain management
+
+Adding or removing a domain also changes Cloudflare resources. See [providers](providers.md).
+
+| Admin key (`domains`) | Purpose |
+| --- | --- |
+| `GET /api/v1/domains` | `{ domains, dns }`; `dns[id].auth` shows `ok` / `missing` / `unknown` for MX, SPF, DKIM, DMARC |
+| `POST /api/v1/domains` | Connect a domain |
+| `GET /api/v1/domains/[id]` | Get one |
+| `DELETE /api/v1/domains/[id]` | [Schedule removal](#removing-a-domain) |
+| `GET`/`DELETE /api/v1/domains/[id]/deletion` | Preview mailbox choices; cancel removal |
+| `GET /api/v1/domains/[id]/dns` | Full DNS check |
+| `POST /api/v1/domains/[id]/dns/setup` | Create a missing record: `{ "record": "mx" \| "spf" \| "dkim" \| "dmarc" }` |
+
+Create fields: `{ hostname, enableRouting?, enableSending?, replaceMxRecords?, receivingProvider?, sendingProvider? }`. Providers are `none`, `cloudflare`, `resend` or `ses`. Receiving defaults to `cloudflare`; sending to `cloudflare`, or `none` if `enableSending` is `false`. Cloudflare routing and sending are set up only when chosen.
+
+The hostname must be a zone apex, or a subdomain, that your Cloudflare credentials can access. Creating a mailbox also creates its Cloudflare routing rule to the `mailflare` Worker. DMARC setup creates `v=DMARC1; p=none`. DNS setup fails for manually managed DNS.
+
+### Dashboard routes
+
+Session auth.
+
+| Route | Purpose |
+| --- | --- |
+| `GET`/`POST /api/domains`, `GET /api/domains/[id]`, `GET /api/domains/[id]/dns` | As above |
+| `DELETE /api/domains/[id]` | Schedule removal |
+| `GET`/`DELETE /api/domains/[id]/deletion` | Preview; cancel a removal not started, or stuck |
+| `PUT /api/domains/[id]/sending`, `.../receiving` | Choose provider: `{ provider }` |
+| `GET /api/domains/[id]/sending`, `.../receiving` | Providers with configuration |
+| `DELETE /api/domains/[id]/sending`, `.../receiving` | Clean up an unselected provider: `{ target }` |
+| `GET`/`POST /api/domains/[id]/resend`, `.../ses` | Sending status, setup, verify, test |
+| `GET`/`POST /api/domains/[id]/receiving/[provider]` | Receiving checklist and setup (`resend`, `ses`; `POST` also `cloudflare`). `409 MX_CONFLICT` until `{ replaceMx: true }`. |
+| `GET`/`PUT`/`DELETE /api/admin/resend-key` | Shared Resend key (primary admin) |
+| `GET`/`PUT`/`POST`/`DELETE /api/admin/aws` | AWS credentials; `PUT` validates, `POST` re-checks (primary admin) |
+
+### Removing a domain
+
+Removal happens **7 days** later and can be cancelled until it runs. You must choose for every mailbox, or you get `409 MAILBOX_CHOICES_REQUIRED`:
+
+```json
+{ "mailboxes": { "mbx_1": { "action": "move", "domainId": "dom_2" }, "mbx_2": { "action": "delete" } } }
+```
+
+| Action | Effect |
+| --- | --- |
+| `move` | Keeps name and mail; old address stops working; matching login email changes |
+| `delete` | **Deletes mailbox and mail permanently** |
+
+The primary admin's first personal mailbox can only be moved. Large removals take several runs. If a choice becomes impossible, removal stops and shows why: cancel and reschedule. A removal running normally cannot be cancelled. To force past MTA-STS, see [force delete](mta-sts.md#force-delete).
+
+## Account and mailbox management
+
+Accounts need a Pro or Team license; shared mailboxes need Team. A key reaches only accounts its owner created, and mailboxes of those accounts or the admin.
+
+| Scope | Route | Purpose |
+| --- | --- | --- |
+| `accounts` | `GET /api/v1/accounts` | List |
+| `accounts` | `POST /api/v1/accounts` | Create: `{ username, domainId, password, role?, useAllDomains?, aliases? }` |
+| `accounts` | `GET /api/v1/accounts/[id]` | Get |
+| `accounts` | `PATCH /api/v1/accounts/[id]` | `{ name, role, disabled, canManageMailboxes, calendarEnabled?, driveEnabled?, forwardingEmail?, password? }` |
+| `mailboxes` | `GET /api/v1/mailboxes` | List |
+| `mailboxes` | `POST /api/v1/mailboxes` | `{ domainId, localPart, displayName?, type?, ownerUserId? }` |
+| `mailboxes` | `GET`/`PATCH /api/v1/mailboxes/[id]` | Get; update |
+| `mailboxes` | `DELETE /api/v1/mailboxes/[id]` | Delete (409 for the primary admin's primary mailbox) |
+| `storage` | `GET /api/v1/storage` | `{ storage: { provider, configured, bucket, endpoint }, warning }`; no credentials |
+| `storage` | `POST /api/v1/storage` | Test: `{ ok, error?, latencyMs, storage }` (502 on failure) |
+
+- `provider` is `backblaze`, `s3`, `r2` or `files` ([storage setup](deployment.md#object-storage-r2-backblaze-b2-or-aws-s3)).
+- Admin keys may set `forwardingEmail` without extra confirmation, except on the owner's own account (`403 verification_required`; use the web app).
+- With **Allow MCP access**, admin keys offer `manage_domains`, `manage_accounts`, `manage_mailboxes`, `manage_storage` on `/mcp`. No mail tools.
+
+### Create an account with aliases
+
+```json
+{
+  "username": "sam",
+  "domainId": "dom_example_com",
+  "password": "REPLACE_WITH_A_STRONG_PASSWORD",
+  "useAllDomains": false,
+  "aliases": [{ "domainId": "dom_example_net", "localPart": "sales" }]
+}
+```
+
+This creates `sam@example.com` with alias `sales@example.net`. For MCP, pass it as `data` to `manage_accounts` with `action: "create"`.
+
+- **API and MCP default `useAllDomains` to `true`.** Pass `false` for chosen aliases only. The dashboard defaults to `false`.
+- `useAllDomains` receives and sends as the username on all your active domains, including future ones.
+- Alias domains must be active and yours. Duplicates are refused, including dot and plus variants.
+- An alias shares the mailbox's mail and sending rights.
+- Creation is all-or-nothing. If Cloudflare routing fails, changes are rolled back; the response says if you must check by hand.
+
+### Masked addresses
+
+On a mailbox's settings page, **Generate masked address** creates a random alias with an optional label. Mail sent from it shows only the label or address, and replies default to it. Turning it off stops its mail, including catch-all.
+
+## Calendar
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/calendar/events?start=&end=` | List an ISO 8601 range (default next 31 days); series appear once |
+| `POST /api/calendar/events` | `{ title, startsAt, endsAt, description?, location?, attendees?, color?, repeat?, repeatDays?, timeZone?, mailboxId?, from? }` |
+| `PATCH /api/calendar/events/[eventId]` | Update; use an occurrence ID or `effectiveFrom` to change from there on |
+| `DELETE /api/calendar/events/[eventId]` | Delete an event, or a series from an occurrence |
+
+Auth: session, or a key with `calendar:read` / `calendar:write`. Invitations also need `send` on the mailbox.
+
+- `repeat`: `daily`, `weekly`, `monthly`, `weekdays`, with an optional end and skipped dates.
+- With attendees and a sending mailbox, invitations, updates and cancellations are emailed as `.ics`. Failed addresses are returned in `inviteErrors`.
+- MCP and assistant events send no invitations ([tools](email-assistant-and-mcp.md#calendar-tools)).
+
+## Booking pages
+
+Open **Booking** to create an event type: name, link, duration, location, weekdays, time ranges, time zone, on/off. Two disabled templates (15 and 30 minutes) get you started. Public pages need no login: `/book/<username>` and `/book/<username>/<event>`. The username is derived from your email and unique; admins can change it.
+
+- Slots: every 15 minutes, 1 hour to 60 days ahead, only when free. Two guests cannot take one slot.
+- The guest enters name, email, optional guests and notes. The booking is added to the host's calendar. Only the booker gets a confirmation email with a calendar file, from the event owner's mailbox (customizable per event).
+- Team license: add co-hosts; a slot needs everyone free.
+
+| Route | Purpose |
+| --- | --- |
+| `GET`/`POST /api/booking` | List or create your events |
+| `PATCH`/`DELETE /api/booking/[eventId]` | Update or delete |
+| `PATCH /api/booking/settings` | Change username (admin) |
+| `GET /api/public/booking?username=` | Public: host and events |
+| `GET /api/public/booking/[eventId]?username=` | Public: open slots |
+| `POST /api/public/booking/[eventId]?username=` | Public: book (`{ name, email, startsAt, guestEmails?, notes? }`) |
 
 ## JMAP
 
-Mailflare serves [JMAP](https://jmap.io) (RFC 8620 core and RFC 8621 mail, plus submission) so external mail apps can read and send mail. Discovery is at `/.well-known/jmap`, which redirects to `/jmap/session`. Authenticate with an API key that has the `jmap` scope, either as `Authorization: Bearer <key>` or as the password of HTTP Basic auth (the username is ignored; repeated wrong guesses are rate limited; plain HTTP still works but sends the key in the clear, so use HTTPS). Create one under Settings > App passwords: it is a 16-character password limited to the mailboxes you pick, shown once, and you confirm your identity (password and second step, or a passkey) to create it. The page lists each app password with when, how (protocol) and from which IP address it was last used, and revokes it. Changing or resetting your password, changing two-step sign-in, or signing out everywhere revokes every key on the account: app passwords, mobile device keys and API and MCP keys. Creating an API or MCP key that reaches mail needs the same confirmation (calendar-only keys do not).
+**JMAP** is an open protocol for mail apps (RFC 8620, 8621).
 
-The account id is the user id. Each Mailflare mailbox appears as a top-level JMAP Mailbox with system children (`inbox`, `drafts`, `sent`, `archive`, `junk`, `trash`) and one child per user folder; a message belongs to exactly one of them. Supported methods: `Mailbox/get|query|set|changes` (folders only), `Thread/get|changes`, `Email/get|query|set|import|changes`, `SearchSnippet/get`, `Identity/get|set|changes`, `EmailSubmission/get|query|set|changes`, and `Core/echo`. `Email/copy` and `Email/parse` are not implemented. `Email/changes`, `Mailbox/changes` and `Thread/changes` return real deltas; `*/queryChanges`, `Identity/changes` and `EmailSubmission/changes` return `cannotCalculateChanges`, so clients re-query those; `/jmap/eventsource` pushes state changes by polling. `Email/set` creates drafts, updates `$seen` and `$flagged`, moves between mailboxes, and destroys (to Trash first, then permanently). `EmailSubmission/set` sends a draft and reports it destroyed, since the sent copy is a new message. Blob download and upload follow the Session's `downloadUrl` and `uploadUrl`.
+1. Create an app password under **Settings → App passwords** and pick mailboxes ([security](security.md#app-passwords)).
+2. Point the client to `/.well-known/jmap` (redirects to `/jmap/session`).
+3. Authenticate with Bearer, or HTTP Basic with the key as password (any username).
 
-`Email/import` takes a `message/rfc822` blob that was uploaded first and stores it as a draft, which is how clients that compose MIME themselves send: upload, import, then `EmailSubmission/set`. Each entry takes `blobId`, `mailboxIds`, and optionally `keywords` and `receivedAt`. **The target must be exactly one Drafts mailbox** — importing into Inbox or a folder is rejected with `invalidProperties` on `mailboxIds`, because delivered mail belongs to the inbound pipeline that does threading and spam scoring. `$seen` and `$flagged` are stored, `$draft` is implied, and other keywords are ignored. `receivedAt` sets the message date, falling back to the `Date` header and then to now. The uploaded bytes are kept verbatim, so downloading the new message's `blobId` returns exactly what was uploaded rather than a reconstruction, and the `Message-ID` header is stored so the client can find its own draft again. Per-message failures come back in `notCreated` as `blobNotFound`, `invalidEmail`, `invalidProperties`, `forbidden` (the `From` address is not one the key may send from) or `tooLarge`.
+**Use HTTPS.** Plain HTTP works but exposes the key.
 
-`Email/query` supports the `header` filter: `["Message-ID", "<id@example.com>"]` matches messages with that value, and `["Message-ID"]` matches any message that has the header. `Message-ID`, `In-Reply-To` and `References` are answered from stored columns; Message-IDs compare with or without angle brackets, and header names are case-insensitive. Any other header name returns an `unsupportedFilter` error rather than silently matching everything.
+The account ID is your user ID. Each mailbox has `inbox`, `drafts`, `sent`, `archive`, `junk`, `trash` and your folders. A message is in exactly one.
 
-## Password reset, passkeys and two-factor authentication
+| Methods | Support |
+| --- | --- |
+| `Mailbox/get\|query\|set\|changes` | Yes (`set` for folders only) |
+| `Thread/get\|changes` | Yes |
+| `Email/get\|query\|set\|import\|changes` | Yes |
+| `Identity/get\|set\|changes`, `EmailSubmission/get\|query\|set\|changes` | Yes |
+| `SearchSnippet/get`, `Core/echo` | Yes |
+| `Email/copy`, `Email/parse` | No |
 
-`POST /api/auth/password-reset/request` with `{ email }` always answers `200 { ok: true }`; when the account exists, is enabled and has a recovery email, a single-use link valid for 30 minutes is mailed there. A passkey-only account can use it to set its first password, and signing in with that password then also requires one of its passkeys. `POST /api/auth/password-reset/confirm` with `{ token, password }` sets the password and signs the account out everywhere.
+- Real change lists: `Email/changes`, `Mailbox/changes`, `Thread/changes`. `*/queryChanges`, `Identity/changes` and `EmailSubmission/changes` return `cannotCalculateChanges`; query again.
+- `/jmap/eventsource` pushes changes by polling.
+- `Email/set` creates drafts, sets `$seen` and `$flagged`, moves, and destroys (Trash first).
+- `EmailSubmission/set` sends a draft, which is reported destroyed.
+- Upload and download use the session's URLs.
+- `Email/query` header filter supports only `Message-ID`, `In-Reply-To`, `References` (angle brackets and case ignored). Example: `["Message-ID", "<id@example.com>"]`. Others return `unsupportedFilter`.
 
-Passkeys are discoverable WebAuthn credentials. `POST /api/auth/passkey/options` starts a passwordless sign-in and `POST /api/auth/passkey/verify` completes it. Adding a passkey requires a step-up grant and is available under `/api/settings/passkeys/*`. `POST /api/settings/passkeys/check/options` starts a check of an enrolled passkey for the signed-in account, and `POST /api/settings/passkeys/check/verify` returns `{ ok: true, passkeyId }` for the credential the browser presented; a check records last use but grants no security change.
+### Import a message
 
-When a second step is required after a password sign-in, `POST /api/auth/login` returns `{ ok: true, mfaRequired: true, challengeToken, methods }` instead of a session. `methods` names the available passkey, authenticator (`totp`) and authenticator-recovery (`recovery`) options. Finish with a passkey through `/api/auth/passkey/mfa/options` and `/api/auth/passkey/mfa/verify`, or with a code through `POST /api/auth/mfa/verify`. Challenges expire after 5 minutes.
+For clients that build MIME: upload a `message/rfc822` blob, call `Email/import`, then `EmailSubmission/set`.
 
-Passkeys satisfy the second step by themselves. Authentication recovery codes belong to the authenticator-app flow; they cannot replace passkeys. When every passkey is lost, an administrator can issue a one-time passkey enrolment link from the account page. For a sole administrator, run `npm run auth:recovery-link -- admin@example.com https://mail.example.com` from a source checkout (the Docker image does not include the script) and send the printed 30-minute link through a trusted channel. With `DATABASE_URL` set it writes the grant directly; without it, the command prints the `wrangler d1 execute DB --remote …` statements to run against the default D1 database. For the default Docker install (SQLite file `mailflare.sqlite` in `DATA_DIR`) the statements are wrapped in `wrangler d1 execute --command "..."`: copy the SQL between the quotes and run it against that file with the `sqlite3` CLI on the host (the image has no `sqlite3`).
+- Fields: `blobId`, `mailboxIds`, optional `keywords`, `receivedAt`.
+- **Target exactly one Drafts mailbox.**
+- `$seen` and `$flagged` are kept; `$draft` is implied.
+- Date: `receivedAt`, else the `Date` header, else now.
+- The original bytes and `Message-ID` are preserved.
+- Errors: `blobNotFound`, `invalidEmail`, `invalidProperties`, `forbidden` (From not allowed), `tooLarge`.
 
-Sensitive changes (`passkey.add`, `passkey.remove`, `password.set`, `password.remove`, `password.change`, `mfa.enroll`, `mfa.disable`, `mfa.codes`, `second_factor.toggle`, `profile.recovery_email`, `routing.forward` (creating or retargeting a forward rule to an address that is not a mailbox, alias or catch-all store the user can access, changing the match criteria or copy mailbox of such a rule, or switching a disabled one back on; an unclaimed address on the user's own domain counts as outside), `webhook.change` (creating a webhook, changing its URL, adding events, or switching a disabled one back on), and the administrator actions, including `admin.forwarding_email` and `admin.transfer_primary`) require fresh identity verification. The web client obtains a short-lived step-up grant from `POST /api/auth/step-up` (password plus code where required) or `/api/auth/step-up/options` + `/api/auth/step-up/verify` (passkey). Grants are single-use, bound to the session, action, actor and target account, and become invalid when either account's security configuration changes. The authenticator-management and administrator recovery-link endpoints also accept direct password verification, with an authenticator code or recovery code when required. A change that needs proof answers `401` with `code: "verification_failed"` when the proof is missing or refused; the web screens call these endpoints without the sign-out redirect and open the step-up dialog instead.
+## Sign-in and security
 
-Turning the authenticator app off (`POST /api/settings/mfa/disable`) leaves the second-step requirement as the account had it: a passkey can take over as the second step, but an account that never required one does not start requiring it. Removing the password (`DELETE /api/settings/password`) and removing the authenticator app are separate changes, so a client that moves an account to passkey-only confirms each one on its own.
+### Password reset
 
-Changing a password (`PATCH /api/settings/password`) accepts `{ currentPassword, newPassword }`; an account that requires a second step must also send a `password.change` `stepUpToken` or a `code`. Changing sign-in methods also cancels open recovery and password reset links.
+| Route | Behavior |
+| --- | --- |
+| `POST /api/auth/password-reset/request` `{ email }` | Always `200`. Mails a 30-minute single-use link if the account is enabled and has a recovery email. |
+| `POST /api/auth/password-reset/confirm` `{ token, password }` | Sets the password and signs out everywhere |
 
-Adding a password to a passkey-only account (`POST /api/settings/password`) accepts `{ newPassword, stepUpToken, requireSecondFactor? }`. A single `password.set` grant authorizes saving the password and its selected second-step policy together; omitting `requireSecondFactor` preserves the current policy. The web client asks for this choice after verification but before saving. Choosing to keep only passkeys saves nothing.
+A passkey-only account that sets a password this way then needs a passkey too.
 
-Removing the last passkey (`DELETE /api/settings/passkeys/:id`) is allowed when a password remains. If no authenticator app is enabled, the removal atomically turns off the second-step requirement; the web confirmation warns about this change. An enabled authenticator keeps the requirement unchanged. Passkey-only accounts cannot remove their last passkey (`last_method`).
+### Passkeys and two-step sign-in
 
-## Searching
+| Task | Route |
+| --- | --- |
+| Passwordless sign-in | `POST /api/auth/passkey/options`, then `/verify` |
+| Password sign-in with second step | `POST /api/auth/login` returns `{ ok, mfaRequired, challengeToken, methods }` (`passkey`, `totp`, `recovery`) |
+| Finish with passkey | `/api/auth/passkey/mfa/options`, then `/verify` |
+| Finish with code | `POST /api/auth/mfa/verify` |
+| Manage passkeys | `/api/settings/passkeys/*` |
+| Test a passkey (changes nothing) | `POST /api/settings/passkeys/check/options`, then `/verify` → `{ ok, passkeyId }` |
+| Turn off authenticator | `POST /api/settings/mfa/disable` |
+| Change password | `PATCH /api/settings/password` `{ currentPassword, newPassword }`, plus `stepUpToken` or `code` if a second step is required |
+| Add password (passkey-only) | `POST /api/settings/password` `{ newPassword, stepUpToken, requireSecondFactor? }` |
+| Remove password | `DELETE /api/settings/password` |
+| Remove passkey | `DELETE /api/settings/passkeys/:id` |
 
-`GET /api/messages?q=...` (session) and `GET /api/v1/messages?q=...` (API key, `read` scope) accept the same query grammar, backed by an FTS5 index over subject, sender, recipients and body:
+- Challenges expire in 5 minutes.
+- A passkey is a full second step. Recovery codes work only with the authenticator app.
+- Removing the authenticator keeps your second-step rule. Removing the last passkey needs a password; without an authenticator, the second step turns off. Passkey-only accounts cannot remove it (`last_method`).
+- One `password.set` grant covers the password and second-step choice; omitting the choice keeps it.
+- Changing sign-in methods cancels open recovery and reset links.
 
-| Syntax | Meaning |
-|---|---|
-| `invoice` | prefix match anywhere (`inv` finds "invoice") |
-| `"private window"` | exact phrase |
-| `-word` | exclude |
-| `from:maya`, `to:sam`, `subject:report` | restrict a term to one field (`to:` covers Cc) |
-| `has:attachment` | at least one non-inline attachment |
-| `is:unread`, `is:read`, `is:starred` | flags |
-| `after:2026-09-01`, `before:2026-09-30` | date bounds (midnight in the account's time zone, or the `X-Time-Zone` header when none is saved; `before` exclusive) |
+### Confirm sensitive changes
 
-Terms combine with AND. Admins can check or rebuild the index with `GET` / `POST /api/admin/search-index`; triggers keep it current, so a rebuild is only needed after restoring a backup made before the index existed.
+These need a fresh identity check ("step-up"): `passkey.add`, `passkey.remove`, `password.set`, `password.remove`, `password.change`, `mfa.enroll`, `mfa.disable`, `mfa.codes`, `second_factor.toggle`, `profile.recovery_email`, `routing.forward`, `webhook.change`, and admin actions such as `admin.forwarding_email` and `admin.transfer_primary`.
+
+- Get a grant from `POST /api/auth/step-up`, or `/step-up/options` + `/step-up/verify` (passkey).
+- Grants work once, for one session, action, user and target. Security changes void them.
+- Authenticator management and admin recovery links also accept the password (plus code if required).
+- Missing or bad proof returns `401` `verification_failed`.
+- `routing.forward` covers new, retargeted, rematched or re-enabled forwards to addresses outside your accessible mailboxes.
+- `webhook.change` covers new webhooks, URL changes, new events and re-enabling.
+
+### Recover a lost passkey
+
+An admin can issue a one-time enrollment link on the account page. If you are the only admin, run from a source checkout:
+
+```bash
+npm run auth:recovery-link -- admin@example.com https://mail.example.com
+```
+
+Send the 30-minute link safely. With `DATABASE_URL` it writes to the database. Without it, it prints `wrangler d1 execute DB --remote` commands. For default Docker, run the printed SQL against `mailflare.sqlite` in `DATA_DIR` with `sqlite3` on the host.
+
+## Inbound provider endpoints
+
+Public routes that authenticate themselves.
+
+| Route | Checked by |
+| --- | --- |
+| `POST /api/inbound/resend` | Svix signature |
+| `POST /api/inbound/ses?token=…` | URL token, SNS topic, message read from your bucket |
+| `POST /api/inbound` | HMAC from the [relay Worker](deploy-docker.md#cloudflare-email-routing-relay) |
 
 ## Real-time updates
 
-Mailflare uses a Durable Object WebSocket hub to notify connected users after an inbound message is stored. Mailbox owners, the domain administrator, and delegated users receive events for mailboxes they can access.
+New mail is pushed over a WebSocket (Durable Object, `REALTIME` binding in `wrangler.jsonc`) to everyone with mailbox access. If it drops, the app reconnects and refreshes slowly meanwhile. [Vercel](deploy-vercel.md#limits) uses polling.
 
-The `REALTIME` binding and its migration are declared in `wrangler.jsonc`. When a WebSocket is temporarily unavailable, the app retries the connection and uses a slower refresh until it recovers.
+## Troubleshooting
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| 404 on send | Limited key without `mailboxId` | Include it |
+| Keys stopped working | Password or two-step changed | Create new keys |
+| `403 verification_required` | Owner forwarding change | Use the web app |
+| `422 SUPPRESSED_RECIPIENT` | [Suppression list](deliverability.md) | Remove the entry or address |
+| `409 MX_CONFLICT` | Other MX records | Send `replaceMx: true` |

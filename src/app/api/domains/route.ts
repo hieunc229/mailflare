@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getEnv } from "@/lib/cloudflare";
 import { requireUser } from "@/lib/auth/cookies";
-import { canManageDomains } from "@/lib/auth/admin";
+import { canManageDomains, isPrimaryAdmin } from "@/lib/auth/admin";
+import { getStoredPrimaryDomainId } from "@/lib/domains/primary";
+import { listPendingDeletions } from "@/lib/domains/deletion";
+import { orderByPrimary } from "@/lib/domains/primary-utils";
 import { addDomainSchema } from "@/lib/validators";
 import { addDomainForUser, listUserDomains } from "@/lib/domains/service";
 import { domainListOwnerIds } from "@/lib/domains/utils";
@@ -10,11 +13,14 @@ import { isDomainDnsReady, summariseDomainDns } from "@/lib/domains/dns-view";
 import { getDomainProvisioningError } from "@/lib/domains/errors";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
+import { getDomainPlatform } from "@/lib/domains/platform";
 
 export async function GET(request: NextRequest) {
 	const env = getEnv();
 	const user = await requireUser(env, request);
-	const domains = await listUserDomains(env, domainListOwnerIds(user));
+	const storedPrimaryId = await getStoredPrimaryDomainId(env);
+	// Only the primary admin's own list can tell which domain is primary when none was chosen yet.
+	const domains = orderByPrimary(await listUserDomains(env, domainListOwnerIds(user)), storedPrimaryId, isPrimaryAdmin(user));
 
 	const includeDns = request.nextUrl.searchParams.get("includeDns") === "true";
 
@@ -52,7 +58,13 @@ export async function GET(request: NextRequest) {
 		);
 	}
 
-	return NextResponse.json({ domains: domainViews, dns: includeDns ? dns : undefined });
+	const pending = await listPendingDeletions(env);
+	// Domains waiting to be removed go to the bottom.
+	const listed = domainViews
+		.map((domain) => ({ ...domain, pendingDeletion: pending.get(domain.id) ?? null }))
+		.sort((a, b) => Number(!!a.pendingDeletion) - Number(!!b.pendingDeletion));
+
+	return NextResponse.json({ domains: listed, dns: includeDns ? dns : undefined, canSetPrimary: isPrimaryAdmin(user), platform: getDomainPlatform(env) });
 }
 
 export async function POST(request: Request) {

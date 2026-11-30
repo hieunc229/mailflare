@@ -12,6 +12,7 @@ import { listDomainMx, MxConflictError } from "@/lib/domains/receiving-dns";
 import { removeResendReceiving, setupResendReceiving, hasResendReceivingConfig } from "@/lib/domains/resend-receiving";
 import { hasSesReceivingConfig, removeSesReceiving, setupSesReceiving } from "@/lib/aws/ses-receiving";
 import { ensureMailboxDomainRouting } from "@/lib/mailboxes/domain-addresses";
+import { readProviderState } from "@/lib/domains/provider-state";
 import { assertMxChangeAllowed, republishMtaStsAfterMxChange } from "@/lib/deliverability/mta-sts-guard";
 import type { CfDnsRecord } from "@/lib/cloudflare-api.types";
 import type { DomainRow } from "@/lib/domains/types";
@@ -107,6 +108,10 @@ export async function removeReceiving(env: CloudflareEnv, domain: DomainRow, pro
 
 /** Which providers have leftover receiving configuration (null = could not tell). */
 export async function receivingPresence(env: CloudflareEnv, domain: DomainRow): Promise<Record<ConfigurableReceiving, boolean | null>> {
-	const [resend, ses] = await Promise.all([hasResendReceivingConfig(env, domain), hasSesReceivingConfig(env, domain)]);
-	return { cloudflare: domain.routingEnabled, resend, ses };
+	const [resend, ses] = await Promise.all([
+		readProviderState(env, domain, "resend-receiving-presence", () => hasResendReceivingConfig(env, domain)),
+		readProviderState(env, domain, "ses-receiving-presence", () => hasSesReceivingConfig(env, domain)),
+	]);
+	// A manual zone has nothing on Cloudflare to clean up, even though the row says routing is on.
+	return { cloudflare: !isManualZone(domain.zoneId) && domain.routingEnabled, resend, ses };
 }

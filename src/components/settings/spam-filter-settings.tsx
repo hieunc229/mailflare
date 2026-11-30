@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/auth/client";
 import { useLanguage } from "@/components/language-provider";
@@ -19,6 +20,7 @@ export function SpamFilterSettings() {
 	const [enabled, setEnabled] = useState(true);
 	const [strictness, setStrictness] = useState<Strictness>("strict");
 	const [loading, setLoading] = useState(true);
+	const [loaded, setLoaded] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
@@ -30,7 +32,7 @@ export function SpamFilterSettings() {
 				setStrictness(data.strictness ?? "strict");
 			})
 			.catch((nextError) => setError(nextError instanceof Error ? nextError.message : t("settings.spam.loadFailed")))
-			.finally(() => setLoading(false));
+			.finally(() => { setLoading(false); setLoaded(true); });
 	}, []);
 
 	async function updateEnabled(nextEnabled: boolean) {
@@ -84,7 +86,7 @@ export function SpamFilterSettings() {
 					<span className="block text-sm font-medium text-neutral-900">{t("settings.spam.title")}</span>
 					<span className="mt-1 block text-sm text-neutral-500">{t("settings.spam.description")}</span>
 				</span>
-				<Switch checked={enabled} disabled={loading} onCheckedChange={(value) => void updateEnabled(value)} aria-label={t("settings.spam.enable")} />
+				{!loaded ? <Skeleton className="h-6 w-11 rounded-full" /> : <Switch checked={enabled} disabled={loading} onCheckedChange={(value) => void updateEnabled(value)} aria-label={t("settings.spam.enable")} />}
 			</label>
 			<div role="radiogroup" aria-label={t("settings.spam.strictness")} className="mt-3 rounded-xl bg-neutral-50 p-4">
 				<p className="text-sm font-medium text-neutral-900">{t("settings.spam.strictness")}</p>
@@ -92,13 +94,13 @@ export function SpamFilterSettings() {
 				<div className="mt-3 space-y-2">
 					{STRICTNESS_OPTIONS.map((option) => (
 						<label key={option.value} className="flex cursor-pointer items-center gap-3">
-							<input
+							{!loaded ? <Skeleton className="h-4 w-4 rounded-full" /> : <input
 								type="radio"
 								name="spam-strictness"
 								checked={strictness === option.value}
 								disabled={loading || !enabled}
 								onChange={() => void updateStrictness(option.value)}
-							/>
+							/>}
 							<span className="text-sm text-neutral-900">{t(option.title)}</span>
 						</label>
 					))}
