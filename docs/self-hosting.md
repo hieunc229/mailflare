@@ -164,6 +164,7 @@ and the DNS page shows what to set by hand.
 | `VAPID_SUBJECT` | unset | Web Push contact URI (`mailto:` or HTTPS) |
 | `AI_BASE_URL` | unset | OpenAI-compatible model API base URL for the assistant |
 | `AI_API_KEY` | unset | Server-only key for that model API |
+| `MCP_ENCRYPTION_KEY` | unset | Encrypts MCP tokens users save for the assistant (at least 16 characters), see [Assistant and MCP](email-assistant-and-mcp.md) |
 | `AI_MODEL` | `gpt-4o-mini` | Model ID supported by the configured API |
 
 ## Operations

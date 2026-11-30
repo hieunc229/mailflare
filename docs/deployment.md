@@ -163,7 +163,9 @@ The assistant uses the Workers AI `AI` binding and a separate `mailflare-agent` 
 
 In the inbox, open **Assistant → Settings** for a mailbox, select its reviewer, and enable the assistant. Auto-drafting is a separate opt-in. It skips spam, automated mail, and mailboxes with out-of-office replies enabled. Generated replies appear as ordinary drafts assigned to the reviewer. The reviewer must open the draft and confirm the exact content before delivery.
 
-The assistant panel no longer exposes MCP key management. External MCP clients can still connect to `https://<your-mailflare-origin>/mcp` with a mailbox-scoped Bearer key created through the authenticated `/api/agent/mcp-keys` endpoint. Keys can be listed and revoked through that endpoint; a new key is shown only once. The server uses Streamable HTTP and accepts clients that can set a Bearer header. Its `request_send` tool returns a Mailflare review URL; the MCP key cannot confirm or deliver messages directly. MCP does not require Workers AI for read and draft tools.
+The assistant panel no longer exposes MCP key management. External MCP clients can still connect to `https://<your-mailflare-origin>/mcp` with a mailbox-scoped Bearer key created through the authenticated `/api/agent/mcp-keys` endpoint. Keys can be listed and revoked through that endpoint; a new key is shown only once. The server uses Streamable HTTP and accepts clients that can set a Bearer header. Its `request_send` tool returns a Mailflare review URL; the MCP key cannot confirm or deliver messages directly. MCP does not require Workers AI for read and draft tools. The tools are listed in [Email assistant and MCP](email-assistant-and-mcp.md).
+
+The chat assistant can also use outside MCP servers. Set the secret `MCP_ENCRYPTION_KEY` (`npx wrangler secret put MCP_ENCRYPTION_KEY`) so the tokens users save are encrypted, and apply migration `0107_mcp_credentials` (PostgreSQL and MySQL: `0031`). See [token encryption](email-assistant-and-mcp.md#token-encryption).
 
 ## Updating Mailflare
 

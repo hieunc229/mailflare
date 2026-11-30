@@ -218,6 +218,13 @@
       "when": 1795973610298,
       "tag": "0030_domain_deletions",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1796004386183,
+      "tag": "0031_mcp_credentials",
+      "breakpoints": true
     }
   ]
 }

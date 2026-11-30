@@ -171,6 +171,8 @@ Resend or Amazon SES per domain, `SMTP_URL`, or `CF_ACCOUNT_ID` with `CF_TOKEN`,
   not delete recent deployments.
 - **Long jobs** (very large backups or imports) must finish a step within 300 seconds.
 - The AI assistant needs `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL`.
+- Set `MCP_ENCRYPTION_KEY` so MCP tokens saved for the assistant are encrypted, see
+  [token encryption](email-assistant-and-mcp.md#token-encryption).
 
 ## Updating
 

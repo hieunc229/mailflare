@@ -6,6 +6,7 @@ import { agentSendApprovals, messages } from "@/db/schema";
 import { getMailboxAccessLevel, listAccessibleMailboxes } from "@/lib/mailboxes/access";
 import { runEmailTool, EMAIL_TOOL_NAMES, emailToolDescriptions, emailToolSchemas } from "@/lib/agent/tools";
 import { editAgentDraft } from "@/lib/agent/edit-draft";
+import { TEMPLATE_TOOL_NAMES, templateTools } from "@/lib/agent/template-tools";
 import { requestAgentSend, getAgentSendRequest } from "@/lib/agent/approvals/utils";
 import { cancelScheduledSend, getScheduledTime } from "@/lib/email/scheduled";
 import { addConversationNote, conversationForUser, CONVERSATION_NOTE_MAX_LENGTH, deleteConversationNote, listConversationNotes, updateConversationNote } from "@/lib/notes/service";
@@ -58,6 +59,16 @@ export function createMailflareMcpHandler(env: CloudflareEnv, principal: McpPrin
 				if (!principal.scopes.includes(scopeByTool[name]) || !principal.mailboxIds.includes(args.mailboxId)) return output({ error: "Permission denied" }, true);
 				audit(principal, name, args.mailboxId);
 				try { return output(untrusted(await runEmailTool({ env, user: principal.user, mailboxId: args.mailboxId, origin: "mcp" }, name, args))); }
+				catch (error) { return output({ error: error instanceof Error ? error.message : "Tool failed" }, true); }
+			});
+		}
+		const templates = templateTools({ env, user: principal.user, mailboxIds: principal.mailboxIds });
+		for (const name of TEMPLATE_TOOL_NAMES) {
+			const { description, inputSchema } = templates[name];
+			server.registerTool(name, { description: `${description} Only templates saved under this key's mailboxes are returned.`, inputSchema, annotations: { readOnlyHint: true, openWorldHint: false } }, async (args) => {
+				if (!principal.scopes.includes("mcp:read")) return output({ error: "Permission denied" }, true);
+				audit(principal, name);
+				try { return output(await (templates[name].execute as (input: unknown) => Promise<unknown>)(args)); }
 				catch (error) { return output({ error: error instanceof Error ? error.message : "Tool failed" }, true); }
 			});
 		}

@@ -1691,6 +1691,22 @@ export const agentChatMessages = sqliteTable("agent_chat_messages", {
 	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [index("agent_chat_messages_conversation_idx").on(t.conversationId, t.createdAt)]);
 
+/** Remote MCP servers a user saved for the assistant. See src/lib/agent/mcp. */
+export const mcpCredentials = sqliteTable("mcp_credentials", {
+	id: text("id").primaryKey(),
+	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+	name: text("name").notNull(),
+	url: text("url").notNull(),
+	auth: text("auth", { enum: ["none", "bearer", "header"] }).notNull().default("bearer"),
+	headerName: text("header_name"),
+	/** AES-GCM ciphertext when `encrypted`, otherwise the token itself. */
+	secret: text("secret"),
+	encrypted: bool("encrypted").notNull().default(false),
+	/** JSON array of tool names the user allowed to run without asking. */
+	allowedTools: text("allowed_tools"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("mcp_credentials_user_idx").on(t.userId)]);
+
 export const agentJobs = sqliteTable("agent_jobs", {
 	id: text("id").primaryKey(),
 	mailboxId: text("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
@@ -1859,6 +1875,7 @@ export const schema = {
 	aiUsage,
 	agentConversations,
 	agentChatMessages,
+	mcpCredentials,
 	agentJobs,
 	agentDraftMetadata,
 	agentSendApprovals,

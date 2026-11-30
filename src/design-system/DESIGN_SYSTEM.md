@@ -128,7 +128,7 @@ Modal with focus trap and Escape (Radix). `DialogContent` already limits its hei
 ```
 
 ### confirmDialog, confirmDestructive, alertDialog, ConfirmDialogHost
-Awaitable replacements for `window.confirm` and `alert`. Argument: a message string or `{ message, title, confirmLabel, destructive, requireText }`. The host is mounted once already.
+Awaitable replacements for `window.confirm` and `alert`. Argument: a message string or `{ message, title, confirmLabel, cancelLabel, destructive, requireText }`. The host is mounted once already.
 
 ```tsx
 if (!(await confirmDestructive(message))) return;
