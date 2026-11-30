@@ -27,7 +27,6 @@ const mocks = {
 	"@/lib/domains/adopt-zone": "export async function adoptCloudflareZone(env,d){return d;}",
 	"@/lib/domains/receiving-dns": "export async function listDomainMx(){return [];}export class MxConflictError extends Error{}",
 	"@/lib/mail-connectors/registry": "export function mailConnector(){return {connector:{receiving:{async setup(){},async remove(){}}},host:{}}}export async function connectorReceivingPresence(){return false}",
-	"@/lib/aws/ses-receiving": "export async function setupSesReceiving(){}export async function removeSesReceiving(){}export async function hasSesReceivingConfig(){return false;}",
 	"@/lib/mailboxes/domain-addresses": "export async function ensureMailboxDomainRouting(){}",
 };
 

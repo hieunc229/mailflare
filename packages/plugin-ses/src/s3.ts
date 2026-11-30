@@ -1,6 +1,6 @@
-import { awsRequest, AwsError } from "@/lib/aws/client";
-import { sha256Hex } from "@/lib/aws/sigv4";
-import type { AwsConfig } from "@/lib/aws/aws-types";
+import { awsRequest, AwsError } from "@mailflare/plugin-sdk/aws";
+import { sha256Hex } from "@mailflare/plugin-sdk/aws";
+import type { AwsConfig } from "@mailflare/plugin-sdk/aws";
 
 const bucketHost = (config: AwsConfig, bucket: string) => `${bucket}.s3.${config.region}.amazonaws.com`;
 

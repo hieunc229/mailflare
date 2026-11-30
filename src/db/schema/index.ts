@@ -1580,7 +1580,7 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Per-user Drive storage cap in bytes; null means unlimited. */
 	driveStorageLimitBytes: integer("drive_storage_limit_bytes"),
 	resendApiKey: text("resend_api_key"),
-	/** JSON: AWS access key, secret and region (see src/lib/aws/config.ts). */
+	/** JSON: AWS access key, secret and region (see packages/plugin-ses/src/config.ts). */
 	awsConfig: text("aws_config"),
 	/** JSON: the shared SES inbound resources Mailflare created (bucket, topic, rule set, webhook token). */
 	sesReceiving: text("ses_receiving"),
@@ -1613,7 +1613,7 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Resend webhook for email.bounced and email.complained; separate from the receiving webhook above. */
 	resendEventsWebhookId: text("resend_events_webhook_id"),
 	resendEventsWebhookSecret: text("resend_events_webhook_secret"),
-	/** JSON: the SNS topic, URL token and SES identities that feed bounces and complaints (see src/lib/deliverability/ses-feed.ts). */
+	/** JSON: the SNS topic, URL token and SES identities that feed bounces and complaints (see packages/plugin-ses/src/feed.ts). */
 	sesFeedback: text("ses_feedback"),
 	updatedAt: timestamp("updated_at")
 		.notNull()

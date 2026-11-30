@@ -1,8 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { domains } from "@/db/schema";
-import { requireAwsConfig } from "@/lib/aws/config";
-import { sendSesEmail } from "@/lib/aws/ses";
 import { getEmailAddress } from "@/lib/email/address";
 import { findMailConnector, mailConnector, MissingConnectorError } from "@/lib/mail-connectors/registry";
 import type { OutboundProviderConfig, OutboundProviderMessage } from "@/lib/email/outbound-provider-types";
@@ -19,12 +17,9 @@ export async function getOutboundProviderConfig(env: CloudflareEnv, fromAddress:
 	if (!domain || domain.provider === "none") {
 		throw new Error(`Sending is not set up for ${hostname ?? "this domain"}. Choose a sending provider on the Domains page.`);
 	}
-	if (domain.provider === "resend") {
-		const { connector, host } = mailConnector(env, "resend");
-		return { provider: "resend", config: await connector.configure(host) };
-	}
-	if (domain.provider === "ses") return { provider: "ses", config: await requireAwsConfig(env) };
-	return { provider: "cloudflare" };
+	if (domain.provider === "cloudflare") return { provider: "cloudflare" };
+	const { connector, host } = mailConnector(env, domain.provider);
+	return { provider: domain.provider, config: await connector.configure(host) };
 }
 
 export async function sendThroughProvider(
@@ -33,12 +28,11 @@ export async function sendThroughProvider(
 	message: OutboundProviderMessage,
 	idempotencyKey?: string,
 ): Promise<{ messageId: string }> {
-	if (config.provider === "resend") {
-		const connector = findMailConnector("resend");
-		if (!connector) throw new MissingConnectorError("resend");
+	if (config.provider !== "cloudflare") {
+		const connector = findMailConnector(config.provider);
+		if (!connector) throw new MissingConnectorError(config.provider);
 		return connector.send(config.config, message, idempotencyKey);
 	}
-	if (config.provider === "ses") return sendSesEmail(config.config, message);
 	const response = await env.EMAIL.send({
 		from: message.from,
 		to: message.to,

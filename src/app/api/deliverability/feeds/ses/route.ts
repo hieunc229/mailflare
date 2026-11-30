@@ -4,7 +4,7 @@ import { requireSessionUser } from "@/lib/api/auth";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { isMissingColumnError } from "@/lib/database-errors";
-import { removeSesFeed, setupSesFeed } from "@/lib/deliverability/ses-feed";
+import { connectorRoute } from "@/lib/mail-connectors/registry";
 
 const originOf = (env: CloudflareEnv, request: Request) => env.APP_URL?.trim() || new URL(request.url).origin;
 
@@ -27,8 +27,7 @@ export async function POST(request: Request) {
 	const { env, error } = await authorize(request);
 	if (error) return error;
 	try {
-		await setupSesFeed(env, originOf(env, request));
-		return NextResponse.json({ enabled: true });
+		return await connectorRoute(env, "ses", "feed.setup", { origin: originOf(env, request) });
 	} catch (cause) { return failure(cause); }
 }
 
@@ -36,7 +35,6 @@ export async function DELETE(request: Request) {
 	const { env, error } = await authorize(request);
 	if (error) return error;
 	try {
-		await removeSesFeed(env);
-		return NextResponse.json({ enabled: false });
+		return await connectorRoute(env, "ses", "feed.delete");
 	} catch (cause) { return failure(cause); }
 }

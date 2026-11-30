@@ -13,9 +13,6 @@ import { isManualZone } from "@/lib/domains/provision";
 import { clearProviderStates, readProviderState } from "@/lib/domains/provider-state";
 import { getPlatformMailer } from "@/lib/domains/platform";
 import { findCloudflareSending, removeCloudflareSending } from "@/lib/domains/cloudflare-sending";
-import { getAwsConfig } from "@/lib/aws/config";
-import { getSesIdentity } from "@/lib/aws/ses";
-import { removeSesSending } from "@/lib/aws/ses-sending";
 import { connectorQuery, mailConnector } from "@/lib/mail-connectors/registry";
 import { setupDomainDnsRecord } from "@/lib/domains/dns-setup";
 import { MxConflictError } from "@/lib/domains/receiving-dns";
@@ -82,16 +79,10 @@ export async function GET(request: Request, { params }: Params) {
 	const [cloudflare, resendStatus, ses] = await Promise.all([
 		findCloudflareSending(env, domain),
 		readProviderState(env, domain, "resend-status", () => connectorQuery<string | null>(env, "resend", "domainStatus", null, domain)),
-		readProviderState(env, domain, "ses-identity", () => sesSendingStatus(env, domain.hostname)),
+		readProviderState(env, domain, "ses-identity", () => connectorQuery<{ registered: boolean; verified: boolean } | null>(env, "ses", "identity", null, domain)),
 	]);
 	const resend = resendStatus === null ? null : resendStatus !== "not_registered";
 	return NextResponse.json({ cloudflare: !!cloudflare, resend, resendStatus, ses: ses === null ? null : ses.registered, sesVerified: ses?.verified ?? null }, { headers: { "Cache-Control": "no-store" } });
-}
-
-async function sesSendingStatus(env: CloudflareEnv, hostname: string) {
-	const config = await getAwsConfig(env);
-	if (!config) return null;
-	try { return await getSesIdentity(config, hostname); } catch { return null; }
 }
 
 const removeSchema = z.object({ target: z.enum(["cloudflare", "resend", "ses"]) });
@@ -112,11 +103,10 @@ export async function DELETE(request: Request, { params }: Params) {
 	}
 	try {
 		if (parsed.data.target === "cloudflare") await removeCloudflareSending(env, domain);
-		else if (parsed.data.target === "resend") {
-			const { connector, host } = mailConnector(env, "resend");
+		else {
+			const { connector, host } = mailConnector(env, parsed.data.target);
 			await connector.sending.remove(host, domain);
 		}
-		else await removeSesSending(env, domain);
 		return NextResponse.json({ ok: true });
 	} catch (error) {
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Could not remove configuration" }, { status: 502 });

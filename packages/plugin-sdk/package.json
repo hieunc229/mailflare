@@ -6,6 +6,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./ui": "./src/ui.ts",
-		"./mail": "./src/mail.ts"
+		"./mail": "./src/mail.ts",
+		"./aws": "./src/aws.ts"
 	}
 }

@@ -23,6 +23,7 @@
 			"@mailflare/plugin-*/ui": ["./packages/plugin-*/src/ui"],
 			"@mailflare/plugin-*/driver": ["./packages/plugin-*/src/driver"],
 			"@mailflare/plugin-*/mail": ["./packages/plugin-*/src/mail"],
+			"@mailflare/plugin-sdk/aws": ["./packages/plugin-sdk/src/aws"],
 			"@mailflare/plugin-*": ["./packages/plugin-*/src/index"],
 			"@/*": ["./src/*"]
 		},

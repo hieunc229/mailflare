@@ -41,6 +41,7 @@ const providerUsage = (provider: "resend" | "ses", variables: string[], settings
 
 export const usageDetectors: Record<string, UsageDetector> = {
 	resend: providerUsage("resend", ["RESEND_API_KEY"], ["resendApiKey"]),
+	ses: providerUsage("ses", ["AWS_ACCESS_KEY_ID"], ["awsConfig", "sesReceiving"]),
 	tracking: async (env) => {
 		const db = getDb(env);
 		const since = new Date(Date.now() - TRACKING_WINDOW_MS);

@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { ConnectorProvider, MailConnector, MailHost } from "@mailflare/plugin-sdk/mail";
 import { getDb } from "@/db";
-import { appSettings } from "@/db/schema";
+import { appSettings, domains } from "@/db/schema";
 import { createDnsRecord, deleteDnsRecord, listDnsRecords } from "@/lib/cloudflare-dns";
 import { getSuppressionMode, recordSuppressionEvents } from "@/lib/deliverability/suppression";
-import { clearProviderStates, readProviderState, saveProviderState } from "@/lib/domains/provider-state";
+import { clearProviderStates, readProviderState, readSavedProviderStates, saveProviderState } from "@/lib/domains/provider-state";
 import { isManualZone } from "@/lib/domains/provision";
 import { hasMx, hasMxMatching, publishMx, removeMx } from "@/lib/domains/receiving-dns";
 import type { ProviderStateKind } from "@/lib/domains/provider-state-types";
@@ -49,7 +49,9 @@ export function createMailHost(env: CloudflareEnv, connector: Pick<MailConnector
 			read: (domain, kind, load) => readProviderState(env, domain, kind as ProviderStateKind, load),
 			save: (domain, kind, value) => saveProviderState(env, domain, kind as ProviderStateKind, value),
 			clear: (domainId) => clearProviderStates(env, domainId),
+			saved: (domain) => readSavedProviderStates(env, domain),
 		},
+		domainsSendingThrough: async () => (await getDb(env).select({ hostname: domains.hostname }).from(domains).where(eq(domains.sendingProvider, connector.provider))).map((row) => row.hostname),
 		// Loaded on use: both reach back into sending, which reaches the connectors.
 		intake: async (input) => (await import("@/lib/email/provider-intake")).intakeProviderMail(env, { ...input, provider: connector.provider as ConnectorProvider }),
 		suppressions: {

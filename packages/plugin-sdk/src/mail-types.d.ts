@@ -47,7 +47,10 @@ export type MailHost = {
 		read<T>(domain: ConnectorDomain, kind: string, load: () => Promise<T>): Promise<T>;
 		save(domain: ConnectorDomain, kind: string, value: unknown): Promise<void>;
 		clear(domainId?: string): Promise<void>;
+		saved(domain: ConnectorDomain): Promise<Record<string, unknown>>;
 	};
+	/** Hostnames of the domains that send through this provider. */
+	domainsSendingThrough(): Promise<string[]>;
 	/** Hands accepted mail to the normal intake. */
 	intake(input: { from: string; recipients: string[]; raw: ArrayBuffer; headers?: Record<string, string>; verdicts?: ProviderVerdicts }): Promise<{ delivered: number; dropped: string | null }>;
 	suppressions: {

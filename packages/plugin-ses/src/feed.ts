@@ -1,30 +1,26 @@
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { appSettings, domains } from "@/db/schema";
-import { requireAwsConfig } from "@/lib/aws/config";
-import { setIdentityNotificationTopic } from "@/lib/aws/ses";
-import { createTopic, listSubscriptions, setTopicPolicy, subscribeHttps } from "@/lib/aws/sns";
-import { getCallerIdentity } from "@/lib/aws/sts";
-import { isPublicHttps } from "@/lib/domains/public-origin";
-import type { AwsConfig } from "@/lib/aws/aws-types";
+import type { AwsConfig } from "@mailflare/plugin-sdk/aws";
+import { isPublicHttps, type MailHost } from "@mailflare/plugin-sdk/mail";
+import { requireAwsConfig } from "./config";
+import { setIdentityNotificationTopic } from "./ses";
+import { createTopic, listSubscriptions, setTopicPolicy, subscribeHttps } from "./sns";
+import { getCallerIdentity } from "./sts";
 
 const TOPIC_NAME = "mailflare-feedback";
 const NOTIFICATION_TYPES = ["Bounce", "Complaint"] as const;
 
 export type SesFeedState = { region: string; topicArn: string; token: string; endpoint: string; identities: string[] };
 
-export async function getSesFeedState(env: CloudflareEnv): Promise<SesFeedState | null> {
+export async function getSesFeedState(host: MailHost): Promise<SesFeedState | null> {
 	try {
-		const [row] = await getDb(env).select({ value: appSettings.sesFeedback }).from(appSettings).where(eq(appSettings.id, "default")).limit(1);
-		return row?.value ? JSON.parse(row.value) as SesFeedState : null;
+		const { sesFeedback } = await host.settings.get("sesFeedback");
+		return sesFeedback ? JSON.parse(sesFeedback) as SesFeedState : null;
 	} catch {
 		return null;
 	}
 }
 
-async function saveState(env: CloudflareEnv, state: SesFeedState | null): Promise<void> {
-	const values = { sesFeedback: state ? JSON.stringify(state) : null, updatedAt: new Date() };
-	await getDb(env).insert(appSettings).values({ id: "default", ...values }).onConflictDoUpdate({ target: appSettings.id, set: values });
+async function saveState(host: MailHost, state: SesFeedState | null): Promise<void> {
+	await host.settings.set({ sesFeedback: state ? JSON.stringify(state) : null });
 }
 
 async function attach(config: AwsConfig, identity: string, topicArn: string | null): Promise<void> {
@@ -35,13 +31,13 @@ async function attach(config: AwsConfig, identity: string, topicArn: string | nu
  * Points SES bounce and complaint notifications for every SES sending domain at one SNS topic that
  * calls /api/provider-events/ses. Idempotent, so running it again repairs a partial setup.
  */
-export async function setupSesFeed(env: CloudflareEnv, origin: string): Promise<SesFeedState> {
-	const config = await requireAwsConfig(env);
+export async function setupSesFeed(host: MailHost, origin: string): Promise<SesFeedState> {
+	const config = await requireAwsConfig(host);
 	if (!isPublicHttps(origin)) {
 		throw new Error("SNS delivers events by calling this app over public HTTPS. Set APP_URL to your public address (localhost will not work).");
 	}
 	const { accountId } = await getCallerIdentity(config);
-	const previous = await getSesFeedState(env);
+	const previous = await getSesFeedState(host);
 	const token = previous?.token ?? crypto.randomUUID().replace(/-/g, "");
 	const endpoint = `${origin.replace(/\/$/, "")}/api/provider-events/ses?token=${token}`;
 	const topicArn = await createTopic(config, TOPIC_NAME);
@@ -69,33 +65,32 @@ export async function setupSesFeed(env: CloudflareEnv, origin: string): Promise<
 	if (!(await listSubscriptions(config, topicArn)).some((subscription) => subscription.endpoint === endpoint)) {
 		await subscribeHttps(config, topicArn, endpoint);
 	}
-	const sesDomains = await getDb(env).select({ hostname: domains.hostname }).from(domains).where(eq(domains.sendingProvider, "ses"));
 	const identities: string[] = [];
-	for (const { hostname } of sesDomains) {
+	for (const hostname of await host.domainsSendingThrough()) {
 		await attach(config, hostname, topicArn);
 		identities.push(hostname);
 	}
 	const state: SesFeedState = { region: config.region, topicArn, token, endpoint, identities };
-	await saveState(env, state);
+	await saveState(host, state);
 	return state;
 }
 
 /** Detaches the identities and forgets the feed. The topic stays: SNS topics cost nothing. */
-export async function removeSesFeed(env: CloudflareEnv): Promise<void> {
-	const state = await getSesFeedState(env);
+export async function removeSesFeed(host: MailHost): Promise<void> {
+	const state = await getSesFeedState(host);
 	if (!state) return;
-	const config = await requireAwsConfig(env);
+	const config = await requireAwsConfig(host);
 	for (const identity of state.identities) await attach(config, identity, null);
-	await saveState(env, null);
+	await saveState(host, null);
 }
 
 /** Called when a domain starts sending through SES: a failure here must never break sending setup. */
-export async function attachSesFeedToIdentity(env: CloudflareEnv, hostname: string): Promise<void> {
+export async function attachSesFeedToIdentity(host: MailHost, hostname: string): Promise<void> {
 	try {
-		const state = await getSesFeedState(env);
+		const state = await getSesFeedState(host);
 		if (!state) return;
-		await attach(await requireAwsConfig(env), hostname, state.topicArn);
-		if (!state.identities.includes(hostname)) await saveState(env, { ...state, identities: [...state.identities, hostname] });
+		await attach(await requireAwsConfig(host), hostname, state.topicArn);
+		if (!state.identities.includes(hostname)) await saveState(host, { ...state, identities: [...state.identities, hostname] });
 	} catch (error) {
 		console.error(`SES bounce feed was not attached to ${hostname}`, error);
 	}

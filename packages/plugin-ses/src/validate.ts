@@ -1,10 +1,10 @@
-import { AwsError } from "@/lib/aws/client";
-import { isValidRegion, SES_RECEIVING_REGIONS } from "@/lib/aws/config";
-import { describeActiveRuleSet, getSesAccount } from "@/lib/aws/ses";
-import { listBuckets } from "@/lib/aws/s3";
-import { listTopics } from "@/lib/aws/sns";
-import { getCallerIdentity } from "@/lib/aws/sts";
-import type { AwsCapabilityReport, AwsConfig } from "@/lib/aws/aws-types";
+import { AwsError } from "@mailflare/plugin-sdk/aws";
+import { isValidRegion, SES_RECEIVING_REGIONS } from "./config";
+import { describeActiveRuleSet, getSesAccount } from "./ses";
+import { listBuckets } from "./s3";
+import { listTopics } from "./sns";
+import { getCallerIdentity } from "./sts";
+import type { AwsCapabilityReport, AwsConfig } from "@mailflare/plugin-sdk/aws";
 
 async function probe(run: () => Promise<unknown>): Promise<boolean> {
 	try { await run(); return true; }

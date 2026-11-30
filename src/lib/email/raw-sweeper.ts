@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages } from "@/db/schema";
 import { INBOUND_SIGNATURE_MAX_AGE_SECONDS } from "@/lib/email/intake-signature";
-import { SNS_MAX_AGE_MS } from "@/lib/aws/sns-signature";
+import { SNS_MAX_AGE_MS } from "@/lib/email/sns-max-age";
 import { UPLOAD_PREFIX } from "@/lib/jmap/blobs";
 import { sweepStaleObjects } from "@/lib/email/stale-objects";
 import { REQUEST_UPLOAD_PREFIX } from "@/lib/uploads/constants";

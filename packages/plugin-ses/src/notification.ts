@@ -1,4 +1,4 @@
-import type { ProviderVerdicts } from "@/lib/spam/types";
+import type { ProviderVerdicts } from "@mailflare/plugin-sdk/mail";
 
 export type SnsEnvelope = {
 	Type?: string;

@@ -1,6 +1,6 @@
-import { awsJson, awsQuery, AwsError } from "@/lib/aws/client";
-import { xmlBlocks, xmlTag, xmlTags } from "@/lib/aws/xml";
-import type { AwsConfig, SesIdentityStatus } from "@/lib/aws/aws-types";
+import { awsJson, awsQuery, AwsError } from "@mailflare/plugin-sdk/aws";
+import { xmlBlocks, xmlTag, xmlTags } from "@mailflare/plugin-sdk/aws";
+import type { AwsConfig, SesIdentityStatus } from "@mailflare/plugin-sdk/aws";
 
 // --- SES v2 (sending, identities) -------------------------------------------------
 

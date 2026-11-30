@@ -1,7 +1,8 @@
-import type { SnsEnvelope } from "@/lib/aws/ses-notification";
+import type { SnsEnvelope } from "./notification";
+import { SNS_MAX_AGE_MS } from "@mailflare/plugin-sdk/mail";
 
 const CERT_HOST = /^sns\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?$/;
-export const SNS_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export { SNS_MAX_AGE_MS };
 const certCache = new Map<string, Promise<ArrayBuffer>>();
 
 /** The fields SNS signs, in the order it signs them (Amazon SNS "Verifying the signatures" docs). */

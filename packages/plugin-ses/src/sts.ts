@@ -1,6 +1,6 @@
-import { awsQuery } from "@/lib/aws/client";
-import { xmlTag } from "@/lib/aws/xml";
-import type { AwsConfig } from "@/lib/aws/aws-types";
+import { awsQuery } from "@mailflare/plugin-sdk/aws";
+import { xmlTag } from "@mailflare/plugin-sdk/aws";
+import type { AwsConfig } from "@mailflare/plugin-sdk/aws";
 
 /** Proves the credentials are real and says whose they are. */
 export async function getCallerIdentity(config: AwsConfig): Promise<{ accountId: string; arn: string }> {
