@@ -222,6 +222,8 @@ Connectors are a plugin type (`defineConnector`) with a fixed interface per kind
 
 Candidates: Cloudflare, Resend, SES, self-hosted SMTP (nodemailer), SMTP listener, Cloudflare email relay.
 
+**As built:** Resend and SES are one `defineMailConnector` each (`packages/plugin-resend`, `packages/plugin-ses`). Core keeps URLs, permissions, DNS, suppression rules, intake, settings columns and the settings UI. Cloudflare and SMTP stay in core. Secrets did not move, and provider column values are unchanged. The sections below are the original plan; [PLUGINS-IMPL.md](PLUGINS-IMPL.md) lists the differences.
+
 #### Interfaces
 
 - **`SendingConnector`**: `send(message)` returns the `providerMessageId` replies will carry (threading depends on it); `setup(domain)`, `cleanup(domain)`, `validate(config)`. Declares attachment handling (Cloudflare keeps its 5 MiB link fallback).

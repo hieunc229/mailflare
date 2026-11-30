@@ -7,7 +7,7 @@ Last updated: 2026-11-30 (session 1). Branch: `plugin-impl`. Committed locally; 
 ## Start here
 
 1. Read PLUGINS.md, `CLAUDE.md`, `AGENTS.md`, then this file.
-2. **Next:** mail provider connectors (Resend, SES), once the owner answers the [open questions](#open-questions).
+2. Phases 0 to 4 are built. **Next:** the owner's review of the [open questions](#open-questions), then push and PR.
 3. Merging to `main` deploys. Confirm with the owner first.
 4. Schema changes go in all three dialects. UI uses `@/design-system` (plugins: `@mailflare/plugin-sdk/ui`).
 
@@ -21,7 +21,9 @@ Last updated: 2026-11-30 (session 1). Branch: `plugin-impl`. Committed locally; 
 | Phase 2: resolver, presets, usage checks, list file, admin page, MCP, REST, assistant | Done | `8fa8651c` |
 | Phase 3: tracking plugin | Done | `6daa413f` |
 | Phase 4: database connectors (7) | Done | `7feb6792` |
-| Phase 4: Resend, SES, Cloudflare and SMTP connectors | **Not started** | |
+| Phase 4: Resend connector | Done | `1428dd69` |
+| Phase 4: Amazon SES connector | Done | `1b4be25a`, test `6f052cdf` |
+| Phase 4: Cloudflare and SMTP | Kept in core (see [Mail connectors](#mail-connectors)) | |
 | Phase 5: sandbox | Deferred by the owner | |
 
 ## Owner approvals
@@ -32,9 +34,16 @@ Last updated: 2026-11-30 (session 1). Branch: `plugin-impl`. Committed locally; 
 - One list file, two keys. Existing installs keep a plugin only if the feature is used, applied automatically.
 - Stop after Phase 4.
 
-## Why mail providers are not extracted
+## Mail connectors
 
-Resend and SES touch about 75 files (domains, DNS setup, intake routes, provider events, suppressions, settings, secrets). PLUGINS.md requires keeping the current path until the new one is verified, and no Resend or AWS account was available to verify against. Proposed slicing: one PR per provider, sending first, then receiving, then events and secrets migration.
+- `packages/plugin-resend` and `packages/plugin-ses` hold the provider logic and export `./mail` (`defineMailConnector`).
+- Core keeps the same URLs, permission checks, DNS, suppression rules, intake, settings columns and the Domains page UI. It reaches a connector through `src/lib/mail-connectors/` (`registry.ts`, `host.ts`).
+- A connector sees only a `MailHost`: its declared env names and `app_settings` columns, DNS, saved provider states, intake, suppressions, the bucket and system mail.
+- Without the connector, its webhooks answer 404 (the provider retries), status reads are empty, and sending or setup says to install it on Admin → Plugins and redeploy.
+- Catalog kind `provider`: no on/off switch, never removed while a domain, env var or saved credential uses it.
+- **Cloudflare stays in core:** it is the default, and receiving lives in the `worker.ts` `email` export.
+- **SMTP stays in core:** it is the self-hosted runtime's `EMAIL` binding and port 25 listener, not a per-domain provider.
+- The signed AWS client (`src/lib/aws/{client,sigv4,xml}.ts`) stays in core because object storage uses it; the SDK re-exports it as `@mailflare/plugin-sdk/aws`.
 
 ## Decisions and deviations from PLUGINS.md
 
@@ -54,7 +63,11 @@ Resend and SES touch about 75 files (domains, DNS setup, intake routes, provider
 | List sync | Runs on Workers and Vercel, not on the self-hosted server |
 | Docker | `full` preset |
 | Rollout order | Database connectors done before mail providers |
-| Not built | `ctx.dns`, external plugin installation (and Tailwind `@source` lines for it) |
+| Mail connector shape | One connector with `sending`, `receiving`, `routes` and `queries` instead of separate `SendingConnector` and `ReceivingConnector` |
+| Mail secrets | **Not moved.** They stay in `app_settings`; no data migration, rollback stays safe |
+| Mail settings UI | Stays in core (Domains page, AWS credentials panel) |
+| Provider column values | Unchanged (typed `resend` and `ses`), so a third-party mail connector is not possible yet |
+| Not built | `ctx.dns` for feature plugins (mail connectors use `MailHost.dns`), external plugin installation (and Tailwind `@source` lines for it) |
 | i18n | New `plugins.*` keys are English only. Read-receipt strings (all locales) moved into the plugin |
 
 ## Self-update and the list file
@@ -65,20 +78,22 @@ The unchanged update workflow replaces the tracked tree, so an update removes `m
 
 | Check | Result |
 | --- | --- |
-| `npm run build`, `npm run build:node`, `minimal` preset build | Pass (after Phase 4). `dist`: full 27,428 KB, minimal 26,072 KB |
+| `npm run build`, `npm run build:node`, `minimal` preset build | Pass with the mail connectors. `dist` sizes measured before them: full 27,428 KB, minimal 26,072 KB |
 | `db:smoke` SQLite and PGlite | 67/67 each |
 | `node --test tests/*.test.mjs` | No new failures against the baseline. Some existing tests fail or are flaky without these changes (including the i18n catalog test) |
 | `npx tsc --noEmit` | 3 existing errors (`DomainDnsDetails.tsx`, `mcp/admin-tools.ts`) |
-| Lint | 8 existing errors |
+| Lint | Only existing errors |
+| Missing mail connector | `tests/mail-connectors-missing.test.mjs` |
+| Self-hosted server, no provider accounts | AWS credentials, SES and Resend status routes; the four provider webhooks refuse unsigned or unconfigured calls; Domains page turns on SES and shows the credentials form |
 | Browser, self-hosted server | Plugins page; composer toggle; send with local SMTP sink (pixel present); pixel fetch; list eye icon; reader "Opened" panel; compose default setting; domain pixel-address card; plugin off (toggle and setting gone, send has no pixel, API 404, old pixel still returns GIF) and on again |
 
 The reader "Opened" panel appears only on conversation cards, not on the currently opened message. `main` behaves the same.
 
-**Not verified:** MySQL, Docker image, `build:vercel`, `wrangler deploy`, vinext dev runtime, MCP and assistant plugin tools at runtime, list sync against a real GitHub repository, the Permissions-label fix in a running build.
+**Not verified:** any call to a live Resend or AWS account (covered only by tests with faked responses), MySQL, Docker image, `build:vercel`, `wrangler deploy`, vinext dev runtime, MCP and assistant plugin tools at runtime, list sync against a real GitHub repository, the Permissions-label fix in a running build.
 
 ## Open questions
 
-1. Mail providers: extract in slices as proposed, and is there a Resend and AWS test account?
+1. Before merging: try send, receive and bounce events once with a real Resend and AWS account.
 2. Should the self-update keep `mailflare.plugins.json` after all? Today each update costs one extra build and drops `include`.
 
 ## Key files
@@ -91,4 +106,5 @@ The reader "Opened" panel appears only on conversation cards, not on the current
 | Management | `src/app/(admin)/plugins/`, `/api/admin/plugins`, `/api/v1/plugins`, `src/lib/agent/plugin-tools.ts`, `src/lib/mcp/admin-tools.ts` |
 | Tracking | `packages/plugin-tracking/`, `src/app/api/i/[file]/route.ts`, `src/lib/plugins/send-options.ts` |
 | Database connectors | `packages/plugin-db-*/`, `src/db/drivers/load.ts` |
-| Tests | `tests/plugin-list.test.mjs`, `tests/plugin-tracking.test.mjs` |
+| Mail connectors | `packages/plugin-resend/`, `packages/plugin-ses/`, `packages/plugin-sdk/src/{mail.ts,mail-types.d.ts,aws.ts}`, `src/lib/mail-connectors/` |
+| Tests | `tests/plugin-list.test.mjs`, `tests/plugin-tracking.test.mjs`, `tests/mail-connectors-missing.test.mjs` |
