@@ -42,6 +42,30 @@ test("the shared-files notice is a download card, not a Mailflare-branded list",
 	assert.doesNotMatch(notice.html, /Mailflare|<ul|<li|<script|<style/i);
 });
 
+test("the card uses the Mailflare design tokens as inline hex, not per-type colours or a near-black button", () => {
+	const { html } = sharedFileNotice(files, 30);
+	// Primary button fill (primary), neutral borders (line), accent badge (accent-tint, accent-selected, accent-strong).
+	assert.match(html, /background:#2563eb;color:#ffffff/);
+	assert.match(html, /border:1px solid #e5e5e5/);
+	assert.match(html, /bgcolor="#eff6ff"/);
+	assert.match(html, /color:#1d4ed8/);
+	assert.match(html, /border-radius:12px/);
+	assert.match(html, /border-radius:16px/);
+	assert.match(html, /Geist,/);
+	assert.doesNotMatch(html, /#111827|#f3f4f6|#e5e7eb|#dc2626|#7c3aed|#15803d|#ea580c|#0891b2/i);
+	assert.match(html, /aria-label="Download file: Q3 &lt;report&gt;\.pdf \(31\.4 MB\)"/);
+});
+
+test("every file type gets the same neutral badge colour", () => {
+	const { html } = sharedFileNotice([
+		{ filename: "a.pdf", size: 1_000_000, url: "https://x.test/1" },
+		{ filename: "b.zip", size: 1_000_000, url: "https://x.test/2" },
+		{ filename: "c.xlsx", size: 1_000_000, url: "https://x.test/3" },
+	], 30);
+	assert.equal((html.match(/bgcolor="#eff6ff"/g) ?? []).length, 3);
+	assert.equal((html.match(/color:#1d4ed8/g) ?? []).length, 3);
+});
+
 test("the shared-files notice follows the sender's language", () => {
 	const de = JSON.parse(readFileSync(join(root, "public/locales/de.json"), "utf8"));
 	const notice = sharedFileNotice(files, 30, createTranslator("de", de));
