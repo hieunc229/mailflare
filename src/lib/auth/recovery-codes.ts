@@ -1,7 +1,6 @@
-import { and, eq, isNull, notInArray } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, like, lt, notLike, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { mfaRecoveryCodes } from "@/db/schema";
-import { newId } from "@/lib/ids";
 import { hashSessionToken } from "@/lib/auth/session";
 
 const CODE_COUNT = 8;
@@ -19,19 +18,56 @@ export function normalizeRecoveryCode(code: string): string {
 	return code.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-/** Replace the user's codes with a fresh set and return them in the clear, once. */
+/** Ids of an issued set sort by `rcs_<time><random>_<n>`, so the newest set of a user is the one with the greatest id. */
+const SET_ID_PREFIX = "rcs";
+let lastSetTime = 0;
+
+function newSetKey(): string {
+	// Strictly increasing in this isolate, so a reset that follows another can never sort before it.
+	lastSetTime = Math.max(Date.now(), lastSetTime + 1);
+	const random = crypto.getRandomValues(new Uint8Array(8));
+	return String(lastSetTime).padStart(15, "0") + Array.from(random, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Replace the user's codes with a fresh set and return them in the clear, once.
+ *
+ * Neon HTTP cannot hold a transaction and the others only isolate one, so two overlapping resets can interleave their
+ * statements (each deleting the set the other just inserted). Instead of a lock, the newest set (greatest id) always
+ * wins and every step is safe in any order: a set deletes every older one, then deletes itself if a newer one exists.
+ * If the newer set was inserted after that check, its own delete removes this set. Either way exactly the newest set
+ * is left, on every driver. The insert goes first so a failure leaves the old codes in place.
+ */
 export async function issueRecoveryCodes(env: CloudflareEnv, userId: string): Promise<string[]> {
 	const db = getDb(env);
 	const codes = Array.from({ length: CODE_COUNT }, generateCode);
+	const key = newSetKey();
 	const rows = await Promise.all(
-		codes.map(async (code) => ({ id: newId("rc"), userId, codeHash: await hashSessionToken(normalizeRecoveryCode(code)) })),
+		codes.map(async (code, index) => ({ id: `${SET_ID_PREFIX}_${key}_${index}`, userId, codeHash: await hashSessionToken(normalizeRecoveryCode(code)) })),
 	);
-	// Insert first, then drop the older codes, in one batch. Where the driver cannot hold a transaction (Neon HTTP)
-	// a failed insert then leaves the old codes in place instead of none.
-	await db.batch([
-		db.insert(mfaRecoveryCodes).values(rows),
-		db.delete(mfaRecoveryCodes).where(and(eq(mfaRecoveryCodes.userId, userId), notInArray(mfaRecoveryCodes.id, rows.map((row) => row.id)))),
-	]);
+	const ids = rows.map((row) => row.id);
+	const ofUser = eq(mfaRecoveryCodes.userId, userId);
+	const dropOwnSet = () => db.delete(mfaRecoveryCodes).where(inArray(mfaRecoveryCodes.id, ids));
+	try {
+		await db.batch([
+			db.insert(mfaRecoveryCodes).values(rows),
+			// Older sets, and every code issued before sets had ordered ids.
+			db.delete(mfaRecoveryCodes).where(and(ofUser, or(notLike(mfaRecoveryCodes.id, `${SET_ID_PREFIX}%`), lt(mfaRecoveryCodes.id, ids[0])))),
+		]);
+	} catch (error) {
+		// Without a transaction the insert may have landed; drop it so the previous set stays the only valid one.
+		try { await dropOwnSet(); } catch { /* the original error is the one to report */ }
+		throw error;
+	}
+	const [newer] = await db
+		.select({ id: mfaRecoveryCodes.id })
+		.from(mfaRecoveryCodes)
+		.where(and(ofUser, like(mfaRecoveryCodes.id, `${SET_ID_PREFIX}%`), gt(mfaRecoveryCodes.id, ids[ids.length - 1])))
+		.limit(1);
+	if (newer) {
+		await dropOwnSet();
+		throw new Error("Recovery codes were reset by another request. Try again.");
+	}
 	return codes;
 }
 
