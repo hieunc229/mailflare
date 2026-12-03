@@ -5,6 +5,7 @@ import { readJsonBody } from "@/lib/http/request";
 import { getDb } from "@/db";
 import { getSessionTokenFromRequestHeaders } from "@/lib/auth/session";
 import { confirmMfaEnrollment } from "@/lib/auth/mfa";
+import { RecoveryCodesSupersededError } from "@/lib/auth/recovery-codes";
 import { mfaConfirmSchema } from "@/lib/validators";
 import { bumpSecurityVersion } from "@/lib/auth/webauthn/grants";
 import { authError } from "@/lib/http/auth-error";
@@ -16,7 +17,14 @@ export async function POST(request: Request) {
 	if (auth.error) return authError("session_expired", 401);
 	const parsed = mfaConfirmSchema.safeParse(await readJsonBody(request, 16 * 1024).catch(() => null));
 	if (!parsed.success) return authError("code_mismatch", 400);
-	const result = await confirmMfaEnrollment(env, auth.user, parsed.data.code, getSessionTokenFromRequestHeaders(request));
+	let result: Awaited<ReturnType<typeof confirmMfaEnrollment>>;
+	try {
+		result = await confirmMfaEnrollment(env, auth.user, parsed.data.code, getSessionTokenFromRequestHeaders(request));
+	} catch (error) {
+		// Codes are issued before TOTP is enabled, so nothing changed and the user can retry.
+		if (error instanceof RecoveryCodesSupersededError) return authError("recovery_codes_superseded", 409);
+		throw error;
+	}
 	if (!result.ok) return authError("code_mismatch", 400);
 	await bumpSecurityVersion(getDb(env), auth.user.id);
 	return NextResponse.json({ ok: true, recoveryCodes: result.recoveryCodes }, { headers: { "Cache-Control": "no-store" } });

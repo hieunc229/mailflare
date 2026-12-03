@@ -43,9 +43,11 @@ export async function confirmMfaEnrollment(
 	if (step === null) return { ok: false, error: "That code did not match. Check the time on your device and try again." };
 
 	const db = getDb(env);
+	// Codes first: if issuing fails, TOTP stays off. They are inert until TOTP is enabled
+	// (verifySecondFactor and the status count both require totpEnabled).
+	const recoveryCodes = await issueRecoveryCodes(env, user.id);
 	// The confirming code is spent: it cannot also sign in.
 	await db.update(users).set({ totpEnabled: true, totpConfirmedAt: new Date(), requireSecondFactor: true, totpLastStep: step }).where(eq(users.id, user.id));
-	const recoveryCodes = await issueRecoveryCodes(env, user.id);
 	// Other sessions predate the second factor; make them sign in again with it.
 	await deleteUserSessions(env, user.id, currentSessionToken);
 	return { ok: true, recoveryCodes };

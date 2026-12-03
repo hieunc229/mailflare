@@ -3,6 +3,14 @@ import { getDb } from "@/db";
 import { mfaRecoveryCodes } from "@/db/schema";
 import { hashSessionToken } from "@/lib/auth/session";
 
+/** A newer reset won the race; the caller's codes were discarded and nothing changed for the user. */
+export class RecoveryCodesSupersededError extends Error {
+	constructor() {
+		super("Recovery codes were reset by another request. Try again.");
+		this.name = "RecoveryCodesSupersededError";
+	}
+}
+
 const CODE_COUNT = 8;
 /** No 0/O/1/I/L, so a code read off paper cannot be mistyped. */
 const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -66,7 +74,7 @@ export async function issueRecoveryCodes(env: CloudflareEnv, userId: string): Pr
 		.limit(1);
 	if (newer) {
 		await dropOwnSet();
-		throw new Error("Recovery codes were reset by another request. Try again.");
+		throw new RecoveryCodesSupersededError();
 	}
 	return codes;
 }
