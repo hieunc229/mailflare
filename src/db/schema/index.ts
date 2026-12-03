@@ -1670,6 +1670,12 @@ export const backups = sqliteTable(
 	],
 );
 
+export const backupRestoreState = sqliteTable("backup_restore_state", {
+	id: text("id").primaryKey(),
+	status: text("status", { enum: ["restoring", "failed", "recovering"] }).notNull(),
+	safetyBackupKey: text("safety_backup_key"),
+});
+
 export const mailboxAgentSettings = sqliteTable("mailbox_agent_settings", {
 	mailboxId: text("mailbox_id").primaryKey().references(() => mailboxes.id, { onDelete: "cascade" }),
 	enabled: bool("enabled").notNull().default(false),
@@ -1891,6 +1897,7 @@ export const schema = {
 	driveShares,
 	auditLogs,
 	backupSettings,
+	backupRestoreState,
 	backups,
 	appSettings,
 	licenseSettings,

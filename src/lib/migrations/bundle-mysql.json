@@ -562,6 +562,12 @@
         "ALTER TABLE `api_keys` ADD `can_approve_own_sends` boolean DEFAULT false NOT NULL;",
         "ALTER TABLE `agent_draft_metadata` ADD COLUMN `creator_mcp_key_id` text;"
       ]
+    },
+    {
+      "name": "0034_backup_restore_state.sql",
+      "statements": [
+        "CREATE TABLE `backup_restore_state` (\n\t`id` varchar(191) NOT NULL,\n\t`status` varchar(64) NOT NULL,\n\t`safety_backup_key` longtext,\n\tCONSTRAINT `backup_restore_state_id` PRIMARY KEY(`id`)\n);"
+      ]
     }
   ]
 }

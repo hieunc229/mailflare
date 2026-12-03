@@ -79,7 +79,7 @@ Deploying and migrating are separate steps.
 
 - If your Cloudflare deploy command contains `wrangler d1 migrations apply DB --remote`, remove it and use `npm run deploy`.
 - Each migration runs in one batch. On failure it is rolled back, the filename is shown, and you can retry.
-- **Apply migrations soon after a deploy.** Incoming mail that needs a missing table or column is retried every 5 minutes, up to 12 times (about an hour). After that it is lost, and the daily cleanup deletes its raw copy. Automatic updates apply migrations from the 5-minute cron.
+- **Apply migrations soon after a deploy.** Incoming mail that needs a missing table or column is retried every 5 minutes, up to 12 times (about an hour). Other failures back off for up to about four hours. After the last attempt, the Worker copies the email to `dead/` and keeps the original for any delivered message that still references it. If the copy fails, Cloudflare sends the job to `mailflare-inbound-dlq`. Use the job’s `rawR2Key` to find the original and requeue it after fixing the problem. Cloudflare orphan cleanup keeps the original for at least 29 days, covering both queues’ retention windows. Automatic updates apply migrations from the 5-minute cron.
 - The self-hosted server applies migrations at startup, so it does not have this problem.
 
 ### Writing migrations (contributors)

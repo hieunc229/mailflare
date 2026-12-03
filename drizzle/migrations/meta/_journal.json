@@ -708,6 +708,13 @@
       "when": 1795958204000,
       "tag": "0109_approve_own_sends",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "6",
+      "when": 1795958205000,
+      "tag": "0110_backup_restore_state",
+      "breakpoints": true
     }
   ]
 }

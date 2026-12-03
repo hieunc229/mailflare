@@ -604,6 +604,12 @@
         "ALTER TABLE \"api_keys\" ADD COLUMN \"can_approve_own_sends\" boolean DEFAULT false NOT NULL;",
         "ALTER TABLE \"agent_draft_metadata\" ADD COLUMN \"creator_mcp_key_id\" text;"
       ]
+    },
+    {
+      "name": "0034_backup_restore_state.sql",
+      "statements": [
+        "CREATE TABLE \"backup_restore_state\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"status\" text NOT NULL,\n\t\"safety_backup_key\" text\n);"
+      ]
     }
   ]
 }
