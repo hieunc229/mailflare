@@ -122,8 +122,8 @@ Policies for other domains are ignored. No URL is fetched. Limits are in `src/li
 - **Policy host guard** (`guardMtaStsHost`): on `mta-sts.*` hosts, only `GET` and `HEAD` of the policy path work (else 404 or 405). Other hosts get 404 for the policy.
 - **Response:** `text/plain; charset=utf-8`, `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`, `nosniff`, no redirects or cookies.
 - **Policy id:** changes when mode, MX list or cache time changes. DNS is written before the policy is stored.
-- **Data:** columns on `domain_deliverability`, `kind` on `deliverability_reports`, table `tls_daily_stats` (SQLite migration `0100`, PostgreSQL/MySQL `0024`). Kept 180 days. Backups restore to unmigrated databases (new columns dropped).
-- **Before migration:** reports are dropped with a log line, the host returns 404 and routes return 409 `MIGRATION_REQUIRED`.
+- **Data:** columns on `domain_deliverability`, `kind` on `deliverability_reports`, table `tls_daily_stats` (SQLite migration `0101`, PostgreSQL/MySQL `0025`). Kept 180 days. Backups restore to unmigrated databases (new columns dropped).
+- **Before migration:** the inbound queue retries reports that encounter a missing table or column. The policy host returns 404 and the routes return 409 `MIGRATION_REQUIRED`.
 
 ## Known limitations
 

@@ -15,6 +15,8 @@ await build({
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 			export { createSession, getUserFromSession } from "./src/lib/auth/session.ts";
 			export * as contactsRoute from "./src/app/api/contacts/route.ts";
+			export * as messageRoute from "./src/app/api/messages/[messageId]/route.ts";
+			export * as threadRoute from "./src/app/api/messages/[messageId]/thread/route.ts";
 			export { createMailflareMcpHandler } from "./src/lib/mcp/server.ts";
 		`,
 		resolveDir: root,
@@ -30,7 +32,7 @@ await build({
 	alias: { "next/headers": "next/headers.js", "next/server": "next/server.js", "cloudflare:workers": "./server/runtime/cloudflare-workers.ts" },
 	logLevel: "silent",
 });
-const { SqliteDatabase, applyMigrations, createSession, getUserFromSession, contactsRoute, createMailflareMcpHandler } =
+const { SqliteDatabase, applyMigrations, createSession, getUserFromSession, contactsRoute, messageRoute, threadRoute, createMailflareMcpHandler } =
 	await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
 // The primary admin owns a shared inbox; Sam is a member of it with the permission each test sets.
@@ -138,4 +140,42 @@ test("the MCP tool still cancels for a member who can send", async t => {
 	const result = await callMcpTool(f, principal, "cancel_scheduled_send", { mailboxId: "m-shared", messageId: "scheduled" });
 	assert.notEqual(result.isError, true);
 	assert.equal(f.sql.prepare("SELECT status FROM messages WHERE id='scheduled'").get().status, "draft");
+});
+
+test("reader returns one body and a mailbox-scoped conversation, with other bodies available on demand", async t => {
+	const f = await fixture(t, "read_only");
+	f.sql.exec(`
+		INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, text_body, raw_r2_key, status, thread_id, private_draft, created_at)
+		VALUES
+			('anchor', 'primary', 'm-shared', 'inbound', 'sender@example.net', 'support@one.test', 'Subject', 'Anchor body', NULL, 'received', 'one-thread', 0, 2),
+			('second', 'primary', 'm-shared', 'inbound', 'sender@example.net', 'support@one.test', 'Subject', 'Second body', 'raw/second', 'received', 'one-thread', 0, 1),
+			('private', 'primary', 'm-shared', 'outbound', 'support@one.test', 'sender@example.net', 'Subject', 'Private draft', NULL, 'archived', 'one-thread', 1, 3),
+			('other', 'primary', 'm-owner', 'inbound', 'sender@example.net', 'owner@one.test', 'Subject', 'Other mailbox', NULL, 'received', 'one-thread', 0, 4);
+	`);
+	const route = (module, id, suffix) => module.GET(f.request(`/api/messages/${id}${suffix}`), {
+		params: Promise.resolve({ messageId: id }),
+	});
+	const response = await route(messageRoute, "anchor", "?view=reader");
+	assert.equal(response.status, 200);
+	const reader = await response.json();
+	assert.equal(reader.body.textBody, "Anchor body");
+	assert.deepEqual(reader.thread.map(({ id, textBody, bodyDeferred }) => [id, textBody, bodyDeferred]), [
+		["second", null, true],
+		["anchor", null, undefined],
+	]);
+	assert.equal(JSON.stringify(reader).includes("raw/second"), false);
+	const body = await route(messageRoute, "second", "?view=body");
+	assert.equal(body.status, 200);
+	assert.deepEqual(await body.json(), { body: { textBody: "Second body", htmlBody: null } });
+	for (const id of ["private", "other"]) assert.equal((await route(messageRoute, id, "?view=body")).status, 404);
+
+	const legacy = await route(threadRoute, "anchor", "/thread");
+	assert.equal((await legacy.json()).messages[0].textBody, "Second body");
+});
+
+test("a revoked session still fails through the joined primary lookup", async t => {
+	const f = await fixture(t, "read_only");
+	assert.equal((await f.sam()).id, "sam");
+	f.sql.exec("DELETE FROM sessions WHERE user_id = 'sam'");
+	assert.equal(await f.sam(), null);
 });

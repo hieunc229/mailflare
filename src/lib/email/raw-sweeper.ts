@@ -1,14 +1,18 @@
 import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
+import { isNodeRuntime, isVercelRuntime } from "@/lib/runtime";
 import { messages } from "@/db/schema";
 import { INBOUND_SIGNATURE_MAX_AGE_SECONDS } from "@/lib/email/intake-signature";
 import { SNS_MAX_AGE_MS } from "@/lib/aws/sns-signature";
 import { UPLOAD_PREFIX } from "@/lib/jmap/blobs";
+import { RESEND_EVENT_MARKER_PREFIX } from "@/lib/deliverability/provider-events";
 import { sweepStaleObjects } from "@/lib/email/stale-objects";
 import { REQUEST_UPLOAD_PREFIX } from "@/lib/uploads/constants";
 
 const PREFIX = "inbound/";
-const MIN_AGE_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Both the inbound queue and its dead-letter queue can retain a job for up to 14 days.
+const QUEUE_RECOVERY_AGE_MS = 29 * DAY_MS;
 const PAGE = 100;
 const MAX_PAGES = 20;
 /**
@@ -17,9 +21,12 @@ const MAX_PAGES = 20;
  * hour of margin.
  */
 const HOUR_MS = 60 * 60 * 1000;
+const RESEND_MARKER_MAX_AGE_MS = 3 * DAY_MS;
 const STALE_PREFIXES: Array<{ prefix: string; maxAgeMs: number }> = [
 	{ prefix: "relay-seen/", maxAgeMs: 2 * INBOUND_SIGNATURE_MAX_AGE_SECONDS * 1000 + HOUR_MS },
 	{ prefix: "sns-seen/", maxAgeMs: 2 * SNS_MAX_AGE_MS + HOUR_MS },
+	// Keep Resend markers through the provider’s normal retry window.
+	{ prefix: RESEND_EVENT_MARKER_PREFIX, maxAgeMs: RESEND_MARKER_MAX_AGE_MS },
 	// JMAP uploads an Email/set create has claimed are copied into the draft; unclaimed ones are abandoned.
 	{ prefix: `${UPLOAD_PREFIX}/`, maxAgeMs: 7 * 24 * HOUR_MS },
 	// Direct uploads (Vercel) are deleted once their request reads them; the rest were abandoned.
@@ -31,16 +38,17 @@ const LOOKUP_BATCH = 50;
 /**
  * Deletes raw MIME under `inbound/` that no stored message refers to and that is old enough
  * that its queue message is long finished. This catches what the early-return cleanup in
- * `processInboundMessage` cannot: messages dropped after their final failed retry and
- * mail accepted for addresses that never resolved to a mailbox. Afterwards it removes stale relay/SNS dedupe objects and old JMAP uploads.
+ * `processInboundMessage` cannot: messages whose job was lost (final failures are copied to `dead/` first) and
+ * mail accepted for addresses that never resolved to a mailbox. Afterwards it removes stale relay/SNS/Resend dedupe objects and old JMAP uploads.
  */
 export async function sweepOrphanedRawMail(env: CloudflareEnv, now = new Date()): Promise<number> {
 	const db = getDb(env);
+	const minAgeMs = isNodeRuntime(env) || isVercelRuntime(env) ? DAY_MS : QUEUE_RECOVERY_AGE_MS;
 	let removed = 0;
 	let cursor: string | undefined;
 	for (let page = 0; page < MAX_PAGES; page += 1) {
 		const listing = await env.BUCKET.list({ prefix: PREFIX, cursor, limit: PAGE });
-		const old = listing.objects.filter((object) => now.getTime() - object.uploaded.getTime() > MIN_AGE_MS).map((object) => object.key);
+		const old = listing.objects.filter((object) => now.getTime() - object.uploaded.getTime() > minAgeMs).map((object) => object.key);
 		const orphans: string[] = [];
 		for (let index = 0; index < old.length; index += LOOKUP_BATCH) {
 			const batch = old.slice(index, index + LOOKUP_BATCH);

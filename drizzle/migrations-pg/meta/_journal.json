@@ -232,6 +232,20 @@
       "when": 1796004385348,
       "tag": "0032_add_jmap_query_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796004386348,
+      "tag": "0033_approve_own_sends",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796004387348,
+      "tag": "0034_backup_restore_state",
+      "breakpoints": true
     }
   ]
 }

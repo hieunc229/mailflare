@@ -119,6 +119,26 @@ test("Email/set does not create a partial draft if a structured attachment is mi
 	assert.equal(sqlite.prepare("SELECT count(*) AS total FROM messages").get().total, 0);
 });
 
+test("Email/set rejects an oversized upload before reading or saving it", async (t) => {
+	const { ctx, sqlite } = await fixture(t);
+	ctx.env.BUCKET.get = async () => ({
+		size: 51_000_000,
+		arrayBuffer() { assert.fail("The oversized upload should not be read"); },
+	});
+	const result = await createDraft(ctx, {
+		bodyStructure: {
+			type: "multipart/mixed",
+			subParts: [
+				{ type: "text/plain", partId: "text" },
+				{ type: "image/png", blobId: "up~upl_large", disposition: "attachment" },
+			],
+		},
+		bodyValues: { text: { value: "Message body" } },
+	});
+	assert.equal(result.notCreated.draft.type, "tooLarge");
+	assert.equal(sqlite.prepare("SELECT count(*) AS total FROM messages").get().total, 0);
+});
+
 test("Email/set rejects layouts whose body order it cannot preserve", async (t) => {
 	const { ctx, sqlite } = await fixture(t);
 	const plain = { type: "text/plain", partId: "text" };

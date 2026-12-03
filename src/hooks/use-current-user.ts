@@ -15,6 +15,7 @@ export type CurrentUser = {
 	calendarEnabled: boolean;
 	driveEnabled: boolean;
 	hasAvatar: boolean;
+	showFullRecipientAddresses?: boolean;
 };
 
 export type SessionInfo = {

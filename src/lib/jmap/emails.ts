@@ -8,6 +8,7 @@ import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { formatEmailAddress, joinEmailAddressList } from "@/lib/email/address";
 import { resolveThreadId } from "@/lib/email/threading";
 import { MAX_ATTACHMENT_COUNT, storeMessageAttachments } from "@/lib/email/attachments";
+import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
 import { LIMITS, KEYWORD_FLAGGED, KEYWORD_SEEN } from "./constants";
 import { JmapError, invalidArguments } from "./errors";
@@ -19,7 +20,7 @@ import { getEmailState } from "./state";
 import { cachedForState } from "./state-cache";
 import { loadPromotionModes } from "@/lib/promotions/settings";
 import { listAccessibleMailboxIdSet, listJmapMailboxes } from "./access";
-import { deleteUpload, readUpload, storeRawDraftMime } from "./blobs";
+import { deleteUpload, openUpload, readUpload, storeRawDraftMime } from "./blobs";
 import type { Comparator, EmailAddressObject, Filter, JmapContext, JmapMethodHandler, JmapSetError, MailboxRef } from "./types";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 
@@ -374,7 +375,7 @@ async function createDraft(ctx: JmapContext, value: Record<string, unknown>, acc
 		attachments: (value.attachments as DraftAttachment[] | undefined) ?? [],
 	};
 	if (!parts) return { error: { type: "invalidProperties", properties: ["bodyStructure"], description: "Unsupported or incomplete draft body structure" } };
-	if (structured && parts.attachments.length > MAX_ATTACHMENT_COUNT) {
+	if (parts.attachments.length > MAX_ATTACHMENT_COUNT) {
 		return { error: { type: "tooLarge", description: `A message can include at most ${MAX_ATTACHMENT_COUNT} attachments` } };
 	}
 	const references = Array.isArray(value.references) ? (value.references as string[]).join(" ") : null;
@@ -390,20 +391,33 @@ async function createDraft(ctx: JmapContext, value: Record<string, unknown>, acc
 		inReplyTo: Array.isArray(value.inReplyTo) ? (value.inReplyTo as string[])[0] ?? null : null,
 		references,
 	};
-	const flatDraftId = structured ? null : await insertDraft(ctx, row);
 	const uploads: AttachmentContent[] = [];
 	const missingBlobs: string[] = [];
+	const maxMb = parts.attachments.length ? await getOutboundAttachmentMaxMb(ctx.env) : 0;
+	let remainingBytes = maxMb * 1_000_000;
 	for (const part of parts.attachments) {
 		const blob = part.blobId ? decodeBlobId(part.blobId) : null;
-		const upload = blob?.kind === "up" ? await readUpload(ctx, blob.id) : null;
+		const upload = blob?.kind === "up" ? await openUpload(ctx, blob.id) : null;
 		if (!upload) {
 			if (structured && part.blobId !== undefined) missingBlobs.push(part.blobId);
 			continue;
 		}
-		uploads.push({ filename: part.name ?? upload.name ?? "attachment", type: part.type ?? upload.type, content: upload.content, disposition: part.disposition === "inline" ? ("inline" as const) : ("attachment" as const), contentId: part.cid ?? null });
+		if (upload.size > remainingBytes) {
+			await upload.body?.cancel().catch(() => undefined);
+			return { error: { type: "tooLarge", description: `Attachments exceed the administrator's ${maxMb} MB outgoing limit` } };
+		}
+		const content = await upload.arrayBuffer();
+		remainingBytes -= content.byteLength;
+		uploads.push({
+			filename: part.name ?? upload.customMetadata?.name ?? "attachment",
+			type: part.type ?? upload.httpMetadata?.contentType ?? "application/octet-stream",
+			content,
+			disposition: part.disposition === "inline" ? "inline" : "attachment",
+			contentId: part.cid ?? null,
+		});
 	}
 	if (missingBlobs.length) return { error: { type: "blobNotFound", notFound: missingBlobs } };
-	const id = flatDraftId ?? await insertDraft(ctx, row);
+	const id = await insertDraft(ctx, row);
 
 	if (uploads.length) {
 		try {

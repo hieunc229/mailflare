@@ -66,6 +66,16 @@ Aliases such as `pg`, `postgres`, `supabase`, `vercel`, `turso`, `mysql`, `tidb`
 
 Backups work across databases. Mail files stay in object storage.
 
+### Recover a failed restore
+
+Mailflare saves a safety copy in `backups/pre-restore/` before replacing data. If a restore fails and you can’t sign in:
+
+1. Set `BACKUP_RECOVERY_SECRET` to a random secret of at least 32 characters.
+2. Open `/backup-recovery` and enter the secret to restore the saved copy.
+3. When recovery succeeds, remove the environment variable.
+
+The page only uses the safety copy recorded for the failed restore. If the process stopped before it could record the failure, the copy is still in object storage. Inspect it and use your database provider’s recovery tools.
+
 ## Differences between databases
 
 Foreign keys, the JMAP change log, mailbox revisions, the calendar and contacts (CalDAV/CardDAV) change log, trash dates and seed data work on all three.

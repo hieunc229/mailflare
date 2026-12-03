@@ -116,7 +116,7 @@ export async function createDraft(context: AgentToolContext, input: { to: string
 		threadId: source?.threadId ?? null,
 	});
 	try {
-		await db.insert(agentDraftMetadata).values({ draftId, mailboxId: context.mailboxId, origin: context.origin, sourceMessageId: source?.id ?? null });
+		await db.insert(agentDraftMetadata).values({ draftId, mailboxId: context.mailboxId, origin: context.origin, creatorMcpKeyId: context.origin === "mcp" ? context.mcpKeyId : undefined, sourceMessageId: source?.id ?? null });
 	} catch (error) {
 		await db.delete(messages).where(eq(messages.id, draftId));
 		throw error;
