@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
+import { getDomainPlatform } from "@/lib/domains/platform";
 import { hasPrimaryDomain, userHasMailboxes } from "@/lib/user";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { hasCloudflareCredentials, isNodeRuntime, isVercelRuntime } from "@/lib/runtime";
@@ -46,6 +47,7 @@ export async function GET(request: Request) {
 		},
 		runtime: isNodeRuntime(env) ? "node" : isVercelRuntime(env) ? "vercel" : "cloudflare",
 		managesDns: hasCloudflareCredentials(env),
+		platform: getDomainPlatform(env),
 		hasMailboxes,
 		isSetup,
 	});

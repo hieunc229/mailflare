@@ -22,7 +22,7 @@ import { dailyJobs, frequentJobs, runScheduledJob } from "./src/lib/scheduled/jo
 import { processWebhookRetry, type WebhookRetryMessage } from "./src/lib/email/webhooks";
 import { resolveIncomingMail, forwardMessage } from "./src/lib/email/incoming";
 import { createBatchBudget } from "./src/lib/deliverability/ingest";
-import { getUserFromSession } from "./src/lib/auth/session";
+import { getSessionFromToken, getUserFromSession } from "./src/lib/auth/session";
 import { getSessionTokenFromRequest } from "./src/lib/realtime/utils";
 import { inboundAttachmentLimitReasonFromRaw } from "./src/lib/email/inbound-attachments";
 import { hasValidSessionMutationOrigin } from "./src/lib/auth/origin";
@@ -61,14 +61,16 @@ export default {
 				return new Response("Invalid origin", { status: 403 });
 			}
 
-			const user = await getUserFromSession(env, getSessionTokenFromRequest(request));
-			if (!user || user.disabled) {
+			const token = getSessionTokenFromRequest(request);
+			const [user, session] = await Promise.all([getUserFromSession(env, token), getSessionFromToken(env, token)]);
+			if (!user || !session || user.disabled || user.deletedAt) {
 				return new Response("Unauthorized", { status: 401 });
 			}
 
 			const hub = env.REALTIME.getByName(user.id);
 			const hubRequest = new Request("https://mailflare-realtime/connect", request);
 			hubRequest.headers.set("X-Mailflare-Realtime-User", user.id);
+			hubRequest.headers.set("X-Mailflare-Realtime-Session", session.id);
 			return hub.fetch(hubRequest);
 		}
 
@@ -85,8 +87,8 @@ export default {
 			}
 			// Domain routing rules are resolved here rather than in the queue because reject and
 			// forward can only be actioned on the live ForwardableEmailMessage.
-			const alreadyForwarded = await isForwardedMarkerValid(env, message.headers.get(MAILFLARE_FORWARDED_HEADER));
 			const headerMap = Object.fromEntries(message.headers);
+			const alreadyForwarded = await isForwardedMarkerValid(env, message.headers.get(MAILFLARE_FORWARDED_HEADER), headerMap);
 			const decision = await resolveIncomingMail(env, message.from, message.to, {
 				subject: message.headers.get("subject"),
 				from: message.headers.get("from"),

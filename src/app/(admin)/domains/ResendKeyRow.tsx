@@ -4,32 +4,39 @@ import { useEffect, useState } from "react";
 import { confirmDestructive } from "@/components/ui/confirm-dialog";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { postJson, requestJson } from "./api";
-import { StatusRow } from "./status-row";
+import CredentialRow from "./CredentialRow";
+import { useSetupSnapshot } from "./setup-snapshot-context";
 
 type Props = {
 	configured: boolean | null;
 	/** Called after the key was saved (true) or removed (false). */
 	onChanged: (configured: boolean) => void;
 	onError: (message: string) => void;
+	/** Called once the row knows where the key comes from. */
+	onLoaded?: () => void;
 };
 
 /** The shared Resend API key, used by both the sending and receiving setup. */
-export default function ResendKeyRow({ configured, onChanged, onError }: Props) {
+export default function ResendKeyRow({ configured, onChanged, onError, onLoaded }: Props) {
 	const { t } = useLanguage();
 	const [apiKey, setApiKey] = useState("");
-	const [editing, setEditing] = useState(false);
 	const [busy, setBusy] = useState(false);
-	const [fromEnvironment, setFromEnvironment] = useState(false);
-	const showForm = configured === false || editing;
+	const saved = useSetupSnapshot();
+	const [fromEnvironment, setFromEnvironment] = useState(saved?.resendKey.source === "environment");
+	const editing = !!apiKey.trim();
+
+	useEffect(() => {
+		if (saved && configured !== null) saved.resendKey.configured = configured;
+	}, [saved, configured]);
 
 	useEffect(() => {
 		let active = true;
 		requestJson<{ source: string | null }>("/api/admin/resend-key", "GET")
 			.then((data) => { if (active) setFromEnvironment(data.source === "environment"); })
 			// Only the primary administrator can read the source.
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(() => { if (active) onLoaded?.(); });
 		return () => { active = false; };
 	}, [configured]);
 
@@ -42,7 +49,6 @@ export default function ResendKeyRow({ configured, onChanged, onError }: Props) 
 	const save = () => run(async () => {
 		await postJson("/api/admin/resend-key", "PUT", { apiKey });
 		setApiKey("");
-		setEditing(false);
 		onChanged(true);
 	});
 	const remove = () => run(async () => {
@@ -53,26 +59,25 @@ export default function ResendKeyRow({ configured, onChanged, onError }: Props) 
 
 	return (
 		<>
-			<StatusRow
+			{!fromEnvironment && configured !== null && <li className="list-none px-1 text-xs text-warning">{t("domains.preferEnv", { names: "RESEND_API_KEY" })}</li>}
+			<CredentialRow
 				ok={!!configured && !editing}
-				title={t("resend.key")}
-				hint={t("resend.keyHint")}
-				action={configured && !editing && !fromEnvironment ? (
-					<>
-						<Button size="sm" variant="outline" className="bg-white" disabled={busy} onClick={() => setEditing(true)}>{t("resend.replace")}</Button>
-						<Button size="sm" variant="outline" className="bg-white" disabled={busy} onClick={() => void remove()}>{t("resend.remove")}</Button>
-					</>
+				label={t("resend.key")}
+				envName="RESEND_API_KEY"
+				value={apiKey}
+				savedText={configured ? "••••••••" : ""}
+				placeholder="re_..."
+				secret
+				fromEnvironment={fromEnvironment}
+				editing={editing}
+				busy={busy}
+				onChange={setApiKey}
+				onSave={() => void save()}
+				extra={configured && !fromEnvironment ? (
+					<Button size="sm" variant="outline" className="bg-white" disabled={busy} onClick={() => void remove()}>{t("resend.remove")}</Button>
 				) : undefined}
-			>
-				{showForm ? (
-					<form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-						<Input type="password" autoComplete="off" aria-label={t("resend.key")} placeholder="re_..." value={apiKey} onChange={(event) => setApiKey(event.target.value)} className="max-w-xs bg-white" />
-						<Button type="submit" size="sm" disabled={!apiKey.trim() || busy}>{busy ? t("domains.checking") : t("resend.saveKey")}</Button>
-						{editing && <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => { setEditing(false); setApiKey(""); }}>{t("common.cancel")}</Button>}
-					</form>
-				) : configured ? t(fromEnvironment ? "resend.keyFromEnv" : "resend.keySaved") : t("domains.checking")}
-			</StatusRow>
-			{showForm && <li className="list-none px-1 text-xs text-neutral-500">{t("resend.keyInstructions")}</li>}
+			/>
+			{configured === false && <li className="list-none px-1 text-xs text-neutral-500">{t("resend.keyInstructions")}</li>}
 		</>
 	);
 }

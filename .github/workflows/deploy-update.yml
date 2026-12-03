@@ -2,6 +2,11 @@ name: Dashboard Update
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Release tag or full commit SHA to install. Empty installs the latest release.
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -29,6 +34,9 @@ jobs:
           token: ${{ secrets.MAILFLARE_UPDATE_TOKEN }}
 
       - name: Replace repository with upstream source
+        env:
+          TARGET: ${{ inputs.target }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git config user.name "mailflare-update"
@@ -42,22 +50,34 @@ jobs:
           fi
           git fetch --no-tags upstream
 
-          upstream_branch="$(git remote show upstream | sed -n 's/.*HEAD branch: //p')"
-          if [ -z "${upstream_branch}" ]; then
-            echo "::error::Could not resolve the default branch of ${UPDATE_SOURCE_REPOSITORY}."
+          target="${TARGET}"
+          if [ -z "${target}" ]; then
+            target="$(gh api "repos/${UPDATE_SOURCE_REPOSITORY}/releases/latest" --jq .tag_name)"
+          fi
+          if [[ "${target}" =~ ^[0-9a-f]{40}$ ]]; then
+            # A commit must be part of the upstream default branch.
+            upstream_branch="$(git remote show upstream | sed -n 's/.*HEAD branch: //p')"
+            git merge-base --is-ancestor "${target}" "upstream/${upstream_branch}" || { echo "::error::${target} is not on the upstream default branch."; exit 1; }
+            upstream_ref="${target}"
+          elif [[ "${target}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            # Otherwise it must be a tag with a published release.
+            gh api "repos/${UPDATE_SOURCE_REPOSITORY}/releases/tags/${target}" --silent || { echo "::error::${target} is not a release of ${UPDATE_SOURCE_REPOSITORY}."; exit 1; }
+            git fetch --no-tags upstream "refs/tags/${target}"
+            upstream_ref="$(git rev-parse "FETCH_HEAD^{commit}")"
+          else
+            echo "::error::Invalid update target."
             exit 1
           fi
-          upstream_ref="upstream/${upstream_branch}"
-          echo "Replacing ${GITHUB_REF_NAME} with ${upstream_ref}."
+          echo "Replacing ${GITHUB_REF_NAME} with ${target} (${upstream_ref})."
 
           # Keep the installation repository's commit history while replacing
-          # its complete tracked tree with the current upstream tree.
+          # its complete tracked tree with the target upstream tree.
           git read-tree --reset -u "${upstream_ref}"
           if git diff --cached --quiet; then
             echo "Repository is already up to date."
             exit 0
           fi
-          git commit -m "Update Mailflare from ${UPDATE_SOURCE_REPOSITORY}@${upstream_branch}"
+          git commit -m "Update Mailflare from ${UPDATE_SOURCE_REPOSITORY}@${target}"
 
       - name: Push update
         run: |

@@ -1,5 +1,6 @@
 "use client";
 
+import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { SendNoticeParts } from "./send-notice-utils";
@@ -71,6 +72,19 @@ export function ComposeProvider({ children }: { children: ReactNode }) {
 	}
 	const [notice, setNotice] = useState<ComposeNotice | null>(null);
 	const noticeId = useRef(0);
+
+	// The dashboard outlives an account switch; an open composer belongs to the previous account.
+	useEffect(() => {
+		function reset() {
+			setOpen(false);
+			setDraftId(null);
+			setInitialTo(null);
+			setNotice(null);
+			opener.current = null;
+		}
+		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, reset);
+		return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, reset);
+	}, []);
 
 	useEffect(() => {
 		if (!notice) return;

@@ -11,7 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
-import { authFetch } from "@/lib/auth/client";
+import { useMailboxSenderOptions } from "@/components/use-mailbox-sender-options";
+import { authFetch, AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { formatEmailAddress, getEmailAddress } from "@/lib/email/address";
 import { clearMessageDetailCache } from "@/lib/messages/detail-cache";
 import { useCompose } from "@/components/compose/compose-context";
@@ -61,7 +62,9 @@ export function ComposeForm({
 	const { t } = useLanguage();
 	const router = useRouter();
 	const { showNotice, openDraftComposer, isCurrentNotice } = useCompose();
-	const { selectedMailbox, setSelectedMailbox, mailboxes } = useSelectedMailbox();
+	const { selectedMailbox: activeMailbox, setSelectedMailbox, mailboxes: mailboxOptions } = useSelectedMailbox();
+	const mailboxes = useMailboxSenderOptions(mailboxOptions, mailboxOptions.length > 0);
+	const selectedMailbox = mailboxes.find((mailbox) => mailbox.id === activeMailbox?.id) ?? activeMailbox;
 	const [draftId, setDraftId] = useState<string | null>(null);
 	const [saveFailed, setSaveFailed] = useState(false);
 	const [agentRevision, setAgentRevision] = useState<number | null>(null);
@@ -257,6 +260,17 @@ export function ComposeForm({
 
 	useEffect(() => () => {
 		void pendingSave.current?.();
+	}, []);
+
+	// The signed-in account changed under this form: nothing typed here may be saved as the new one.
+	useEffect(() => {
+		function dropUnsavedWork() {
+			draftGeneration.current += 1;
+			pendingSave.current = null;
+			if (saveTimer.current) clearTimeout(saveTimer.current);
+		}
+		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, dropUnsavedWork);
+		return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, dropUnsavedWork);
 	}, []);
 
 	useEffect(() => {

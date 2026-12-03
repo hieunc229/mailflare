@@ -43,11 +43,11 @@ function bucket(initial) {
 
 const payload = { from: "a@example.com", to: "me@example.org", rawR2Key: "inbound/abc" };
 
-test("raw mail moves out of inbound/ so the orphan sweep keeps it", async () => {
+test("dead-lettering keeps both the archive and the raw email used by delivered messages", async () => {
 	const BUCKET = bucket({ "inbound/abc": { body: new TextEncoder().encode("raw").buffer } });
 	const key = await deadLetterInboundMail({ BUCKET }, payload, new Error("D1 down"));
 	assert.equal(key, `${DEAD_INBOUND_PREFIX}abc`);
-	assert.ok(!BUCKET.objects.has("inbound/abc"));
+	assert.ok(BUCKET.objects.has("inbound/abc"));
 	const moved = BUCKET.objects.get(key);
 	assert.equal(new TextDecoder().decode(moved.body), "raw");
 	assert.equal(moved.options.customMetadata.to, "me@example.org");

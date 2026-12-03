@@ -56,6 +56,16 @@ export function isSameOriginRequest(request: Request, expectedOrigin: string = e
 	return origin !== null && origin === expectedOrigin;
 }
 
+/**
+ * A browser request sent by another site, for routes that sign a browser in. Scripts and apps
+ * send neither header and are allowed.
+ */
+export function isForeignBrowserRequest(request: Request, expectedOrigin?: string): boolean {
+	if (!request.headers.get("Sec-Fetch-Site") && !request.headers.get("Origin")) return false;
+	if (request.headers.get("Sec-Fetch-Site") === "none") return false;
+	return !isSameOriginRequest(request, expectedOrigin);
+}
+
 /** Call only after session authentication. Bearer tokens are not sent automatically by browsers. */
 export function hasValidSessionMutationOrigin(request: Request, expectedOrigin?: string): boolean {
 	if (request.headers.get("Authorization")?.startsWith("Bearer ")) return true;

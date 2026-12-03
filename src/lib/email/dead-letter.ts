@@ -1,11 +1,11 @@
 import type { InboundQueueMessage } from "@/lib/email/inbound";
 
-/** Raw mail that exhausted its queue retries moves here; the orphan sweeper only walks `inbound/`, so it is kept. */
+/** A copy of raw mail that exhausted its queue retries is kept outside the orphan sweep. */
 export const DEAD_INBOUND_PREFIX = "dead/";
 
 /**
- * Moves the raw MIME of an inbound message that can no longer be retried out of `inbound/`, so the daily
- * sweep does not delete the only copy. The envelope and the last error go in the object's custom metadata
+ * Copies the raw MIME of an inbound message that can no longer be retried.
+ * A delivered message or an in-flight retry may still need the original. The envelope and the last error go in the object's custom metadata
  * (R2 allows 2 KB in total), enough to re-inject it by hand. Returns the new key, or null when the raw object
  * is already gone.
  */
@@ -22,6 +22,5 @@ export async function deadLetterInboundMail(env: Pick<CloudflareEnv, "BUCKET">, 
 			error: reason.slice(0, 500),
 		},
 	});
-	await env.BUCKET.delete(payload.rawR2Key);
 	return key;
 }

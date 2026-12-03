@@ -74,7 +74,7 @@ export function vercelConfigProblems(input: Vars): string[] {
 export function createVercelEnv(input: Vars = process.env): CloudflareEnv {
 	const vars = withTursoVars(input);
 	const problems = vercelConfigProblems(vars);
-	if (problems.length) throw new Error(`Mailflare cannot run on Vercel yet (docs/vercel.md):\n- ${problems.join("\n- ")}`);
+	if (problems.length) throw new Error(`Mailflare cannot run on Vercel yet (docs/deploy-vercel.md):\n- ${problems.join("\n- ")}`);
 	const appUrl = vercelAppUrl(vars)!;
 	// Vercel Queues and database counters by default; QStash and Upstash when their variables are set.
 	const qstash = readQStashConfig(vars);

@@ -6,7 +6,9 @@ import { agentSendApprovals, messages } from "@/db/schema";
 import { getMailboxAccessLevel, listAccessibleMailboxes } from "@/lib/mailboxes/access";
 import { runEmailTool, EMAIL_TOOL_NAMES, emailToolDescriptions, emailToolSchemas } from "@/lib/agent/tools";
 import { editAgentDraft } from "@/lib/agent/edit-draft";
+import { TEMPLATE_TOOL_NAMES, templateTools } from "@/lib/agent/template-tools";
 import { requestAgentSend, getAgentSendRequest } from "@/lib/agent/approvals/utils";
+import { approveAgentSend } from "./approve-send";
 import { cancelScheduledSend, getScheduledTime } from "@/lib/email/scheduled";
 import { addConversationNote, conversationForUser, CONVERSATION_NOTE_MAX_LENGTH, deleteConversationNote, listConversationNotes, updateConversationNote } from "@/lib/notes/service";
 import type { EmailToolName } from "@/lib/agent/types";
@@ -57,7 +59,17 @@ export function createMailflareMcpHandler(env: CloudflareEnv, principal: McpPrin
 			server.registerTool(name, { description: emailToolDescriptions[name], inputSchema: z.object({ mailboxId: z.string().min(1), ...emailToolSchemas[name].shape }) }, async (args) => {
 				if (!principal.scopes.includes(scopeByTool[name]) || !principal.mailboxIds.includes(args.mailboxId)) return output({ error: "Permission denied" }, true);
 				audit(principal, name, args.mailboxId);
-				try { return output(untrusted(await runEmailTool({ env, user: principal.user, mailboxId: args.mailboxId, origin: "mcp" }, name, args))); }
+				try { return output(untrusted(await runEmailTool({ env, user: principal.user, mailboxId: args.mailboxId, origin: "mcp", mcpKeyId: principal.keyId }, name, args))); }
+				catch (error) { return output({ error: error instanceof Error ? error.message : "Tool failed" }, true); }
+			});
+		}
+		const templates = templateTools({ env, user: principal.user, mailboxIds: principal.mailboxIds });
+		for (const name of TEMPLATE_TOOL_NAMES) {
+			const { description, inputSchema } = templates[name];
+			server.registerTool(name, { description: `${description} Only templates saved under this key's mailboxes are returned.`, inputSchema, annotations: { readOnlyHint: true, openWorldHint: false } }, async (args) => {
+				if (!principal.scopes.includes("mcp:read")) return output({ error: "Permission denied" }, true);
+				audit(principal, name);
+				try { return output(await (templates[name].execute as (input: unknown) => Promise<unknown>)(args)); }
 				catch (error) { return output({ error: error instanceof Error ? error.message : "Tool failed" }, true); }
 			});
 		}
@@ -76,6 +88,13 @@ export function createMailflareMcpHandler(env: CloudflareEnv, principal: McpPrin
 				return output({ ...result, reviewUrl: new URL(result.reviewUrl, env.APP_URL || baseUrl).toString() });
 			}
 			catch (error) { return output({ error: error instanceof Error ? error.message : "Request failed" }, true); }
+		});
+		server.registerTool("approve_send", { description: "Release a draft and send review both created by this key. Only works when this key is allowed to approve its own sends; a request made in the web UI, another key's request, and an expired request are refused. An already-approved or in-flight request returns its current status instead of sending again. Unavailable on MySQL deployments, where the database cannot guarantee a single send. Returns the delivery status (queued or sent) and the message id.", inputSchema: z.object({ mailboxId: z.string().min(1), approvalId: z.string().min(1) }), annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true } }, async ({ mailboxId, approvalId }) => {
+			audit(principal, "approve_send", mailboxId);
+			const result = await approveAgentSend(env, principal, { mailboxId, approvalId }, env.APP_URL || baseUrl);
+			return result.ok
+				? output({ approvalId: result.approvalId, status: result.status, messageId: result.messageId })
+				: output({ error: result.error, code: result.code, ...(result.status ? { status: result.status } : {}) }, true);
 		});
 		server.registerTool("get_scheduled_send", { description: "Get when a scheduled email (from the scheduled folder) will be sent.", inputSchema: z.object({ mailboxId: z.string(), messageId: z.string() }) }, async ({ mailboxId, messageId }) => {
 			if (!principal.scopes.includes("mcp:read") || !principal.mailboxIds.includes(mailboxId)) return output({ error: "Permission denied" }, true);

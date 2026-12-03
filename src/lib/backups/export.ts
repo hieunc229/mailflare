@@ -1,17 +1,17 @@
 import { dialectOf, listColumnNames, listTableNames, quoteIdentifier } from "@/db/introspect";
 import type { DatabaseDialect } from "@/db/dialect";
-import type { BackupTableGroupId, DatabaseBackupDocument, DatabaseBackupTable, DatabaseRecord } from "./types";
+import type { BackupTableGroupId, DatabaseBackupDocument, DatabaseBackupTable, DatabaseRecord, RestoreOptions, RestoreResult } from "./types";
 import { mergeLegacyMessageBodies } from "./utils";
 import { BACKUP_TABLE_GROUPS, getSelectedBackupTables } from "./table-groups";
 
-export const BACKUP_TABLES: DatabaseBackupTable[] = ["users", "user_compose_preferences", "domains", "domain_tracking_hosts", "email_suppressions", "domain_deliverability", "mailboxes", "mailbox_access", "contacts", "contact_details", "dav_collections", "dav_cards", "folders", "mailbox_promotion_settings", "mailbox_sender_preferences", "api_keys", "messages", "message_attachments", "shared_attachment_links", "outbound_jobs", "message_tracking", "message_opens", "follow_ups", "conversation_notes", "routing_rules", "webhooks", "webhook_deliveries", "sessions", "audit_logs", "backup_settings", "backups", "app_settings", "deliverability_reports", "dmarc_daily_stats", "tls_daily_stats", "deliverability_alerts", "license_settings", "email_templates", "calendar_events", "dav_calendar_objects", "calendar_event_overrides", "calendar_occurrence_responses", "calendar_invite_tombstones", "booking_events", "booking_confirmation_templates", "auto_reply_deliveries", "spam_token_stats", "spam_reputation", "spam_feedback", "mailbox_aliases", "password_reset_tokens", "mfa_recovery_codes", "login_challenges", "passkey_credentials", "mailbox_agent_settings", "agent_conversations", "agent_chat_messages", "agent_jobs", "agent_draft_metadata", "agent_send_approvals", "mcp_key_mailboxes", "ai_usage", "drive_items", "drive_upload_parts", "drive_shares"];
+export const BACKUP_TABLES: DatabaseBackupTable[] = ["users", "user_compose_preferences", "domains", "primary_domain", "domain_tracking_hosts", "email_suppressions", "domain_deliverability", "mailboxes", "mailbox_access", "contacts", "contact_details", "dav_collections", "dav_cards", "folders", "mailbox_promotion_settings", "mailbox_sender_preferences", "api_keys", "messages", "message_attachments", "shared_attachment_links", "outbound_jobs", "message_tracking", "message_opens", "follow_ups", "conversation_notes", "routing_rules", "webhooks", "webhook_deliveries", "sessions", "audit_logs", "backup_settings", "backups", "app_settings", "deliverability_reports", "dmarc_daily_stats", "tls_daily_stats", "deliverability_alerts", "license_settings", "email_templates", "calendar_events", "dav_calendar_objects", "calendar_event_overrides", "calendar_occurrence_responses", "calendar_invite_tombstones", "booking_events", "booking_confirmation_templates", "auto_reply_deliveries", "spam_token_stats", "spam_reputation", "spam_feedback", "mailbox_aliases", "password_reset_tokens", "mfa_recovery_codes", "login_challenges", "passkey_credentials", "mailbox_agent_settings", "agent_conversations", "agent_chat_messages", "mcp_credentials", "agent_jobs", "agent_draft_metadata", "agent_send_approvals", "mcp_key_mailboxes", "ai_usage", "drive_items", "drive_upload_parts", "drive_shares"];
 /**
  * Tables every backup document must contain. Tables added to BACKUP_TABLES
  * after the format shipped are absent from older documents, so they stay
  * optional here and are filled in as empty on restore.
  */
 /** Added by migrations 0068 and later; databases that have not applied them yet back up and restore without them. */
-const LATER_MIGRATION_TABLES: DatabaseBackupTable[] = ["domain_tracking_hosts", "message_tracking", "message_opens", "follow_ups", "conversation_notes", "user_compose_preferences", "booking_confirmation_templates", "mailbox_promotion_settings", "mailbox_sender_preferences", "dav_collections", "dav_cards", "dav_calendar_objects", "email_suppressions", "domain_deliverability", "deliverability_reports", "dmarc_daily_stats", "deliverability_alerts", "tls_daily_stats", "contact_details"];
+const LATER_MIGRATION_TABLES: DatabaseBackupTable[] = ["primary_domain", "domain_tracking_hosts", "message_tracking", "message_opens", "follow_ups", "conversation_notes", "user_compose_preferences", "booking_confirmation_templates", "mailbox_promotion_settings", "mailbox_sender_preferences", "dav_collections", "dav_cards", "dav_calendar_objects", "email_suppressions", "domain_deliverability", "deliverability_reports", "dmarc_daily_stats", "deliverability_alerts", "tls_daily_stats", "contact_details", "mcp_credentials"];
 const REQUIRED_BACKUP_TABLES: DatabaseBackupTable[] = ["users", "domains", "mailboxes", "mailbox_access", "contacts", "folders", "mailbox_promotion_settings", "mailbox_sender_preferences", "api_keys", "messages", "message_attachments", "outbound_jobs", "routing_rules", "webhooks", "webhook_deliveries", "sessions", "audit_logs", "backup_settings", "backups", "app_settings", "license_settings"];
 /**
  * Insert batches: one `db.batch` is one D1 query and one transaction, so rows go in as large batches, bounded by
@@ -60,6 +60,12 @@ const matchesPattern = (name: string, pattern: string) => name.startsWith(patter
  */
 export const INTERNAL_TABLES = [
 	"d1_migrations",
+	// An active restore or recovery belongs only to the database being restored.
+	"backup_restore_state",
+	// Saved Resend and SES answers; the next view of the Domains page fetches them again.
+	"domain_provider_states",
+	// Scheduled domain removals: restoring one could delete a domain nobody expects to lose.
+	"domain_deletions",
 	// The migration ledger of PostgreSQL and MySQL databases.
 	"mailflare_migrations",
 	// JMAP state counters, also derived: the jmap_messages_* triggers on
@@ -71,6 +77,8 @@ export const INTERNAL_TABLES = [
 	// after a restore clients resync because their states no longer apply.
 	"jmap_changes",
 	"jmap_change_floor",
+	// Cached JMAP answers, keyed by a state that a restore leaves behind.
+	"jmap_query_cache",
 	// The CalDAV/CardDAV change log is derived the same way (dav_changes_* triggers fire as calendar events and
 	// cards are restored). dav_sync_state is left out on purpose: a restore into a fresh database then gets a new
 	// random epoch, so sync tokens issued by another database are refused instead of trusted.
@@ -334,8 +342,7 @@ export async function writeDatabaseBackup(
 export const PRE_RESTORE_BACKUP_PREFIX = "backups/pre-restore";
 
 /** `maxQueries`: refuse before touching anything when the restore would need more database queries than this (D1: 1000 per invocation). */
-export type RestoreOptions = { bucket: R2Bucket; now?: Date; maxQueries?: number };
-export type RestoreResult = { safetyBackupKey: string };
+
 
 /**
  * Replaces the database with the backup's contents. Order matters because D1 cannot run the whole restore as one
@@ -346,7 +353,17 @@ export type RestoreResult = { safetyBackupKey: string };
  * violation inside the document still fails after the teardown. With `maxQueries` the whole restore is costed first,
  * because a restore that runs out of queries halfway leaves a partly restored database.
  */
-export async function restoreDatabaseRecords(db: D1Database, content: ArrayBuffer, options: RestoreOptions): Promise<RestoreResult> {
+export function restoreDatabaseRecords(db: D1Database, content: ArrayBuffer, options: RestoreOptions): Promise<RestoreResult> {
+	return applyDatabaseBackup(db, content, options);
+}
+
+export async function restoreSafetyBackupRecords(db: D1Database, bucket: R2Bucket, safetyBackupKey: string, maxQueries?: number): Promise<void> {
+	const object = await bucket.get(safetyBackupKey);
+	if (!object) throw new Error("The safety backup is missing from object storage.");
+	await applyDatabaseBackup(db, await object.arrayBuffer(), { bucket, maxQueries }, safetyBackupKey);
+}
+
+async function applyDatabaseBackup(db: D1Database, content: ArrayBuffer, options: RestoreOptions, recoveringKey?: string): Promise<RestoreResult> {
 	const document = parseDatabaseBackup(content);
 	// Format 1 predates the drive group, so its writers could not have named its
 	// tables in includedTables; only format 2 documents must cover every group.
@@ -399,18 +416,21 @@ export async function restoreDatabaseRecords(db: D1Database, content: ArrayBuffe
 		for (const row of document.tables[table] ?? []) createInsertStatement(db, dialect, table, row, columns);
 	}
 	if (options.maxQueries !== undefined) {
-		const safety = await estimateBackupQueries(db);
+		const safety = recoveringKey ? { own: 0, queries: 0 } : await estimateBackupQueries(db);
 		const inserts = restoreTables.reduce((total, table) => total + insertBatches(document.tables[table] ?? []).length, 0);
 		const teardown = restoreTables.length + 4;
 		// Table and column lookups above, the estimate itself and a margin for the audit entry that follows.
-		const total = 12 + safety.own + safety.queries + teardown + inserts;
+		const total = 16 + safety.own + safety.queries + teardown + inserts;
 		if (total > options.maxQueries) throw new Error(`Restore refused: it needs about ${total} database queries (safety backup ${safety.queries}, teardown ${teardown}, inserts ${inserts}) and at most ${options.maxQueries} are allowed per request. Nothing was changed.`);
 	}
-	const safetyBackupKey = `${PRE_RESTORE_BACKUP_PREFIX}/${(options.now ?? new Date()).toISOString().replace(/[:.]/g, "-")}.json`;
-	try {
-		await writeDatabaseBackup(db, options.bucket, safetyBackupKey, [], { customMetadata: { kind: "pre-restore" } });
-	} catch (error) {
-		throw new Error(`Restore not started: the safety backup of the current data could not be written (${error instanceof Error ? error.message : String(error)}). Nothing was changed.`);
+	const safetyBackupKey = recoveringKey ?? `${PRE_RESTORE_BACKUP_PREFIX}/${(options.now ?? new Date()).toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID()}.json`;
+	if (!recoveringKey) {
+		try {
+			await writeDatabaseBackup(db, options.bucket, safetyBackupKey, [], { customMetadata: { kind: "pre-restore" } });
+			await options.onSafetyBackup?.(safetyBackupKey);
+		} catch (error) {
+			throw new Error(`Restore not started: the safety backup could not be saved for recovery (${error instanceof Error ? error.message : String(error)}). Nothing was changed.`);
+		}
 	}
 	try {
 		// Mark users deleted before removing them: the passkey trigger permits the
@@ -437,7 +457,7 @@ export async function restoreDatabaseRecords(db: D1Database, content: ArrayBuffe
 		}
 	} catch (error) {
 		console.error("Backup restore failed after the teardown began", { safetyBackupKey, error });
-		throw new Error(`${error instanceof Error ? error.message : String(error)}. The database may be partly restored; restore the safety backup ${safetyBackupKey} to recover the previous data.`);
+		throw new Error(`${error instanceof Error ? error.message : String(error)}. The database may be partly restored. The safety copy is ${safetyBackupKey}.`);
 	}
 	return { safetyBackupKey };
 }
@@ -488,6 +508,8 @@ function fillMissingBackupTables(document: DatabaseBackupDocument): void {
 	// inbox that no outbound job ever sent.
 	const submitted = new Set((document.tables.outbound_jobs ?? []).map((job) => job.message_id));
 	for (const row of document.tables.messages ?? []) {
+		// Templates are always private; older backups stored them without the flag.
+		if (row.status === "template") row.private_draft = 1;
 		if (row.private_draft !== undefined) continue;
 		row.private_draft = row.status === "draft" || (row.direction === "outbound" && ["trash", "received", "archived"].includes(String(row.status)) && !submitted.has(row.id)) ? 1 : 0;
 	}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { confirmDestructive } from "@/components/ui/confirm-dialog";
-import type { DragEvent } from "react";
+import type { DragEvent, MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { HeaderSearch } from "@/components/header-search";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -32,6 +32,7 @@ import type { DriveCategory } from "@/lib/drive/category-names";
 import { uploadDriveFile } from "../drive-upload";
 import type { DriveUploadEntry } from "../drive-upload-types";
 import { DriveUploadPanel } from "../drive-upload-panel";
+import { DrivePendingUploads } from "../drive-pending-uploads";
 import { clearDriveListings, readDriveListing, saveDriveListing } from "../drive-cache";
 import type { DriveListing } from "../drive-cache";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -195,6 +196,20 @@ export default function DrivePage() {
 		else setPreview(item);
 	}
 
+	/** An email attachment that is flagged downloads only after a confirmation. */
+	async function downloadAttachment(event: MouseEvent, item: DriveItemDto) {
+		if (!item.source) return;
+		event.preventDefault();
+		const url = driveFileUrl(item, true);
+		try {
+			const response = await authFetch(url, { method: "HEAD" });
+			if (response.status === 409 && !await confirmDestructive(t("attachment.risk.blocked"))) return;
+			window.location.assign(response.status === 409 ? `${url}&acknowledge=1` : url);
+		} catch {
+			window.location.assign(url);
+		}
+	}
+
 	function onDragEnter(event: DragEvent) {
 		if (!canWrite || !event.dataTransfer.types.includes("Files")) return;
 		event.preventDefault();
@@ -291,6 +306,7 @@ export default function DrivePage() {
 						<DriveTypeFilter value={types} onChange={setTypes} />
 					</div>
 				</div>
+				{view === "my" && !folder && !query && <DrivePendingUploads onChanged={() => void refresh()} />}
 				{view === "trash" && !folder && <p className="shrink-0 border-b border-neutral-200 bg-neutral-50 px-5 py-2 text-xs text-neutral-600">{t("drive.trashNotice", { days: 30 })}</p>}
 				<div style={gridStyle} className="grid shrink-0 grid-cols-[2rem_minmax(0,1fr)_2.5rem] items-center gap-x-4 border-b border-neutral-200 px-5 py-2 text-sm md:grid-cols-[var(--drive-columns)]">
 					<Checkbox ref={selectAllRef} checked={allSelected} onChange={() => setSelectedIds(allSelected ? new Set() : new Set(selectable.map((item) => item.id)))} disabled={selectable.length === 0} aria-label={t("drive.selectAll")} className="ml-1" />
@@ -337,7 +353,7 @@ export default function DrivePage() {
 										<DropdownMenu.Portal>
 											<DropdownMenu.Content align="end" sideOffset={4} className="z-[200] min-w-52 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-xl">
 												{!item.trashedAt && <DropdownMenu.Item className={menuItemClass} onSelect={() => open(item)}>{t("drive.open")}</DropdownMenu.Item>}
-												{item.kind === "file" && !(item.source && item.trashedAt) && <DropdownMenu.Item asChild className={menuItemClass}><a href={driveFileUrl(item, true)}><Download size={16} />{t("drive.download")}</a></DropdownMenu.Item>}
+												{item.kind === "file" && !(item.source && item.trashedAt) && <DropdownMenu.Item asChild className={menuItemClass}><a href={driveFileUrl(item, true)} onClick={(event) => void downloadAttachment(event, item)}><Download size={16} />{t("drive.download")}</a></DropdownMenu.Item>}
 												{item.source && !item.trashedAt && <DropdownMenu.Item asChild className={menuItemClass}><a href={emailUrl(item.source)} target="_blank" rel="noopener noreferrer"><Mail size={16} />{t("drive.openEmail")}<span className="sr-only"> ({t("common.opensInNewTab")})</span></a></DropdownMenu.Item>}
 												{item.role === "owner" && !item.trashedAt && <DropdownMenu.Item className={menuItemClass} onSelect={() => setSharing(item)}><Share2 size={16} />{t("drive.share")}</DropdownMenu.Item>}
 												{canEditDrive(item.role) && !item.trashedAt && <DropdownMenu.Item className={menuItemClass} onSelect={() => setNaming({ mode: "rename", item, value: item.name })}><Pencil size={16} />{t("drive.rename")}</DropdownMenu.Item>}
@@ -376,10 +392,10 @@ export default function DrivePage() {
 								<span className="truncate text-base font-medium">{preview.name}</span>
 								<span className="flex shrink-0 items-center gap-1">
 									{preview.source && <a href={emailUrl(preview.source)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-full px-3 py-2 text-sm hover:bg-[rgb(255_255_255/0.15)]"><Mail size={16} />{t("drive.openEmail")}<ExternalLink size={12} aria-hidden="true" /><span className="sr-only"> ({t("common.opensInNewTab")})</span></a>}
-									<a href={driveFileUrl(preview, true)} aria-label={t("drive.download")} className="rounded-full p-2 hover:bg-[rgb(255_255_255/0.15)]"><Download size={18} /></a>
+									<a href={driveFileUrl(preview, true)} onClick={(event) => void downloadAttachment(event, preview)} aria-label={t("drive.download")} className="rounded-full p-2 hover:bg-[rgb(255_255_255/0.15)]"><Download size={18} /></a>
 								</span>
 							</DialogTitle>
-							<div className="min-h-0 flex-1 p-3 pt-0"><DrivePreviewBody src={driveFileUrl(preview)} downloadHref={driveFileUrl(preview, true)} contentType={preview.contentType} name={preview.name} /></div>
+							<div className="min-h-0 flex-1 p-3 pt-0"><DrivePreviewBody src={driveFileUrl(preview)} downloadHref={driveFileUrl(preview, true)} onDownload={(event) => void downloadAttachment(event, preview)} contentType={preview.contentType} name={preview.name} /></div>
 						</div>
 					)}
 				</DialogContent>

@@ -94,16 +94,16 @@ function fakeBucket(keys) {
 const inboundBody = { from: "a@example.com", to: "me@example.org", rawR2Key: "inbound/abc" };
 const withBody = (msg) => Object.assign(msg, { body: inboundBody });
 
-test("final attempt moves the raw mail to dead/ then acks", async () => {
+test("final attempt copies the raw mail to dead/ then acks", async () => {
 	const BUCKET = fakeBucket(["inbound/abc"]);
 	const msg = withBody(fakeMessage(INBOUND_MAX_RETRIES + 1));
 	await settleInboundFailure(msg, { BUCKET }, new Error("D1 down"));
 	assert.deepEqual(msg.calls, [["ack"]]);
 	assert.ok(BUCKET.objects.has("dead/abc"));
-	assert.ok(!BUCKET.objects.has("inbound/abc"));
+	assert.ok(BUCKET.objects.has("inbound/abc"));
 });
 
-test("final attempt whose move fails falls back to retry and never acks", async () => {
+test("final attempt whose copy fails falls back to the configured dead-letter queue", async () => {
 	const BUCKET = fakeBucket(["inbound/abc"]);
 	BUCKET.put = async () => {
 		throw new Error("R2 down");
@@ -113,6 +113,14 @@ test("final attempt whose move fails falls back to retry and never acks", async 
 	assert.equal(msg.calls.some((c) => c[0] === "ack"), false);
 	assert.equal(msg.calls.filter((c) => c[0] === "retry").length, 1);
 	assert.ok(BUCKET.objects.has("inbound/abc"));
+});
+
+test("a missing original leaves the job for the dead-letter queue", async () => {
+	const BUCKET = fakeBucket([]);
+	const msg = withBody(fakeMessage(INBOUND_MAX_RETRIES + 1));
+	await settleInboundFailure(msg, { BUCKET }, new Error("Processing failed"));
+	assert.equal(msg.calls.some(([action]) => action === "ack"), false);
+	assert.equal(msg.calls.filter(([action]) => action === "retry").length, 1);
 });
 
 test("an earlier attempt retries with backoff and leaves the raw mail", async () => {

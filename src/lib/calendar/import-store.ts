@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
-import { calendarEvents, domains, mailboxes } from "@/db/schema";
+import { calendarEvents, domains, mailboxAliases, mailboxes } from "@/db/schema";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { parseIcsEventGroup } from "./ics-import";
 import type { CalendarImportSummary, PlannedGroup } from "./import-store-types";
@@ -8,11 +8,14 @@ import { candidateIds, chunk, MAX_REQUEST_EVENTS, planCalendarImportRows, planGr
 
 const MAX_ERRORS = 20;
 
-/** The user's login address and mailbox addresses: they mean "me" in attendee and organizer lists. */
+/** The user's login address, mailbox addresses and aliases: they mean "me" in attendee and organizer lists. */
 export async function listOwnAddresses(db: AppDatabase, userId: string, loginEmail: string, googleAddress?: string): Promise<string[]> {
 	const rows = await db.select({ localPart: mailboxes.localPart, hostname: domains.hostname }).from(mailboxes)
 		.innerJoin(domains, eq(domains.id, mailboxes.domainId)).where(eq(mailboxes.userId, userId)).limit(500);
-	return [...new Set([loginEmail, ...(googleAddress ? [googleAddress] : []), ...rows.map((row) => `${row.localPart}@${row.hostname}`)].map((address) => address.toLowerCase()))];
+	const aliases = await db.select({ localPart: mailboxAliases.localPart, hostname: domains.hostname }).from(mailboxAliases)
+		.innerJoin(mailboxes, eq(mailboxes.id, mailboxAliases.mailboxId))
+		.innerJoin(domains, eq(domains.id, mailboxAliases.domainId)).where(eq(mailboxes.userId, userId)).limit(500);
+	return [...new Set([loginEmail, ...(googleAddress ? [googleAddress] : []), ...[...rows, ...aliases].map((row) => `${row.localPart}@${row.hostname}`)].map((address) => address.toLowerCase()))];
 }
 
 export type CalendarImportInput = {

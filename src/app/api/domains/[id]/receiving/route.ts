@@ -9,6 +9,7 @@ import { canManageDomains } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getDomainForUser } from "@/lib/domains/service";
 import { receivingPresence, removeReceiving } from "@/lib/domains/receiving";
+import { clearProviderStates } from "@/lib/domains/provider-state";
 import { assertMxChangeAllowed } from "@/lib/deliverability/mta-sts-guard";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
 
@@ -67,5 +68,7 @@ export async function DELETE(request: Request, { params }: Params) {
 		const blocked = await mtaStsBlockedResponse(error);
 		if (blocked) return blocked;
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Could not remove configuration" }, { status: 502 });
+	} finally {
+		await clearProviderStates(env, domain.id);
 	}
 }

@@ -43,9 +43,12 @@ export async function getPublicDriveItem(db: Db, token: string, itemId?: string 
 	const [root] = await db.select().from(driveItems).where(eq(driveItems.linkToken, token)).limit(1);
 	if (!root || root.trashedAt) return null;
 	// A hidden Drive turns its shared links off too, so a blocked owner cannot use them either.
-	const [owner] = await db.select({ driveEnabled: users.driveEnabled }).from(users).where(eq(users.id, root.ownerId)).limit(1);
-	if (owner && !owner.driveEnabled) return null;
-	if (!itemId || itemId === root.id) return { root, item: root };
+	const [owner] = await db.select({ driveEnabled: users.driveEnabled, disabled: users.disabled, deletedAt: users.deletedAt }).from(users).where(eq(users.id, root.ownerId)).limit(1);
+	if (owner && (!owner.driveEnabled || owner.disabled || owner.deletedAt)) return null;
+	if (!itemId || itemId === root.id) {
+		// Only the trashed folder itself is marked, so the ancestors are checked too.
+		return (await getDriveChain(db, root)).some((entry) => entry.trashedAt) ? null : { root, item: root };
+	}
 	const item = await getDriveItem(db, itemId);
 	if (!item) return null;
 	const chain = await getDriveChain(db, item);

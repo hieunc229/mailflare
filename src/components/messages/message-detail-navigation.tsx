@@ -24,7 +24,7 @@ const NavigationContext = createContext<MessageDetailNavigationContextValue | nu
 /** Seed the invite cache once the detail is known, or right away when the attachment state is still unknown. */
 function warmMessageInvite(messageId: string, detail?: CachedMessageDetail) {
 	if (getCachedInviteCard(messageId) !== undefined) return;
-	if (detail?.attachments && !findInviteAttachment(detail.attachments)) return;
+	if (!detail?.attachments || !findInviteAttachment(detail.attachments)) return;
 	void fetchInviteCard(messageId).catch(() => {});
 }
 

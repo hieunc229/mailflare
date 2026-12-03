@@ -63,6 +63,7 @@ export async function sendMailboxAutoReply(
 			subject: mailbox.autoReplySubject.trim() || "Out of office",
 			text: mailbox.autoReplyBody.trim(),
 			headers,
+			automatic: true,
 		});
 	} catch (error) {
 		// The sender bounced or complained before: an out-of-office reply is not worth another bounce.

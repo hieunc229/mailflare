@@ -93,7 +93,7 @@ function isReadRequest(request: Request): boolean {
 }
 
 /** Paths whose reads must be current: sign-in, single-use tokens, setup and public write endpoints. */
-const PRIMARY_ONLY_PREFIXES = ["/api/auth/", "/api/setup", "/api/seed", "/api/inbound", "/api/provider-events", "/api/i/"];
+const PRIMARY_ONLY_PREFIXES = ["/api/auth/", "/api/setup", "/api/seed", "/api/inbound", "/api/provider-events", "/api/backups/recover", "/api/backups/restore", "/api/i/"];
 
 /**
  * Replica reads can lag writes the client's bookmark does not cover (other devices, inbound
@@ -155,8 +155,8 @@ export function settleFailedInboundMessage(msg: { attempts?: number; retry(optio
 
 /**
  * Queue handler step for a failed inbound message. On the final attempt (the queue drops the message after
- * it, and the sweeper deletes unreferenced raw mail) the raw object is moved to `dead/` and the message
- * acked. If that move fails, fall back to a normal retry; the queue then drops the message and the mail is lost.
+ * it, and the sweeper deletes unreferenced raw mail) the raw object is copied to `dead/` and the message
+ * acked. If the copy fails, Cloudflare sends the job to the configured dead-letter queue.
  */
 export async function settleInboundFailure(
 	msg: { attempts: number; body: InboundQueueMessage; ack(): void; retry(options: { delaySeconds: number }): void },
@@ -166,10 +166,11 @@ export async function settleInboundFailure(
 	if (!isFinalInboundAttempt(msg.attempts)) return settleFailedInboundMessage(msg, error);
 	try {
 		const key = await deadLetterInboundMail(env, msg.body, error);
+		if (!key) throw new Error("The original email is missing from storage");
 		console.error("Inbound mail dead-lettered", { rawR2Key: msg.body.rawR2Key, deadKey: key, recipient: msg.body.to });
 		msg.ack();
 	} catch (deadError) {
-		console.error("Inbound dead-letter failed, mail will be lost when the queue drops this message", { rawR2Key: msg.body.rawR2Key, error: deadError });
+		console.error("Inbound archive copy failed; sending the job to the dead-letter queue", { rawR2Key: msg.body.rawR2Key, error: deadError });
 		settleFailedInboundMessage(msg, error);
 	}
 }

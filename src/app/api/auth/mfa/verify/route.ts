@@ -12,10 +12,12 @@ import { verifySecondFactor } from "@/lib/auth/mfa";
 import { clearSecondFactorAttempt, reserveSecondFactorAttempt } from "@/lib/auth/second-factor-attempts";
 import { completeLogin } from "@/lib/auth/login-response";
 import { authError } from "@/lib/http/auth-error";
+import { isForeignBrowserRequest } from "@/lib/auth/origin";
 
 /** Second step of a login: trade a challenge plus a TOTP or recovery code for a session. */
 export async function POST(request: Request) {
 	const env = getEnv();
+	if (isForeignBrowserRequest(request)) return authError("verification_failed", 403);
 	let body: unknown;
 	try {
 		body = await readJsonBody(request, 16 * 1024);

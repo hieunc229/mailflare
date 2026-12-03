@@ -116,11 +116,13 @@ export function startSmtpListener(
 					sender: from,
 					mta: options.hostname,
 				});
+				// The stored copy must not pass for mail SES received. Forwards keep the original bytes (and signatures).
+				const stored = stripProviderTrace(raw);
 				let rejectReason: string | null = null;
 				for (const recipient of session.envelope.rcptTo) {
 					const result = await intakeIncomingMail(
 						env,
-						{ from, to: recipient.address, raw: toArrayBuffer(raw), headers, senderIp, verdicts },
+						{ from, to: recipient.address, raw: toArrayBuffer(stored), headers, senderIp, verdicts },
 						{
 							reject: (reason) => {
 								rejectReason = reason;
@@ -166,6 +168,16 @@ async function recipientRejectReason(env: CloudflareEnv, from: string, to: strin
 	if (decision?.action !== "reject") return null;
 	if (decision.ruleId) await recordRuleMatch(db, decision.ruleId).catch(() => undefined);
 	return decision.rejectReason ?? "Message rejected by routing rule";
+}
+
+/** The message without the sender's own `X-SES-*` receipt headers. */
+export function stripProviderTrace(raw: Buffer): Buffer {
+	// Buffer.from keeps the bytes one to one; the Workers types do not know Buffer's own toString.
+	const text = Buffer.from(raw).toString("latin1");
+	const end = text.search(/\r?\n\r?\n/);
+	const block = end >= 0 ? text.slice(0, end) : text;
+	const cleaned = block.replace(/^x-ses-(?:receipt|spam-verdict|virus-verdict)[ \t]*:.*(?:\r?\n[ \t].*)*(?:\r?\n|$)/gim, "");
+	return cleaned === block ? raw : Buffer.from(cleaned + text.slice(block.length), "latin1");
 }
 
 /** Header map in the shape the Worker handler provides: lower-cased names, folded lines joined. */

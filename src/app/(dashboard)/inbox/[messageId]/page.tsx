@@ -41,11 +41,11 @@ import { splitEmailAddressList } from "@/lib/email/address";
 import { findInviteAttachment } from "@/lib/calendar/invite-attachment";
 import { formatRecipientAddressList, type RecipientAddressStyle } from "@/lib/email/recipient-display";
 import { RecipientList } from "@/components/messages/recipient-list";
+import { useMailboxSenderOptions } from "@/components/use-mailbox-sender-options";
 import { useShowFullRecipientAddresses } from "@/components/messages/use-show-full-recipient-addresses";
 import type { MessageAttachment, MessageDetailResponse } from "./types";
 import {
   fetchMessageDetail,
-  fetchMessageMetadata,
   getCachedMessageDetailForDisplay,
   getMessageBodyDisplay,
   getMessageHeaderParties,
@@ -72,7 +72,7 @@ export default function MessageDetailPage() {
 
 function MessageDetailContent({ messageId }: { messageId: string }) {
   const { t } = useLanguage();
-  const { selectedMailbox, mailboxes } = useSelectedMailbox();
+  const { selectedMailbox, mailboxes: mailboxOptions } = useSelectedMailbox();
   const [data, setData] = useState<MessageDetailResponse | null>(
     () => getCachedMessageDetailForDisplay(messageId) ?? null,
   );
@@ -94,10 +94,12 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
   const remote = useRemoteContent(
     data?.message ? getEmailAddress(data.message.fromAddr) : undefined,
     data?.message?.status === "spam",
+    !!data?.body,
   );
   const { visible: messageListVisible } = useMessageListVisibility();
   usePageLoading(loading, true);
-  const thread = useMessageThread(messageId, data?.message?.threadId);
+  const thread = useMessageThread(messageId, data?.thread ? data.message?.threadId : undefined, data?.thread);
+  const mailboxes = useMailboxSenderOptions(mailboxOptions, !!data?.body && data.message?.direction === "inbound");
   const assistantVisible = useAssistantOpen();
   const isAnyPanelVisible = messageListVisible || assistantVisible;
   const { scrollRef, scrolled, handleScroll } = useMessageContentScroll(messageId, loading);
@@ -123,16 +125,11 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
         setData(cachedData);
         setLoading(false);
         if (!cachedData.message.read) markMessageReadOnOpen(cachedData.message.id);
-        if (cachedData.body) {
+        if (cachedData.body && cachedData.attachments !== undefined && cachedData.thread !== undefined) {
           setBodyPending(false);
-          if (cachedData.attachments !== undefined) return;
-          try {
-            const metadata = await fetchMessageMetadata(messageId);
-            if (!cancelled) setData((current) => current ? { ...current, ...metadata } : current);
-          } catch { /* Metadata is optional. */ }
           return;
         }
-        setBodyPending(true);
+        setBodyPending(!cachedData.body);
         setBodyError(false);
         try {
           const full = await fetchMessageDetail(messageId, true);
@@ -320,7 +317,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
     : formatUserDate(message.createdAt, withTime
       ? { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }
       : { month: "short", day: "2-digit", year: "numeric" });
-  return (<ConversationNotesProvider key={message.threadId ?? message.id} messageId={message.id} emails={noteEmails}>
+  return (<ConversationNotesProvider key={message.threadId ?? message.id} messageId={message.id} conversationKey={JSON.stringify([message.mailboxId, message.threadId ?? message.id])} emails={noteEmails}>
 
     <div className={clsx("flex py-2 h-12 items-center px-2 border-b sticky top-0 bg-white z-40 gap-3", scrolled ? "border-neutral-200" : "border-transparent")}>
       <MessageReadingHeaderButton />

@@ -33,7 +33,7 @@ export function useMessageNavigation(href: string, message: Message): MessageNav
 
 	function warmInvite(detail?: CachedMessageDetail) {
 		if (getCachedInviteCard(message.id) !== undefined) return;
-		if (detail?.attachments && !findInviteAttachment(detail.attachments)) return;
+		if (!detail?.attachments || !findInviteAttachment(detail.attachments)) return;
 		void fetchInviteCard(message.id).catch(() => {});
 	}
 

@@ -105,12 +105,12 @@ export function PromotionsSettings() {
 		}
 	}
 
-	if (isLoading) return <Skeleton className="h-20 rounded-xl" />;
-	if (mailboxes.length === 0) return <p className="text-sm text-neutral-500">{t("settings.promotions.noMailboxes")}</p>;
+	if (!isLoading && mailboxes.length === 0) return <p className="text-sm text-neutral-500">{t("settings.promotions.noMailboxes")}</p>;
 
 	return (
 		<div className="space-y-3">
-			{mailboxes.map((mailbox) => (
+			{isLoading && <Skeleton className="h-20 rounded-xl" />}
+			{!isLoading && mailboxes.map((mailbox) => (
 				<MailboxRow
 					key={mailbox.id}
 					mailbox={mailbox}

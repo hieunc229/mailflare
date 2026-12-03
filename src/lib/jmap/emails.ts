@@ -1,7 +1,7 @@
 import { and, asc, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { emailChangesSince, threadChangesSince } from "./changes";
 import { folders, messages } from "@/db/schema";
-import { DRAFT_FILTER_PARAMS, draftsVisibleTo, logMessageHidden, privateDraftForStatus } from "@/lib/email/draft-access";
+import { DRAFT_FILTER_PARAMS, draftsVisibleTo, isOthersDraft, logMessageHidden, privateDraftForStatus } from "@/lib/email/draft-access";
 import { newId } from "@/lib/ids";
 import { buildSnippet, parseRawMime } from "@/lib/email/parse";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
@@ -14,8 +14,9 @@ import { JmapError, invalidArguments } from "./errors";
 import { decodeBlobId, decodeMailboxRef, roleToStatus } from "./ids";
 import { buildEmailObject, loadAttachmentsByMessage, resolveHeaderProperty } from "./email-objects";
 import { importFlags, parseReceivedAt, resolveDraftsMailbox } from "./email-import-utils";
-import { filterToSql, mailboxRefCondition, sortToSql } from "./email-query";
+import { filterToSql, mailboxRefCondition, sortToSql, tieBreakToSql } from "./email-query";
 import { getEmailState } from "./state";
+import { cachedForState } from "./state-cache";
 import { loadPromotionModes } from "@/lib/promotions/settings";
 import { listAccessibleMailboxIdSet, listJmapMailboxes } from "./access";
 import { deleteUpload, readUpload, storeRawDraftMime } from "./blobs";
@@ -81,18 +82,29 @@ async function scope(ctx: JmapContext) {
 	return { ids, condition: and(mailboxScope, draftsVisibleTo(ctx.auth.userId))! };
 }
 
+/** D1 caps bound parameters per query at 100, and the id list is all `loadMessages` binds. */
+const LOAD_MESSAGES_BATCH = 100;
+
+/**
+ * The rows for `ids` that the account may read.
+ *
+ * Rows are fetched by primary key alone and the scope (accessible mailbox, drafts private to their
+ * author) is applied to what comes back. With the scope in the WHERE clause, SQLite without statistics
+ * prefers the `mailbox_id` index and walks the whole mailbox to return a handful of rows, which on D1
+ * is billed per row read.
+ */
 export async function loadMessages(ctx: JmapContext, ids: string[]): Promise<MessageRow[]> {
 	if (ids.length === 0) return [];
-	const { ids: accessible, condition } = await scope(ctx);
-	// D1 caps bound parameters per query at 100, and the scope predicate
-	// already binds the accessible mailbox ids and the draft filter, so the
-	// remainder is the id batch size. Callers key rows by id, so dedupe first:
-	// an id split over two batches would otherwise return its row twice.
-	const batch = Math.max(1, 100 - accessible.length - DRAFT_FILTER_PARAMS);
+	const accessible = await listAccessibleMailboxIdSet(ctx);
+	// The same rule as `scope()`: a key limited to mailboxes it no longer reaches sees nothing.
+	const inScope = (row: MessageRow) => (accessible.size ? !!row.mailboxId && accessible.has(row.mailboxId) : !ctx.auth.mailboxIds && row.userId === ctx.auth.userId);
+	// Callers key rows by id, so dedupe first: an id split over two batches would otherwise return its row twice.
 	const unique = [...new Set(ids)];
 	const rows: MessageRow[] = [];
-	for (let offset = 0; offset < unique.length; offset += batch) {
-		rows.push(...(await ctx.db.select().from(messages).where(and(condition, inArray(messages.id, unique.slice(offset, offset + batch))))));
+	for (let offset = 0; offset < unique.length; offset += LOAD_MESSAGES_BATCH) {
+		const found = await ctx.db.select().from(messages).where(inArray(messages.id, unique.slice(offset, offset + LOAD_MESSAGES_BATCH)));
+		// Other users' drafts in a shared mailbox are private, as over REST.
+		for (const row of found) if (inScope(row) && !isOthersDraft(row, ctx.auth.userId)) rows.push(row);
 	}
 	return rows;
 }
@@ -131,6 +143,11 @@ export const emailGet: JmapMethodHandler = async (ctx, args) => {
 	return { accountId: ctx.accountId, state: await getEmailState(ctx), list, notFound: ids.filter((id) => !found.has(id)) };
 };
 
+/** Whether an Email/query answer depends on `messages` alone, and so only changes when the state does. */
+function cacheableQuery(args: Record<string, unknown>): boolean {
+	return !JSON.stringify(args.filter ?? null).includes('"hasAttachment"');
+}
+
 /** How many ordered ids Email/query loads when it has to resolve an anchor or collapse threads. */
 const MATERIALISED_QUERY_LIMIT = 10_000;
 
@@ -138,18 +155,22 @@ export const emailQuery: JmapMethodHandler = async (ctx, args) => {
 	const { ids: accessibleIds, condition } = await scope(ctx);
 	const filter = filterToSql(args.filter as Filter | null | undefined, new Set(accessibleIds), ctx.auth.userId);
 	const where = filter ? and(condition, filter) : condition;
-	// The id breaks ties, so OFFSET pages are stable on databases (PostgreSQL)
-	// that return equal rows in any order.
-	const order = [...sortToSql(args.sort as Comparator[] | null | undefined), asc(messages.id)];
+	const sort = args.sort as Comparator[] | null | undefined;
+	const order = [...sortToSql(sort), tieBreakToSql(sort)];
 	const collapse = !!args.collapseThreads;
 	const limit = Math.min(Math.max(Number(args.limit ?? LIMITS.maxQueryLimit), 0), LIMITS.maxQueryLimit);
 	let position = Number(args.position ?? 0);
 
 	const threadKey = sql<string>`coalesce(${messages.threadId}, ${messages.id})`;
-	const countTotal = async () => {
-		const [row] = await ctx.db.select({ n: collapse ? countDistinct(threadKey) : count() }).from(messages).where(where);
-		return Number(row?.n ?? 0);
-	};
+	// The answer follows from the stored messages alone, so it is kept for as long as the state stands still
+	// (state-cache.ts). `hasAttachment` reads another table, whose rows arrive after the message's own change.
+	const cacheKey = cacheableQuery(args) ? JSON.stringify([args.filter ?? null, args.sort ?? null, collapse]) : null;
+	const cached = <T>(part: string, load: () => Promise<T>) => (cacheKey ? cachedForState(ctx, `email-query\n${part}\n${cacheKey}`, load) : load());
+	const countTotal = () =>
+		cached("total", async () => {
+			const [row] = await ctx.db.select({ n: collapse ? countDistinct(threadKey) : count() }).from(messages).where(where);
+			return Number(row?.n ?? 0);
+		});
 
 	let page: string[];
 	let total: number | undefined;
@@ -157,8 +178,11 @@ export const emailQuery: JmapMethodHandler = async (ctx, args) => {
 		// Plain paging is done in SQL, so neither the page nor the total is bounded.
 		if (args.calculateTotal || position < 0) total = await countTotal();
 		if (position < 0) position = Math.max(total! + position, 0);
-		const rows = await ctx.db.select({ id: messages.id }).from(messages).where(where).orderBy(...order).limit(limit).offset(position);
-		page = rows.map((row) => row.id);
+		const offset = position;
+		page = await cached(`page:${offset}:${limit}`, async () => {
+			const rows = await ctx.db.select({ id: messages.id }).from(messages).where(where).orderBy(...order).limit(limit).offset(offset);
+			return rows.map((row) => row.id);
+		});
 	} else {
 		// Anchors and collapsed threads are resolved by materialising the ordered
 		// id list up to a bound; positions past it are not reachable this way.

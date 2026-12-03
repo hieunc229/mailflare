@@ -9,6 +9,11 @@ import { readCalendarConfirmation } from "@/lib/calendar/confirmation";
 import { runCalendarTool } from "@/lib/calendar/tools";
 
 async function describe(env: CloudflareEnv, userId: string, name: string, input: unknown) {
+	if (name === "create_event") {
+		// Shown in full: attendees, repeat and text all come from the assistant.
+		const event = input as { title: string; startsAt: string; repeat?: string };
+		return { action: "create", events: [{ id: "new", title: event.title, repeats: !!event.repeat && event.repeat !== "none", startsAt: event.startsAt }], changes: [input] };
+	}
 	const body = input as { updates?: { eventId: string }[]; eventIds?: string[] };
 	const ids = body.updates?.map((item) => item.eventId) ?? body.eventIds ?? [];
 	const rows = ids.length ? await getDb(env).select({ id: calendarEvents.id, title: calendarEvents.title, repeat: calendarEvents.repeat, startsAt: calendarEvents.startsAt }).from(calendarEvents).where(and(eq(calendarEvents.userId, userId), inArray(calendarEvents.id, ids))) : [];

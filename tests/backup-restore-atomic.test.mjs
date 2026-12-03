@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(join(root, "tests", ".tmp-backup-atomic-"));
 after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({
-	stdin: { contents: 'export * from "./src/lib/backups/export";', resolveDir: root, loader: "ts" },
+	stdin: { contents: 'export * from "./src/lib/backups/export"; export * from "./src/lib/backups/recovery";', resolveDir: root, loader: "ts" },
 	outfile: join(outDir, "backup.mjs"),
 	bundle: true,
 	platform: "node",
@@ -21,7 +21,7 @@ await build({
 	alias: { "@": join(root, "src") },
 	banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
 });
-const { exportDatabaseRecords, restoreDatabaseRecords } = await import(pathToFileURL(join(outDir, "backup.mjs")).href);
+const { exportDatabaseRecords, recoverFailedBackup, restoreDatabaseRecords, restoreUploadedBackup, matchesBackupRecoverySecret } = await import(pathToFileURL(join(outDir, "backup.mjs")).href);
 const { migrations } = JSON.parse(readFileSync(join(root, "src/lib/migrations/bundle.json"), "utf8"));
 
 /** Like D1: each statement on its own commits, `batch` is one transaction that rolls back on any failure. */
@@ -33,7 +33,7 @@ function d1(sqlite) {
 			bind(...values) { statement.values = values; return statement; },
 			async all() { return { results: sqlite.prepare(sql).all(...statement.values), success: true, meta: {} }; },
 			async run() { const result = sqlite.prepare(sql).run(...statement.values); return { results: [], success: true, meta: { changes: result.changes } }; },
-			async first() { return sqlite.prepare(sql).get(...statement.values) ?? null; },
+			async first(column) { const row = sqlite.prepare(sql).get(...statement.values); return (column ? row?.[column] : row) ?? null; },
 		};
 		return statement;
 	};
@@ -143,6 +143,24 @@ test("a failure after the teardown names the safety backup, which restores the o
 	const safety = await (await bucket.get(bucket.puts[0])).arrayBuffer();
 	await restoreDatabaseRecords(d1(sqlite), safety, { bucket: memoryBucket() });
 	assert.deepEqual(inventory(sqlite), before);
+});
+
+test("a failed restore can be recovered from its recorded safety copy without a session", async () => {
+	const sqlite = database();
+	sqlite.prepare("INSERT INTO contacts (id, user_id, email, created_at) VALUES ('c1', 'u1', 'c@example.test', 1)").run();
+	const before = inventory(sqlite);
+	const document = await exported(sqlite);
+	document.tables.mailboxes = [{ id: "m1", user_id: "u1", domain_id: "missing", local_part: "a", created_at: 1 }];
+	const BUCKET = memoryBucket();
+	const env = { DB: d1(sqlite), BUCKET, MAILFLARE_RUNTIME: "node", BACKUP_RECOVERY_SECRET: "a".repeat(32) };
+	assert.equal(await matchesBackupRecoverySecret({}, env.BACKUP_RECOVERY_SECRET), false);
+	assert.equal(await matchesBackupRecoverySecret(env, "b".repeat(32)), false);
+	assert.equal(await matchesBackupRecoverySecret(env, env.BACKUP_RECOVERY_SECRET), true);
+	await assert.rejects(restoreUploadedBackup(env, encode(document)), /partly restored/);
+	assert.equal(await recoverFailedBackup(env), true);
+	assert.deepEqual(inventory(sqlite), before);
+	assert.equal(BUCKET.puts.length, 1, "recovery does not overwrite the safety copy");
+	assert.equal(await recoverFailedBackup(env), false, "successful recovery consumes the pending state");
 });
 
 test("the restore inserts in chunks, not one batch", async () => {
