@@ -359,6 +359,11 @@ export const apiKeys = sqliteTable("api_keys", {
 	keySha256: text("key_sha256"),
 	scopes: text("scopes").notNull(),
 	mailboxScopeEnabled: bool("mailbox_scope_enabled").notNull().default(false),
+	/**
+	 * Lets this key approve the send review requests it created itself (`approve_send`).
+	 * Off by default: a key alone never releases a send.
+	 */
+	canApproveOwnSends: bool("can_approve_own_sends").notNull().default(false),
 	createdAt: timestamp("created_at")
 		.notNull()
 		.$defaultFn(() => new Date()),
@@ -1748,6 +1753,7 @@ export const agentDraftMetadata = sqliteTable("agent_draft_metadata", {
 	draftId: text("draft_id").primaryKey().references(() => messages.id, { onDelete: "cascade" }),
 	mailboxId: text("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
 	origin: text("origin", { enum: ["chat", "auto", "mcp"] }).notNull(),
+	creatorMcpKeyId: text("creator_mcp_key_id"),
 	sourceMessageId: text("source_message_id").references(() => messages.id, { onDelete: "set null" }),
 	revision: integer("revision").notNull().default(1),
 	humanEditedAt: timestamp("human_edited_at"),

@@ -701,6 +701,13 @@
       "when": 1795958203000,
       "tag": "0108_add_jmap_query_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1795958204000,
+      "tag": "0109_approve_own_sends",
+      "breakpoints": true
     }
   ]
 }

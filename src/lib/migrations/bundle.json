@@ -1026,6 +1026,13 @@
         "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` text PRIMARY KEY NOT NULL,\n\t`scope` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`value` text NOT NULL,\n\t`created_at` integer NOT NULL\n);",
         "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
       ]
+    },
+    {
+      "name": "0109_approve_own_sends.sql",
+      "statements": [
+        "ALTER TABLE `api_keys` ADD `can_approve_own_sends` integer DEFAULT false NOT NULL;",
+        "ALTER TABLE \"agent_draft_metadata\" ADD COLUMN \"creator_mcp_key_id\" text;"
+      ]
     }
   ]
 }

@@ -555,6 +555,13 @@
         "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` varchar(191) NOT NULL,\n\t`scope` varchar(191) NOT NULL,\n\t`seq` bigint NOT NULL,\n\t`value` longtext NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `jmap_query_cache_cache_key` PRIMARY KEY(`cache_key`)\n);",
         "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
       ]
+    },
+    {
+      "name": "0033_approve_own_sends.sql",
+      "statements": [
+        "ALTER TABLE `api_keys` ADD `can_approve_own_sends` boolean DEFAULT false NOT NULL;",
+        "ALTER TABLE `agent_draft_metadata` ADD COLUMN `creator_mcp_key_id` text;"
+      ]
     }
   ]
 }
