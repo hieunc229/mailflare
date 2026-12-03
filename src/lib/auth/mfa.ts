@@ -31,21 +31,49 @@ export async function beginMfaEnrollment(env: CloudflareEnv, user: { id: string;
 	return { secret, otpauthUrl, qrSvg };
 }
 
+/** A confirm that matched no row: "already on" only if TOTP really is on; otherwise the enrolment changed under it. */
+async function lostClaim(db: ReturnType<typeof getDb>, userId: string) {
+	const [row] = await db.select({ on: users.totpEnabled }).from(users).where(eq(users.id, userId)).limit(1);
+	if (row?.on) return { ok: false as const, reason: "already_on" as const, error: "Two-factor authentication is already on" };
+	return { ok: false as const, reason: "enrollment_changed" as const, error: "Enrolment changed. Start setup again." };
+}
+
 export async function confirmMfaEnrollment(
 	env: CloudflareEnv,
 	user: { id: string; totpSecret: string | null; totpEnabled: boolean },
 	code: string,
 	currentSessionToken?: string,
-): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; error: string }> {
+): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; reason?: "already_on" | "enrollment_changed"; error: string }> {
 	if (!user.totpSecret) return { ok: false, error: "Start enrolment first" };
-	if (user.totpEnabled) return { ok: false, error: "Two-factor authentication is already on" };
+	if (user.totpEnabled) return { ok: false, reason: "already_on", error: "Two-factor authentication is already on" };
 	const step = await matchTotpStep(user.totpSecret, code);
 	if (step === null) return { ok: false, error: "That code did not match. Check the time on your device and try again." };
 
 	const db = getDb(env);
-	// The confirming code is spent: it cannot also sign in.
-	await db.update(users).set({ totpEnabled: true, totpConfirmedAt: new Date(), requireSecondFactor: true, totpLastStep: step }).where(eq(users.id, user.id));
-	const recoveryCodes = await issueRecoveryCodes(env, user.id);
+	// Claim first: only one of several concurrent confirms may issue codes, so the codes shown are the ones that stay
+	// valid. beginMfaEnrollment clears totpLastStep, so an unclaimed enrolment has it null. The confirming code is
+	// spent by the claim: it cannot also sign in.
+	const claimed = await db
+		.update(users)
+		.set({ totpLastStep: step })
+		.where(and(eq(users.id, user.id), eq(users.totpEnabled, false), isNull(users.totpLastStep)))
+		.returning({ id: users.id });
+	if (claimed.length === 0) return lostClaim(db, user.id);
+	// Codes before enabling: if issuing fails, TOTP stays off. They are inert until TOTP is enabled
+	// (verifySecondFactor and the status count both require totpEnabled).
+	let recoveryCodes: string[];
+	try {
+		recoveryCodes = await issueRecoveryCodes(env, user.id);
+	} catch (error) {
+		await db.update(users).set({ totpLastStep: null }).where(and(eq(users.id, user.id), eq(users.totpLastStep, step)));
+		throw error;
+	}
+	const enabled = await db
+		.update(users)
+		.set({ totpEnabled: true, totpConfirmedAt: new Date(), requireSecondFactor: true })
+		.where(and(eq(users.id, user.id), eq(users.totpEnabled, false), eq(users.totpLastStep, step)))
+		.returning({ id: users.id });
+	if (enabled.length === 0) return lostClaim(db, user.id);
 	// Other sessions predate the second factor; make them sign in again with it.
 	await deleteUserSessions(env, user.id, currentSessionToken);
 	return { ok: true, recoveryCodes };

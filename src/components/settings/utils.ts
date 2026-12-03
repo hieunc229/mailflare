@@ -121,8 +121,11 @@ export async function confirmMfaEnrollment(code: string): Promise<string[]> {
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ code }),
 	});
+	const fallback = "Could not confirm the code";
+	// An error body is not always JSON (a platform 500 is HTML), so fall back to the generic message.
+	if (!res.ok) throw requestError((await res.json().catch(() => ({}))) as { error?: unknown; code?: unknown }, fallback);
 	const data = (await res.json()) as MfaRecoveryCodesResponse;
-	if (!res.ok || !data.recoveryCodes) throw requestError(data, "Could not confirm the code");
+	if (!data.recoveryCodes) throw requestError({}, fallback);
 	return data.recoveryCodes;
 }
 
