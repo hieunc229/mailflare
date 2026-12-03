@@ -48,6 +48,42 @@ test("confirming enrolment never leaves TOTP on without codes", async (t) => {
 	const code = await app.totp(SECRET);
 	await assert.rejects(app.confirmMfaEnrollment(env, { id: "u1", totpSecret: SECRET, totpEnabled: false }, code), app.RecoveryCodesSupersededError);
 	assert.equal(sqlite.prepare("SELECT totp_enabled AS e FROM users WHERE id = 'u1'").get().e, 0);
+	// The claim is released, otherwise the enrolment is stuck and every retry reports a false "already on".
+	assert.equal(sqlite.prepare("SELECT totp_last_step AS s FROM users WHERE id = 'u1'").get().s, null);
+	sqlite.exec("DELETE FROM mfa_recovery_codes"); // the simulated racer's set would supersede any retry
+	const retry = await app.confirmMfaEnrollment(env, { id: "u1", totpSecret: SECRET, totpEnabled: false }, code);
+	assert.equal(retry.ok, true);
+	assert.equal(sqlite.prepare("SELECT totp_enabled AS e FROM users WHERE id = 'u1'").get().e, 1);
+});
+
+test("a stale claim on a disabled account reports a changed enrolment, not already on", async (t) => {
+	const { env, sqlite } = await newDatabase(t, seed);
+	sqlite.exec("UPDATE users SET totp_last_step = 1 WHERE id = 'u1'");
+	const result = await app.confirmMfaEnrollment(env, { id: "u1", totpSecret: SECRET, totpEnabled: false }, await app.totp(SECRET));
+	assert.equal(result.ok, false);
+	assert.equal(result.reason, "enrollment_changed");
+});
+
+test("a re-enrol between the claim and the enable reports a changed enrolment", async (t) => {
+	const { env, sqlite } = await newDatabase(t, seed);
+	const prepare = env.DB.prepare.bind(env.DB);
+	const wrap = (statement, sql) => new Proxy(statement, {
+		get(target, prop) {
+			if (prop === "bind") return (...values) => wrap(target.bind(...values), sql);
+			if (["all", "run", "raw", "first"].includes(prop) && /^\s*update\s+"?users"?\s+set.*totp_confirmed_at/is.test(sql)) {
+				return async (...args) => {
+					sqlite.exec("UPDATE users SET totp_last_step = NULL WHERE id = 'u1'");
+					return target[prop](...args);
+				};
+			}
+			const value = target[prop];
+			return typeof value === "function" ? value.bind(target) : value;
+		},
+	});
+	env.DB.prepare = (sql) => wrap(prepare(sql), sql);
+	const result = await app.confirmMfaEnrollment(env, { id: "u1", totpSecret: SECRET, totpEnabled: false }, await app.totp(SECRET));
+	assert.equal(result.ok, false);
+	assert.equal(result.reason, "enrollment_changed");
 });
 
 test("a confirm that loses to a concurrent confirm reports TOTP as already on and changes nothing", async (t) => {
@@ -56,13 +92,16 @@ test("a confirm that loses to a concurrent confirm reports TOTP as already on an
 	const stale = { id: "u1", totpSecret: SECRET, totpEnabled: false };
 	const results = await Promise.all([app.confirmMfaEnrollment(env, stale, code), app.confirmMfaEnrollment(env, stale, code)]);
 	assert.deepEqual(results.map((result) => result.ok).sort(), [false, true]);
-	assert.match(results.find((result) => !result.ok).error, /already on/);
+	// While the winner is still in flight the loser cannot tell; once it has finished it must say "already on" (below).
+	assert.ok(["already_on", "enrollment_changed"].includes(results.find((result) => !result.ok).reason));
 	const row = sqlite.prepare("SELECT totp_enabled AS e, totp_confirmed_at AS c FROM users WHERE id = 'u1'").get();
 	assert.equal(row.e, 1);
 	// Re-run the loser alone after the winner: it must not move the confirmation time or the step.
 	const before = sqlite.prepare("SELECT totp_confirmed_at AS c, totp_last_step AS s FROM users WHERE id = 'u1'").get();
 	await new Promise((resolve) => setTimeout(resolve, 5));
-	assert.equal((await app.confirmMfaEnrollment(env, stale, code)).ok, false);
+	const late = await app.confirmMfaEnrollment(env, stale, code);
+	assert.equal(late.ok, false);
+	assert.equal(late.reason, "already_on");
 	assert.deepEqual(sqlite.prepare("SELECT totp_confirmed_at AS c, totp_last_step AS s FROM users WHERE id = 'u1'").get(), before);
 });
 
@@ -136,6 +175,22 @@ test("confirm route tells the loser of a confirm race TOTP is already on, not th
 	const res = await POST(new Request("https://mail.test/x", { method: "POST" }));
 	assert.equal(res.status, 409);
 	assert.equal((await res.json()).code, "mfa_already_on");
+	assert.equal(globalThis.rcBumps, 0);
+});
+
+const changedRoute = await loadFixture({
+	name: "rc-conflict-changed",
+	entryPoint: "src/app/api/settings/mfa/confirm/route.ts",
+	mocks: { ...mocks, "@/lib/auth/mfa": "export async function confirmMfaEnrollment(){return {ok:false,reason:'enrollment_changed',error:'x'}}" },
+});
+after(() => changedRoute.dispose());
+
+test("confirm route tells a changed enrolment to start setup again", async () => {
+	globalThis.rcBumps = 0;
+	const { POST } = await changedRoute.import();
+	const res = await POST(new Request("https://mail.test/x", { method: "POST" }));
+	assert.equal(res.status, 409);
+	assert.equal((await res.json()).code, "mfa_enrollment_changed");
 	assert.equal(globalThis.rcBumps, 0);
 });
 

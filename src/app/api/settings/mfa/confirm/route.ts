@@ -25,7 +25,11 @@ export async function POST(request: Request) {
 		if (error instanceof RecoveryCodesSupersededError) return authError("recovery_codes_superseded", 409);
 		throw error;
 	}
-	if (!result.ok) return result.reason === "already_on" ? authError("mfa_already_on", 409) : authError("code_mismatch", 400);
+	if (!result.ok) {
+		if (result.reason === "already_on") return authError("mfa_already_on", 409);
+		if (result.reason === "enrollment_changed") return authError("mfa_enrollment_changed", 409);
+		return authError("code_mismatch", 400);
+	}
 	await bumpSecurityVersion(getDb(env), auth.user.id);
 	return NextResponse.json({ ok: true, recoveryCodes: result.recoveryCodes }, { headers: { "Cache-Control": "no-store" } });
 }

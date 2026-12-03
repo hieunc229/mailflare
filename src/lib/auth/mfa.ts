@@ -31,12 +31,19 @@ export async function beginMfaEnrollment(env: CloudflareEnv, user: { id: string;
 	return { secret, otpauthUrl, qrSvg };
 }
 
+/** A confirm that matched no row: "already on" only if TOTP really is on; otherwise the enrolment changed under it. */
+async function lostClaim(db: ReturnType<typeof getDb>, userId: string) {
+	const [row] = await db.select({ on: users.totpEnabled }).from(users).where(eq(users.id, userId)).limit(1);
+	if (row?.on) return { ok: false as const, reason: "already_on" as const, error: "Two-factor authentication is already on" };
+	return { ok: false as const, reason: "enrollment_changed" as const, error: "Enrolment changed. Start setup again." };
+}
+
 export async function confirmMfaEnrollment(
 	env: CloudflareEnv,
 	user: { id: string; totpSecret: string | null; totpEnabled: boolean },
 	code: string,
 	currentSessionToken?: string,
-): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; reason?: "already_on"; error: string }> {
+): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; reason?: "already_on" | "enrollment_changed"; error: string }> {
 	if (!user.totpSecret) return { ok: false, error: "Start enrolment first" };
 	if (user.totpEnabled) return { ok: false, reason: "already_on", error: "Two-factor authentication is already on" };
 	const step = await matchTotpStep(user.totpSecret, code);
@@ -51,7 +58,7 @@ export async function confirmMfaEnrollment(
 		.set({ totpLastStep: step })
 		.where(and(eq(users.id, user.id), eq(users.totpEnabled, false), isNull(users.totpLastStep)))
 		.returning({ id: users.id });
-	if (claimed.length === 0) return { ok: false, reason: "already_on", error: "Two-factor authentication is already on" };
+	if (claimed.length === 0) return lostClaim(db, user.id);
 	// Codes before enabling: if issuing fails, TOTP stays off. They are inert until TOTP is enabled
 	// (verifySecondFactor and the status count both require totpEnabled).
 	let recoveryCodes: string[];
@@ -66,7 +73,7 @@ export async function confirmMfaEnrollment(
 		.set({ totpEnabled: true, totpConfirmedAt: new Date(), requireSecondFactor: true })
 		.where(and(eq(users.id, user.id), eq(users.totpEnabled, false), eq(users.totpLastStep, step)))
 		.returning({ id: users.id });
-	if (enabled.length === 0) return { ok: false, reason: "already_on", error: "Two-factor authentication is already on" };
+	if (enabled.length === 0) return lostClaim(db, user.id);
 	// Other sessions predate the second factor; make them sign in again with it.
 	await deleteUserSessions(env, user.id, currentSessionToken);
 	return { ok: true, recoveryCodes };
