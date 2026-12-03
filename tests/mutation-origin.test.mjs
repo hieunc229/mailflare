@@ -170,6 +170,10 @@ test("the exemption list names real handlers", () => {
 	}
 });
 
+test("the backup recovery form keeps its own same-origin check", () => {
+	assert.match(readFileSync(join(api, "backups", "recover", "route.ts"), "utf8"), /isSameOriginRequest\(request\)/);
+});
+
 test("every cookie-authenticated mutation handler resolves its user through the guarded session helper", () => {
 	assert.ok(handlers.length > 100, "the walk found the handlers");
 	const resolver = /\b(getCurrentUser|requireUser|requireSessionUser|authorizeAdminRequest)\(/;
