@@ -55,6 +55,6 @@ test("POST without credentials is a JSON 401, never HTML", async (t) => {
 });
 
 test("the advertised session URL prefers APP_URL over the request origin", () => {
-	assert.equal(app.jmapSessionUrl({ APP_URL: " https://mail.example.org " }, new Request(URL_)), "https://mail.example.org/jmap/session");
+	assert.equal(app.jmapSessionUrl({ APP_URL: " https://mail.example.org/ " }, new Request(URL_)), "https://mail.example.org/jmap/session");
 	assert.equal(app.jmapSessionUrl({}, new Request(URL_)), "https://mail.example.com/jmap/session");
 });

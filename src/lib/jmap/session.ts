@@ -3,7 +3,7 @@ import type { JmapContext } from "./types";
 
 /** Origin clients should use for JMAP: the configured APP_URL, else the origin the request arrived on. */
 export function jmapOrigin(env: Pick<CloudflareEnv, "APP_URL">, request: Request): string {
-	return env.APP_URL?.trim() || new URL(request.url).origin;
+	return env.APP_URL?.trim().replace(/\/+$/, "") || new URL(request.url).origin;
 }
 
 /** The full session URL a client without /.well-known discovery needs. */
