@@ -246,7 +246,7 @@ Open **Booking** to create an event type: name, link, duration, location, weekda
 **JMAP** is an open protocol for mail apps (RFC 8620, 8621).
 
 1. Create an app password under **Settings → App passwords** and pick mailboxes ([security](security.md#app-passwords)).
-2. Point the client to `/.well-known/jmap` (redirects to `/jmap/session`).
+2. Point the client to `/.well-known/jmap`. A GET without credentials redirects to `/jmap/session`; a GET with credentials returns the session there. The discovery URL also accepts JMAP POST requests and OPTIONS preflights. If the client asks for a full session URL, copy it from **Settings → App passwords**.
 3. Authenticate with Bearer, or HTTP Basic with the key as password (any username).
 
 **Use HTTPS.** Plain HTTP works but exposes the key.
