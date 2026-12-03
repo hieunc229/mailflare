@@ -8,6 +8,7 @@ import { loadApp } from "./helpers/real-db.mjs";
 // has to come back as an error instead of a silently flipped switch.
 
 const { app, newDatabase } = await loadApp("mcp-key-own-send-toggle", `
+	export { createStepUpGrant } from "./src/lib/auth/webauthn/grants.ts";
 	export { createSession } from "./src/lib/auth/session.ts";
 	export * as apiKeysRoute from "./src/app/api/api-keys/route.ts";
 	export * as mcpKeysRoute from "./src/app/api/agent/mcp-keys/route.ts";
@@ -31,12 +32,15 @@ async function setUp(t) {
 		headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Origin: "https://mailflare.test" },
 		body: body === undefined ? undefined : JSON.stringify(body),
 	});
-	const patch = async (id, canApproveOwnSends) => {
-		const response = await app.mcpKeysRoute.PATCH(request("/api/agent/mcp-keys", "PATCH", { id, canApproveOwnSends }));
+	const patch = async (id, canApproveOwnSends, stepUpToken) => {
+		const response = await app.mcpKeysRoute.PATCH(request("/api/agent/mcp-keys", "PATCH", { id, canApproveOwnSends, stepUpToken }));
 		return { status: response.status, data: await response.json() };
 	};
 	const flag = (id) => sqlite.prepare("SELECT can_approve_own_sends FROM api_keys WHERE id = ?").get(id).can_approve_own_sends;
-	return { env, sqlite, request, patch, flag };
+	const grant = (action = "mcp_key.approve_own_sends") => app.createStepUpGrant(env, {
+		userId: "owner", sessionToken: token, action, expectedActorSecurityVersion: 0,
+	});
+	return { request, patch, flag, grant };
 }
 
 test("the switch reads its state from the same list the screen renders", async (t) => {
@@ -49,15 +53,21 @@ test("the switch reads its state from the same list the screen renders", async (
 	assert.ok(apiKeys.every((key) => typeof key.canApproveOwnSends === "boolean"), "every listed key carries the flag");
 });
 
-test("turning the switch on persists through PATCH /api/agent/mcp-keys", async (t) => {
-	const { patch, flag } = await setUp(t);
-	const result = await patch("key-send", true);
+test("turning the switch on requires a fresh grant for this action", async (t) => {
+	const { patch, flag, grant } = await setUp(t);
+	assert.equal((await patch("key-send", true)).status, 400);
+	assert.equal((await patch("key-send", true, await grant("api_key.create"))).status, 401);
+	assert.equal(flag("key-send"), 0);
+
+	const proof = await grant();
+	const result = await patch("key-send", true, proof);
 	assert.equal(result.status, 200, JSON.stringify(result.data));
 	assert.deepEqual(result.data, { id: "key-send", canApproveOwnSends: true });
 	assert.equal(flag("key-send"), 1);
 	const off = await patch("key-send", false);
 	assert.equal(off.status, 200);
 	assert.equal(flag("key-send"), 0);
+	assert.equal((await patch("key-send", true, proof)).status, 401);
 });
 
 test("a key without mcp:request-send is refused and stays off", async (t) => {
@@ -98,7 +108,10 @@ test("the screen shows the switch only for keys that may request a send, and rev
 		"@/lib/auth/client": authClient,
 		"@/components/ui/confirm-dialog": `export async function confirmDestructive() { return false; }`,
 		"./security-status-store": `export function useSecurityStatus() { return { status: null }; }`,
-		"./step-up-dialog": `export function StepUpDialog() { return null; }`,
+		"./step-up-dialog": `export function StepUpDialog(props) {
+			if (props.open) globalThis.__authorizeOwnSend = props.onAuthorized;
+			return null;
+		}`,
 		"@/components/settings/mcp-agent-instructions": `export function McpAgentInstructions() { return null; }`,
 	});
 	const container = document.createElement("div");
@@ -111,19 +124,19 @@ test("the screen shows the switch only for keys that may request a send, and rev
 	assert.equal(switches.length, 1, "only the key holding mcp:request-send gets the switch");
 	const toggle = switches[0];
 	assert.equal(toggle.getAttribute("aria-checked"), "false", "the flag is off by default");
-	// The wording is the label wrapping the switch, so the control has an accessible name and the
-	// consequence line sits next to it.
-	const label = toggle.closest("label");
-	assert.ok(label, "the switch sits inside its label");
-	assert.match(label.textContent, /apiKeys\.ownSendApproval\.label/);
-	assert.match(label.textContent, /apiKeys\.ownSendApproval\.description/);
+	const label = document.getElementById(toggle.getAttribute("aria-labelledby"));
+	const description = document.getElementById(toggle.getAttribute("aria-describedby"));
+	assert.equal(label.textContent, "apiKeys.ownSendApproval.label");
+	assert.equal(description.textContent, "apiKeys.ownSendApproval.description");
 
 	await act(async () => { toggle.click(); });
+	assert.equal(globalThis.__requests.some((call) => call.method === "PATCH"), false);
+	await act(async () => { void globalThis.__authorizeOwnSend("test-grant"); });
 	const patch = globalThis.__requests.find((call) => call.url === "/api/agent/mcp-keys");
-	assert.deepEqual(patch, { url: "/api/agent/mcp-keys", method: "PATCH", body: JSON.stringify({ id: "key-send", canApproveOwnSends: true }) });
-	assert.equal(toggle.getAttribute("aria-checked"), "true", "the switch flips while the save is in flight");
+	assert.deepEqual(patch, { url: "/api/agent/mcp-keys", method: "PATCH", body: JSON.stringify({ id: "key-send", canApproveOwnSends: true, stepUpToken: "test-grant" }) });
+	assert.equal(toggle.getAttribute("aria-checked"), "false", "the switch waits for the save");
 
 	await act(async () => { globalThis.__answer({ ok: false, async json() { return { error: "Give this key the mcp:request-send tool first" }; } }); });
-	assert.equal(toggle.getAttribute("aria-checked"), "false", "a refusal puts the switch back");
+	assert.equal(toggle.getAttribute("aria-checked"), "false", "a refusal leaves the switch off");
 	assert.match(container.querySelector('[role="alert"]').textContent, /mcp:request-send/);
 });

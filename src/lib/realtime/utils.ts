@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { domains, mailboxAccess, mailboxes } from "@/db/schema";
+import { mailboxAccess, mailboxes } from "@/db/schema";
 import { isTeamMailboxSharingEnabled } from "@/lib/mailboxes/access-utils";
 import { getUserMailRevision } from "./revision";
 import type { NewMessageNotification, AgentDraftNotification, RevisionNotification } from "./types";
@@ -29,9 +29,8 @@ export async function getMailboxNotificationUserIds(
 ): Promise<string[]> {
 	const db = getDb(env);
 	const mailboxRows = await db
-		.select({ domainOwnerUserId: domains.userId, type: mailboxes.type })
+		.select({ type: mailboxes.type })
 		.from(mailboxes)
-		.innerJoin(domains, eq(mailboxes.domainId, domains.id))
 		.where(eq(mailboxes.id, mailboxId))
 		.limit(1);
 	const sharedUserIds = mailboxRows[0]?.type === "shared" && await isTeamMailboxSharingEnabled(db)
@@ -42,13 +41,8 @@ export async function getMailboxNotificationUserIds(
 			.map((access) => access.userId)
 		: [];
 
-	return [
-		...new Set([
-			ownerUserId,
-			mailboxRows[0]?.domainOwnerUserId,
-			...sharedUserIds,
-		].filter((userId): userId is string => !!userId)),
-	];
+	// Only people who can read the mailbox: owning its domain gives no access to its mail.
+	return [...new Set([ownerUserId, ...sharedUserIds].filter((userId): userId is string => !!userId))];
 }
 
 export async function notifyUsersOfNewMessage(

@@ -1,20 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { loadShowFullRecipientAddresses, updateShowFullRecipientAddresses } from "./use-show-full-recipient-addresses-utils";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { loadShowFullRecipientAddresses, peekRecipientAddressPreference, subscribeRecipientAddressPreference, updateShowFullRecipientAddresses } from "./use-show-full-recipient-addresses-utils";
 
 /** The signed-in user's choice for To, Cc, and Bcc. Default is the mailbox only. */
 export function useShowFullRecipientAddresses() {
-	const [enabled, setEnabledState] = useState(false);
-	const [isLoading, setIsLoading] = useState(true);
+	const storedPreference = useSyncExternalStore(subscribeRecipientAddressPreference, peekRecipientAddressPreference, () => undefined);
+	const [optimistic, setOptimistic] = useState<boolean>();
+	const enabled = optimistic ?? storedPreference ?? false;
+	const [loading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
 		let cancelled = false;
+		if (storedPreference !== undefined) return;
+		setIsLoading(true);
+		setError(null);
 		loadShowFullRecipientAddresses()
-			.then((stored) => {
-				if (!cancelled) setEnabledState(stored);
-			})
 			.catch((loadError) => {
 				if (cancelled) return;
 				setError(loadError instanceof Error ? loadError.message : "Failed to load recipient address settings");
@@ -25,21 +27,21 @@ export function useShowFullRecipientAddresses() {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [storedPreference]);
 
 	const setEnabled = useCallback(async (next: boolean) => {
-		const previous = enabled;
-		setEnabledState(next);
+		setOptimistic(next);
 		setError(null);
 		try {
-			setEnabledState(await updateShowFullRecipientAddresses(next));
+			await updateShowFullRecipientAddresses(next);
 		} catch (updateError) {
-			setEnabledState(previous);
 			const message = updateError instanceof Error ? updateError.message : "Failed to update recipient address settings";
 			setError(message);
 			throw new Error(message);
+		} finally {
+			setOptimistic(undefined);
 		}
-	}, [enabled]);
+	}, []);
 
-	return { enabled, error, isLoading, setEnabled };
+	return { enabled, error, isLoading: storedPreference === undefined && loading, setEnabled };
 }

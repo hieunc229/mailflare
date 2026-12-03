@@ -297,6 +297,23 @@ export const jmapChanges = sqliteTable(
 	(table) => [index("jmap_changes_mailbox_seq_idx").on(table.mailboxId, table.seq)],
 );
 
+/**
+ * JMAP answers that only change when the account's state does (mailbox counts, Email/query totals and pages), kept so
+ * any isolate or server process can reuse them (src/lib/jmap/query-cache-store.ts). Derived and never backed up.
+ * `cacheKey` and `scope` are SHA-256 digests; `seq` is the change-log sequence the answer belongs to.
+ */
+export const jmapQueryCache = sqliteTable(
+	"jmap_query_cache",
+	{
+		cacheKey: text("cache_key").primaryKey(),
+		scope: text("scope").notNull(),
+		seq: integer("seq").notNull(),
+		value: text("value").notNull(),
+		createdAt: timestamp("created_at").notNull(),
+	},
+	(table) => [index("jmap_query_cache_scope_seq_idx").on(table.scope, table.seq)],
+);
+
 export const jmapChangeFloor = sqliteTable("jmap_change_floor", {
 	id: integer("id").primaryKey(),
 	seq: integer("seq").notNull().default(0),
@@ -606,6 +623,42 @@ export const messageTracking = sqliteTable(
 		createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
 	},
 	(t) => [uniqueIndex("message_tracking_message_idx").on(t.messageId)],
+);
+
+/** The installation's primary domain (one row, id "default"). Kept in its own table so domain queries work before the migration. */
+export const primaryDomain = sqliteTable("primary_domain", {
+	id: text("id").primaryKey(),
+	domainId: text("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
+/**
+ * Domains waiting to be removed, with what happens to each mailbox on them. Not backed up: restoring a
+ * schedule could delete a domain nobody is expecting to lose.
+ */
+export const domainDeletions = sqliteTable("domain_deletions", {
+	domainId: text("domain_id").primaryKey().references(() => domains.id, { onDelete: "cascade" }),
+	/** JSON `DomainDeletionPlan`. */
+	plan: text("plan").notNull(),
+	deleteAfter: timestamp("delete_after").notNull(),
+	/** Set once data is being changed; from then on the removal cannot be cancelled. */
+	startedAt: timestamp("started_at"),
+	/** Why the last run could not go on. */
+	error: text("error"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+});
+
+/** Last answer from a domain's provider (Resend, SES), so the Domains page asks again only on recheck or change. Derived; not backed up. */
+export const domainProviderStates = sqliteTable(
+	"domain_provider_states",
+	{
+		/** `<domain id>:<kind>` */
+		id: text("id").primaryKey(),
+		domainId: text("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
+		value: text("value").notNull(),
+		checkedAt: timestamp("checked_at").notNull().$defaultFn(() => new Date()),
+	},
+	(t) => [index("domain_provider_states_domain_idx").on(t.domainId)],
 );
 
 /** Hostname under a domain that serves its read-receipt pixels, so the pixel matches the sender. Kept out of `domains` so sending works before the migration. */
@@ -1660,6 +1713,22 @@ export const agentChatMessages = sqliteTable("agent_chat_messages", {
 	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [index("agent_chat_messages_conversation_idx").on(t.conversationId, t.createdAt)]);
 
+/** Remote MCP servers a user saved for the assistant. See src/lib/agent/mcp. */
+export const mcpCredentials = sqliteTable("mcp_credentials", {
+	id: text("id").primaryKey(),
+	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+	name: text("name").notNull(),
+	url: text("url").notNull(),
+	auth: text("auth", { enum: ["none", "bearer", "header"] }).notNull().default("bearer"),
+	headerName: text("header_name"),
+	/** AES-GCM ciphertext when `encrypted`, otherwise the token itself. */
+	secret: text("secret"),
+	encrypted: bool("encrypted").notNull().default(false),
+	/** JSON array of tool names the user allowed to run without asking. */
+	allowedTools: text("allowed_tools"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("mcp_credentials_user_idx").on(t.userId)]);
+
 export const agentJobs = sqliteTable("agent_jobs", {
 	id: text("id").primaryKey(),
 	mailboxId: text("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
@@ -1684,6 +1753,7 @@ export const agentDraftMetadata = sqliteTable("agent_draft_metadata", {
 	draftId: text("draft_id").primaryKey().references(() => messages.id, { onDelete: "cascade" }),
 	mailboxId: text("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
 	origin: text("origin", { enum: ["chat", "auto", "mcp"] }).notNull(),
+	creatorMcpKeyId: text("creator_mcp_key_id"),
 	sourceMessageId: text("source_message_id").references(() => messages.id, { onDelete: "set null" }),
 	revision: integer("revision").notNull().default(1),
 	humanEditedAt: timestamp("human_edited_at"),
@@ -1828,6 +1898,7 @@ export const schema = {
 	aiUsage,
 	agentConversations,
 	agentChatMessages,
+	mcpCredentials,
 	agentJobs,
 	agentDraftMetadata,
 	agentSendApprovals,

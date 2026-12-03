@@ -51,6 +51,7 @@ next-env.d.ts
 # vinext
 /.vinext
 /src/lib/migrations/bundle.json
+/src/lib/agent/docs-bundle.json
 
 # wrangler files
 .wrangler
@@ -66,3 +67,6 @@ mailflare-landing
 skills-lock.json
 /dist/
 /tests/.tmp-*
+
+# Written for the length of `npm run build:vercel` by scripts/build-vercel.mjs
+/src/pages/

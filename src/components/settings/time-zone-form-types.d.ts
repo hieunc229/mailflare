@@ -1,6 +1,7 @@
 export type TimeZoneFormProps = {
-	userId: string;
-	initialTimeZone: string | null;
+	/** Both undefined while the account is loading. */
+	userId?: string;
+	initialTimeZone?: string | null;
 };
 
 export type TimeZoneUpdateResponse = {

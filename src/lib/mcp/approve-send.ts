@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { dialectOf } from "@/db/introspect";
-import { agentSendApprovals, messages } from "@/db/schema";
+import { agentDraftMetadata, agentSendApprovals, messages } from "@/db/schema";
 import { confirmAgentSend } from "@/lib/agent/approvals/utils";
 import { createAuditLog } from "@/lib/mailboxes/audit";
 import type { McpPrincipal } from "./types";
@@ -27,9 +27,8 @@ async function deliveryStatus(env: CloudflareEnv, messageId: string) {
  * `approve_send` for MCP keys: the same transition as the review page's Approve button
  * (`confirmAgentSend`), gated by a per-key flag and by who created the review request.
  *
- * Only a key that has `canApproveOwnSends` may use it, and only on a review request that key
- * created itself (`agent_send_approvals.request_key_id`). The approving key id comes from the
- * authenticated key, never from the caller. Every attempt, released or refused, is written to the audit log.
+ * The authenticated key must have created both the draft and its review request.
+ * Audit failures are logged separately from the delivery result.
  */
 export async function approveAgentSend(
 	env: CloudflareEnv,
@@ -37,22 +36,18 @@ export async function approveAgentSend(
 	input: { mailboxId: string; approvalId: string },
 	publicOrigin?: string,
 ): Promise<ApproveSendOutcome> {
-	// Every outcome is audited, refusals included. `input.mailboxId` is the audited mailbox: below the
-	// not-found check it provably equals the approval's own mailbox, and before it, it is the mailbox
-	// the key attempted on.
+	// Refusals outside the key's mailbox scope are recorded without attaching them to another mailbox.
 	const record = async (status: string, messageId: string | null) => createAuditLog(env, {
 		actorUserId: principal.user.id,
-		mailboxId: input.mailboxId,
+		mailboxId: principal.mailboxIds.includes(input.mailboxId) ? input.mailboxId : null,
 		messageId,
 		action: "email.approve_send",
 		metadata: { approvalId: input.approvalId, keyId: principal.keyId, origin: "mcp", status, messageId, at: new Date().toISOString() },
-	});
+	}).catch((error) => console.error("approve_send audit write failed", error));
 
-	// A refusal writes one audit row carrying the input approval id, the key id and the refusal code as
-	// its status. The write is best-effort: a mailbox id that names no mailbox breaks the audit_logs
-	// foreign key, and that must never turn a refusal into a driver error.
+	// Log refusal codes without changing the outcome if the audit store is unavailable.
 	const refused = async (code: ApproveSendRefusal, error: string): Promise<ApproveSendOutcome> => {
-		await record(code, null).catch((auditError) => console.error("approve_send audit write failed", auditError));
+		await record(code, null);
 		return { ok: false, error, code };
 	};
 
@@ -85,11 +80,10 @@ export async function approveAgentSend(
 			requestKeyId: agentSendApprovals.requestKeyId,
 		})
 		.from(agentSendApprovals)
+		.innerJoin(agentDraftMetadata, and(eq(agentDraftMetadata.draftId, agentSendApprovals.draftId), eq(agentDraftMetadata.creatorMcpKeyId, principal.keyId)))
 		.where(eq(agentSendApprovals.id, input.approvalId))
 		.limit(1);
-	// 4. Own drafts only: the stored creating key must be this key's server-side id. A request made
-	// in the web UI has no key on it, and another key's request names that key, so both are "not found"
-	// rather than being reported as existing.
+	// Keep human review for drafts and requests without matching key ownership.
 	if (!approval || approval.userId !== principal.user.id || approval.mailboxId !== input.mailboxId || approval.requestKeyId !== principal.keyId) {
 		return refused("not_found", "Approval not found");
 	}

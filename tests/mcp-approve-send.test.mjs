@@ -27,8 +27,8 @@ const seed = `
 		('key-plain', 'mcp', 'owner', 'Plain', 'ep_plain', 'h', '["mcp:request-send"]', 0, 1);
 	INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, text_body, status, created_at)
 		VALUES ('draft-1', 'owner', 'mb-owner', 'outbound', 'owner@example.com', 'friend@example.net', 'Hello', 'Body', 'draft', 1);
-	INSERT INTO agent_draft_metadata (draft_id, mailbox_id, origin, revision, scheduled_at, created_at)
-		VALUES ('draft-1', 'mb-owner', 'mcp', 1, 4102444800, 1);
+	INSERT INTO agent_draft_metadata (draft_id, mailbox_id, origin, creator_mcp_key_id, revision, scheduled_at, created_at)
+		VALUES ('draft-1', 'mb-owner', 'mcp', 'key-owner', 1, 4102444800, 1);
 `;
 
 const principal = (keyId = "key-owner", canApproveOwnSends = true) => ({ keyId, user: owner, scopes: ["mcp:request-send"], mailboxIds: ["mb-owner"], canApproveOwnSends });
@@ -101,6 +101,19 @@ test("the flag and the key check stay refusals, with their own reasons", async (
 	assert.equal(otherKey.isError, true);
 	assert.equal(otherKey.data.code, "not_found");
 	assert.equal(sqlite.prepare("SELECT status FROM agent_send_approvals WHERE id = 'ap-mine'").get().status, "pending");
+	assert.equal(deliveries.length, 0);
+});
+
+test("a key cannot approve its own request for a draft it did not create", async (t) => {
+	const { env, sqlite, call, deliveries } = await setUp(t);
+	const request = await app.requestAgentSend(env, owner, "draft-1", 1, "key-other");
+	const otherKey = await call(principal("key-other"), request.approvalId);
+	assert.equal(otherKey.data.code, "not_found");
+
+	sqlite.prepare("UPDATE agent_draft_metadata SET origin = 'auto', creator_mcp_key_id = NULL").run();
+	const autoRequest = await app.requestAgentSend(env, owner, "draft-1", 1, "key-owner");
+	const autoDraft = await call(principal(), autoRequest.approvalId);
+	assert.equal(autoDraft.data.code, "not_found");
 	assert.equal(deliveries.length, 0);
 });
 
@@ -189,6 +202,7 @@ test("a decided request reports the message's real status, never a fabricated se
 	// The send that failed its delivery, and the one cancelled back to Drafts before it went out.
 	sqlite.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, status, created_at) VALUES ('fail-1', 'owner', 'mb-owner', 'outbound', 'owner@example.com', 'friend@example.net', 'Hello', 'failed', 2)").run();
 	sqlite.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, status, created_at) VALUES ('draft-2', 'owner', 'mb-owner', 'outbound', 'owner@example.com', 'friend@example.net', 'Hello', 'draft', 2), ('back-1', 'owner', 'mb-owner', 'outbound', 'owner@example.com', 'friend@example.net', 'Hello', 'draft', 2)").run();
+	sqlite.prepare("INSERT INTO agent_draft_metadata (draft_id, mailbox_id, origin, creator_mcp_key_id, revision, created_at) VALUES ('draft-2', 'mb-owner', 'mcp', 'key-owner', 1, 1)").run();
 	// A second delivery state on one draft would collide in the partial unique index, so each gets its own.
 	decided(sqlite, "ap-failed", "sent", "fail-1");
 	decided(sqlite, "ap-draft", "sent", "back-1", "key-owner", 4102444800, "draft-2");

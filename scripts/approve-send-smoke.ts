@@ -72,7 +72,7 @@ async function agentDraft(suffix: string, origin: "mcp" | "chat" = "mcp") {
 		id: draftId, userId, mailboxId, direction: "outbound", fromAddr: senderAddr,
 		toAddr: `friend-${suffix}@example.com`, subject: `Hello ${suffix}`, textBody: "Body text", status: "draft",
 	} as never);
-	await db.insert(agentDraftMetadata).values({ draftId, mailboxId, origin, revision: 1, scheduledAt: new Date(Date.now() + 3_600_000) } as never);
+	await db.insert(agentDraftMetadata).values({ draftId, mailboxId, origin, creatorMcpKeyId: origin === "mcp" ? ownKeyId : null, revision: 1, scheduledAt: new Date(Date.now() + 3_600_000) } as never);
 	return draftId;
 }
 

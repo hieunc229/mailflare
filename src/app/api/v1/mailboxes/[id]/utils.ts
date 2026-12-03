@@ -7,6 +7,7 @@ import { authenticateAdminApiKey } from "@/lib/api/admin-auth";
 import { updateMailboxSchema } from "@/lib/validators";
 import { getMailboxUpdateValues } from "@/app/api/mailboxes/[id]/utils";
 import { ensureMailboxDomainRouting, removeMailboxDomainRouting } from "@/lib/mailboxes/domain-addresses";
+import { getProtectedMailboxId, PRIMARY_MAILBOX_DELETE_ERROR } from "@/lib/mailboxes/primary-mailbox";
 import type { AdminMailboxRouteParams } from "./types";
 
 async function managedMailbox(request: Request, id: string) {
@@ -52,6 +53,7 @@ export async function DELETE(request: Request, { params }: AdminMailboxRoutePara
 	const access = await managedMailbox(request, (await params).id);
 	if (access.error) return access.error;
 	const db = getDb(access.env);
+	if ((await getProtectedMailboxId(db)) === access.mailbox!.id) return NextResponse.json({ error: PRIMARY_MAILBOX_DELETE_ERROR }, { status: 409 });
 	try {
 		await removeMailboxDomainRouting(access.env, db, access.mailbox!);
 	} catch (error) {

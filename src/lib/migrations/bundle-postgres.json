@@ -555,9 +555,54 @@
       ]
     },
     {
-      "name": "0027_approve_own_sends.sql",
+      "name": "0027_private_templates.sql",
       "statements": [
-        "ALTER TABLE \"api_keys\" ADD COLUMN \"can_approve_own_sends\" boolean DEFAULT false NOT NULL;"
+        "INSERT INTO \"jmap_changes\" (\"mailbox_id\", \"object_type\", \"object_id\", \"thread_id\", \"change\")\nSELECT \"mailbox_id\", 'email', \"id\", COALESCE(\"thread_id\", \"id\"), 'hidden' FROM \"messages\"\nWHERE \"status\" = 'template' AND NOT \"private_draft\" AND \"mailbox_id\" IS NOT NULL;",
+        "UPDATE \"messages\" SET \"private_draft\" = true WHERE \"status\" = 'template';"
+      ]
+    },
+    {
+      "name": "0028_primary_domain.sql",
+      "statements": [
+        "CREATE TABLE \"primary_domain\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"domain_id\" text NOT NULL,\n\t\"updated_at\" bigint NOT NULL\n);",
+        "ALTER TABLE \"primary_domain\" ADD CONSTRAINT \"primary_domain_domain_id_domains_id_fk\" FOREIGN KEY (\"domain_id\") REFERENCES \"public\".\"domains\"(\"id\") ON DELETE cascade ON UPDATE no action;"
+      ]
+    },
+    {
+      "name": "0029_domain_provider_states.sql",
+      "statements": [
+        "CREATE TABLE \"domain_provider_states\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"domain_id\" text NOT NULL,\n\t\"value\" text NOT NULL,\n\t\"checked_at\" bigint NOT NULL\n);",
+        "ALTER TABLE \"domain_provider_states\" ADD CONSTRAINT \"domain_provider_states_domain_id_domains_id_fk\" FOREIGN KEY (\"domain_id\") REFERENCES \"public\".\"domains\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "CREATE INDEX \"domain_provider_states_domain_idx\" ON \"domain_provider_states\" USING btree (\"domain_id\");"
+      ]
+    },
+    {
+      "name": "0030_domain_deletions.sql",
+      "statements": [
+        "CREATE TABLE \"domain_deletions\" (\n\t\"domain_id\" text PRIMARY KEY NOT NULL,\n\t\"plan\" text NOT NULL,\n\t\"delete_after\" bigint NOT NULL,\n\t\"started_at\" bigint,\n\t\"error\" text,\n\t\"created_at\" bigint NOT NULL\n);",
+        "ALTER TABLE \"domain_deletions\" ADD CONSTRAINT \"domain_deletions_domain_id_domains_id_fk\" FOREIGN KEY (\"domain_id\") REFERENCES \"public\".\"domains\"(\"id\") ON DELETE cascade ON UPDATE no action;"
+      ]
+    },
+    {
+      "name": "0031_mcp_credentials.sql",
+      "statements": [
+        "CREATE TABLE \"mcp_credentials\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"user_id\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"url\" text NOT NULL,\n\t\"auth\" text DEFAULT 'bearer' NOT NULL,\n\t\"header_name\" text,\n\t\"secret\" text,\n\t\"encrypted\" boolean DEFAULT false NOT NULL,\n\t\"allowed_tools\" text,\n\t\"created_at\" bigint NOT NULL\n);",
+        "ALTER TABLE \"mcp_credentials\" ADD CONSTRAINT \"mcp_credentials_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "CREATE INDEX \"mcp_credentials_user_idx\" ON \"mcp_credentials\" USING btree (\"user_id\");"
+      ]
+    },
+    {
+      "name": "0032_add_jmap_query_cache.sql",
+      "statements": [
+        "CREATE TABLE \"jmap_query_cache\" (\n\t\"cache_key\" text PRIMARY KEY NOT NULL,\n\t\"scope\" text NOT NULL,\n\t\"seq\" bigint NOT NULL,\n\t\"value\" text NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
+        "CREATE INDEX \"jmap_query_cache_scope_seq_idx\" ON \"jmap_query_cache\" USING btree (\"scope\",\"seq\");"
+      ]
+    },
+    {
+      "name": "0033_approve_own_sends.sql",
+      "statements": [
+        "ALTER TABLE \"api_keys\" ADD COLUMN \"can_approve_own_sends\" boolean DEFAULT false NOT NULL;",
+        "ALTER TABLE \"agent_draft_metadata\" ADD COLUMN \"creator_mcp_key_id\" text;"
       ]
     }
   ]

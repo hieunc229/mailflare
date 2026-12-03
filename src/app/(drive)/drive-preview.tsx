@@ -1,16 +1,17 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import { Download } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { canPreview } from "./drive-utils";
 
-export function DrivePreviewBody({ src, downloadHref, contentType, name }: { src: string; downloadHref: string; contentType: string; name: string }) {
+export function DrivePreviewBody({ src, downloadHref, onDownload, contentType, name }: { src: string; downloadHref: string; onDownload?: (event: MouseEvent) => void; contentType: string; name: string }) {
 	const { t } = useLanguage();
 	if (!canPreview(contentType)) {
 		return (
 			<div className="flex h-full flex-col items-center justify-center gap-4 text-sm text-[#e8eaed]">
 				<p>{t("drive.noPreview")}</p>
-				<a href={downloadHref} className="inline-flex items-center gap-2 rounded-full bg-[#e8eaed] px-4 py-2 font-medium text-[#202124]"><Download size={16} />{t("drive.download")}</a>
+				<a href={downloadHref} onClick={onDownload} className="inline-flex items-center gap-2 rounded-full bg-[#e8eaed] px-4 py-2 font-medium text-[#202124]"><Download size={16} />{t("drive.download")}</a>
 			</div>
 		);
 	}
