@@ -85,6 +85,8 @@ export async function recordSuppression(
 			confirmed: (confirmed ? true : evidenceRef
 				? sql`(${table.confirmed} or (${table.evidenceRef} is not null and ${table.evidenceRef} <> ${evidenceRef}))`
 				: sql`${table.confirmed}`) as never,
+			// Listed after `confirmed`, which MySQL must evaluate against the stored value first.
+			...(evidenceRef ? { evidenceRef: sql`coalesce(${table.evidenceRef}, ${evidenceRef})` as never } : {}),
 			...(input.reason === "manual" ? {} : { eventCount: sql`${table.eventCount} + 1`, lastEventAt: now }),
 		},
 	});
@@ -123,10 +125,10 @@ export async function findSuppressed(env: CloudflareEnv, domainId: string, email
  *
  * That check is not enough on its own: a co-recipient of a message we sent has its Message-ID and the
  * other addresses, so it can forge a DSN for them. A DSN entry is therefore stored unconfirmed and
- * enforced only once a second DSN names the same address for a different original message, or an
- * admin confirms it. Mode "off" returns before the message is parsed.
+ * enforced only once two DSNs that passed DMARC name the same address for different original
+ * messages, or an admin confirms it. Mode "off" returns before the message is parsed.
  */
-export async function recordDsnBounces(env: CloudflareEnv, input: { mailboxId: string; raw: ArrayBuffer }): Promise<number> {
+export async function recordDsnBounces(env: CloudflareEnv, input: { mailboxId: string; raw: ArrayBuffer; authenticated: boolean }): Promise<number> {
 	if (await getSuppressionMode(env) === "off") return 0;
 	const status = parseDeliveryStatus(input.raw);
 	if (!status?.originalMessageId) return 0;
@@ -151,7 +153,7 @@ export async function recordDsnBounces(env: CloudflareEnv, input: { mailboxId: s
 		if (email && written.has(email) && !entries.has(email) && entries.size < MAX_DSN_ENTRIES) entries.set(email, recipient.diagnostic);
 	}
 	for (const [email, diagnostic] of entries) {
-		await recordSuppression(env, { domainId, email, reason: "hard_bounce", source: "dsn", detail: diagnostic, confirmed: false, evidenceRef: id });
+		await recordSuppression(env, { domainId, email, reason: "hard_bounce", source: "dsn", detail: diagnostic, confirmed: false, evidenceRef: input.authenticated ? id : null });
 	}
 	return entries.size;
 }

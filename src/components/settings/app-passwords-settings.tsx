@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Copy, KeyRound } from "@/components/icons";
@@ -152,6 +153,7 @@ export function AppPasswordsSettings() {
 							{t("emailClients.create")}
 						</Button>
 					</div>
+					{!list && !loadFailed && <Skeleton className="h-16 w-full rounded-xl" />}
 					{list && (
 						<fieldset className="space-y-2">
 							<legend className="text-sm font-medium">{t("appPasswords.protocolsLegend")}</legend>
@@ -168,7 +170,7 @@ export function AppPasswordsSettings() {
 						<fieldset className="space-y-2">
 							<legend className="text-sm font-medium">{t("emailClients.mailboxesLegend")}</legend>
 							{isLoading ? (
-								<p className="text-sm text-neutral-500">{t("emailClients.loadingMailboxes")}</p>
+								<Skeleton className="h-5 w-56" />
 							) : mailboxes.length === 0 ? (
 								<p className="text-sm text-neutral-500">{t("apiKeys.noMailboxes")}</p>
 							) : (
@@ -191,7 +193,7 @@ export function AppPasswordsSettings() {
 				{loadFailed ? (
 					<p role="alert" className="text-sm text-red-600">{t("appPasswords.loadFailed")}</p>
 				) : !list ? (
-					<p className="text-sm text-neutral-500">{t("common.loading")}</p>
+					<Skeleton className="h-16 w-full rounded-2xl" />
 				) : list.appPasswords.length === 0 ? (
 					<p className="text-sm text-neutral-500">{t("appPasswords.empty")}</p>
 				) : (

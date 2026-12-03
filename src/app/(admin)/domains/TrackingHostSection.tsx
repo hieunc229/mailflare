@@ -3,16 +3,18 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Info, Link2 } from "@/components/icons";
+import { Tooltip } from "@/design-system";
 import { requestJson } from "./api";
-import { ROW_GRID, StatusBadge } from "./status-row";
+import CredentialRow from "./CredentialRow";
+import { StatusBadge, StatusRow } from "./status-row";
 import { probeTrackingHost } from "./tracking-host-utils";
-import type { Domain } from "./types";
+import type { Domain, DomainPlatform } from "./types";
 
 type TrackingHostResponse = { hostname: string | null; available: boolean };
 
 /** The hostname that serves this domain's read-receipt pixels, so they match the sender domain. */
-export default function TrackingHostSection({ domain }: { domain: Domain }) {
+export default function TrackingHostSection({ domain, runtime }: { domain: Domain; runtime: DomainPlatform["runtime"] }) {
 	const { t } = useLanguage();
 	const [saved, setSaved] = useState<TrackingHostResponse | null>(null);
 	const [value, setValue] = useState("");
@@ -58,54 +60,56 @@ export default function TrackingHostSection({ domain }: { domain: Domain }) {
 	const reachable = !saved.hostname ? null : probe?.hostname !== saved.hostname ? "checking" : probe.ok ? "ok" : "failed";
 	const ok = !!saved.hostname && reachable === "ok";
 	const failed = !!saved.hostname && reachable === "failed";
+	// Nothing to report until an address is saved.
 	const status = !saved.hostname
-		? t("domains.tracking.notSet")
+		? null
 		: reachable === "ok"
 			? t("domains.tracking.reachable", { host: saved.hostname })
 			: reachable === "failed"
-				? t("domains.tracking.unreachable", { host: saved.hostname })
+				? t(runtime === "cloudflare" ? "domains.tracking.unreachable" : "domains.tracking.unreachableServer", { host: saved.hostname })
 				: t("domains.checking");
 
+	const hostHint = t(runtime === "cloudflare" ? "domains.tracking.hostHint" : "domains.tracking.hostHintServer");
+	const info = (
+		<Tooltip label={hostHint}>
+			<span tabIndex={0} aria-label={hostHint} className="inline-flex text-neutral-400"><Info className="h-3.5 w-3.5" /></span>
+		</Tooltip>
+	);
+
 	return (
-		<section className="mt-6">
-			<h2 className="text-base font-semibold text-neutral-900">{t("domains.tracking.title")}</h2>
-			<p className="mt-0.5 text-sm text-neutral-500">{t("domains.tracking.description")}</p>
-			<ul className="mt-3 space-y-2">
-				<li className={`${ROW_GRID} ${ok ? "bg-green-50" : failed ? "bg-amber-50" : "bg-neutral-50"}`}>
-					<StatusBadge ok={ok} tone="neutral" />
-					<span className="min-w-0">
-						<span className="block font-medium text-neutral-900">{t("domains.tracking.host")}</span>
-						<span className="block text-xs text-neutral-500">{t("domains.tracking.hostHint")}</span>
-					</span>
-					<div className="min-w-0 break-words text-neutral-500">
-						{saved.available ? (
-							<div className="space-y-2">
-								<form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void save(value); }}>
-									<Input
-										aria-label={t("domains.tracking.host")}
-										placeholder={`mail.${domain.hostname}`}
-										value={value}
-										onChange={(event) => setValue(event.target.value)}
-										className="max-w-xs bg-white"
-										autoComplete="off"
-										spellCheck={false}
-									/>
-									<Button type="submit" size="sm" disabled={busy || !value.trim() || value.trim().toLowerCase() === saved.hostname}>
-										{t("domains.tracking.save")}
-									</Button>
-									{saved.hostname && (
-										<Button type="button" size="sm" variant="outline" className="bg-white" disabled={busy} onClick={() => void save(null)}>
-											{t("domains.tracking.remove")}
-										</Button>
-									)}
-								</form>
-								<p className={failed ? "text-xs text-amber-700" : "text-xs text-neutral-500"}>{status}</p>
-							</div>
-						) : (
-							t("domains.tracking.migrationRequired")
-						)}
-					</div>
-				</li>
+		<section className="mt-3">
+			<ul className="space-y-2">
+				{saved.available ? (
+					<CredentialRow
+						ok={ok}
+						// Optional: unset is a normal state, so it gets a neutral icon rather than a warning.
+						badge={!saved.hostname || reachable === "checking" ? (
+							<span className="flex h-7 w-7 items-center justify-center rounded-full bg-white"><Link2 className="h-4 w-4 text-neutral-500" /></span>
+						) : <StatusBadge ok={ok} tone="neutral" />}
+						surface={ok ? "bg-green-50" : failed ? "bg-amber-50" : "bg-neutral-50"}
+						label={t("domains.tracking.host")}
+						info={info}
+						hint={t("domains.tracking.description")}
+						value={value}
+						resetValue={saved.hostname ?? ""}
+						savedText={saved.hostname ?? ""}
+						placeholder={`mail.${domain.hostname}`}
+						editing={!!value.trim() && value.trim().toLowerCase() !== saved.hostname}
+						busy={busy}
+						onChange={setValue}
+						onSave={() => void save(value)}
+						note={status && <p className={failed ? "mt-1 text-xs text-amber-700" : "mt-1 text-xs text-neutral-500"}>{status}</p>}
+						extra={saved.hostname ? (
+							<Button type="button" size="sm" variant="outline" className="bg-white" disabled={busy} onClick={() => void save(null)}>
+								{t("domains.tracking.remove")}
+							</Button>
+						) : undefined}
+					/>
+				) : (
+					<StatusRow ok={false} surface="bg-neutral-50" title={<span className="flex items-center gap-1">{t("domains.tracking.host")}{info}</span>} hint={t("domains.tracking.description")}>
+						{t("domains.tracking.migrationRequired")}
+					</StatusRow>
+				)}
 			</ul>
 			{error && <p role="alert" className="mt-2 text-xs text-red-600">{error}</p>}
 		</section>

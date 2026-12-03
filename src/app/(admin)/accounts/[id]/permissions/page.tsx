@@ -10,6 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ProgressiveAvatarImage } from "@/components/progressive-avatar-image";
 import { getAvatarColorStyle } from "@/lib/avatar-colors";
 import { useCurrentUser, clearCurrentUserCache } from "@/hooks/use-current-user";
+import { StepUpDialog } from "@/components/settings/step-up-dialog";
+import { loadSecurityStatus } from "@/components/settings/passkey-settings-utils";
+import type { SecurityStatus } from "@/components/settings/passkey-settings-types";
 import type { ManagedAccount } from "../types";
 import {
 	fetchManagedAccount,
@@ -30,11 +33,14 @@ export default function AccountPermissionsPage() {
 	const [transferTargetId, setTransferTargetId] = useState("");
 	const [transferOpen, setTransferOpen] = useState(false);
 	const [transferring, setTransferring] = useState(false);
+	const [adminSecurity, setAdminSecurity] = useState<SecurityStatus | null>(null);
+	const [pendingTransfer, setPendingTransfer] = useState(false);
 
 	useEffect(() => {
 		void fetchManagedAccount(id)
 			.then(setAccount)
 			.catch((error) => setMessage(error instanceof Error ? error.message : t("account.permissions.loadFailed")));
+		void loadSecurityStatus().then(setAdminSecurity).catch(() => undefined);
 	}, [id, t]);
 
 	const isPrimary = !!account?.canChangeRole;
@@ -66,12 +72,12 @@ export default function AccountPermissionsPage() {
 		}
 	}
 
-	async function confirmTransfer() {
+	async function confirmTransfer(stepUpToken: string) {
 		if (!transferTarget) return;
 		setTransferring(true);
 		setMessage(null);
 		try {
-			await transferPrimaryAdmin(transferTarget.id);
+			await transferPrimaryAdmin(transferTarget.id, stepUpToken);
 			clearCurrentUserCache();
 			setTransferOpen(false);
 			// A full reload drops the stale cached session so the navigation reflects the new role.
@@ -272,12 +278,33 @@ export default function AccountPermissionsPage() {
 						<DialogClose asChild>
 							<Button variant="outline" disabled={transferring}>{t("common.cancel")}</Button>
 						</DialogClose>
-						<Button disabled={transferring || !transferTarget} onClick={() => void confirmTransfer()}>
+						<Button
+							disabled={transferring || !transferTarget}
+							onClick={() => {
+								setTransferOpen(false);
+								setPendingTransfer(true);
+							}}
+						>
 							{transferring ? t("account.permissions.transferring") : t("account.permissions.confirmTransfer")}
 						</Button>
 					</div>
 				</DialogContent>
 			</Dialog>
+
+			<StepUpDialog
+				open={pendingTransfer}
+				hasPassword={adminSecurity?.passwordSet ?? true}
+				hasPasskey={(adminSecurity?.passkeys.length ?? 0) > 0}
+				requireSecondFactor={adminSecurity?.requireSecondFactor ?? false}
+				totpEnabled={adminSecurity?.totpEnabled ?? false}
+				action="admin.transfer_primary"
+				targetUserId={transferTarget?.id}
+				onOpenChange={(open) => !open && setPendingTransfer(false)}
+				onAuthorized={async (token) => {
+					await confirmTransfer(token);
+					setPendingTransfer(false);
+				}}
+			/>
 		</div>
 	);
 }

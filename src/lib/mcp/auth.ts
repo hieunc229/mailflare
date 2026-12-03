@@ -24,14 +24,14 @@ export async function authenticateMcpRequest(env: CloudflareEnv, request: Reques
 		const isAdminKey = allScopes.length > 0 && allScopes.every((scope) => ADMIN_SCOPES.has(scope));
 		if (!isMailKey && !isAdminKey) return null;
 		const [user] = await db.select().from(users).where(eq(users.id, candidate.userId)).limit(1);
-		if (!user || user.disabled) return null;
+		if (!user || user.disabled || user.deletedAt) return null;
 		if (isAdminKey && user.role !== "admin") return null;
 		const allowed = isMailKey ? await db.select({ mailboxId: mcpKeyMailboxes.mailboxId }).from(mcpKeyMailboxes).where(eq(mcpKeyMailboxes.keyId, candidate.id)) : [];
 		const mailboxIds: string[] = [];
 		for (const { mailboxId } of allowed) if ((await getMailboxAccessLevel(db, user, mailboxId))?.canRead) mailboxIds.push(mailboxId);
 		const stale = new Date(Date.now() - 60_000);
 		await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(and(eq(apiKeys.id, candidate.id), or(isNull(apiKeys.lastUsedAt), lt(apiKeys.lastUsedAt, stale))));
-		return { keyId: candidate.id, user, scopes: allScopes, mailboxIds };
+		return { keyId: candidate.id, user, scopes: allScopes, mailboxIds, canApproveOwnSends: candidate.canApproveOwnSends };
 	}
 	return null;
 }

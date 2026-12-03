@@ -12,7 +12,7 @@ test("the routes turn the refusal into a translated 409, and the provider switch
 	assert.match(helper, /getServerTranslator\(\)/);
 	assert.match(helper, /status: error\.status/);
 	for (const key of ["mtasts.block.enforce", "mtasts.block.published", "mtasts.block.tlsRpt"]) assert.ok(helper.includes(key), key);
-	for (const path of ["src/app/api/domains/[id]/dns/setup/route.ts", "src/app/api/v1/domains/[id]/dns/setup/route.ts", "src/app/api/domains/[id]/receiving/[provider]/route.ts", "src/app/api/domains/[id]/receiving/route.ts", "src/app/api/domains/[id]/route.ts", "src/app/api/v1/domains/[id]/route.ts", "src/app/api/domains/route.ts", "src/app/api/v1/domains/route.ts", "src/app/api/domains/[id]/sending/route.ts"]) {
+	for (const path of ["src/app/api/domains/[id]/dns/setup/route.ts", "src/app/api/v1/domains/[id]/dns/setup/route.ts", "src/app/api/domains/[id]/receiving/[provider]/route.ts", "src/app/api/domains/[id]/receiving/route.ts", "src/lib/domains/deletion-response.ts", "src/app/api/domains/route.ts", "src/app/api/v1/domains/route.ts", "src/app/api/domains/[id]/sending/route.ts"]) {
 		assert.match(read(path), /mtaStsBlockedResponse\(/, path);
 	}
 	const receiving = read("src/app/api/domains/[id]/receiving/route.ts");

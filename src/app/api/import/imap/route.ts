@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { readJsonBody } from "@/lib/http/request";
-import { assertSafeImapHost } from "@/lib/import/imap-utils";
+import { assertSafeImapHost } from "@/lib/import/imap-host";
 import { isVercelRuntime } from "@/lib/runtime";
 import { createImapImportJob } from "@/lib/import/jobs";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import toast from "react-hot-toast";
-import { CalendarDays, Check, ChevronDown, Clock, MoreVerticalCircle01, UserMultiple02, X } from "@/components/icons";
+import { CalendarDays, Check, ChevronDown, Clock, Clock1, MoreVerticalCircle01, Note, UserMultiple02, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { MessageActionMenu, MessageActionMenuItem } from "@/components/message-actions/action-menu";
 import { Button } from "@/components/ui/button";
@@ -323,7 +323,7 @@ export function MessageInviteCard({ messageId, hasCalendarAttachment, className 
 		const answer = currentInvite.attendees?.[0];
 		const key = { ACCEPTED: "invite.reply.accepted", TENTATIVE: "invite.reply.tentative", DECLINED: "invite.reply.declined" }[answer?.status ?? ""];
 		return (
-			<section className={clsx("rounded-xl bg-[#f0f4f8] p-4", className)}>
+			<section className={clsx("rounded-xl bg-canvas-hover p-4", className)}>
 				<div className="flex items-start gap-3">
 					<CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
 					<div className="min-w-0 flex-1">
@@ -363,7 +363,7 @@ export function MessageInviteCard({ messageId, hasCalendarAttachment, className 
 	const respond = (response: InviteResponse) => scheduleSend({ response, sendReply: readNotifyDefault(), note: "", counter: null });
 
 	return (
-		<section className={clsx("relative rounded-xl bg-[#f0f4f8] p-4", className)}>
+		<section className={clsx("relative rounded-xl bg-canvas-hover p-4", className)}>
 			{!cancelled && (
 				<div className="absolute right-2 top-2" ref={menuRef}>
 					<Button ref={overflowBtnRef} type="button" variant="round" size="round" aria-label={t("invite.moreOptions")} title={t("invite.moreOptions")} aria-haspopup="menu" aria-expanded={menuOpen} disabled={inFlight !== null} onClick={() => setMenuOpen((open) => !open)} className="text-neutral-600 before:hidden">
@@ -371,8 +371,8 @@ export function MessageInviteCard({ messageId, hasCalendarAttachment, className 
 					</Button>
 					{menuOpen && (
 						<div role="menu" className="absolute right-0 top-full z-10 mt-1 min-w-44 overflow-hidden rounded-xl border border-neutral-200 bg-white py-1 shadow-lg">
-							<button ref={firstMenuItemRef} type="button" role="menuitem" onClick={openNoteDialog} className="flex w-full items-center px-4 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-100 focus:bg-neutral-100 focus:outline-none">{t("invite.respondWithNote")}</button>
-							<button type="button" role="menuitem" onClick={openProposeDialog} className="flex w-full items-center px-4 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-100 focus:bg-neutral-100 focus:outline-none">{t("invite.proposeNewTime")}</button>
+							<button ref={firstMenuItemRef} type="button" role="menuitem" onClick={openNoteDialog} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-100 focus:bg-neutral-100 focus:outline-none"><Note size={16} aria-hidden="true" />{t("invite.respondWithNote")}</button>
+							<button type="button" role="menuitem" onClick={openProposeDialog} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-100 focus:bg-neutral-100 focus:outline-none"><Clock1 size={16} aria-hidden="true" />{t("invite.proposeNewTime")}</button>
 						</div>
 					)}
 				</div>
@@ -512,7 +512,7 @@ export function MessageInviteCard({ messageId, hasCalendarAttachment, className 
 
 function InviteCardSkeleton({ className }: { className?: string }) {
 	return (
-		<section aria-busy="true" className={clsx("rounded-xl bg-[#f0f4f8] p-4", className)}>
+		<section aria-busy="true" className={clsx("rounded-xl bg-canvas-hover p-4", className)}>
 			<div className="flex items-start gap-3">
 				<Skeleton className="mt-0.5 h-5 w-5 shrink-0 rounded-md" />
 				<div className="min-w-0 flex-1 space-y-2">

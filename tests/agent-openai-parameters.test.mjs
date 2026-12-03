@@ -74,7 +74,8 @@ async function fixture(t, model, baseUrl = "https://api.openai.com/v1", preset =
 			choices: [{ index: 0, message: { role: "assistant", content: "OK", tool_calls: toolCalls }, finish_reason: toolCalls ? "tool_calls" : "stop" }],
 			usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
 	});
-	return { model: (await getAgentModel({})).model, requests };
+	// Operator-set endpoints skip the public-address check, which would need real DNS here.
+	return { model: (await getAgentModel({ AI_BASE_URL: baseUrl })).model, requests };
 }
 
 for (const [modelId, parameter] of [
@@ -109,7 +110,7 @@ for (const [modelId, parameter] of [
 test("custom official endpoint and selected model use OpenAI parameters", async t => {
 	const { requests } = await fixture(t, "gpt-4o-mini", "https://api.openai.com/v1/", "custom");
 	globalThis.testAgentProvider.models.push("gpt-6-luna");
-	const selected = await getAgentModel({}, "gpt-6-luna");
+	const selected = await getAgentModel({ AI_BASE_URL: "https://api.openai.com/v1/" }, "gpt-6-luna");
 	await generateText({ model: selected.model, prompt: "Say OK", maxOutputTokens: 900 });
 	assert.equal(requests[0].body.model, "gpt-6-luna");
 	assert.equal(requests[0].body.max_output_tokens, 900);

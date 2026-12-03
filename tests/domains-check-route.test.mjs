@@ -11,7 +11,7 @@ const realFetch = globalThis.fetch;
 after(() => { rmSync(temporary, { recursive: true, force: true }); delete globalThis.checkEnv; globalThis.fetch = realFetch; });
 const mocks = {
 	"@/lib/cloudflare": "export function getEnv(){return globalThis.checkEnv}",
-	"@/lib/auth/cookies": "export async function requireUser(){return {id:'user'}}",
+	"@/lib/auth/cookies": "export async function requireUser(){return {id:'user',role:'admin',isPrimaryAdmin:true}}",
 	"next/server": "export const NextResponse = { json: (body, init) => Response.json(body, init) }",
 };
 await build({ entryPoints: [join(project, "src/app/api/domains/check/route.ts")], outfile: join(temporary, "route.mjs"), bundle: true, platform: "node", format: "esm", packages: "external", alias: { "@": join(project, "src") }, logLevel: "silent", plugins: [{ name: "route-fixtures", setup(builder) {

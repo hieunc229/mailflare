@@ -1,12 +1,11 @@
 import { authFetch, getClientSessionToken } from "@/lib/auth/client";
 import type { MailboxOption } from "./mailbox-provider";
 
-let mailboxesCache: MailboxOption[] | null = null;
-let mailboxesCacheSessionToken: string | null = null;
-let mailboxesRequest: Promise<MailboxOption[]> | null = null;
-let mailboxesRequestSessionToken: string | null = null;
-let cacheGeneration = 0;
+import type { MailboxOptionsCache } from "./mailbox-provider-types";
+
+const mailboxOptions = new Map<string, MailboxOptionsCache>();
 export const SELECTED_MAILBOX_STORAGE_KEY = "selected-mailbox-id";
+export const MAILBOX_OPTIONS_CHANGED_EVENT = "mailflare:mailbox-options-changed";
 
 /**
  * The primary mailbox is the one at the account address; it is the only mailbox
@@ -17,11 +16,8 @@ export function isIdentityMailbox(mailbox: Pick<MailboxOption, "type" | "isPrima
 }
 
 export function clearMailboxesCache() {
-	cacheGeneration += 1;
-	mailboxesCache = null;
-	mailboxesCacheSessionToken = null;
-	mailboxesRequest = null;
-	mailboxesRequestSessionToken = null;
+	mailboxOptions.clear();
+	if (typeof window !== "undefined") window.dispatchEvent(new Event(MAILBOX_OPTIONS_CHANGED_EVENT));
 }
 
 export function clearMailboxClientState() {
@@ -31,45 +27,24 @@ export function clearMailboxClientState() {
 	}
 }
 
-export async function fetchMailboxOptions(force = false): Promise<MailboxOption[]> {
-	const sessionToken = getClientSessionToken();
-	if (!force && mailboxesCache && mailboxesCacheSessionToken === sessionToken) return mailboxesCache;
-	if (!force && mailboxesRequest && mailboxesRequestSessionToken === sessionToken) return mailboxesRequest;
-
-	const requestGeneration = cacheGeneration;
-	mailboxesRequestSessionToken = sessionToken;
-	mailboxesRequest = authFetch("/api/mailboxes")
-		.then((res) => res.json())
-		.then((data) => {
-			const items = ((data as { mailboxes?: MailboxOption[] }).mailboxes ?? []).map((m) => ({
-				id: m.id,
-				userId: m.userId,
-				domainId: m.domainId,
-				localPart: m.localPart,
-				hostname: m.hostname,
-				displayName: m.displayName,
-				signature: m.signature,
-				autoReplyEnabled: m.autoReplyEnabled,
-				autoReplySubject: m.autoReplySubject,
-				autoReplyBody: m.autoReplyBody,
-				hasAvatar: m.hasAvatar,
-				type: m.type,
-				permission: m.permission,
-				isPrimary: m.isPrimary,
-				senderAddresses: m.senderAddresses,
-			}));
-			if (requestGeneration === cacheGeneration) {
-				mailboxesCache = items;
-				mailboxesCacheSessionToken = sessionToken;
-			}
-			return items;
+export async function fetchMailboxOptions(force = false, selectionOnly = false): Promise<MailboxOption[]> {
+	const key = JSON.stringify([getClientSessionToken(), selectionOnly]);
+	const options: MailboxOptionsCache = mailboxOptions.get(key) ?? {};
+	if (options.request) return options.request;
+	if (!force && options.cached) return options.cached;
+	const request = authFetch(selectionOnly ? "/api/mailboxes?view=selection" : "/api/mailboxes")
+		.then((response) => {
+			if (response.ok === false) throw new Error("Unable to load mailboxes");
+			return response.json() as Promise<{ mailboxes?: MailboxOption[] }>;
+		})
+		.then(({ mailboxes = [] }) => {
+			options.cached = mailboxes;
+			return mailboxes;
 		})
 		.finally(() => {
-			if (requestGeneration === cacheGeneration) {
-				mailboxesRequest = null;
-				mailboxesRequestSessionToken = null;
-			}
+			options.request = undefined;
 		});
-
-	return mailboxesRequest;
+	options.request = request;
+	mailboxOptions.set(key, options);
+	return request;
 }
