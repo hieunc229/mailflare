@@ -12,14 +12,28 @@ const { app, newDatabase } = await loadApp("recovery-codes-conflict", `
 const SECRET = "JBSWY3DPEHPK3PXP";
 const seed = `INSERT INTO users (id, email, password_hash, name, role, created_at, totp_secret, totp_enabled, require_second_factor) VALUES ('u1', 'u1@example.com', 'x', 'U', 'user', 1, '${SECRET}', 0, 0);`;
 
-/** Another request's newer set lands right after this request inserts its own. */
+/** Another request's newer set lands right after this request deletes the older sets. */
 function loseRace(env, sqlite) {
-	const batch = env.DB.batch.bind(env.DB);
-	env.DB.batch = async (statements) => {
-		const results = await batch(statements);
-		sqlite.exec("INSERT INTO mfa_recovery_codes (id, user_id, code_hash, created_at) VALUES ('rcs_999999999999999ffffffffffffffff_0', 'u1', 'h', 1)");
-		return results;
-	};
+	const prepare = env.DB.prepare.bind(env.DB);
+	let raced = false;
+	const wrap = (statement, sql) => new Proxy(statement, {
+		get(target, prop) {
+			if (prop === "bind") return (...values) => wrap(target.bind(...values), sql);
+			if (prop === "all" || prop === "run") {
+				return async (...args) => {
+					const result = await target[prop](...args);
+					if (!raced && /^\s*delete/i.test(sql)) {
+						raced = true;
+						sqlite.exec("INSERT INTO mfa_recovery_codes (id, user_id, code_hash, created_at) VALUES ('rcs_999999999999999ffffffffffffffff_0', 'u1', 'h', 1)");
+					}
+					return result;
+				};
+			}
+			const value = target[prop];
+			return typeof value === "function" ? value.bind(target) : value;
+		},
+	});
+	env.DB.prepare = (sql) => wrap(prepare(sql), sql);
 }
 
 test("losing the reset race throws a typed error", async (t) => {
@@ -34,6 +48,22 @@ test("confirming enrolment never leaves TOTP on without codes", async (t) => {
 	const code = await app.totp(SECRET);
 	await assert.rejects(app.confirmMfaEnrollment(env, { id: "u1", totpSecret: SECRET, totpEnabled: false }, code), app.RecoveryCodesSupersededError);
 	assert.equal(sqlite.prepare("SELECT totp_enabled AS e FROM users WHERE id = 'u1'").get().e, 0);
+});
+
+test("a confirm that loses to a concurrent confirm reports TOTP as already on and changes nothing", async (t) => {
+	const { env, sqlite } = await newDatabase(t, seed);
+	const code = await app.totp(SECRET);
+	const stale = { id: "u1", totpSecret: SECRET, totpEnabled: false };
+	const results = await Promise.all([app.confirmMfaEnrollment(env, stale, code), app.confirmMfaEnrollment(env, stale, code)]);
+	assert.deepEqual(results.map((result) => result.ok).sort(), [false, true]);
+	assert.match(results.find((result) => !result.ok).error, /already on/);
+	const row = sqlite.prepare("SELECT totp_enabled AS e, totp_confirmed_at AS c FROM users WHERE id = 'u1'").get();
+	assert.equal(row.e, 1);
+	// Re-run the loser alone after the winner: it must not move the confirmation time or the step.
+	const before = sqlite.prepare("SELECT totp_confirmed_at AS c, totp_last_step AS s FROM users WHERE id = 'u1'").get();
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.equal((await app.confirmMfaEnrollment(env, stale, code)).ok, false);
+	assert.deepEqual(sqlite.prepare("SELECT totp_confirmed_at AS c, totp_last_step AS s FROM users WHERE id = 'u1'").get(), before);
 });
 
 const mocks = {

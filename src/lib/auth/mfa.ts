@@ -46,8 +46,14 @@ export async function confirmMfaEnrollment(
 	// Codes first: if issuing fails, TOTP stays off. They are inert until TOTP is enabled
 	// (verifySecondFactor and the status count both require totpEnabled).
 	const recoveryCodes = await issueRecoveryCodes(env, user.id);
-	// The confirming code is spent: it cannot also sign in.
-	await db.update(users).set({ totpEnabled: true, totpConfirmedAt: new Date(), requireSecondFactor: true, totpLastStep: step }).where(eq(users.id, user.id));
+	// The confirming code is spent: it cannot also sign in. Only one of several concurrent confirms may enable TOTP;
+	// a lost one reports it as already on.
+	const enabled = await db
+		.update(users)
+		.set({ totpEnabled: true, totpConfirmedAt: new Date(), requireSecondFactor: true, totpLastStep: step })
+		.where(and(eq(users.id, user.id), eq(users.totpEnabled, false)))
+		.returning({ id: users.id });
+	if (enabled.length === 0) return { ok: false, error: "Two-factor authentication is already on" };
 	// Other sessions predate the second factor; make them sign in again with it.
 	await deleteUserSessions(env, user.id, currentSessionToken);
 	return { ok: true, recoveryCodes };

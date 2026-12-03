@@ -40,11 +40,12 @@ function newSetKey(): string {
 /**
  * Replace the user's codes with a fresh set and return them in the clear, once.
  *
- * Neon HTTP cannot hold a transaction and the others only isolate one, so two overlapping resets can interleave their
- * statements (each deleting the set the other just inserted). Instead of a lock, the newest set (greatest id) always
- * wins and every step is safe in any order: a set deletes every older one, then deletes itself if a newer one exists.
- * If the newer set was inserted after that check, its own delete removes this set. Either way exactly the newest set
- * is left, on every driver. The insert goes first so a failure leaves the old codes in place.
+ * Two overlapping resets can interleave their statements (each deleting the set the other just inserted), and a
+ * transaction would not help: on READ COMMITTED drivers neither sees the other's uncommitted rows. So these are three
+ * plain autocommit statements, in this order, with no lock: insert the set, delete every older one, then delete
+ * ourselves if a newer one exists. The newest set (greatest id) always wins and every step is safe in any order. If the
+ * newer set was inserted after that check, its own delete removes this set. Either way exactly the newest set is left,
+ * on every driver. The insert goes first so a failure leaves the old codes in place.
  */
 export async function issueRecoveryCodes(env: CloudflareEnv, userId: string): Promise<string[]> {
 	const db = getDb(env);
@@ -57,16 +58,16 @@ export async function issueRecoveryCodes(env: CloudflareEnv, userId: string): Pr
 	const ofUser = eq(mfaRecoveryCodes.userId, userId);
 	const dropOwnSet = () => db.delete(mfaRecoveryCodes).where(inArray(mfaRecoveryCodes.id, ids));
 	try {
-		await db.batch([
-			db.insert(mfaRecoveryCodes).values(rows),
-			// Older sets, and every code issued before sets had ordered ids.
-			db.delete(mfaRecoveryCodes).where(and(ofUser, or(notLike(mfaRecoveryCodes.id, `${SET_ID_PREFIX}%`), lt(mfaRecoveryCodes.id, ids[0])))),
-		]);
+		await db.insert(mfaRecoveryCodes).values(rows);
 	} catch (error) {
-		// Without a transaction the insert may have landed; drop it so the previous set stays the only valid one.
+		// The insert may have landed without its response; drop it so the previous set stays the only valid one.
 		try { await dropOwnSet(); } catch { /* the original error is the one to report */ }
 		throw error;
 	}
+	// Older sets, and every code issued before sets had ordered ids. If this fails, the delete may still have run and
+	// lost only its response, so dropping our set could leave the user with none: rethrow and leave the rows alone.
+	// A delete that really did not run leaves two valid sets until the retry, whose delete removes the older one.
+	await db.delete(mfaRecoveryCodes).where(and(ofUser, or(notLike(mfaRecoveryCodes.id, `${SET_ID_PREFIX}%`), lt(mfaRecoveryCodes.id, ids[0]))));
 	const [newer] = await db
 		.select({ id: mfaRecoveryCodes.id })
 		.from(mfaRecoveryCodes)
