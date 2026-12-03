@@ -14,6 +14,7 @@ export function useShowFullRecipientAddresses() {
 	useEffect(() => {
 		let cancelled = false;
 		if (storedPreference !== undefined) return;
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- starts the external preference fetch; the loading flag must flip with it.
 		setIsLoading(true);
 		setError(null);
 		loadShowFullRecipientAddresses()

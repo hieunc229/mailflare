@@ -46,6 +46,7 @@ export function useMessageThread(messageId: string, threadId: string | null | un
 			}
 		}
 		if (readerThread) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect -- adopts the reader-supplied thread when the prop changes; no fetch to wait for.
 			setMessages(applyPendingToMessages(readerThread));
 			setLoading(false);
 		} else {
