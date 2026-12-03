@@ -28,6 +28,20 @@ test("deletes finished rows older than 30 days only", async (t) => {
 	assert.deepEqual(sqlite.prepare("SELECT id FROM webhook_deliveries ORDER BY id").all().map((r) => r.id), ["new-delivered", "old-pending", "old-retrying"]);
 });
 
+test("keeps a delivery rescheduled between selecting and deleting", async (t) => {
+	const { env, sqlite } = await newDatabase(t, seed);
+	insert(sqlite, "old-failed", "failed", old);
+	const prepare = env.DB.prepare.bind(env.DB);
+	env.DB.prepare = (sql) => {
+		if (/^delete from /i.test(sql) && sql.includes("webhook_deliveries")) {
+			sqlite.prepare("UPDATE webhook_deliveries SET status = 'retrying' WHERE id = 'old-failed'").run();
+		}
+		return prepare(sql);
+	};
+	assert.equal(await app.purgeOldWebhookDeliveries(env, now), 0);
+	assert.equal(sqlite.prepare("SELECT status FROM webhook_deliveries WHERE id = 'old-failed'").get().status, "retrying");
+});
+
 test("clears a backlog larger than one batch", async (t) => {
 	const { env, sqlite } = await newDatabase(t, seed);
 	for (let i = 0; i < 200; i += 1) insert(sqlite, `d${i}`, "delivered", old);
