@@ -12,6 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useMailSearch } from "@/components/mail-search/mail-search-context";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
+import { SELECTED_MAILBOX_STORAGE_KEY } from "@/components/mailbox-provider-utils";
+import { fetchMessageList, getMessageQueryParams } from "@/hooks/utils";
 import { usePageLoading } from "@/components/page-loading";
 import { formatScheduledSendTime } from "./scheduled-send-utils";
 import { useHasHover, useIsMobile } from "@/components/sidebar-mobile-utils";
@@ -339,7 +341,7 @@ function MessageListRowComponent({
 			<span className="flex min-w-0 items-center text-neutral-700">
 				{/* A fixed slot keeps every subject aligned, with or without notes. */}
 				<span className="w-11 shrink-0">
-					{message.noteCount ? <MessageNotesPopover messageId={message.id} count={message.noteCount} preview={message.notePreview} /> : null}
+					{message.noteCount ? <MessageNotesPopover messageId={message.id} conversationKey={JSON.stringify([message.mailboxId, message.threadId ?? message.id])} count={message.noteCount} preview={message.notePreview} /> : null}
 				</span>
 				<Link
 					href={href}
@@ -480,6 +482,19 @@ export function MessageFolderPage({
 		read: unreadOnly ? "unread" as const : "all" as const,
 		group: grouped ? "thread" as const : undefined,
 	};
+	useEffect(() => {
+		if (!mailboxesLoading || config.folder !== "inbox" || config.folderId) return;
+		const rememberedMailbox = localStorage.getItem(SELECTED_MAILBOX_STORAGE_KEY);
+		if (!rememberedMailbox) return;
+		const params = getMessageQueryParams(config.folder, rememberedMailbox, {
+			query,
+			limit: pageSize,
+			offset: lazy ? 0 : offset,
+			read: unreadOnly ? "unread" : "all",
+			group: grouped ? "thread" : undefined,
+		});
+		void fetchMessageList(params).catch(() => {});
+	}, [config.folder, config.folderId, grouped, lazy, mailboxesLoading, offset, query, unreadOnly]);
 	const { messages: firstPage, isLoading, total, messageTotal, limit, updateMessages: updateFirstPage } = useMessages(config.folder, selectedMailbox?.id, listFilters, !mailboxesLoading, config.folderId);
 	const viewKey = [query, selectedMailbox?.id ?? "", config.folder, config.folderId ?? "", grouped, unreadOnly].join("\u0000");
 	const [loadedPages, setLoadedPages] = useState<{ key: string; pages: Record<number, MessageListPageData> }>({ key: viewKey, pages: {} });

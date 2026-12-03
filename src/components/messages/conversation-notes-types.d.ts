@@ -13,6 +13,7 @@ export type NoteEmail = {
 export type ConversationNotesProviderProps = {
 	/** Any message of the conversation; the notes are those of its thread. */
 	messageId: string;
+	conversationKey?: string;
 	/** The emails of the conversation that are on screen. */
 	emails: NoteEmail[];
 	children: ReactNode;

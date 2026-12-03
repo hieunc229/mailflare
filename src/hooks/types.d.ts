@@ -63,6 +63,7 @@ export type Message = {
 };
 
 export type ThreadMessage = Message & {
+	bodyDeferred?: boolean;
 	textBody: string | null;
 	htmlBody: string | null;
 	attachments: Array<{
