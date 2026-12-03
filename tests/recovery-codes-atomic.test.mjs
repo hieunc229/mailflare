@@ -26,21 +26,6 @@ test("re-issuing replaces the whole set", async (t) => {
 	assert.equal(await app.consumeRecoveryCode(env, "u1", first), false);
 });
 
-test("on a driver whose batch is not atomic, a failed insert still leaves the old codes", async (t) => {
-	const { env, sqlite } = await seed(t);
-	const [oldCode] = await app.issueRecoveryCodes(env, "u1");
-	// Neon HTTP runs batch statements one by one without a transaction.
-	env.DB.batch = async (statements) => {
-		const results = [];
-		for (const statement of statements) results.push(await statement.all());
-		return results;
-	};
-	sqlite.exec("CREATE TRIGGER block_recovery_insert BEFORE INSERT ON mfa_recovery_codes BEGIN SELECT RAISE(ABORT, 'insert failed'); END;");
-	await assert.rejects(app.issueRecoveryCodes(env, "u1"));
-	assert.equal(await app.countUnusedRecoveryCodes(env, "u1"), 8);
-	assert.equal(await app.consumeRecoveryCode(env, "u1", oldCode), true);
-});
-
 /** Wrap env.DB so `beforeRun(verb)` may stall a statement; `onRun(verb)` runs after it executed and may throw (a lost response). */
 function spyOnStatements(env, onRun, beforeRun) {
 	const prepare = env.DB.prepare.bind(env.DB);
@@ -75,32 +60,6 @@ test("the new codes are inserted, then the old ones deleted, as plain statements
 	assert.deepEqual(order, ["insert", "delete", "select"]);
 });
 
-test("two resets whose batches hide uncommitted rows still leave exactly one valid set", async (t) => {
-	const { env } = await seed(t);
-	const batch = env.DB.batch.bind(env.DB);
-	// READ COMMITTED transaction: the second reset deletes before the first one's rows are
-	// committed, and its own insert only becomes visible at commit, after the first one finished.
-	let calls = 0;
-	let deleteRan;
-	const deleted = new Promise((resolve) => { deleteRan = resolve; });
-	let firstDone;
-	const first = new Promise((resolve) => { firstDone = resolve; });
-	env.DB.batch = async (statements) => {
-		calls += 1;
-		if (calls === 1) { await deleted; return batch(statements); }
-		const [insert, remove] = statements;
-		const removed = await remove.all();
-		deleteRan();
-		await first;
-		return [await insert.all(), removed];
-	};
-	const a = app.issueRecoveryCodes(env, "u1");
-	a.then(firstDone, firstDone);
-	const b = app.issueRecoveryCodes(env, "u1");
-	const settled = await Promise.allSettled([a, b]);
-	await assertOneValidSet(app, env, settled);
-});
-
 test("a delete of the older sets that ran but lost its response keeps the new set", async (t) => {
 	const { env, sqlite } = await seed(t);
 	await app.issueRecoveryCodes(env, "u1");
@@ -114,17 +73,8 @@ test("a delete of the older sets that ran but lost its response keeps the new se
 });
 
 const yieldTurn = () => new Promise((resolve) => setImmediate(resolve));
-/** Neon HTTP: statements run one by one with no transaction, and other requests run between them. */
-function interleavingBatch(env) {
-	env.DB.batch = async (statements) => {
-		const results = [];
-		for (const statement of statements) {
-			await yieldTurn();
-			results.push(await statement.all());
-		}
-		return results;
-	};
-}
+/** Other requests run between one request's statements, as on a driver with no transaction around them. */
+const interleavingStatements = (env) => spyOnStatements(env, () => {}, yieldTurn);
 
 async function assertOneValidSet(app, env, settled) {
 	const fulfilled = settled.filter((result) => result.status === "fulfilled").map((result) => result.value);
@@ -138,14 +88,14 @@ async function assertOneValidSet(app, env, settled) {
 test("two overlapping resets leave exactly one valid set", async (t) => {
 	const { env } = await seed(t);
 	await app.issueRecoveryCodes(env, "u1");
-	interleavingBatch(env);
+	interleavingStatements(env);
 	const settled = await Promise.allSettled([app.issueRecoveryCodes(env, "u1"), app.issueRecoveryCodes(env, "u1")]);
 	await assertOneValidSet(app, env, settled);
 });
 
 test("three overlapping resets leave exactly one valid set", async (t) => {
 	const { env } = await seed(t);
-	interleavingBatch(env);
+	interleavingStatements(env);
 	const settled = await Promise.allSettled([1, 2, 3].map(() => app.issueRecoveryCodes(env, "u1")));
 	await assertOneValidSet(app, env, settled);
 });

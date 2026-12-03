@@ -27,7 +27,8 @@ export type AuthErrorCode =
 	| "invalid_request"
 	| "action_conflict"
 	| "recovery_cleanup_failed"
-	| "recovery_codes_superseded";
+	| "recovery_codes_superseded"
+	| "mfa_already_on";
 
 export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	rate_limited: "Too many attempts. Try again shortly.",
@@ -53,5 +54,6 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	invalid_request: "Invalid request.",
 	action_conflict: "Another security change is in progress. Refresh and try again.",
 	recovery_codes_superseded: "Recovery codes were reset by another request. Try again.",
+	mfa_already_on: "Two-factor authentication is already on.",
 	recovery_cleanup_failed: "The new passkey was created, but older sign-in methods could not be removed. Sign in with the new passkey, then review Security settings.",
 };

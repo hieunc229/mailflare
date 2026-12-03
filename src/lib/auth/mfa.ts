@@ -36,24 +36,37 @@ export async function confirmMfaEnrollment(
 	user: { id: string; totpSecret: string | null; totpEnabled: boolean },
 	code: string,
 	currentSessionToken?: string,
-): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; error: string }> {
+): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; reason?: "already_on"; error: string }> {
 	if (!user.totpSecret) return { ok: false, error: "Start enrolment first" };
-	if (user.totpEnabled) return { ok: false, error: "Two-factor authentication is already on" };
+	if (user.totpEnabled) return { ok: false, reason: "already_on", error: "Two-factor authentication is already on" };
 	const step = await matchTotpStep(user.totpSecret, code);
 	if (step === null) return { ok: false, error: "That code did not match. Check the time on your device and try again." };
 
 	const db = getDb(env);
-	// Codes first: if issuing fails, TOTP stays off. They are inert until TOTP is enabled
+	// Claim first: only one of several concurrent confirms may issue codes, so the codes shown are the ones that stay
+	// valid. beginMfaEnrollment clears totpLastStep, so an unclaimed enrolment has it null. The confirming code is
+	// spent by the claim: it cannot also sign in.
+	const claimed = await db
+		.update(users)
+		.set({ totpLastStep: step })
+		.where(and(eq(users.id, user.id), eq(users.totpEnabled, false), isNull(users.totpLastStep)))
+		.returning({ id: users.id });
+	if (claimed.length === 0) return { ok: false, reason: "already_on", error: "Two-factor authentication is already on" };
+	// Codes before enabling: if issuing fails, TOTP stays off. They are inert until TOTP is enabled
 	// (verifySecondFactor and the status count both require totpEnabled).
-	const recoveryCodes = await issueRecoveryCodes(env, user.id);
-	// The confirming code is spent: it cannot also sign in. Only one of several concurrent confirms may enable TOTP;
-	// a lost one reports it as already on.
+	let recoveryCodes: string[];
+	try {
+		recoveryCodes = await issueRecoveryCodes(env, user.id);
+	} catch (error) {
+		await db.update(users).set({ totpLastStep: null }).where(and(eq(users.id, user.id), eq(users.totpLastStep, step)));
+		throw error;
+	}
 	const enabled = await db
 		.update(users)
-		.set({ totpEnabled: true, totpConfirmedAt: new Date(), requireSecondFactor: true, totpLastStep: step })
-		.where(and(eq(users.id, user.id), eq(users.totpEnabled, false)))
+		.set({ totpEnabled: true, totpConfirmedAt: new Date(), requireSecondFactor: true })
+		.where(and(eq(users.id, user.id), eq(users.totpEnabled, false), eq(users.totpLastStep, step)))
 		.returning({ id: users.id });
-	if (enabled.length === 0) return { ok: false, error: "Two-factor authentication is already on" };
+	if (enabled.length === 0) return { ok: false, reason: "already_on", error: "Two-factor authentication is already on" };
 	// Other sessions predate the second factor; make them sign in again with it.
 	await deleteUserSessions(env, user.id, currentSessionToken);
 	return { ok: true, recoveryCodes };

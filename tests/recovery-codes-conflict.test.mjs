@@ -4,7 +4,7 @@ import { loadFixture } from "./helpers/fixtures.mjs";
 import { loadApp } from "./helpers/real-db.mjs";
 
 const { app, newDatabase } = await loadApp("recovery-codes-conflict", `
-	export { issueRecoveryCodes, RecoveryCodesSupersededError } from "./src/lib/auth/recovery-codes.ts";
+	export { issueRecoveryCodes, consumeRecoveryCode, RecoveryCodesSupersededError } from "./src/lib/auth/recovery-codes.ts";
 	export { confirmMfaEnrollment } from "./src/lib/auth/mfa.ts";
 	export { totp } from "./src/lib/auth/totp.ts";
 `);
@@ -66,6 +66,49 @@ test("a confirm that loses to a concurrent confirm reports TOTP as already on an
 	assert.deepEqual(sqlite.prepare("SELECT totp_confirmed_at AS c, totp_last_step AS s FROM users WHERE id = 'u1'").get(), before);
 });
 
+test("two concurrent confirms show the winner codes that work", async (t) => {
+	const { env } = await newDatabase(t, seed);
+	// Request A reaches the enabling statement and stalls; B runs start to end meanwhile, then A enables.
+	let aArrived;
+	const arrived = new Promise((resolve) => { aArrived = resolve; });
+	let bArrived;
+	const bAtEnable = new Promise((resolve) => { bArrived = resolve; });
+	let aFinished;
+	const aDone = new Promise((resolve) => { aFinished = resolve; });
+	let bSettled;
+	const bOver = new Promise((resolve) => { bSettled = resolve; });
+	let enables = 0;
+	const prepare = env.DB.prepare.bind(env.DB);
+	const wrap = (statement, sql) => new Proxy(statement, {
+		get(target, prop) {
+			if (prop === "bind") return (...values) => wrap(target.bind(...values), sql);
+			if (["all", "run", "raw", "first"].includes(prop)) {
+				return async (...args) => {
+					const enabling = /^\s*update\s+"?users"?\s+set.*totp_confirmed_at/is.test(sql);
+					const mine = enabling ? (enables += 1) : 0;
+					if (mine === 1) { aArrived(); await Promise.race([bAtEnable, bOver]); }
+					if (mine === 2) { bArrived(); await aDone; }
+					const result = await target[prop](...args);
+					if (mine === 1) aFinished();
+					return result;
+				};
+			}
+			const value = target[prop];
+			return typeof value === "function" ? value.bind(target) : value;
+		},
+	});
+	env.DB.prepare = (sql) => wrap(prepare(sql), sql);
+	const code = await app.totp(SECRET);
+	const stale = { id: "u1", totpSecret: SECRET, totpEnabled: false };
+	const a = app.confirmMfaEnrollment(env, stale, code);
+	const b = arrived.then(() => app.confirmMfaEnrollment(env, stale, code));
+	b.then(bSettled, bSettled);
+	const results = await Promise.allSettled([a, b]);
+	const won = results.filter((result) => result.status === "fulfilled" && result.value.ok);
+	assert.equal(won.length, 1);
+	assert.equal(await app.consumeRecoveryCode(env, "u1", won[0].value.recoveryCodes[0]), true);
+});
+
 const mocks = {
 	"next/server": "export const NextResponse={json:(data,init)=>Response.json(data,init)};",
 	"@/db": "export function getDb(){return {}}",
@@ -80,7 +123,21 @@ const mocks = {
 };
 const codesRoute = await loadFixture({ name: "rc-conflict-codes", entryPoint: "src/app/api/settings/mfa/recovery-codes/route.ts", mocks });
 const confirmRoute = await loadFixture({ name: "rc-conflict-confirm", entryPoint: "src/app/api/settings/mfa/confirm/route.ts", mocks });
-after(() => { codesRoute.dispose(); confirmRoute.dispose(); delete globalThis.rcBumps; });
+const alreadyOnRoute = await loadFixture({
+	name: "rc-conflict-already-on",
+	entryPoint: "src/app/api/settings/mfa/confirm/route.ts",
+	mocks: { ...mocks, "@/lib/auth/mfa": "export async function confirmMfaEnrollment(){return {ok:false,reason:'already_on',error:'x'}}" },
+});
+after(() => { codesRoute.dispose(); confirmRoute.dispose(); alreadyOnRoute.dispose(); delete globalThis.rcBumps; });
+
+test("confirm route tells the loser of a confirm race TOTP is already on, not that its code was wrong", async () => {
+	globalThis.rcBumps = 0;
+	const { POST } = await alreadyOnRoute.import();
+	const res = await POST(new Request("https://mail.test/x", { method: "POST" }));
+	assert.equal(res.status, 409);
+	assert.equal((await res.json()).code, "mfa_already_on");
+	assert.equal(globalThis.rcBumps, 0);
+});
 
 for (const [name, fixture] of [["recovery-codes", codesRoute], ["confirm", confirmRoute]]) {
 	test(`${name} route answers a lost race with a 409 JSON error`, async () => {
@@ -101,12 +158,23 @@ const ui = await loadFixture({
 		"@simplewebauthn/browser": "export const startAuthentication=()=>{};export const startRegistration=()=>{};",
 	},
 });
-after(() => { ui.dispose(); delete globalThis.rcResponse; });
+const settingsUi = await loadFixture({
+	name: "rc-conflict-settings-ui",
+	entryPoint: "src/components/settings/utils.ts",
+	mocks: { "@/lib/auth/client": "export async function authFetch(){return globalThis.rcResponse} export function getClientSessionToken(){return null}", "@/components/mailbox-provider-utils": "export function clearMailboxesCache(){}" },
+});
+after(() => { ui.dispose(); settingsUi.dispose(); delete globalThis.rcResponse; });
 
 test("the UI shows the server's message on a 409", async () => {
 	const { generateRecoveryCodes } = await ui.import();
 	globalThis.rcResponse = Response.json({ error: "Recovery codes were reset by another request. Try again.", code: "recovery_codes_superseded" }, { status: 409 });
 	await assert.rejects(generateRecoveryCodes("tok"), { message: "Recovery codes were reset by another request. Try again.", code: "recovery_codes_superseded" });
+});
+
+test("the confirm UI helper does not parse a non-JSON error body", async () => {
+	const { confirmMfaEnrollment } = await settingsUi.import();
+	globalThis.rcResponse = new Response("<html>Internal Server Error</html>", { status: 500 });
+	await assert.rejects(confirmMfaEnrollment("123456"), { message: "Could not confirm the code" });
 });
 
 test("the UI does not parse a non-JSON error body", async () => {
