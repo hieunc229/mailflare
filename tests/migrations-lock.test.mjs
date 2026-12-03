@@ -37,6 +37,21 @@ for (const dialect of ["mysql", "postgres"]) {
 	});
 }
 
+test("requests sharing a pool wait without taking another connection", async () => {
+	let release;
+	const gate = new Promise((resolve) => { release = resolve; });
+	const db = fakeDatabase("postgres", { fail: (sql) => sql.startsWith("CREATE TABLE a ") ? gate : undefined });
+	const first = applyPendingMigrations(db);
+	await tick();
+	const waiting = Array.from({ length: 12 }, () => applyPendingMigrations(db));
+	await tick();
+	release();
+	const [owner, ...results] = await Promise.all([first, ...waiting]);
+	assert.deepEqual(owner.applied, ["0001_a.sql"]);
+	assert.ok(results.every((result) => result.ready && result.applied.length === 0));
+	assert.deepEqual(db.state.server.lockLog, ["acquire client", "release client"]);
+});
+
 // Decided by driver kind: only a pooled connection (node-postgres, postgres.js, mysql2) can hold a lock. Every executor has a
 // `transaction` method (lazyExecutor always defines one), so the method's presence says nothing.
 for (const [dialect, driver] of [["postgres", "neon"], ["postgres", "pglite"], ["mysql", "planetscale"]]) {

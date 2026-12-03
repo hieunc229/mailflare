@@ -3,6 +3,7 @@ import type { DatabaseDialect } from "@/db/dialect";
 import sqliteBundle from "./bundle.json";
 import mysqlBundle from "./bundle-mysql.json";
 import postgresBundle from "./bundle-postgres.json";
+import { runOneMigrationAtATime } from "./in-flight";
 import type { BundledMigration, MigrationNameRow, MigrationResult, MigrationStatus } from "./types";
 
 const BUNDLES: Record<DatabaseDialect, BundledMigration[]> = {
@@ -143,7 +144,11 @@ async function withMigrationLock<T>(db: D1Database, dialect: DatabaseDialect, wo
 	});
 }
 
-export async function applyPendingMigrations(db: D1Database): Promise<MigrationResult> {
+export function applyPendingMigrations(db: D1Database): Promise<MigrationResult> {
+	return runOneMigrationAtATime(db, () => applyMigrations(db));
+}
+
+async function applyMigrations(db: D1Database): Promise<MigrationResult> {
 	const dialect = migrationDialect(db);
 	const migrations = BUNDLES[dialect];
 	const { table, create } = MIGRATION_TABLES[dialect];
