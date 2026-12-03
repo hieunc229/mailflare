@@ -33,6 +33,7 @@ export const Input = React.forwardRef(function Input({size,variant,containerClas
 export const Textarea = React.forwardRef(function Textarea(props,ref){return React.createElement("textarea",{...props,ref});});
 export function Label({children,...props}){return React.createElement("label",props,children);}
 export function Checkbox(props){return React.createElement("input",{type:"checkbox",...props});}
+export function Skeleton(props){return React.createElement("div",props);}
 `;
 
 // The real form, the real settings/utils.ts save call and the real Switch; only the network,

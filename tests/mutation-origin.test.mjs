@@ -99,6 +99,7 @@ const EXEMPT = {
 	"provider-events/resend/route.ts": "Svix-signed provider webhook (bounce and complaint events)",
 	"provider-events/ses/route.ts": "SNS endpoint guarded by a secret URL token and the SNS signature",
 	"public/booking/[eventId]/route.ts": "public booking form, designed to be posted from external pages",
+	"backups/recover/route.ts": "pre-session recovery form, proves BACKUP_RECOVERY_SECRET (constant-time match), same-origin and rate limited; no cookie authority",
 	"auth/login/route.ts": "pre-session credential endpoint (Turnstile and password), no cookie authority to ride",
 	"auth/register/route.ts": "pre-session sign-up (Turnstile / setup token)",
 	"auth/password-reset/request/route.ts": "pre-session, Turnstile protected",
