@@ -7,7 +7,8 @@ import { buildSnippet, parseRawMime } from "@/lib/email/parse";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { formatEmailAddress, joinEmailAddressList } from "@/lib/email/address";
 import { resolveThreadId } from "@/lib/email/threading";
-import { storeMessageAttachments } from "@/lib/email/attachments";
+import { MAX_ATTACHMENT_COUNT, storeMessageAttachments } from "@/lib/email/attachments";
+import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
 import { LIMITS, KEYWORD_FLAGGED, KEYWORD_SEEN } from "./constants";
 import { JmapError, invalidArguments } from "./errors";
@@ -19,7 +20,7 @@ import { getEmailState } from "./state";
 import { cachedForState } from "./state-cache";
 import { loadPromotionModes } from "@/lib/promotions/settings";
 import { listAccessibleMailboxIdSet, listJmapMailboxes } from "./access";
-import { deleteUpload, readUpload, storeRawDraftMime } from "./blobs";
+import { deleteUpload, openUpload, readUpload, storeRawDraftMime } from "./blobs";
 import type { Comparator, EmailAddressObject, Filter, JmapContext, JmapMethodHandler, JmapSetError, MailboxRef } from "./types";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 
@@ -275,6 +276,79 @@ export function keywordsFromPatch(patch: Record<string, unknown>): { read?: bool
 	return result;
 }
 
+type DraftAttachment = { blobId?: string; name?: string; type?: string; disposition?: string; cid?: string };
+
+function draftPart(value: unknown): Record<string, unknown> | null {
+	return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function draftMediaType(part: Record<string, unknown>) {
+	if (part.type === undefined) return "text/plain";
+	return typeof part.type === "string" ? part.type.toLowerCase() : null;
+}
+
+function draftSubParts(part: Record<string, unknown>): unknown[] | null {
+	return part.partId == null && part.blobId == null && Array.isArray(part.subParts) && part.subParts.length
+		? part.subParts : null;
+}
+
+/** Read a body with optional alternatives, related resources, and file attachments without losing their MIME roles. */
+function structuredDraftParts(structure: unknown, bodyValues: Record<string, { value: string }>) {
+	const attachments: DraftAttachment[] = [];
+	let body = draftPart(structure);
+	for (const wrapper of ["multipart/mixed", "multipart/related"]) {
+		if (!body) return null;
+		if (draftMediaType(body) !== wrapper) continue;
+		const children = draftSubParts(body);
+		if (!children) return null;
+		const related = wrapper === "multipart/related";
+		for (const child of children.slice(1)) {
+			const part = draftPart(child);
+			if (!part || typeof part.blobId !== "string" || part.partId != null || part.subParts != null) return null;
+			const mediaType = draftMediaType(part);
+			if (!mediaType || mediaType.startsWith("multipart/")) return null;
+			const cid = typeof part.cid === "string" ? part.cid : undefined;
+			const disposition = typeof part.disposition === "string" ? part.disposition.toLowerCase() : undefined;
+			// A related resource needs its CID on the outgoing inline part.
+			if (related ? !cid || (disposition && disposition !== "inline") : cid || (disposition && disposition !== "attachment")) return null;
+			attachments.push({
+				blobId: part.blobId,
+				name: typeof part.name === "string" ? part.name : undefined,
+				type: typeof part.type === "string" ? part.type : undefined,
+				disposition: related ? "inline" : "attachment",
+				cid,
+			});
+		}
+		body = draftPart(children[0]);
+	}
+
+	if (!body) return null;
+	const alternatives = draftMediaType(body) === "multipart/alternative" ? draftSubParts(body) : [body];
+	if (!alternatives || alternatives.length > 2) return null;
+	let text: string | undefined;
+	let html: string | undefined;
+	for (const child of alternatives) {
+		const part = draftPart(child);
+		if (!part) return null;
+		const { partId, blobId, subParts, disposition, cid } = part;
+		const mediaType = draftMediaType(part);
+		if ((mediaType !== "text/plain" && mediaType !== "text/html") || blobId != null || subParts != null || cid != null
+			|| (disposition != null && (typeof disposition !== "string" || disposition.toLowerCase() !== "inline"))
+			|| typeof partId !== "string"
+			|| !Object.hasOwn(bodyValues, partId)) return null;
+		const content = bodyValues[partId]?.value;
+		if (typeof content !== "string") return null;
+		if (mediaType === "text/plain") {
+			if (text !== undefined || html !== undefined) return null;
+			text = content;
+		} else {
+			if (html !== undefined) return null;
+			html = content;
+		}
+	}
+	return { text, html, attachments };
+}
+
 /** Drafts are the only thing a client creates; everything else is a flag or a move. */
 async function createDraft(ctx: JmapContext, value: Record<string, unknown>, accessible: Set<string>) {
 	const target = resolveDraftsMailbox(value.mailboxIds, accessible);
@@ -291,31 +365,60 @@ async function createDraft(ctx: JmapContext, value: Record<string, unknown>, acc
 		Array.isArray(list) ? joinEmailAddressList((list as EmailAddressObject[]).map((item) => formatEmailAddress(item.email, item.name))) : "";
 	const bodyValues = (value.bodyValues ?? {}) as Record<string, { value: string }>;
 	const partText = (parts: unknown) => (Array.isArray(parts) && parts[0]?.partId ? bodyValues[parts[0].partId]?.value ?? "" : "");
-	const text = partText(value.textBody);
-	const html = partText(value.htmlBody);
+	const structured = Object.hasOwn(value, "bodyStructure");
+	if (structured && ["textBody", "htmlBody", "attachments"].some((key) => Object.hasOwn(value, key))) {
+		return { error: { type: "invalidProperties", properties: ["bodyStructure"], description: "Use bodyStructure or the flat body and attachment properties, not both" } };
+	}
+	const parts = structured ? structuredDraftParts(value.bodyStructure, bodyValues) : {
+		text: partText(value.textBody),
+		html: partText(value.htmlBody),
+		attachments: (value.attachments as DraftAttachment[] | undefined) ?? [],
+	};
+	if (!parts) return { error: { type: "invalidProperties", properties: ["bodyStructure"], description: "Unsupported or incomplete draft body structure" } };
+	if (parts.attachments.length > MAX_ATTACHMENT_COUNT) {
+		return { error: { type: "tooLarge", description: `A message can include at most ${MAX_ATTACHMENT_COUNT} attachments` } };
+	}
 	const references = Array.isArray(value.references) ? (value.references as string[]).join(" ") : null;
-
-	const id = await insertDraft(ctx, {
+	const row: DraftRow = {
 		mailboxId: sender.mailboxId,
 		fromAddr: sender.fromAddr,
 		toAddr: addressList(value.to),
 		ccAddr: addressList(value.cc) || null,
 		bccAddr: addressList(value.bcc) || null,
 		subject: typeof value.subject === "string" ? value.subject : null,
-		textBody: text || null,
-		htmlBody: html || null,
+		textBody: parts.text || null,
+		htmlBody: parts.html || null,
 		inReplyTo: Array.isArray(value.inReplyTo) ? (value.inReplyTo as string[])[0] ?? null : null,
 		references,
-	});
-
+	};
 	const uploads: AttachmentContent[] = [];
-	for (const part of (value.attachments as Array<{ blobId?: string; name?: string; type?: string; disposition?: string; cid?: string }> | undefined) ?? []) {
+	const missingBlobs: string[] = [];
+	const maxMb = parts.attachments.length ? await getOutboundAttachmentMaxMb(ctx.env) : 0;
+	let remainingBytes = maxMb * 1_000_000;
+	for (const part of parts.attachments) {
 		const blob = part.blobId ? decodeBlobId(part.blobId) : null;
-		if (!blob || blob.kind !== "up") continue;
-		const upload = await readUpload(ctx, blob.id);
-		if (!upload) continue;
-		uploads.push({ filename: part.name ?? upload.name ?? "attachment", type: part.type ?? upload.type, content: upload.content, disposition: part.disposition === "inline" ? ("inline" as const) : ("attachment" as const), contentId: part.cid ?? null });
+		const upload = blob?.kind === "up" ? await openUpload(ctx, blob.id) : null;
+		if (!upload) {
+			if (structured && part.blobId !== undefined) missingBlobs.push(part.blobId);
+			continue;
+		}
+		if (upload.size > remainingBytes) {
+			await upload.body?.cancel().catch(() => undefined);
+			return { error: { type: "tooLarge", description: `Attachments exceed the administrator's ${maxMb} MB outgoing limit` } };
+		}
+		const content = await upload.arrayBuffer();
+		remainingBytes -= content.byteLength;
+		uploads.push({
+			filename: part.name ?? upload.customMetadata?.name ?? "attachment",
+			type: part.type ?? upload.httpMetadata?.contentType ?? "application/octet-stream",
+			content,
+			disposition: part.disposition === "inline" ? "inline" : "attachment",
+			contentId: part.cid ?? null,
+		});
 	}
+	if (missingBlobs.length) return { error: { type: "blobNotFound", notFound: missingBlobs } };
+	const id = await insertDraft(ctx, row);
+
 	if (uploads.length) {
 		try {
 			await storeMessageAttachments(ctx.env, id, uploads);
