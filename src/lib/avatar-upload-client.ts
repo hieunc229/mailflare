@@ -1,12 +1,19 @@
 const FULL_AVATAR_EDGE = 512;
 const PREVIEW_AVATAR_EDGE = 16;
 const ALLOWED_SOURCE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const ALLOWED_CANVAS_TYPES = new Set(["image/webp", "image/png", "image/jpeg"]);
 export const MAX_SOURCE_AVATAR_SIZE = 10 * 1024 * 1024;
+
+function extensionForAvatarType(type: string): "webp" | "png" | "jpeg" {
+	if (type === "image/png") return "png";
+	if (type === "image/jpeg") return "jpeg";
+	return "webp";
+}
 
 function canvasBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
 	return new Promise((resolve, reject) => {
 		canvas.toBlob((blob) => {
-			if (!blob || blob.type !== "image/webp") {
+			if (!blob || !blob.size || !ALLOWED_CANVAS_TYPES.has(blob.type)) {
 				reject(new Error("Unable to process this image"));
 				return;
 			}
@@ -42,8 +49,8 @@ export async function appendOptimizedAvatar(form: FormData, source: File): Promi
 			resizeAvatar(image, FULL_AVATAR_EDGE, 0.85),
 			resizeAvatar(image, PREVIEW_AVATAR_EDGE, 0.7),
 		]);
-		form.set("file", full, "avatar.webp");
-		form.set("preview", preview, "avatar-preview.webp");
+		form.set("file", full, `avatar.${extensionForAvatarType(full.type)}`);
+		form.set("preview", preview, `avatar-preview.${extensionForAvatarType(preview.type)}`);
 	} finally {
 		image.close();
 	}
