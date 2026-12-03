@@ -5,6 +5,11 @@ import type { DomainSetupSnapshot } from "@/lib/domains/setup-snapshot-types";
 /** The saved setup that came with the DNS view; sections start from it while they refresh. */
 export const SetupSnapshotContext = createContext<DomainSetupSnapshot | undefined>(undefined);
 
+/** Mutates the shared snapshot on purpose; kept out of the hooks so the page's cache stays current. */
+export function rememberInSnapshot(snapshot: DomainSetupSnapshot, write: (target: DomainSetupSnapshot) => void) {
+	write(snapshot);
+}
+
 export const useSetupSnapshot = () => useContext(SetupSnapshotContext);
 
 /**
@@ -14,6 +19,6 @@ export const useSetupSnapshot = () => useContext(SetupSnapshotContext);
 export function useRememberSetup(kind: ProviderStateKind, value: unknown) {
 	const saved = useSetupSnapshot();
 	useEffect(() => {
-		if (saved && value) saved.states[kind] = value;
+		if (saved && value) rememberInSnapshot(saved, (target) => { target.states[kind] = value; });
 	}, [saved, kind, value]);
 }

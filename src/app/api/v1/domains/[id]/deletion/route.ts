@@ -18,13 +18,13 @@ async function authorize(request: Request, { params }: Params) {
 
 export async function GET(request: Request, context: Params) {
 	const auth = await authorize(request, context);
-	if ("error" in auth) return auth.error;
+	if (auth.error) return auth.error;
 	return NextResponse.json(await getDomainDeletionPreview(auth.env, auth.domain));
 }
 
 export async function DELETE(request: Request, context: Params) {
 	const auth = await authorize(request, context);
-	if ("error" in auth) return auth.error;
+	if (auth.error) return auth.error;
 	try {
 		await cancelDomainDeletion(auth.env, auth.domain, auth.userId);
 		return NextResponse.json({ ok: true });
