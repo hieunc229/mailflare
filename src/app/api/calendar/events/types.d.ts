@@ -14,6 +14,10 @@ export type CalendarEventInput = {
 	/** Weekday (0-6) and week (1-5, -1 = last) of an nth-weekday monthly repeat; both set or both absent. */
 	repeatWeekday?: number | null;
 	repeatWeek?: number | null;
+	/** When the repeat stops (exclusive): the first start that is no longer part of it. Null clears it; absent keeps it. */
+	repeatUntil?: string | null;
+	/** A whole-day event: startsAt is midnight of the first day, endsAt midnight after the last (exclusive). Absent keeps the current value. */
+	allDay?: boolean;
 	reminderMinutes?: number | null;
 	timeZone?: string;
 	effectiveFrom?: string;

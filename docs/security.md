@@ -47,7 +47,7 @@ An **app password** lets a mail or calendar app sign in without your password or
 
 - Creating one needs a fresh identity check (password plus code, or passkey). So does an API key with the `jmap` scope.
 - 16 random characters, shown once, stored only as a SHA-256 hash.
-- Limited to chosen protocols (today JMAP) and mailboxes. It cannot open the web app or call `/api`.
+- Limited to chosen protocols (JMAP, and calendar and contacts when an admin turned a sync switch on) and mailboxes. It cannot open the web app or call `/api`.
 - Exception: the mobile routes `/api/mobile/push` and `/api/mobile/avatar` accept the `jmap` scope, without the HTTPS check or guess limit.
 
 ### HTTPS
@@ -65,11 +65,12 @@ An **app password** lets a mail or calendar app sign in without your password or
 
 ### Calendar and contacts sync
 
-- CalDAV and CardDAV (`/dav/*`, `/.well-known/caldav|carddav`) are off until an admin enables them under **Admin → General**. While off, they return 404.
+- CalDAV (calendar) and CardDAV (contacts) are two separate switches under **Admin → General**, both off by default. While a switch is off, its paths (`/dav/*`, `/.well-known/caldav|carddav`) return 404.
 - Only app passwords with **Calendar and contacts**, over HTTPS (HTTP gets 403).
 - XML bodies: 256 KiB max; DOCTYPE and processing instructions are refused.
 - 600 requests a minute per password (then 503 with `Retry-After`).
-- **This release answers discovery only.** Calendars and address books are not served yet.
+- Writes (`PUT`, `DELETE`) also spend 120 a minute per user on their own limiter, `DAV_WRITE_RATE_LIMIT` (503 with `Retry-After`); without the binding writes are not limited.
+- Per user: 50 MB of calendar data and 5000 contacts or 20 MB of cards. A write past a limit gets 507; replacing a resource with a smaller one is always allowed.
 
 ### When keys are revoked
 

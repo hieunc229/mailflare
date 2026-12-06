@@ -16,4 +16,6 @@ export type SelectProps = Omit<
   /** Shown when no option matches `value`. */
   placeholder?: React.ReactNode;
   containerClassName?: string;
+  /** Shown before the selected option's label in the closed field only; the open list is unchanged. */
+  valuePrefix?: React.ReactNode;
 };

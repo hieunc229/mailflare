@@ -86,6 +86,7 @@ Dropdown with the native `<option>` API.
 | `value` / `defaultValue` | `string` \| `number` |
 | `onChange` | `(event) => void`, reads `event.target.value` |
 | `containerClassName`, `placeholder`, `disabled`, `required`, `name` | |
+| `valuePrefix` | `ReactNode`, shown before the selected label in the closed field only |
 
 ```tsx
 <Select value={value} onChange={(event) => setValue(event.target.value)} aria-label="Retention"><option value="30">30</option></Select>
@@ -96,6 +97,13 @@ Native checkbox. Native input props except `type`.
 
 ```tsx
 <Checkbox checked={useAllDomains} onChange={(event) => setUseAllDomains(event.target.checked)} />
+```
+
+### Radio
+Native radio button. Native input props except `type`; options of one choice share a `name`.
+
+```tsx
+<Radio name="ends" checked={ends === "never"} onChange={() => setEnds("never")} />
 ```
 
 ### Switch

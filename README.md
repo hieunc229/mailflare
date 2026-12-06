@@ -155,6 +155,7 @@ A schema change needs a migration for each database type. See [migrations](docs/
 - [Organizing your mail](docs/usage/organize.md)
 - [Contacts](docs/usage/contacts.md)
 - [Calendar](docs/usage/calendar.md)
+- [Calendar and contacts sync](docs/caldav-carddav.md)
 - [Booking pages](docs/usage/booking.md)
 - [Drive](docs/usage/drive.md)
 - [Account security](docs/usage/account-security.md)

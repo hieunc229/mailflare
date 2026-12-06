@@ -94,6 +94,7 @@ Foreign keys, the JMAP change log, mailbox revisions, the calendar and contacts 
 
 Other notes:
 
+- **Neon HTTP driver:** batches are not transactional, so the preconditions of CalDAV/CardDAV writes (`If-Match`, `If-None-Match`, the stale-version guard) give no lock; use `node-postgres` when clients write concurrently.
 - **Search:** large mailboxes search faster on SQLite/D1, or PostgreSQL with `pg_trgm`.
 - **Connections:** self-hosted uses a pool. Workers open one connection per query, so use Hyperdrive, a pooler, or an HTTP driver (`neon`, `planetscale`, `libsql`).
 - **Letter case:** MySQL ignores case by default, so two accounts whose emails differ only by case conflict.

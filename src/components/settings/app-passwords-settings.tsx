@@ -1,20 +1,22 @@
 "use client";
 
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button, Checkbox, confirmDestructive, IconButton, Input, Label, List, ListRow, Skeleton, Switch } from "@/design-system";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Copy, KeyRound } from "@/components/icons";
+import { ArrowLeft, Download, KeyRound, Plus, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { confirmDestructive } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { SectionRowSkeleton } from "@/components/page-skeletons";
+import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
+import { cn } from "@/lib/utils";
+import { mobilePrimaryActionAboveNavClass } from "@/components/page-header-utils";
+import { buildAppleProfile, APPLE_PROFILE_FILE_NAME } from "@/lib/dav/apple-profile-utils";
 import { ClientRequestError } from "@/lib/http/client-error";
 import { formatUserDate } from "@/lib/time/utils";
 import type { AppPasswordList, AppPasswordSummary, CreatedAppPassword } from "./app-passwords-types";
-import { appPasswordProtocolName, createAppPassword, groupAppPassword, loadAppPasswords, revokeAppPassword } from "./app-passwords-utils";
+import { Field } from "./app-password-field";
+import { DavSyncPanel } from "./dav-sync-panel";
+import { appPasswordProtocolName, copyAnnouncement, createAppPassword, groupAppPassword, loadAppPasswords, revokeAppPassword } from "./app-passwords-utils";
 import { buildSignInQrPayload } from "./sign-in-qr-utils";
 import { useSecurityStatus } from "./security-status-store";
 import { StepUpDialog } from "./step-up-dialog";
@@ -25,6 +27,10 @@ const MAX_KEY_MAILBOXES = 30;
 /** Protocols that read mail are limited to the mailboxes picked below; `dav` is user-level. */
 const needsMailboxes = (protocols: string[]) => protocols.some((protocol) => protocol !== "dav");
 
+const COLUMNS = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)_auto]";
+
+const MAILBOX_COLUMNS = "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)]";
+
 type Created = CreatedAppPassword & { username: string };
 
 /**
@@ -34,6 +40,8 @@ type Created = CreatedAppPassword & { username: string };
  */
 export function AppPasswordsSettings() {
 	const { t } = useLanguage();
+	const headerClass = useSettingsHeaderClass();
+	const [view, setView] = useState<"list" | "create">("list");
 	const { mailboxes, selectedMailbox, isLoading } = useSelectedMailbox();
 	const { status } = useSecurityStatus();
 	const [list, setList] = useState<AppPasswordList | null>(null);
@@ -47,9 +55,12 @@ export function AppPasswordsSettings() {
 	const [confirming, setConfirming] = useState(false);
 	const [created, setCreated] = useState<Created | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [copied, setCopied] = useState<string | null>(null);
+	const [copied, setCopied] = useState<{ id: string; label: string; count: number } | null>(null);
+	const [copyFailed, setCopyFailed] = useState(false);
 	const [qr, setQr] = useState<string | null>(null);
 	const server = typeof window !== "undefined" ? window.location.origin : "";
+	// What devices should be given: the configured public address, not whatever address this tab happens to use.
+	const davOrigin = list?.dav.origin ?? "";
 
 	const protocols = chosenProtocols ?? list?.availableProtocols ?? [];
 	const mailboxIds = chosenMailboxIds ?? (mailboxes.length <= MAX_KEY_MAILBOXES ? mailboxes.map((mailbox) => mailbox.id) : [selectedMailbox?.id ?? mailboxes[0]?.id].filter((id): id is string => !!id));
@@ -79,7 +90,7 @@ export function AppPasswordsSettings() {
 			const made = await createAppPassword({ name: name.trim() || t("emailClients.defaultName"), protocols, mailboxIds: mailboxScoped ? mailboxIds : [] }, stepUpToken);
 			// The server ignores the username, but mail apps want an email address there.
 			const first = mailboxes.find((mailbox) => mailbox.id === made.mailboxIds[0]);
-			setCreated({ ...made, username: first ? `${first.localPart}@${first.hostname}` : "" });
+			setCreated({ ...made, username: first ? `${first.localPart}@${first.hostname}` : list?.dav.email ?? "" });
 			setName("");
 			setError(null);
 			refresh();
@@ -100,8 +111,38 @@ export function AppPasswordsSettings() {
 		}
 	}
 
-	function copy(label: string, value: string) {
-		void navigator.clipboard.writeText(value).then(() => setCopied(label));
+	function copy(id: string, label: string, value: string) {
+		navigator.clipboard.writeText(value).then(() => { setCopyFailed(false); setCopied((prev) => ({ id, label, count: (prev?.count ?? 0) + 1 })); }, () => { setCopied(null); setCopyFailed(true); });
+	}
+
+	// The "Copied" mark and its announcement last about two seconds.
+	useEffect(() => {
+		if (!copied) return;
+		const timer = setTimeout(() => setCopied(null), 2000);
+		return () => clearTimeout(timer);
+	}, [copied]);
+
+	// Built here from the one-time reveal and never sent anywhere.
+	function downloadProfile() {
+		if (!created || !list) return;
+		const xml = buildAppleProfile({ origin: davOrigin, userId: list.dav.userId, username: list.dav.email, password: created.key, calendar: list.dav.calendarEnabled && list.dav.calendarSync, contacts: list.dav.contactsSync, uuid: () => crypto.randomUUID() });
+		const url = URL.createObjectURL(new Blob([xml], { type: "application/x-apple-aspen-config" }));
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = APPLE_PROFILE_FILE_NAME;
+		// Some browsers (Firefox, Safari) ignore a click on a link that is not in the page.
+		document.body.appendChild(link);
+		link.click();
+		link.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 60_000);
+	}
+
+	function closeCreate() {
+		setName("");
+		setChosenProtocols(null);
+		setChosenMailboxIds(null);
+		setError(null);
+		setView("list");
 	}
 
 	function toggle<T>(current: T[], value: T, on: boolean) {
@@ -120,50 +161,71 @@ export function AppPasswordsSettings() {
 		return t(`appPasswords.protocol.${protocol}` as "appPasswords.protocol.jmap");
 	}
 
+	const title = view === "create" ? t("emailClients.create") : t("settingsPage.appPasswords.title");
 	return (
 		<div className="space-y-6">
-			<p className="text-sm text-neutral-500">{t("appPasswords.description")}</p>
-			{created ? (
-				<div className="space-y-3 rounded-2xl bg-neutral-50 p-4">
-					<h2 className="text-sm font-semibold text-neutral-900">{t("appPasswords.createdTitle")}</h2>
-					<Field label={t("emailClients.server")} value={server} onCopy={copy} copied={copied} />
-					{created.protocols.includes("jmap") && <Field label={t("appPasswords.jmapSessionUrl")} value={list?.jmapSessionUrl ?? `${server}/jmap/session`} onCopy={copy} copied={copied} />}
-					<Field label={t("emailClients.username")} value={created.username || t("emailClients.anyValue")} onCopy={copy} copied={copied} />
-					<Field label={t("emailClients.passwordApiKey")} value={groupAppPassword(created.key)} copyValue={created.key} onCopy={copy} copied={copied} mono />
+			<div className={cn("flex items-center justify-end gap-4", headerClass)}>
+				{view === "create" && !created && <IconButton aria-label={t("appPasswords.back")} onClick={closeCreate}><ArrowLeft className="h-5 w-5" /></IconButton>}
+				<div className="mr-auto min-w-0">
+					<h2 className="text-xl font-semibold text-fg">{title}</h2>
+					{view === "list" && <p className="mt-1 text-sm text-fg-muted">{t("settingsPage.appPasswords.description")}</p>}
+				</div>
+				{view === "list" && (
+					<Button className={mobilePrimaryActionAboveNavClass} onClick={() => setView("create")}>
+						<Plus className="h-4 w-4" />
+						{t("emailClients.create")}
+					</Button>
+				)}
+			</div>
+			{error && <p role="alert" className="text-sm text-danger">{error}</p>}
+			<p role="status" className={copyFailed ? "text-sm text-danger" : "sr-only"}>
+				{copyFailed ? t("appPasswords.dav.copyFailed") : copied ? copyAnnouncement(t("appPasswords.dav.copied", { label: copied.label }), copied.count) : ""}
+			</p>
+			{view === "create" ? (
+				created ? (
+				<div className="space-y-3 rounded-3xl bg-surface p-6">
+					<h2 className="text-sm font-semibold text-fg">{t("appPasswords.createdTitle")}</h2>
+					<Field id="new-server" label={t("emailClients.server")} value={server} onCopy={copy} copied={copied?.id ?? null} />
+					{created.protocols.includes("jmap") && <Field id="new-jmap-session" label={t("appPasswords.jmapSessionUrl")} value={list?.jmapSessionUrl ?? `${server}/jmap/session`} onCopy={copy} copied={copied?.id ?? null} />}
+					<Field id="new-username" label={t("emailClients.username")} value={created.username || t("emailClients.anyValue")} onCopy={copy} copied={copied?.id ?? null} />
+					<Field id="new-password" label={t("emailClients.passwordApiKey")} value={groupAppPassword(created.key)} copyValue={created.key} onCopy={copy} copied={copied?.id ?? null} mono />
 					{qr && createdKey && (
 						<div className="flex flex-col items-center gap-2 rounded-xl bg-white p-4">
 							{/* eslint-disable-next-line @next/next/no-img-element */}
 							<img src={qr} alt={t("emailClients.qrAlt")} width={240} height={240} />
-							<p className="text-center text-xs text-neutral-500">{t("emailClients.qrHint")}</p>
+							<p className="text-center text-xs text-fg-muted">{t("emailClients.qrHint")}</p>
 						</div>
 					)}
-					<p className="text-xs text-neutral-500">{t("appPasswords.shownOnce")}</p>
-					{created.protocols.includes("jmap") && <p className="text-xs text-neutral-500">{t("appPasswords.jmapDiscovery", { url: `${server}/.well-known/jmap` })}</p>}
-					<Button type="button" variant="outline" onClick={() => { setCreated(null); setQr(null); }}>{t("common.done")}</Button>
+					{created.protocols.includes("dav") && davOrigin.startsWith("https:") && (
+						<div className="space-y-1">
+							<Button type="button" variant="outline" onClick={downloadProfile}>
+								<Download className="h-4 w-4" aria-hidden="true" />
+								{t("appPasswords.dav.profileDownload")}
+							</Button>
+							<p className="text-xs text-fg-muted">{t("appPasswords.dav.profileHint")}</p>
+						</div>
+					)}
+					<p className="text-xs text-fg-muted">{t("appPasswords.shownOnce")}</p>
+					{created.protocols.includes("jmap") && <p className="text-xs text-fg-muted">{t("appPasswords.jmapDiscovery", { url: `${server}/.well-known/jmap` })}</p>}
+					<Button type="button" variant="outline" onClick={() => { setCreated(null); setQr(null); setView("list"); }}>{t("common.done")}</Button>
 				</div>
 			) : (
-				<form onSubmit={(event) => { event.preventDefault(); setConfirming(true); }} className="space-y-4">
-					<div className="flex flex-wrap items-end gap-3">
-						<div className="min-w-56 flex-1 space-y-2">
-							<Label htmlFor="app-password-name">{t("emailClients.deviceName")}</Label>
-							<Input id="app-password-name" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} placeholder={t("emailClients.devicePlaceholder")} />
-						</div>
-						<Button type="submit" disabled={!canSubmit}>
-							<KeyRound className="h-4 w-4" />
-							{t("emailClients.create")}
-						</Button>
+				<form onSubmit={(event) => { event.preventDefault(); setConfirming(true); }} className="space-y-6 rounded-3xl bg-surface p-6">
+					<div className="space-y-2">
+						<Label htmlFor="app-password-name">{t("emailClients.deviceName")}</Label>
+						<Input id="app-password-name" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} placeholder={t("emailClients.devicePlaceholder")} />
 					</div>
 					{!list && !loadFailed && <Skeleton className="h-16 w-full rounded-xl" />}
 					{list && (
 						<fieldset className="space-y-2">
 							<legend className="text-sm font-medium">{t("appPasswords.protocolsLegend")}</legend>
 							{list.availableProtocols.map((protocol) => (
-								<label key={protocol} className="flex items-center gap-3 text-sm">
-									<Checkbox checked={protocols.includes(protocol)} onChange={(event) => setChosenProtocols(toggle(protocols, protocol, event.target.checked))} />
-									{protocolLabel(protocol)}
-								</label>
+								<div key={protocol} className="flex items-center justify-between gap-4 py-1">
+									<Label htmlFor={`app-password-protocol-${protocol}`} className="text-sm font-normal">{protocolLabel(protocol)}</Label>
+									<Switch id={`app-password-protocol-${protocol}`} checked={protocols.includes(protocol)} onCheckedChange={(checked) => setChosenProtocols(toggle(protocols, protocol, checked))} />
+								</div>
 							))}
-							{protocols.length === 0 && <p role="alert" className="text-sm text-red-600">{t("appPasswords.chooseProtocol")}</p>}
+							{protocols.length === 0 && <p role="alert" className="text-sm text-danger">{t("appPasswords.chooseProtocol")}</p>}
 						</fieldset>
 					)}
 					{mailboxScoped && (
@@ -172,52 +234,79 @@ export function AppPasswordsSettings() {
 							{isLoading ? (
 								<Skeleton className="h-5 w-56" />
 							) : mailboxes.length === 0 ? (
-								<p className="text-sm text-neutral-500">{t("apiKeys.noMailboxes")}</p>
+								<p className="text-sm text-fg-muted">{t("apiKeys.noMailboxes")}</p>
 							) : (
-								mailboxes.map((mailbox) => (
-									<label key={mailbox.id} className="flex items-center gap-3 text-sm">
-										<Checkbox checked={mailboxIds.includes(mailbox.id)} onChange={(event) => setChosenMailboxIds(toggle(mailboxIds, mailbox.id, event.target.checked))} />
-										{mailbox.localPart}@{mailbox.hostname}
-									</label>
-								))
+								<List>
+									<div className={`${MAILBOX_COLUMNS} bg-surface-subtle px-5 py-3 text-xs font-medium uppercase text-fg-muted`}>
+										<span className="w-5" />
+										<span>{t("common.name")}</span>
+										<span className="hidden md:block">{t("mailboxes.emailAddress")}</span>
+										<span className="hidden md:block">{t("mailboxes.type")}</span>
+									</div>
+									{mailboxes.map((mailbox) => (
+										<ListRow key={mailbox.id} asChild className={`${MAILBOX_COLUMNS} bg-surface-subtle px-5 py-3`}>
+											<label>
+												<Checkbox checked={mailboxIds.includes(mailbox.id)} onChange={(event) => setChosenMailboxIds(toggle(mailboxIds, mailbox.id, event.target.checked))} aria-label={`${mailbox.localPart}@${mailbox.hostname}`} />
+												<span className="min-w-0 truncate text-sm font-semibold text-fg">{mailbox.displayName?.trim() || mailbox.localPart}</span>
+												<span className="hidden truncate text-sm text-fg-muted md:block">{mailbox.localPart}@{mailbox.hostname}</span>
+												<span className="hidden md:block">
+													<span className={`rounded-full px-2 py-0.5 text-xs font-medium ${mailbox.type === "shared" ? "bg-accent-tint text-accent" : "bg-surface-muted text-fg-secondary"}`}>
+														{mailbox.type === "shared" ? t("mailboxes.sharedInbox") : t("mailboxes.personalInbox")}
+													</span>
+												</span>
+											</label>
+										</ListRow>
+									))}
+								</List>
 							)}
-							<p className="text-xs text-neutral-500">{t("emailClients.aliasLimit", { max: MAX_KEY_MAILBOXES })}</p>
+							<p className="text-xs text-fg-muted">{t("emailClients.aliasLimit", { max: MAX_KEY_MAILBOXES })}</p>
 						</fieldset>
 					)}
+					<div className="flex items-center gap-3">
+						<Button type="submit" disabled={!canSubmit}>
+							<KeyRound className="h-4 w-4" />
+							{t("emailClients.create")}
+						</Button>
+						<Button type="button" variant="outline" onClick={closeCreate}>{t("common.cancel")}</Button>
+					</div>
 				</form>
-			)}
-			{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-
-			<section aria-labelledby="app-passwords-list-title" className="space-y-3">
-				<h2 id="app-passwords-list-title" className="text-sm font-semibold text-neutral-900">{t("appPasswords.listTitle")}</h2>
-				{loadFailed ? (
-					<p role="alert" className="text-sm text-red-600">{t("appPasswords.loadFailed")}</p>
-				) : !list ? (
-					<Skeleton className="h-16 w-full rounded-2xl" />
-				) : list.appPasswords.length === 0 ? (
-					<p className="text-sm text-neutral-500">{t("appPasswords.empty")}</p>
-				) : (
-					<ul className="divide-y divide-neutral-100 rounded-2xl bg-neutral-50">
-						{list.appPasswords.map((item) => (
-							<li key={item.id} className="flex items-center gap-3 p-4">
-								<KeyRound className="h-5 w-5 shrink-0 text-neutral-500" aria-hidden="true" />
-								<div className="min-w-0 flex-1">
-									<p className="truncate text-sm font-medium text-neutral-900">{item.name}</p>
-									<p className="text-sm text-neutral-500">
-										{item.legacy ? t("appPasswords.legacyJmap") : item.protocols.map(protocolLabel).join(", ")}
-									</p>
-									<p className="text-sm text-neutral-500">
-										{t("apiKeys.createdOn", { date: formatUserDate(item.createdAt, { dateStyle: "short" }) })} · {lastUsed(item)}
-									</p>
+				)
+			) : (
+				<>
+					<section aria-labelledby="app-passwords-list-title" className="space-y-3">
+						<h2 id="app-passwords-list-title" className="sr-only">{t("appPasswords.listTitle")}</h2>
+						{loadFailed ? (
+							<p role="alert" className="text-sm text-danger">{t("appPasswords.loadFailed")}</p>
+						) : !list ? (
+							<SectionRowSkeleton />
+						) : list.appPasswords.length === 0 ? (
+							<p className="rounded-2xl bg-surface px-5 py-4 text-sm text-fg-muted">{t("appPasswords.empty")}</p>
+						) : (
+							<List>
+								<div className={`${COLUMNS} bg-surface px-5 py-3 text-xs font-medium uppercase text-fg-muted`}>
+									<span>{t("common.name")}</span>
+									<span className="hidden md:block">{t("appPasswords.colAccess")}</span>
+									<span className="hidden md:block">{t("appPasswords.colCreated")}</span>
+									<span className="hidden md:block">{t("appPasswords.colLastUsed")}</span>
+									<span className="w-8" />
 								</div>
-								<Button variant="outline" size="sm" onClick={() => void revoke(item)} aria-label={`${t("common.revoke")}: ${item.name}`}>
-									{t("common.revoke")}
-								</Button>
-							</li>
-						))}
-					</ul>
-				)}
-			</section>
+								{list.appPasswords.map((item) => (
+									<ListRow key={item.id} className={`${COLUMNS} px-5 py-4`}>
+										<span className="min-w-0 truncate text-sm font-semibold text-fg">{item.name}</span>
+										<span className="hidden text-sm text-fg-muted md:block">{item.legacy ? t("appPasswords.legacyJmap") : item.protocols.map(protocolLabel).join(", ")}</span>
+										<span className="hidden text-sm text-fg-muted md:block">{formatUserDate(item.createdAt, { dateStyle: "short" })}</span>
+										<span className="hidden text-sm text-fg-muted md:block">{lastUsed(item)}</span>
+										<IconButton title={t("common.revoke")} aria-label={`${t("common.revoke")}: ${item.name}`} onClick={() => void revoke(item)}>
+											<Trash2 className="h-4 w-4" />
+										</IconButton>
+									</ListRow>
+								))}
+							</List>
+						)}
+					</section>
+					{list && <DavSyncPanel dav={list.dav} origin={davOrigin} onCopy={copy} copied={copied?.id ?? null} />}
+				</>
+			)}
 
 			<StepUpDialog
 				open={confirming}
@@ -231,20 +320,6 @@ export function AppPasswordsSettings() {
 				onOpenChange={setConfirming}
 				onAuthorized={authorized}
 			/>
-		</div>
-	);
-}
-
-function Field({ label, value, copyValue, onCopy, copied, mono }: { label: string; value: string; copyValue?: string; onCopy: (label: string, value: string) => void; copied: string | null; mono?: boolean }) {
-	const { t } = useLanguage();
-	return (
-		<div className="flex items-center gap-3">
-			<span className="w-36 shrink-0 text-xs font-medium uppercase tracking-wide text-neutral-500">{label}</span>
-			<code className={`min-w-0 flex-1 truncate rounded-md bg-white px-2 py-1 text-sm ${mono ? "font-mono" : "font-sans"}`}>{value}</code>
-			<Button type="button" variant="ghost" size="sm" onClick={() => onCopy(label, copyValue ?? value)} aria-label={t("common.copyLabel", { label })}>
-				<Copy className="h-4 w-4" />
-				{copied === label ? t("common.copied") : t("common.copy")}
-			</Button>
 		</div>
 	);
 }

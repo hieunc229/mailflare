@@ -2,6 +2,8 @@
 
 Send mail and manage domains, accounts, mailboxes, calendars and bookings from your own code.
 
+The calendar also syncs both ways with phone and desktop calendar apps over CalDAV (and contacts over CardDAV) once an administrator turns it on; see [Calendar and contacts sync](caldav-carddav.md).
+
 ## Create API keys
 
 | Key | Create it in | Scopes |
@@ -215,7 +217,7 @@ On a mailbox's settings page, **Generate masked address** creates a random alias
 | --- | --- |
 | `GET /api/calendar/events?start=&end=` | List an ISO 8601 range (default next 31 days); series appear once |
 | `POST /api/calendar/events` | `{ title, startsAt, endsAt, description?, location?, attendees?, color?, repeat?, repeatDays?, timeZone?, mailboxId?, from? }` |
-| `PATCH /api/calendar/events/[eventId]` | Update; use an occurrence ID or `effectiveFrom` to change from there on |
+| `PATCH /api/calendar/events/[eventId]` | Update an event or series. For a repeating event, pass an occurrence ID or `effectiveFrom` to change it from that occurrence onward. An event whose repeat was set in another app has `repeat: "custom"` and an `rrule`; it is edited as a whole series, and sending another `repeat` replaces the rule. Only its time of day may change; a `startsAt` on another day answers 409. Like `POST`, the response carries `inviteErrors` when some updated invitations could not be sent |
 | `DELETE /api/calendar/events/[eventId]` | Delete an event, or a series from an occurrence |
 
 Auth: session, or a key with `calendar:read` / `calendar:write`. Invitations also need `send` on the mailbox.

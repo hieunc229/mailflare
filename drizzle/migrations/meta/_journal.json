@@ -750,6 +750,27 @@
       "when": 1796004394183,
       "tag": "0115_dav_contacts_enabled",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "6",
+      "when": 1796004395183,
+      "tag": "0116_calendar_event_rrule",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "6",
+      "when": 1796004396183,
+      "tag": "0117_dav_change_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "6",
+      "when": 1796004397183,
+      "tag": "0118_contacts_dav_card",
+      "breakpoints": true
     }
   ]
 }

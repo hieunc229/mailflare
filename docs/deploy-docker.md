@@ -43,6 +43,7 @@ SMTP_URL=smtps://user:pass@smtp.example.com:465
 - Forward WebSocket upgrades for `/api/realtime`.
 - Set `TRUST_PROXY=1`, or all users share one login rate limit.
 - **Leave `TRUST_PROXY` unset if the container is exposed directly.**
+- Calendar and contacts sync (CalDAV and CardDAV) needs it too: app passwords are refused over plain HTTP. Let `PROPFIND`, `PROPPATCH`, `REPORT` and `OPTIONS` through. See [Calendar and contacts sync](caldav-carddav.md).
 
 ## Prebuilt image (no build)
 
