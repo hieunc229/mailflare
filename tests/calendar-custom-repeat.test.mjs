@@ -18,6 +18,7 @@ await build({
 		fields: join(root, "src/lib/calendar/repeat-fields.ts"),
 		store: join(root, "src/lib/calendar/invite-store.ts"),
 		feed: join(root, "src/lib/calendar/feed.ts"),
+		invite: join(root, "src/lib/calendar/utils.ts"),
 	},
 	outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent", alias: { "@": join(root, "src") },
 	external: ["better-sqlite3", "pg", "postgres", "mysql2", "@neondatabase/serverless", "@planetscale/database", "@libsql/client", "@electric-sql/pglite", "bun:sqlite", "cloudflare:workers"],
@@ -27,7 +28,7 @@ const { expandToolEvents } = await load("tools");
 const { expandCalendarEvents, nextCalendarOccurrence } = await load("ui");
 const { repeatsDuring, busyCheck } = await load("avail");
 const { isInactiveCalendarResponse, isOffCalendarResponse, OFF_CALENDAR_RESPONSES } = await load("status");
-const { editedTimeZone, resolveRepeat, repeatForToolUpdate, isConsistentRepeat, shiftCustomSeries, sameZonedDay, endLegacySeries } = await load("fields");
+const { editedTimeZone, resolveRepeat, repeatForToolUpdate, isConsistentRepeat, shiftCustomSeries, sameZonedDay, endLegacySeries, parseRepeatUntil } = await load("fields");
 const { inviteEventValues } = await load("store");
 const { buildCalendarFeed } = await load("feed");
 
@@ -255,4 +256,26 @@ test("delete-future never extends a series that already ended", () => {
 	assert.equal(endLegacySeries(new Date("2026-09-01T00:00:00Z"), cut).toISOString(), cut.toISOString());
 	assert.equal(endLegacySeries(null, cut).toISOString(), cut.toISOString());
 	assert.equal(endLegacySeries(cut, cut).toISOString(), cut.toISOString());
+});
+
+test("an end date from the editor is kept, cleared or left alone; a bad one is refused", () => {
+	const until = new Date("2027-01-01T00:00:00.000Z");
+	assert.equal(resolveRepeat(row(), { repeat: "daily", repeatUntil: until }).repeatUntil, until);
+	assert.equal(resolveRepeat(row({ repeat: "daily", repeatUntil: until }), { repeat: "daily", repeatUntil: null }).repeatUntil, null);
+	assert.equal(resolveRepeat(row({ repeat: "daily", repeatUntil: until }), { repeat: "daily" }).repeatUntil, until);
+	assert.equal(resolveRepeat(row({ repeat: "daily", repeatUntil: until }), { repeat: "none", repeatUntil: until }).repeatUntil, null);
+	assert.equal(parseRepeatUntil(undefined), undefined);
+	assert.equal(parseRepeatUntil(null), null);
+	assert.equal(parseRepeatUntil("not a date"), "invalid");
+	assert.equal(parseRepeatUntil("2027-01-01T00:00:00.000Z").getTime(), until.getTime());
+});
+
+test("an all-day invitation writes dates, not times", async () => {
+	const { createCalendarInvitation } = await load("invite");
+	const text = (file) => new TextDecoder().decode(file);
+	const day = createCalendarInvitation({ title: "Trip", description: "", location: "", startsAt: new Date("2026-03-10T00:00:00Z"), endsAt: new Date("2026-03-12T00:00:00Z"), uid: "e1", sequence: 0, allDay: true, timeZone: "UTC" });
+	assert.match(text(day), /DTSTART;VALUE=DATE:20260310/);
+	assert.match(text(day), /DTEND;VALUE=DATE:20260312/);
+	const timed = createCalendarInvitation({ title: "Call", description: "", location: "", startsAt: new Date("2026-03-10T09:00:00Z"), endsAt: new Date("2026-03-10T10:00:00Z"), uid: "e2", sequence: 0 });
+	assert.match(text(timed), /DTSTART:20260310T090000Z/);
 });

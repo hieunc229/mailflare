@@ -13,6 +13,8 @@ export type CalendarEvent = {
   repeatDays: string;
   repeatAnchorDay: number | null;
   repeatUntil: string | null;
+  /** A whole-day event: starts at midnight of its first day and ends at midnight after its last. */
+  allDay?: boolean;
   /** Step between recurrences: every N days/weeks/months/years. */
   repeatInterval?: number | null;
   /** Weekday (0-6) and week (1-5, -1 = last) of an nth-weekday monthly repeat. */

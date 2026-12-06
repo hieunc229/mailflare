@@ -10,6 +10,7 @@ export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogHeader, Dialog
 export { Input } from "./primitives/input";
 export { Label } from "./primitives/label";
 export { List, type ListRowProps, ListRow } from "./primitives/list";
+export { Radio } from "./primitives/radio";
 export { ResizeHandle } from "./primitives/resize-handle";
 export { Select } from "./primitives/select";
 export { Skeleton, SkeletonRows } from "./primitives/skeleton";

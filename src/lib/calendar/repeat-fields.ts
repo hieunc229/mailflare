@@ -30,7 +30,7 @@ export function editedTimeZone(existing: { rrule?: string | null; timeZone?: str
  * The repeat columns after a create (`existing` null) or a web/API edit. Returns null when "weekdays" has no day.
  * A client can never send "custom": only an existing rule can be kept.
  */
-export function resolveRepeat(existing: RepeatRow | null, input: { repeat?: string; repeatDays?: number[]; repeatAnchorDay?: number }): RepeatFields | null {
+export function resolveRepeat(existing: RepeatRow | null, input: { repeat?: string; repeatDays?: number[]; repeatAnchorDay?: number; repeatUntil?: Date | null }): RepeatFields | null {
 	if (existing && keepsCustomRepeat(existing, input.repeat)) return { repeat: "custom", repeatDays: "[]", repeatAnchorDay: null, repeatUntil: null, rrule: existing.rrule! };
 	// "custom" with no rule to keep is no request at all: the row keeps the repeat it has.
 	const repeat = normalizeCalendarRepeat((input.repeat === "custom" ? undefined : input.repeat) ?? existing?.repeat);
@@ -41,9 +41,16 @@ export function resolveRepeat(existing: RepeatRow | null, input: { repeat?: stri
 	return {
 		repeat, repeatDays: JSON.stringify(repeatDays),
 		repeatAnchorDay: repeat === "monthly" ? (validAnchor ? input.repeatAnchorDay! : existing?.repeatAnchorDay ?? null) : null,
-		repeatUntil: repeat === "none" ? null : existing?.repeatUntil ?? null,
+		repeatUntil: repeat === "none" ? null : input.repeatUntil !== undefined ? input.repeatUntil : existing?.repeatUntil ?? null,
 		rrule: null,
 	};
+}
+
+/** An end date from a request: a Date, null to clear it, undefined when absent, "invalid" when it is not a date. */
+export function parseRepeatUntil(value: string | null | undefined): Date | null | undefined | "invalid" {
+	if (value === undefined || value === null) return value;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? "invalid" : date;
 }
 
 /** The same decision for the MCP update tool, which derives a monthly anchor from the start and never touches repeat_until. */
