@@ -15,6 +15,7 @@ import { useMessageListVisibility } from "@/components/messages/message-list-vis
 import { useAutoAdvance } from "@/components/messages/message-detail-navigation";
 import { useConversationNotes } from "@/components/messages/conversation-notes-context";
 import { MessageSnoozeDialog } from "./message-snooze-dialog";
+import { MessageLabelsDialog } from "@/components/labels/message-labels-dialog";
 import { requestUnsubscribe } from "@/components/messages/unsubscribe-button-utils";
 import { useHotkeys, useShortcuts } from "@/components/shortcuts";
 import type { BulkMessageAction } from "@/app/api/messages/bulk/types";
@@ -73,6 +74,7 @@ export function MessageActions({
 	const [error, setError] = useState<string | null>(null);
 	const [sourceOpen, setSourceOpen] = useState(false);
 	const [snoozeOpen, setSnoozeOpen] = useState(false);
+	const [labelsOpen, setLabelsOpen] = useState(false);
 
 	const runAction = useCallback(async (action: BulkMessageAction, options: { undo?: boolean } = {}) => {
 		setPendingAction(action);
@@ -386,6 +388,15 @@ export function MessageActions({
 		group: "primary",
 		destructive: canDeleteForever,
 	});
+	if (mailboxId) {
+		inlineActions.push({
+			id: "labels",
+			label: t("navigation.folders"),
+			icon: <Tag size={iconSize} />,
+			onSelect: () => setLabelsOpen(true),
+			group: "secondary",
+		});
+	}
 	if (notes) {
 		const noteCount = notes.notes.length;
 		inlineActions.push({
@@ -493,6 +504,7 @@ export function MessageActions({
 
 			<MessageSourceDialog messageId={messageId} open={sourceOpen} onOpenChange={setSourceOpen} />
 			<MessageSnoozeDialog messageId={messageId} open={snoozeOpen} onOpenChange={setSnoozeOpen} />
+			{mailboxId && <MessageLabelsDialog messageId={messageId} mailboxId={mailboxId} open={labelsOpen} onOpenChange={setLabelsOpen} />}
 		</Toolbar>
 	);
 }

@@ -13,6 +13,8 @@ export type MessageFolderConfig = {
 	emptyTextKey?: TranslationKey;
 	hrefPrefix: string;
 	folderId?: string;
+	/** When set, the list is the inbox filtered to conversations carrying this label. */
+	labelId?: string;
 	icon: LucideIcon;
 	headerIcons?: LucideIcon[];
 	badgeVariant?: "default" | "secondary" | "outline";

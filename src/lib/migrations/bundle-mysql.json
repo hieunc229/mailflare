@@ -568,6 +568,18 @@
       "statements": [
         "CREATE TABLE `backup_restore_state` (\n\t`id` varchar(191) NOT NULL,\n\t`status` varchar(64) NOT NULL,\n\t`safety_backup_key` longtext,\n\tCONSTRAINT `backup_restore_state_id` PRIMARY KEY(`id`)\n);"
       ]
+    },
+    {
+      "name": "0035_conversation_labels.sql",
+      "statements": [
+        "CREATE TABLE `conversation_labels` (\n\t`id` varchar(191) NOT NULL,\n\t`folder_id` varchar(191) NOT NULL,\n\t`mailbox_id` varchar(191) NOT NULL,\n\t`thread_key` varchar(512) NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `conversation_labels_id` PRIMARY KEY(`id`)\n);",
+        "ALTER TABLE `conversation_labels` ADD CONSTRAINT `conversation_labels_folder_id_folders_id_fk` FOREIGN KEY (`folder_id`) REFERENCES `folders`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `conversation_labels` ADD CONSTRAINT `conversation_labels_mailbox_id_mailboxes_id_fk` FOREIGN KEY (`mailbox_id`) REFERENCES `mailboxes`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "CREATE UNIQUE INDEX `conversation_labels_folder_thread_idx` ON `conversation_labels` (`folder_id`,`thread_key`);",
+        "CREATE INDEX `conversation_labels_mailbox_thread_idx` ON `conversation_labels` (`mailbox_id`,`thread_key`);",
+        "INSERT INTO `conversation_labels` (`id`, `folder_id`, `mailbox_id`, `thread_key`, `created_at`)\nSELECT concat('clbl_', min(`id`)), `folder_id`, `mailbox_id`, coalesce(`thread_id`, `id`), unix_timestamp()\nFROM `messages`\nWHERE `folder_id` IS NOT NULL AND `mailbox_id` IS NOT NULL\nGROUP BY `folder_id`, `mailbox_id`, coalesce(`thread_id`, `id`);",
+        "UPDATE `messages` SET `folder_id` = NULL WHERE `folder_id` IS NOT NULL;"
+      ]
     }
   ]
 }

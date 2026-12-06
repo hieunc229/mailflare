@@ -9,6 +9,8 @@ export type ParsedSearchQuery = {
 	starred?: boolean;
 	/** From `category:promotions` (or `promotion`) and `category:primary` (or `inbox`, everything else). */
 	category?: "promotions" | "primary";
+	/** From `label:name`. Matched without regard to case. */
+	label?: string;
 	/** Inclusive lower bound on the message date, from `after:YYYY-MM-DD`. */
 	after?: Date;
 	/** Exclusive upper bound on the message date, from `before:YYYY-MM-DD`. */

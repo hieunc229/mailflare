@@ -12,7 +12,6 @@ import {
   CalendarClock,
   Clock,
   FileText,
-  Folder,
   Inbox,
   MailPlus,
   Plus,
@@ -38,6 +37,7 @@ import { useMessageCounts } from "@/hooks/use-message-counts";
 import { hasActivePromotions } from "@/lib/promotions/ui-utils";
 import { AUTH_SESSION_CHANGED_EVENT, authFetch } from "@/lib/auth/client";
 import { getMailboxFolders, invalidateFolderCache } from "@/lib/folders/client";
+import { setConversationLabel } from "@/lib/labels/client";
 import {
   DEFAULT_FOLDER_COLOR,
   FOLDER_COLOR_OPTIONS,
@@ -49,7 +49,6 @@ import type { NavLink } from "./components-nav-types";
 import type { CustomFolder } from "./dashboard-nav-types";
 import {
   getFolderNavCount,
-  moveMessagesToCustomFolder,
   moveMessagesToSystemFolder,
 } from "./dashboard-nav-utils";
 import { NavSectionHeader, useSectionOpen } from "./nav-section-header";
@@ -210,16 +209,20 @@ export function DashboardNav({ className }: { className?: string }) {
     if (!selectedMailbox?.id) return;
 
     let cancelled = false;
-    getMailboxFolders<{ folders?: CustomFolder[] }>(selectedMailbox.id)
-      .then((data) => {
-        if (!cancelled) setFolders(data.folders ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setFolders([]);
-      });
-
+    const load = () => {
+      getMailboxFolders<{ folders?: CustomFolder[] }>(selectedMailbox.id)
+        .then((data) => {
+          if (!cancelled) setFolders(data.folders ?? []);
+        })
+        .catch(() => {
+          if (!cancelled) setFolders([]);
+        });
+    };
+    load();
+    window.addEventListener("mailflare:folders-changed", load);
     return () => {
       cancelled = true;
+      window.removeEventListener("mailflare:folders-changed", load);
     };
   }, [selectedMailbox?.id]);
 
@@ -373,7 +376,7 @@ export function DashboardNav({ className }: { className?: string }) {
           visibleIds: (ordered) => {
             if (!foldersOverflow || foldersOpen) return ordered;
             const first = ordered.slice(0, MAX_VISIBLE_FOLDERS);
-            const active = ordered.slice(MAX_VISIBLE_FOLDERS).find((id) => isActiveHref(`/folders/${id}`));
+            const active = ordered.slice(MAX_VISIBLE_FOLDERS).find((id) => isActiveHref(`/labels/${id}`));
             return active ? [...first, active] : first;
           },
           items: folders.map((folder) => ({
@@ -385,14 +388,15 @@ export function DashboardNav({ className }: { className?: string }) {
                 onEdit={() => openFolderDialog(folder)}
                 editLabel={t("navigation.editFolder")}
                 link={{
-                  href: `/folders/${folder.id}`,
+                  href: `/labels/${folder.id}`,
                   label: folder.name,
-                  icon: Folder,
+                  icon: Tag,
                   preloadMessages: true,
                   iconColor: folder.color,
                   count: counts.customFolders[folder.id]?.unread,
-                  onMessageDrop: (messageIds: string[]) =>
-                    void moveMessagesToCustomFolder(messageIds, folder.id),
+                  onMessageDrop: (messageIds: string[]) => {
+                    void Promise.all(messageIds.map((messageId) => setConversationLabel(messageId, folder.id, true))).catch(() => {});
+                  },
                 }}
               />
             ),
