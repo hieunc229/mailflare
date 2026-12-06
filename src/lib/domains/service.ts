@@ -16,6 +16,7 @@ import {
 import { deleteEmailRoutingRulesForDomain } from "@/lib/domains/cloudflare-cleanup";
 import { isManualZone, provisionDomainOnCloudflare } from "@/lib/domains/provision";
 import { getManualDomainDns } from "@/lib/domains/manual-dns";
+import { canPlatformReceiveByDefault, getPlatformMailer } from "@/lib/domains/platform";
 import { rollbackDomainProvisioning } from "@/lib/domains/rollback";
 import type { DomainProvisioningChanges } from "@/lib/domains/types";
 import { findSendingSubdomain } from "@/lib/domains/sending-status";
@@ -75,12 +76,12 @@ export async function addDomainForUser(
 	// which its setup in the domain page creates once credentials exist.
 	// A skipped-DNS domain is recorded only: nothing receives or sends until the operator picks providers.
 	const skipDns = options?.skipDns === true;
-	const receivingProvider = skipDns ? "none" : (options?.receivingProvider ?? "cloudflare");
+	const receivingProvider = skipDns ? "none" : (options?.receivingProvider ?? (canPlatformReceiveByDefault(env) ? "cloudflare" : "none"));
 	// Cloudflare's sending subdomain is only provisioned when Cloudflare is the sender.
-	const requestedSending = skipDns ? "none" : (options?.sendingProvider ?? (options?.enableSending === false ? "none" : "cloudflare"));
+	const requestedSending = skipDns ? "none" : (options?.sendingProvider ?? (options?.enableSending === false || getPlatformMailer(env) === "none" ? "none" : "cloudflare"));
 	const provisioned = await provisionDomainOnCloudflare(env, hostname, {
 		...options,
-		enableSending: requestedSending === "cloudflare",
+		enableSending: requestedSending === "cloudflare" && getPlatformMailer(env) !== "smtp",
 		enableRouting: receivingProvider === "cloudflare" ? (options?.enableRouting ?? true) : false,
 		// Routing is skipped for other receivers, so this only reaches the sending step then.
 		replaceMxRecords: options?.replaceMxRecords,
@@ -105,7 +106,7 @@ export async function addDomainForUser(
 			routingStatus: provisioned.routingStatus ?? null,
 			sendingSubdomainTag: provisioned.sendingSubdomainTag,
 			sendingRequested: skipDns ? false : provisioned.sendingRequested,
-			...(skipDns ? { sendingProvider: "none" as const } : options?.sendingProvider ? { sendingProvider: options.sendingProvider } : existing && existing.sendingProvider !== "none" ? {} : { sendingProvider: provisioned.sendingRequested ? ("cloudflare" as const) : ("none" as const) }),
+			...(skipDns ? { sendingProvider: "none" as const } : options?.sendingProvider ? { sendingProvider: options.sendingProvider } : existing && existing.sendingProvider !== "none" ? {} : { sendingProvider: requestedSending === "cloudflare" ? ("cloudflare" as const) : ("none" as const) }),
 			sendingEnabled: skipDns ? false : provisioned.sendingEnabled,
 			routingEnabled: skipDns ? false : provisioned.routingEnabled,
 			dnsSkipped: options?.skipDns === true,
@@ -201,7 +202,7 @@ export async function getDomainDns(
 			status: routingSettings.status,
 		},
 		sending,
-		sendingEnabled: sendingSubdomain?.enabled ?? false,
+		sendingEnabled: getPlatformMailer(env) === "smtp" || (sendingSubdomain?.enabled ?? false),
 		dkimSelector: sendingSubdomain?.dkim_selector,
 		sendingSubdomain: sendingSubdomain
 			? { name: sendingSubdomain.name, tag: sendingSubdomain.tag }

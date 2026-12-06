@@ -44,6 +44,7 @@ export function createNodeRuntime(): NodeRuntime {
 		AI_MODEL: optional("AI_MODEL"),
 		AI_BASE_URL: optional("AI_BASE_URL"),
 		AI_API_KEY: optional("AI_API_KEY"),
+		MCP_ENCRYPTION_KEY: optional("MCP_ENCRYPTION_KEY"),
 		REALTIME: realtime.namespace(),
 		ASSETS: openAssets(publicDir),
 		IMAGES: undefined as unknown as CloudflareEnv["IMAGES"],
@@ -74,6 +75,7 @@ export function createNodeRuntime(): NodeRuntime {
 		// Whether a reverse proxy sits in front: its x-forwarded-proto is then trusted (server/index.ts).
 		TRUST_PROXY: optional("TRUST_PROXY"),
 		INBOUND_WEBHOOK_SECRET: optional("INBOUND_WEBHOOK_SECRET"),
+		BACKUP_RECOVERY_SECRET: optional("BACKUP_RECOVERY_SECRET"),
 		// Resend provider settings (src/lib/email/outbound-provider.ts, resend-api.ts): the key fallback and a
 		// Resend-compatible API, read from env on Workers and passed through here for the Node runtime.
 		RESEND_BASE_URL: optional("RESEND_BASE_URL"),
@@ -82,7 +84,7 @@ export function createNodeRuntime(): NodeRuntime {
 		VAPID_PUBLIC_KEY: optional("VAPID_PUBLIC_KEY"),
 		VAPID_PRIVATE_KEY: optional("VAPID_PRIVATE_KEY"),
 		VAPID_SUBJECT: optional("VAPID_SUBJECT"),
-		// Documented in .env.docker.example / docs/self-hosting.md and read from env by the app. Without
+		// Documented in .env.docker.example / docs/deploy-docker.md and read from env by the app. Without
 		// them here they never reached the code (INBOUND_REQUIRE_SIGNED_HEADERS=1 stayed off).
 		INBOUND_REQUIRE_SIGNED_HEADERS: optional("INBOUND_REQUIRE_SIGNED_HEADERS"),
 		RESEND_API_KEY: optional("RESEND_API_KEY"),

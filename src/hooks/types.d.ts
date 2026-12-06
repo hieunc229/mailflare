@@ -45,6 +45,8 @@ export type Message = {
 	hasInvite?: boolean;
 	noteCount?: number;
 	notePreview?: string;
+	/** Labels on this conversation. Absent when it has none. */
+	labels?: Array<{ id: string; name: string; color: string }>;
 	threadId: string | null;
 	inReplyTo?: string | null;
 	references?: string | null;
@@ -63,6 +65,7 @@ export type Message = {
 };
 
 export type ThreadMessage = Message & {
+	bodyDeferred?: boolean;
 	textBody: string | null;
 	htmlBody: string | null;
 	attachments: Array<{
@@ -92,6 +95,8 @@ export type MessageFilterOptions = {
 	offset?: number;
 	/** "thread" collapses each conversation to its newest matching message. */
 	group?: "thread";
+	/** Inbox conversations that carry this label. */
+	labelId?: string;
 };
 
 export type MessageListResponse = {

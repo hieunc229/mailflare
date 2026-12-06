@@ -110,7 +110,7 @@ export function ConfirmDialogHost() {
 						/>
 					)}
 					<div className="flex justify-end gap-2">
-						{!isAlert && <Button type="button" variant="outline" onClick={() => settle(false)}>{t("common.cancel")}</Button>}
+						{!isAlert && <Button type="button" variant="outline" onClick={() => settle(false)}>{options.cancelLabel ?? t("common.cancel")}</Button>}
 						<Button
 							type="button"
 							variant={options.destructive ? "destructive" : "default"}

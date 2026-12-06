@@ -5,6 +5,7 @@ import { mailboxes, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { getMailboxSettingsAccess } from "@/lib/mailboxes/settings-access";
+import { getProtectedMailboxId, PRIMARY_MAILBOX_DELETE_ERROR } from "@/lib/mailboxes/primary-mailbox";
 import { ensureMailboxDomainRouting, removeMailboxDomainRouting } from "@/lib/mailboxes/domain-addresses";
 import { isPrimaryMailbox, tracksAccountIdentity } from "@/lib/profile/identity-utils";
 import { syncPersonalIdentity } from "@/lib/profile/sync";
@@ -39,6 +40,7 @@ export async function GET(request: Request, { params }: MailboxRouteParams) {
 			permission: access.permission,
 			canManageSharing: user.role === "admin" && mailbox.type === "shared" && mailbox.userId === user.id,
 			isPrimary: isPrimaryMailbox(mailbox, ownerEmail),
+			isProtected: (await getProtectedMailboxId(db)) === mailbox.id,
 		},
 	});
 }
@@ -62,7 +64,12 @@ export async function PATCH(request: Request, { params }: MailboxRouteParams) {
 		return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
 	}
 
-	const updateValues = getMailboxUpdateValues(parsed.data);
+	const updateValues = getMailboxUpdateValues(parsed.data, existing);
+	const autoReplyStartAt = "autoReplyStartAt" in updateValues ? updateValues.autoReplyStartAt : existing.autoReplyStartAt;
+	const autoReplyEndAt = "autoReplyEndAt" in updateValues ? updateValues.autoReplyEndAt : existing.autoReplyEndAt;
+	if (autoReplyStartAt && autoReplyEndAt && autoReplyStartAt >= autoReplyEndAt) {
+		return NextResponse.json({ error: "The auto-reply end must be after its start" }, { status: 400 });
+	}
 	// Only the primary mailbox carries the account name; renaming any other
 	// mailbox writes to that mailbox alone.
 	if (tracksAccountIdentity(existing, existing.ownerEmail) && "displayName" in parsed.data) {
@@ -112,6 +119,7 @@ export async function PATCH(request: Request, { params }: MailboxRouteParams) {
 			permission: access.permission,
 			canManageSharing: user.role === "admin" && mailbox!.type === "shared" && mailbox!.userId === user.id,
 			isPrimary: isPrimaryMailbox(mailbox!, ownerEmail),
+			isProtected: (await getProtectedMailboxId(db)) === mailbox!.id,
 		},
 	});
 }
@@ -131,6 +139,7 @@ export async function DELETE(request: Request, { params }: MailboxRouteParams) {
 		allowed = mailbox.userId === user.id || (!!owner && owner.createdByUserId === user.id && canManageUserAccount(user, owner));
 	}
 	if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+	if ((await getProtectedMailboxId(db)) === mailbox.id) return NextResponse.json({ error: PRIMARY_MAILBOX_DELETE_ERROR }, { status: 409 });
 
 	try {
 		await removeMailboxDomainRouting(env, db, {

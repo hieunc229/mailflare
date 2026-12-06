@@ -17,7 +17,7 @@ export function isNodeRuntime(env?: Pick<CloudflareEnv, "MAILFLARE_RUNTIME">): b
 }
 
 /**
- * Vercel (docs/vercel.md). Without an env it reads the process: `next.config.ts` inlines the value into a Vercel
+ * Vercel (docs/deploy-vercel.md). Without an env it reads the process: `next.config.ts` inlines the value into a Vercel
  * build, and no env object is published on `globalThis` there.
  */
 export function isVercelRuntime(env?: Pick<CloudflareEnv, "MAILFLARE_RUNTIME">): boolean {

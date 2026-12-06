@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TurnstileField } from "@/components/auth/turnstile";
+import { canReceiveByDefault, defaultPlatform, defaultReceivingCopy, sendsThroughCloudflare } from "@/app/(admin)/domains/platform-utils";
 import {
   getSetupStatus,
   checkExistingMx,
@@ -36,8 +37,11 @@ export function RegisterClient() {
   const [enableSending, setEnableSending] = useState(false);
   const [setupEnableSending, setSetupEnableSending] = useState(false);
   const [skipDns, setSkipDns] = useState(false);
+  const [platform, setPlatform] = useState(defaultPlatform);
   // False without Cloudflare credentials: there is no zone to check, so DNS is set by hand.
-  const [managesDns, setManagesDns] = useState(true);
+  const managesDns = platform.managesDns;
+  // Only Cloudflare sending is something to switch on here; a server mailer is already set up.
+  const offersSending = managesDns && sendsThroughCloudflare(platform);
   const [setupSkipDns, setSetupSkipDns] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [checks, setChecks] = useState<SetupRequirementCheck[]>([]);
@@ -122,7 +126,7 @@ export function RegisterClient() {
       setHasPrimaryDomain(data.hasPrimaryDomain);
       setPrimaryDomain(data.primaryDomain?.hostname ?? null);
       setPrimaryDomainSendingRequested(data.primaryDomain?.sendingRequested ?? null);
-      setManagesDns(data.managesDns ?? true);
+      if (data.platform) setPlatform(data.platform);
       setPreparationComplete(true);
     } catch (error) {
       setError(error instanceof Error ? error.message : t("setup.prepFailed"));
@@ -163,7 +167,7 @@ export function RegisterClient() {
         return;
       }
       setSetupDomain(data.domain.hostname);
-      setSetupEnableSending(managesDns ? usedCachedCheck && enableSending : true);
+      setSetupEnableSending(offersSending ? usedCachedCheck && enableSending : true);
       setStep(3);
     } catch {
       setError(t("auth.serverUnreachable"));
@@ -373,6 +377,11 @@ export function RegisterClient() {
             <p className="text-xs leading-5 text-neutral-500">
               {managesDns ? t("setup.zoneHint") : t("domains.manualDnsNote")}
             </p>
+            {platform.runtime !== "cloudflare" && (
+              <p className="text-xs leading-5 text-neutral-500">
+                {canReceiveByDefault(platform) ? t(defaultReceivingCopy(platform).descriptionKey) : t("domains.receiveHintNone")}
+              </p>
+            )}
           </div>
           <div className="flex items-center justify-between gap-4 rounded-2xl bg-neutral-50 px-4 py-3">
             <div>
@@ -390,7 +399,7 @@ export function RegisterClient() {
               }}
             />
           </div>
-          {managesDns && !skipDns && (
+          {offersSending && !skipDns && (
           <div className="flex items-center justify-between gap-4 rounded-2xl bg-neutral-50 px-4 py-3">
             <div>
               <Label htmlFor="setup-enable-sending">{t("setup.enableSending")}</Label>

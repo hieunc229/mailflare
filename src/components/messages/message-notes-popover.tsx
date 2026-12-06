@@ -23,7 +23,7 @@ type Placement = { left: number; top?: number; bottom?: number; maxHeight: numbe
  * edited, deleted or added to there. Once the cursor goes into a note the
  * popover stays until a click outside it or Escape.
  */
-export function MessageNotesPopover({ messageId, count, preview }: { messageId: string; count?: number; preview?: string }) {
+export function MessageNotesPopover({ messageId, conversationKey, count, preview }: { messageId: string; conversationKey?: string; count?: number; preview?: string }) {
 	const { t } = useLanguage();
 	const [armed, setArmed] = useState(false);
 	const [open, setOpen] = useState(false);
@@ -155,7 +155,7 @@ export function MessageNotesPopover({ messageId, count, preview }: { messageId: 
 			onClick={(event: MouseEvent) => event.stopPropagation()}
 		>
 			{armed ? (
-				<ConversationNotesProvider messageId={messageId} emails={NO_EMAILS}>
+				<ConversationNotesProvider messageId={messageId} conversationKey={conversationKey} emails={NO_EMAILS}>
 					<Trigger fallbackCount={count ?? 0} label={label} expanded={open} onToggle={() => (open ? close() : (setArmed(true), setOpen(true)))} />
 					{panel}
 				</ConversationNotesProvider>

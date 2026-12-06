@@ -194,7 +194,7 @@ export function SubscriptionsPage() {
 			<PageShell>
 				<div className="rounded-xl bg-neutral-50 p-6">
 					<p className="text-sm text-neutral-700">{t("subscriptions.noMailbox")}</p>
-					<Link href="/settings/inbox" className="mt-3 inline-block text-sm font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+					<Link href="?settings=inbox" className="mt-3 inline-block text-sm font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
 						{t("subscriptions.openSettings")}
 					</Link>
 				</div>

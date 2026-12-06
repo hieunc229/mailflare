@@ -47,6 +47,10 @@ export class Mailer {
 		}
 	}
 
+	get kind() {
+		return this.config.kind;
+	}
+
 	get configured() {
 		return this.config.kind !== "none";
 	}

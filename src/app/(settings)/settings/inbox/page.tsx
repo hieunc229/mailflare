@@ -1,5 +1,8 @@
-import { getServerTranslator } from "@/lib/i18n/server";
-import { Panel, PanelSection, SectionHeading } from "@/design-system";
+"use client";
+
+import { SettingsHeading } from "@/components/settings/settings-heading";
+import { useLanguage } from "@/components/language-provider";
+import { Panel, PanelSection } from "@/design-system";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { InboxThreadingSettings } from "@/components/settings/inbox-threading-settings";
 import { RemoteContentSettings } from "@/components/settings/remote-content-settings";
@@ -14,13 +17,13 @@ import { PromotionsSettings } from "@/components/settings/promotions-settings";
 import { PushNotificationSettings } from "@/components/settings/push-notification-settings";
 import { BrowserNotificationSettings } from "@/components/settings/browser-notification-settings";
 
-export default async function SettingsInboxPage() {
-	const t = await getServerTranslator();
+export default function SettingsInboxPage() {
+	const { t } = useLanguage();
 	return (
-		<div className="space-y-8 py-4">
+		<div className="space-y-8 pb-4">
 			<h1 className="sr-only">{t("settings.nav.inbox")}</h1>
 			<section className="space-y-4">
-				<SectionHeading title={t("settingsPage.inbox.experience")} description={t("settingsPage.inbox.experienceDescription")} />
+				<SettingsHeading title={t("settingsPage.inbox.experience")} description={t("settingsPage.inbox.experienceDescription")} />
 				<Panel className="divide-y divide-line-subtle">
 					<PanelSection title={t("settingsPage.inbox.appearance")} description={t("settingsPage.inbox.appearanceDescription")}>
 						<AppearanceSettings />
@@ -49,7 +52,7 @@ export default async function SettingsInboxPage() {
 				</Panel>
 			</section>
 			<section className="space-y-4">
-				<SectionHeading title={t("settingsPage.inbox.handling")} description={t("settingsPage.inbox.handlingDescription")} />
+				<SettingsHeading title={t("settingsPage.inbox.handling")} description={t("settingsPage.inbox.handlingDescription")} />
 				<Panel className="divide-y divide-line-subtle">
 					<PanelSection title={t("settingsPage.inbox.spamProtection")} description={t("settingsPage.inbox.spamProtectionDescription")}>
 						<SpamFilterSettings />

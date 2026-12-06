@@ -66,7 +66,7 @@ export const emailToolDescriptions: Record<EmailToolName, string> = {
 
 export const EMAIL_TOOL_NAMES = Object.keys(emailToolSchemas) as EmailToolName[];
 
-function publicMessage(row: typeof messages.$inferSelect) {
+export function publicMessage(row: typeof messages.$inferSelect) {
 	return {
 		id: row.id, mailboxId: row.mailboxId, from: row.fromAddr, to: row.toAddr,
 		cc: row.ccAddr, subject: row.subject, snippet: row.snippet, direction: row.direction,
@@ -76,7 +76,7 @@ function publicMessage(row: typeof messages.$inferSelect) {
 	};
 }
 
-async function requireAccess(context: AgentToolContext, write = false, manage = false) {
+export async function requireAccess(context: AgentToolContext, write = false, manage = false) {
 	const access = await getMailboxAccessLevel(getDb(context.env), context.user, context.mailboxId);
 	if (!access?.canRead || (write && !access.canSendOnBehalf) || (manage && !access.canManage)) {
 		throw new Error("Mailbox not found or permission denied");
@@ -84,21 +84,26 @@ async function requireAccess(context: AgentToolContext, write = false, manage = 
 	return access;
 }
 
-async function ownMessage(context: AgentToolContext, messageId: string, notFoundMessage = "Message not found") {
+export async function ownMessage(context: AgentToolContext, messageId: string, notFoundMessage = "Message not found") {
 	await requireAccess(context);
 	const [row] = await getDb(context.env).select().from(messages).where(and(eq(messages.id, messageId), eq(messages.mailboxId, context.mailboxId))).limit(1);
 	if (!row || isOthersDraft(row, context.user.id)) throw new Error(notFoundMessage);
 	return row;
 }
 
-async function createDraft(context: AgentToolContext, input: { to: string; cc?: string; subject: string; body: string; source?: typeof messages.$inferSelect }) {
+/** The mailbox's own address, once the user is confirmed to be allowed to send from it. */
+export async function mailboxSender(context: AgentToolContext) {
+	const [mailbox] = await getDb(context.env).select({ localPart: mailboxes.localPart, hostname: domains.hostname }).from(mailboxes).innerJoin(domains, eq(mailboxes.domainId, domains.id)).where(eq(mailboxes.id, context.mailboxId)).limit(1);
+	if (!mailbox) throw new Error("Mailbox not found");
+	return getAuthorizedSenderAddress(context.env, { userId: context.user.id, mailboxId: context.mailboxId, from: `${mailbox.localPart}@${mailbox.hostname}` });
+}
+
+export async function createDraft(context: AgentToolContext, input: { to: string; cc?: string; subject: string; body: string; source?: typeof messages.$inferSelect }) {
 	await requireAccess(context, true);
 	const formattedBody = formatAgentDraftBody(input.body);
 	if (!formattedBody.text) throw new Error("Draft body is empty");
 	const db = getDb(context.env);
-	const [mailbox] = await db.select({ localPart: mailboxes.localPart, hostname: domains.hostname }).from(mailboxes).innerJoin(domains, eq(mailboxes.domainId, domains.id)).where(eq(mailboxes.id, context.mailboxId)).limit(1);
-	if (!mailbox) throw new Error("Mailbox not found");
-	const sender = await getAuthorizedSenderAddress(context.env, { userId: context.user.id, mailboxId: context.mailboxId, from: `${mailbox.localPart}@${mailbox.hostname}` });
+	const sender = await mailboxSender(context);
 	const source = input.source;
 	const references = source ? buildReplyReferences(parseMessageIdList(source.references), source.providerMessageId) : [];
 	const draftId = newId("msg");
@@ -111,7 +116,7 @@ async function createDraft(context: AgentToolContext, input: { to: string; cc?: 
 		threadId: source?.threadId ?? null,
 	});
 	try {
-		await db.insert(agentDraftMetadata).values({ draftId, mailboxId: context.mailboxId, origin: context.origin, sourceMessageId: source?.id ?? null });
+		await db.insert(agentDraftMetadata).values({ draftId, mailboxId: context.mailboxId, origin: context.origin, creatorMcpKeyId: context.origin === "mcp" ? context.mcpKeyId : undefined, sourceMessageId: source?.id ?? null });
 	} catch (error) {
 		await db.delete(messages).where(eq(messages.id, draftId));
 		throw error;

@@ -480,6 +480,16 @@ button {
 	--color-lime-950: oklch(98.6% 0.031 120.757);
 }
 
+/* A label keeps the colour the user picked. Dark mode lifts that colour toward white so the chip stays bright. */
+.message-label-chip {
+	color: var(--label-color);
+	background-color: color-mix(in srgb, var(--label-color) 14%, transparent);
+}
+.dark .message-label-chip {
+	color: color-mix(in srgb, var(--label-color) 74%, white);
+	background-color: color-mix(in srgb, color-mix(in srgb, var(--label-color) 55%, white) 22%, transparent);
+}
+
 /* White text and borders on coloured surfaces (buttons, badges) stay white */
 .dark .text-white, .dark .hover\:text-white:hover, .dark .fill-white { color: #fff; fill: #fff; }
 .dark .border-white { border-color: #fff; }

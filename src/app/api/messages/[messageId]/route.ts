@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
-import { getMessageWithBodyForUser } from "@/lib/email/inbound";
+import { getMessageBodyForUser, getMessageWithBodyForUser } from "@/lib/email/inbound";
 
 type MessageRouteParams = {
 	params: Promise<{ messageId: string }>;
@@ -15,7 +15,10 @@ export async function GET(request: Request, { params }: MessageRouteParams) {
 	}
 
 	const { messageId } = await params;
-	const data = await getMessageWithBodyForUser(env, user, messageId);
+	const view = new URL(request.url).searchParams.get("view");
+	const data = view === "body"
+		? await getMessageBodyForUser(env, user, messageId)
+		: await getMessageWithBodyForUser(env, user, messageId, view === "reader");
 	if (!data) {
 		return NextResponse.json({ error: "Not found" }, { status: 404 });
 	}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { users } from "@/db/schema";
+import { mailboxes, users } from "@/db/schema";
 import { adminApiKeyRevocations } from "@/lib/api/admin-key-revocation";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
@@ -35,6 +35,12 @@ export async function POST(request: Request, { params }: AccountRouteParams) {
 	}
 	if (target.disabled) {
 		return NextResponse.json({ error: "Enable this account before transferring the primary admin role" }, { status: 400 });
+	}
+	// The primary mailbox is the new primary admin's first mailbox, so they need one.
+	const [ownMailbox] = await db.select({ id: mailboxes.id }).from(mailboxes)
+		.where(and(eq(mailboxes.userId, target.id), eq(mailboxes.type, "personal"))).limit(1);
+	if (!ownMailbox) {
+		return NextResponse.json({ error: "Create a mailbox for this account before transferring the primary admin role" }, { status: 400 });
 	}
 	const body = (await readJsonBody(request, 16 * 1024).catch(() => null)) as { password?: string; stepUpToken?: string; code?: string } | null;
 	if (!(await authorizeSecurityChange(
