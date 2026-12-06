@@ -661,24 +661,115 @@
       "breakpoints": true
     },
     {
-      "idx": 85,
+      "idx": 95,
       "version": "6",
       "when": 1795027688014,
-      "tag": "0103_calendar_event_rrule",
+      "tag": "0103_private_templates",
       "breakpoints": true
     },
     {
-      "idx": 86,
+      "idx": 96,
       "version": "6",
       "when": 1795027689014,
-      "tag": "0104_dav_change_names",
+      "tag": "0104_primary_domain",
       "breakpoints": true
     },
     {
-      "idx": 87,
+      "idx": 97,
       "version": "6",
-      "when": 1795027690014,
-      "tag": "0105_contacts_dav_card",
+      "when": 1795958200000,
+      "tag": "0105_domain_provider_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "6",
+      "when": 1795958201000,
+      "tag": "0106_domain_deletions",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "6",
+      "when": 1795958202000,
+      "tag": "0107_mcp_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "6",
+      "when": 1795958203000,
+      "tag": "0108_add_jmap_query_cache",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1795958204000,
+      "tag": "0109_approve_own_sends",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "6",
+      "when": 1795958205000,
+      "tag": "0110_backup_restore_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "6",
+      "when": 1796004390183,
+      "tag": "0111_conversation_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "6",
+      "when": 1796004391183,
+      "tag": "0112_vacation_responder",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "6",
+      "when": 1796004392183,
+      "tag": "0113_shared_files_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "6",
+      "when": 1796004393183,
+      "tag": "0114_direct_attach_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "6",
+      "when": 1796004394183,
+      "tag": "0115_dav_contacts_enabled",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "6",
+      "when": 1796004395183,
+      "tag": "0116_calendar_event_rrule",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "6",
+      "when": 1796004396183,
+      "tag": "0117_dav_change_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "6",
+      "when": 1796004397183,
+      "tag": "0118_contacts_dav_card",
       "breakpoints": true
     }
   ]

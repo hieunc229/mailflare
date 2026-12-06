@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/cookies";
 import { canManageDomains } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getDomainForUser } from "@/lib/domains/service";
+import { clearProviderStates, readProviderState, saveProviderState } from "@/lib/domains/provider-state";
 import { ResendRestrictedKeyError } from "@/lib/email/resend-api";
 import { getResendKeyStatus } from "@/lib/email/outbound-provider";
 import { sendSystemEmail } from "@/lib/email/system-mail";
@@ -21,7 +22,7 @@ export async function GET(request: Request, { params }: Params) {
 	const key = await getResendKeyStatus(env);
 	if (!key.configured) return NextResponse.json({ keyConfigured: false, resend: null }, { headers: { "Cache-Control": "no-store" } });
 	try {
-		return NextResponse.json({ keyConfigured: true, resend: await getResendDomainView(env, domain) }, { headers: { "Cache-Control": "no-store" } });
+		return NextResponse.json({ keyConfigured: true, resend: await readProviderState(env, domain, "resend-sending-view", () => getResendDomainView(env, domain)) }, { headers: { "Cache-Control": "no-store" } });
 	} catch (error) {
 		// A send-only key is valid; it just cannot look at domains.
 		if (error instanceof ResendRestrictedKeyError) return NextResponse.json({ keyConfigured: true, canManageDomains: false, resend: null }, { headers: { "Cache-Control": "no-store" } });
@@ -51,8 +52,11 @@ export async function POST(request: Request, { params }: Params) {
 			return NextResponse.json({ ok: true, to: user.email });
 		}
 		const resend = body.action === "setup" ? await setupResendDomain(env, domain) : await verifyResendDomainView(env, domain);
+		await clearProviderStates(env, domain.id);
+		await saveProviderState(env, domain, "resend-sending-view", resend);
 		return NextResponse.json({ resend }, { headers: { "Cache-Control": "no-store" } });
 	} catch (error) {
+		await clearProviderStates(env, domain.id);
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Resend request failed" }, { status: 502 });
 	}
 }

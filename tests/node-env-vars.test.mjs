@@ -7,7 +7,7 @@ import { loadApp } from "./helpers/real-db.mjs";
 
 const { app } = await loadApp("node-env-vars", `export { createNodeRuntime } from "./server/runtime/env.ts";`);
 
-// Names documented in .env.docker.example and docs/self-hosting.md that application code reads from env.
+// Names documented in .env.docker.example and docs/deploy-docker.md that application code reads from env.
 const forwarded = {
 	INBOUND_REQUIRE_SIGNED_HEADERS: "1",
 	RESEND_API_KEY: "re_test",

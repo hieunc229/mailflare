@@ -178,4 +178,15 @@ export function sortToSql(sort: Comparator[] | null | undefined): SQL[] {
 	});
 }
 
+/**
+ * The id breaks ties, so OFFSET pages are stable on databases (PostgreSQL) that return equal rows in any
+ * order. It runs in the direction of the last comparator: the page indexes end in `created_at DESC, id DESC`,
+ * so "newest first" then comes straight off the index. With the id ascending SQLite sorts each run of equal
+ * timestamps itself and reads every row of the page twice, which D1 bills.
+ */
+export function tieBreakToSql(sort: Comparator[] | null | undefined): SQL {
+	const last = sort && sort.length ? sort[sort.length - 1] : { isAscending: false };
+	return last.isAscending === false ? desc(messages.id) : asc(messages.id);
+}
+
 export { gt };

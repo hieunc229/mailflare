@@ -6,7 +6,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { requireSessionUser } from "@/lib/api/auth";
 import { readJsonBody } from "@/lib/http/request";
 import { requireSecondFactorSchema } from "@/lib/validators";
-import { getSessionTokenFromRequestHeaders } from "@/lib/auth/session";
+import { getSessionTokenFromRequestHeaders, revokeAllUserKeys } from "@/lib/auth/session";
 import { bumpSecurityVersion, consumeStepUpGrant } from "@/lib/auth/webauthn/grants";
 import { authError } from "@/lib/http/auth-error";
 
@@ -57,5 +57,6 @@ export async function POST(request: Request) {
 	}
 	if (!enabled.length) return authError("last_method", 409);
 	await bumpSecurityVersion(db, auth.user.id);
+	await revokeAllUserKeys(env, auth.user.id);
 	return NextResponse.json({ ok: true, requireSecondFactor: parsed.data.enabled });
 }

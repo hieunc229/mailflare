@@ -1,46 +1,73 @@
-# Promotions and Subscriptions
+# Promotions and subscriptions
 
-Mailflare can set bulk marketing mail apart from person-to-person mail. It is off for every mailbox until you turn it on, and when it is off nothing about that mailbox changes.
+Separate marketing mail from personal mail. Off for every mailbox until you turn it on. For anyone who manages a mailbox.
 
-## Turning it on
+## Prerequisites
 
-**Settings → Inbox → Promotions** has one choice per mailbox you fully manage:
+- You fully manage the mailbox.
+- Database migrations are applied. Until then every mailbox acts as Off.
 
-| Mode | Inbox | Promotions page | Push and browser notifications for a promotion |
+## Turn it on
+
+Open **Settings → Inbox → Promotions** and choose a mode per mailbox.
+
+| Mode | Inbox | Promotions page | Notifications for promotions |
 | --- | --- | --- | --- |
 | Off (default) | Unchanged | Hidden | Unchanged |
-| Show Promotions | Unchanged, promotions carry a "Promotion" chip | Shown | Unchanged |
-| Move promotions out of Inbox | Promotions hidden | Shown, with an unread count | Not sent (open windows still refresh) |
+| Show Promotions | Unchanged, with a **Promotion** chip | Shown | Unchanged |
+| Move promotions out of Inbox | Promotions hidden | Shown, with unread count | Not sent (open windows still refresh) |
 
-People with read-only or send-only access to a shared mailbox see its mode but cannot change it, and cannot move, override or trash mail.
+People with read-only or send-only access can see the mode but cannot change it, move, override or trash mail.
 
-Turning a mailbox on for the first time sorts the last 90 days of mail in the background (25 messages every 5 minutes, and at most 2,000 messages a day across the installation). Settings shows the progress; a large mailbox simply takes several days. If the job stalls three times in a row it stops and Settings shows the error with a **Try again** button.
+### Sorting old mail
+
+The first time, the last 90 days are sorted in the background: 25 messages every 5 minutes, at most 2,000 a day for the whole installation. Large mailboxes take days. Settings shows progress. After three stalls in a row it stops and shows **Try again**.
+
+## Correct a message
+
+- **Move to Promotions** or **Move to Inbox** changes one message. A move to Inbox is remembered.
+- Then choose **Always for <sender>** to re-file that sender's received, unfiled mail: last 90 days, at most 500 per request. The result shows what moved; choose again to continue.
+
+Your choices always win over automatic sorting.
+
+## Manage subscriptions
+
+Open **Subscriptions** (under **More**, or from Settings). It lists promotion senders from the last 90 days with message count, last received, read rate and unsubscribe status. Spam and Trash are not counted.
+
+| Action | Effect |
+| --- | --- |
+| **Unsubscribe** | One-click, email or web page, like in the reader |
+| **Unsubscribe and trash** | Unsubscribes, then trashes that sender's mail |
+| **Block** | A rule trashes mail from the address |
+| **Trash all** | Trashes the sender's unstarred, unfiled mail from the last 90 days, at most 500 per request. Shows a count first. |
+
+Trashed mail follows your normal retention period.
 
 ## How mail is classified
 
-Each new message is classified once when it arrives, from its headers: `List-Unsubscribe`, `List-Id`, `Precedence`, `Feedback-ID` and known sending-service fingerprints (see `src/lib/email/bulk-mail.ts`). Discussion lists and receipts are not promotions, and neither is mail from people you have written to. Your own choices always win over headers.
+Each new message is checked once, from headers such as `List-Unsubscribe`, `List-Id`, `Precedence`, `Feedback-ID` and known sending services (`src/lib/email/bulk-mail.ts`). Discussion lists, receipts and mail from people you have written to are not promotions.
 
-- **Move to Promotions / Move to Inbox** on a message sets that message. A toast then offers **Always for <sender>**. Moving to Inbox is remembered, so the background sorting never moves that message back.
-- A sender choice re-files that sender's received, unfiled mail from the **last 90 days, at most 500 messages per request**. The result says how many moved and how many were left unchanged (older than 90 days, or beyond the 500 limit). Choosing again continues.
-- Search: `category:promotions`, `category:primary`.
-- Webhooks: `message.inbound` gains a `category` field (`"promotions"` or `null`).
-- JMAP: promotions carry the read-only keyword `$promotion`, which can be filtered with `hasKeyword` and `notKeyword`, in mailboxes where Promotions is on; with it off, JMAP is exactly as it was. The JMAP Inbox always contains promotions, whatever the mode.
+## Search and integrations
 
-## Subscriptions
+| Where | How |
+| --- | --- |
+| Search | `category:promotions`, `category:primary` |
+| Webhooks | `message.inbound` includes `category` (`"promotions"` or `null`) |
+| JMAP | Read-only keyword `$promotion` (filter with `hasKeyword`, `notKeyword`), only for mailboxes with Promotions on. The JMAP Inbox always includes promotions. |
 
-**Subscriptions** (under More, and linked from Settings) lists the senders of promotions from the last 90 days: messages, last received, read rate, and whether you unsubscribed. Spam and Trash are not counted.
+## Database write limit
 
-- **Unsubscribe** uses the same one-click, email or web-page flow as the message reader.
-- **Unsubscribe and trash** unsubscribes, then moves that sender's mail to Trash.
-- **Block** adds a rule that sends mail from the address to Trash.
-- **Trash all** moves that exact sender's unstarred, unfiled mail from the last 90 days to Trash, at most 500 messages per request. You see a count first, and the result says how many moved and how many were left. Mail you moved to Trash stays there for the usual retention period.
+D1 Free allows 100,000 row writes a day. A sorted promotion costs about 6, so the 2,000-message daily cap uses about 12,000. The day is UTC; waiting jobs continue after midnight. The 500-message limits protect the same budget.
 
-Each message moved writes change-log rows on the database, so the limits keep one click from using up a small database's daily write allowance.
+## Troubleshooting
 
-## Database write budget
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Settings return `MIGRATION_REQUIRED` | Pending migrations | Apply them in Admin settings |
+| Old mail not sorted yet | Daily cap | Wait |
+| Sorting stopped | Three stalls | **Try again** |
+| Newsletter not detected | No bulk headers | Move it and choose **Always for <sender>** |
 
-D1 Free allows 100,000 row writes a day. Each promoted message costs about 6 writes: the row, its indexes and the change-log entry. The background sort therefore reads at most 25 messages per run and at most 2,000 messages a day for the whole installation, whatever the number of mailboxes: 2,000 x 6 = 12,000 writes, about an eighth of the allowance, so mail arriving that day keeps its room. The day is the UTC day, counted in `mailbox_promotion_settings.backfill_day` and `backfill_day_rows`. When the allowance is used up, jobs stay queued and continue after midnight UTC. Move to Promotions and Trash all are bounded by 500 messages per request for the same reason.
+## Related
 
-## Upgrading
-
-The feature needs the pending database migrations. Before they are applied, every mailbox behaves as Off and the settings route answers with `MIGRATION_REQUIRED`.
+- [Spam protection](spam-protection.md)

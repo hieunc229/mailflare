@@ -398,7 +398,7 @@ export function useMessages(
 			unsubscribePending();
 			if (refreshTimer) window.clearTimeout(refreshTimer);
 		};
-	}, [enabled, filters?.group, filters?.limit, filters?.offset, filters?.query, filters?.read, filters?.title, folder, folderId, mailboxId]);
+	}, [enabled, filters?.group, filters?.labelId, filters?.limit, filters?.offset, filters?.query, filters?.read, filters?.title, folder, folderId, mailboxId]);
 
 	return { messages: list.messages, unreadCount, isLoading, total: list.total, messageTotal: list.messageTotal, limit: list.limit, offset: list.offset, updateMessages };
 }

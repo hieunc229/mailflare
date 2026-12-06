@@ -93,11 +93,11 @@ export async function updateMailboxAutoReply(
 	};
 }
 
-export async function updatePassword(currentPassword: string, newPassword: string): Promise<void> {
+export async function updatePassword(currentPassword: string, newPassword: string, stepUpToken?: string): Promise<void> {
 	const res = await authFetch("/api/settings/password", {
 		method: "PATCH",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ currentPassword, newPassword }),
+		body: JSON.stringify({ currentPassword, newPassword, stepUpToken }),
 	});
 	const data = (await res.json()) as ChangePasswordResponse;
 

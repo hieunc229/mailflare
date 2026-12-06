@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { domains, mailboxes } from "@/db/schema";
+import { domains, mailboxAliases, mailboxes } from "@/db/schema";
 import { authenticateAppPasswordRequest } from "@/lib/auth/app-passwords";
 import { getSecurityHeaders } from "@/lib/security/headers";
 import { loadCalendarByNames } from "./calendar-store";
@@ -12,7 +12,7 @@ import { BASE_HEADERS, collection, el, etagListed, etagMatches, href, NS, precon
 import { etagSeqs } from "./changes";
 import { ensureSeeded } from "./contact-seed";
 import { handleReport } from "./reports";
-import { isDavEnabled } from "./settings";
+import { getDavSwitches } from "./settings";
 import type { DavElement } from "./xml";
 import { escapeXml, multistatus } from "./xml-writer";
 
@@ -67,7 +67,14 @@ async function userAddresses(env: CloudflareEnv, user: DavUser): Promise<string[
 		.innerJoin(domains, eq(mailboxes.domainId, domains.id))
 		.where(eq(mailboxes.userId, user.id))
 		.limit(MAX_ADDRESSES);
-	return [...new Set([user.email, ...owned.map((row) => `${row.localPart}@${row.hostname}`)].map((address) => address.toLowerCase()))];
+	const aliases = await getDb(env)
+		.select({ localPart: mailboxAliases.localPart, hostname: domains.hostname })
+		.from(mailboxAliases)
+		.innerJoin(mailboxes, eq(mailboxAliases.mailboxId, mailboxes.id))
+		.innerJoin(domains, eq(mailboxAliases.domainId, domains.id))
+		.where(eq(mailboxes.userId, user.id))
+		.limit(MAX_ADDRESSES);
+	return [...new Set([user.email, ...[...owned, ...aliases].map((row) => `${row.localPart}@${row.hostname}`)].map((address) => address.toLowerCase()))];
 }
 
 function properties(kind: "root" | "principal" | "home", area: Area | undefined, user: DavUser, addresses: string[]): { href: string; props: Property[] } {
@@ -173,7 +180,11 @@ export async function handleDavRequest(request: Request, env: CloudflareEnv): Pr
 async function route(request: Request, env: CloudflareEnv): Promise<Response | null> {
 	const url = new URL(request.url);
 	if (!isDavPath(url.pathname)) return null;
-	if (!(await isDavEnabled(env))) return text(404, "Not found");
+	const switches = await getDavSwitches(env);
+	if (!switches.calendar && !switches.contacts) return text(404, "Not found");
+	// Discovery paths name the protocol; a turned-off one answers as if it did not exist.
+	if (url.pathname === "/.well-known/caldav" && !switches.calendar) return text(404, "Not found");
+	if (url.pathname === "/.well-known/carddav" && !switches.contacts) return text(404, "Not found");
 
 	if (request.method === "OPTIONS") return new Response(null, { status: 200, headers: { ...BASE_HEADERS, DAV: DAV_CLASSES, Allow: ALLOW, "Content-Length": "0" } });
 
@@ -194,6 +205,8 @@ async function route(request: Request, env: CloudflareEnv): Promise<Response | n
 	if (request.method === "MKCALENDAR" || request.method === "MKCOL") return text(403, "Collections cannot be created");
 	const target = locate(pathname, auth.userId);
 	if (!target) return text(404, "Not found");
+	if ("area" in target && target.area === "calendars" && !switches.calendar) return text(404, "Not found");
+	if ("area" in target && target.area === "addressbooks" && !switches.contacts) return text(404, "Not found");
 	if ("area" in target && target.area === "calendars" && !auth.user.calendarEnabled) return text(403, "Calendar is turned off for this account");
 	if (target.kind === "bad-name") return text(400, "Invalid resource name");
 

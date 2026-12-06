@@ -124,6 +124,12 @@ export const mailboxes = sqliteTable(
 		autoReplyEnabled: bool("auto_reply_enabled").notNull().default(false),
 		autoReplySubject: text("auto_reply_subject").notNull().default("Out of office"),
 		autoReplyBody: text("auto_reply_body").notNull().default(""),
+		autoReplyStartAt: timestamp("auto_reply_start_at"),
+		autoReplyEndAt: timestamp("auto_reply_end_at"),
+		// Set when the responder is turned on; per-sender throttle rows older
+		// than this no longer count, so toggling it off and back on resets who
+		// has been replied to.
+		autoReplyActivatedAt: timestamp("auto_reply_activated_at"),
 		avatarKey: text("avatar_key"),
 		type: text("type", { enum: ["personal", "shared"] }).notNull().default("personal"),
 		useAllDomains: bool("use_all_domains").notNull().default(true),
@@ -272,6 +278,32 @@ export const folders = sqliteTable(
 	],
 );
 
+/**
+ * A folder row is a label: a named colour on a mailbox. Membership is the
+ * conversation, keyed like conversation notes, and applying one does not set
+ * `messages.folder_id` or take the mail out of the inbox.
+ */
+export const conversationLabels = sqliteTable(
+	"conversation_labels",
+	{
+		id: text("id").primaryKey(),
+		folderId: text("folder_id")
+			.notNull()
+			.references(() => folders.id, { onDelete: "cascade" }),
+		mailboxId: text("mailbox_id")
+			.notNull()
+			.references(() => mailboxes.id, { onDelete: "cascade" }),
+		threadKey: text("thread_key").notNull(),
+		createdAt: timestamp("created_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+	},
+	(t) => [
+		uniqueIndex("conversation_labels_folder_thread_idx").on(t.folderId, t.threadKey),
+		index("conversation_labels_mailbox_thread_idx").on(t.mailboxId, t.threadKey),
+	],
+);
+
 export const jmapMailboxRevisions = sqliteTable("jmap_mailbox_revisions", {
 	mailboxId: text("mailbox_id").primaryKey(),
 	revision: integer("revision").notNull().default(0),
@@ -298,6 +330,23 @@ export const jmapChanges = sqliteTable(
 		createdAt: integer("created_at").notNull().default(nowSeconds),
 	},
 	(table) => [index("jmap_changes_mailbox_seq_idx").on(table.mailboxId, table.seq)],
+);
+
+/**
+ * JMAP answers that only change when the account's state does (mailbox counts, Email/query totals and pages), kept so
+ * any isolate or server process can reuse them (src/lib/jmap/query-cache-store.ts). Derived and never backed up.
+ * `cacheKey` and `scope` are SHA-256 digests; `seq` is the change-log sequence the answer belongs to.
+ */
+export const jmapQueryCache = sqliteTable(
+	"jmap_query_cache",
+	{
+		cacheKey: text("cache_key").primaryKey(),
+		scope: text("scope").notNull(),
+		seq: integer("seq").notNull(),
+		value: text("value").notNull(),
+		createdAt: timestamp("created_at").notNull(),
+	},
+	(table) => [index("jmap_query_cache_scope_seq_idx").on(table.scope, table.seq)],
 );
 
 export const jmapChangeFloor = sqliteTable("jmap_change_floor", {
@@ -345,6 +394,11 @@ export const apiKeys = sqliteTable("api_keys", {
 	keySha256: text("key_sha256"),
 	scopes: text("scopes").notNull(),
 	mailboxScopeEnabled: bool("mailbox_scope_enabled").notNull().default(false),
+	/**
+	 * Lets this key approve the send review requests it created itself (`approve_send`).
+	 * Off by default: a key alone never releases a send.
+	 */
+	canApproveOwnSends: bool("can_approve_own_sends").notNull().default(false),
 	createdAt: timestamp("created_at")
 		.notNull()
 		.$defaultFn(() => new Date()),
@@ -604,6 +658,42 @@ export const messageTracking = sqliteTable(
 		createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
 	},
 	(t) => [uniqueIndex("message_tracking_message_idx").on(t.messageId)],
+);
+
+/** The installation's primary domain (one row, id "default"). Kept in its own table so domain queries work before the migration. */
+export const primaryDomain = sqliteTable("primary_domain", {
+	id: text("id").primaryKey(),
+	domainId: text("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
+/**
+ * Domains waiting to be removed, with what happens to each mailbox on them. Not backed up: restoring a
+ * schedule could delete a domain nobody is expecting to lose.
+ */
+export const domainDeletions = sqliteTable("domain_deletions", {
+	domainId: text("domain_id").primaryKey().references(() => domains.id, { onDelete: "cascade" }),
+	/** JSON `DomainDeletionPlan`. */
+	plan: text("plan").notNull(),
+	deleteAfter: timestamp("delete_after").notNull(),
+	/** Set once data is being changed; from then on the removal cannot be cancelled. */
+	startedAt: timestamp("started_at"),
+	/** Why the last run could not go on. */
+	error: text("error"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+});
+
+/** Last answer from a domain's provider (Resend, SES), so the Domains page asks again only on recheck or change. Derived; not backed up. */
+export const domainProviderStates = sqliteTable(
+	"domain_provider_states",
+	{
+		/** `<domain id>:<kind>` */
+		id: text("id").primaryKey(),
+		domainId: text("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
+		value: text("value").notNull(),
+		checkedAt: timestamp("checked_at").notNull().$defaultFn(() => new Date()),
+	},
+	(t) => [index("domain_provider_states_domain_idx").on(t.domainId)],
 );
 
 /** Hostname under a domain that serves its read-receipt pixels, so the pixel matches the sender. Kept out of `domains` so sending works before the migration. */
@@ -1572,8 +1662,18 @@ export const appSettings = sqliteTable("app_settings", {
 	/** "release": update on a new package.json version; "commit": update on any new upstream commit. */
 	autoUpdateChannel: text("auto_update_channel", { enum: ["release", "commit"] }).notNull().default("release"),
 	autoUpdateDispatchedVersion: text("auto_update_dispatched_version"),
-	/** CalDAV/CardDAV endpoints (/dav/*) answer only when an administrator turns this on. */
+	/** Largest encoded message (MB) sent with its files attached; bigger files go as download cards. */
+	outboundDirectAttachMb: integer("outbound_direct_attach_mb").notNull().default(20),
+	/** Sentence above the Shared Files cards; off by default, the cards speak for themselves. */
+	sharedFilesNoticeEnabled: bool("shared_files_notice_enabled").notNull().default(false),
+	sharedFilesNoticeText: text("shared_files_notice_text"),
+	sharedFilesLinkDays: integer("shared_files_link_days").notNull().default(30),
+	sharedFilesNoticeLocale: text("shared_files_notice_locale"),
+	sharedFilesCardStyle: text("shared_files_card_style").notNull().default("card"),
+	/** CalDAV (calendar sync) endpoints under /dav/* answer only when an administrator turns this on. The column keeps its original name. */
 	davEnabled: bool("dav_enabled").notNull().default(false),
+	/** CardDAV (contacts sync) endpoints answer only when an administrator turns this on; migration 0115 copies `dav_enabled` into it. */
+	davContactsEnabled: bool("dav_contacts_enabled").notNull().default(false),
 	/** "off" ignores bounce and complaint events, "record" stores them, "enforce" also refuses to send to those recipients. */
 	suppressionMode: text("suppression_mode", { enum: ["off", "record", "enforce"] }).notNull().default("off"),
 	/** Resend webhook for email.bounced and email.complained; separate from the receiving webhook above. */
@@ -1631,6 +1731,12 @@ export const backups = sqliteTable(
 	],
 );
 
+export const backupRestoreState = sqliteTable("backup_restore_state", {
+	id: text("id").primaryKey(),
+	status: text("status", { enum: ["restoring", "failed", "recovering"] }).notNull(),
+	safetyBackupKey: text("safety_backup_key"),
+});
+
 export const mailboxAgentSettings = sqliteTable("mailbox_agent_settings", {
 	mailboxId: text("mailbox_id").primaryKey().references(() => mailboxes.id, { onDelete: "cascade" }),
 	enabled: bool("enabled").notNull().default(false),
@@ -1674,6 +1780,22 @@ export const agentChatMessages = sqliteTable("agent_chat_messages", {
 	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [index("agent_chat_messages_conversation_idx").on(t.conversationId, t.createdAt)]);
 
+/** Remote MCP servers a user saved for the assistant. See src/lib/agent/mcp. */
+export const mcpCredentials = sqliteTable("mcp_credentials", {
+	id: text("id").primaryKey(),
+	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+	name: text("name").notNull(),
+	url: text("url").notNull(),
+	auth: text("auth", { enum: ["none", "bearer", "header"] }).notNull().default("bearer"),
+	headerName: text("header_name"),
+	/** AES-GCM ciphertext when `encrypted`, otherwise the token itself. */
+	secret: text("secret"),
+	encrypted: bool("encrypted").notNull().default(false),
+	/** JSON array of tool names the user allowed to run without asking. */
+	allowedTools: text("allowed_tools"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("mcp_credentials_user_idx").on(t.userId)]);
+
 export const agentJobs = sqliteTable("agent_jobs", {
 	id: text("id").primaryKey(),
 	mailboxId: text("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
@@ -1698,6 +1820,7 @@ export const agentDraftMetadata = sqliteTable("agent_draft_metadata", {
 	draftId: text("draft_id").primaryKey().references(() => messages.id, { onDelete: "cascade" }),
 	mailboxId: text("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
 	origin: text("origin", { enum: ["chat", "auto", "mcp"] }).notNull(),
+	creatorMcpKeyId: text("creator_mcp_key_id"),
 	sourceMessageId: text("source_message_id").references(() => messages.id, { onDelete: "set null" }),
 	revision: integer("revision").notNull().default(1),
 	humanEditedAt: timestamp("human_edited_at"),
@@ -1811,6 +1934,7 @@ export const schema = {
 	contacts,
 	contactDetails,
 	folders,
+	conversationLabels,
 	apiKeys,
 	messages,
 	spamTokenStats,
@@ -1835,6 +1959,7 @@ export const schema = {
 	driveShares,
 	auditLogs,
 	backupSettings,
+	backupRestoreState,
 	backups,
 	appSettings,
 	licenseSettings,
@@ -1842,6 +1967,7 @@ export const schema = {
 	aiUsage,
 	agentConversations,
 	agentChatMessages,
+	mcpCredentials,
 	agentJobs,
 	agentDraftMetadata,
 	agentSendApprovals,

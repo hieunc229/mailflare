@@ -11,14 +11,14 @@ const fixture = await loadFixture({
 	mocks: {
 		"next/link": "export default function Link({href,children,...p}){return globalThis.davPanelH('a',{href,...p},children)}",
 		"@/components/language-provider": "export function useLanguage(){return {t:(key,vars)=>key+(vars?JSON.stringify(vars):'')}}",
-		"@/components/icons": "export const Copy=()=>null;",
-		"@/components/ui/button": "export function Button({children,...p}){return globalThis.davPanelH('button',p,children)}",
+		"@/components/icons": "export const Copy=()=>null; export const ChevronDown=()=>null;",
+		"@/design-system": "export function Button({children,...p}){return globalThis.davPanelH('button',p,children)}",
 	},
 });
 const { DavSyncPanel } = await fixture.import();
 after(() => { delete globalThis.davPanelH; fixture.dispose(); });
 
-const base = { dav: { enabled: true, userId: "u1", email: "me@example.com", calendarEnabled: true, isAdmin: false }, origin: "https://mail.example.com", hasPassword: true, onCreate() {}, onCopy() {}, copied: null };
+const base = { dav: { enabled: true, calendarSync: true, contactsSync: true, userId: "u1", email: "me@example.com", calendarEnabled: true, isAdmin: false }, origin: "https://mail.example.com", onCopy() {}, copied: null };
 const html = (props) => renderToStaticMarkup(createElement(DavSyncPanel, { ...base, ...props }));
 
 test("with sync off it explains who can turn it on and shows no addresses", () => {
@@ -39,15 +39,10 @@ test("with sync on every address has its own labelled copy button", () => {
 	assert.ok(!/\b(ml|mr|pl|pr|text-left|text-right)-/.test(out) && !/\b(ml|mr)-\d/.test(out));
 });
 
-test("no app password yet offers to create one; a held one does not", () => {
-	assert.match(html({ hasPassword: false }), /appPasswords\.dav\.noPassword[\s\S]*appPasswords\.dav\.createOne/);
-	assert.ok(!html({}).includes("appPasswords.dav.noPassword"));
-});
-
-test("the three apps are collapsible sections and a disabled calendar is called out", () => {
+test("the panel and its three apps are collapsible sections and a disabled calendar is called out", () => {
 	const out = html({ dav: { ...base.dav, calendarEnabled: false } });
-	assert.equal(out.match(/<details/g).length, 3);
-	assert.equal(out.match(/<summary/g).length, 3);
+	assert.equal(out.match(/<details/g).length, 4);
+	assert.equal(out.match(/<summary/g).length, 4);
 	assert.match(out, /appPasswords\.dav\.noCalendar/);
 	assert.ok(!html({}).includes("noCalendar"));
 });

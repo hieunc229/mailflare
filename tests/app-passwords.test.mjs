@@ -15,7 +15,7 @@ await build({
 			export { generateAppPassword, generateApiKey } from "./src/lib/api-keys.ts";
 			export { clearApiKeyVerificationCache } from "./src/lib/api/find-api-key.ts";
 			export { authenticateApiRequest } from "./src/lib/api/key-auth.ts";
-			export { authenticateAppPassword, authenticateAppPasswordRequest, availableAppPasswordProtocols, isSecureAppPasswordTransport, revokeAllAppPasswords } from "./src/lib/auth/app-passwords.ts";
+			export { authenticateAppPassword, authenticateAppPasswordRequest, availableAppPasswordProtocols, isSecureAppPasswordTransport } from "./src/lib/auth/app-passwords.ts";
 			export { handleJmapRequest } from "./src/lib/jmap/handler.ts";
 			export { appPasswordGuessKey } from "./src/lib/auth/app-passwords.ts";
 			export { deleteUserSessions } from "./src/lib/auth/session.ts";
@@ -46,7 +46,6 @@ const {
 	authenticateAppPasswordRequest,
 	availableAppPasswordProtocols,
 	isSecureAppPasswordTransport,
-	revokeAllAppPasswords,
 	deleteUserSessions,
 	handleJmapRequest,
 	appPasswordGuessKey,
@@ -249,7 +248,7 @@ test("a limiter that throws does not lock everyone out", async (t) => {
 	assert.equal(result.keyId, "dav");
 });
 
-test("deleteUserSessions revokes app passwords, device keys and JMAP-only keys, and nothing else", async (t) => {
+test("deleteUserSessions revokes every key of that user and nobody else's", async (t) => {
 	const { database, env } = await fixture(t);
 	await addKey(database, { id: "app-dav", kind: "app", scopes: ["dav"] });
 	await addKey(database, { id: "app-jmap", kind: "app", scopes: ["jmap"] });
@@ -263,12 +262,33 @@ test("deleteUserSessions revokes app passwords, device keys and JMAP-only keys, 
 	await addKey(database, { id: "other-jmap", userId: "u2", kind: "legacy", scopes: ["jmap"] });
 
 	await deleteUserSessions(env, "u1");
-	assert.deepEqual(keyIds(database), ["api-cal", "api-read", "mcp", "old-mixed", "other-app", "other-jmap"]);
+	assert.deepEqual(keyIds(database), ["other-app", "other-jmap"]);
+});
+
+test("revoking more than D1's 100 bound parameters of app passwords still ends every session", async (t) => {
+	const { database, env } = await fixture(t);
+	const insert = database.db.prepare("INSERT INTO api_keys (id, user_id, name, prefix, key_hash, key_sha256, kind, scopes, created_at) VALUES (?, 'u1', 'k', ?, 'h', ?, 'app', '[\"dav\"]', 1)");
+	for (let index = 0; index < 150; index += 1) insert.run(`app-${index}`, `p${index}`, `sha-${index}`);
+	database.db.prepare("INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ('s1', 'u1', 'th', 4102444800, 1)").run();
+	// D1 refuses a statement with more than 100 bound parameters; the in-memory SQLite does not.
+	const prepare = database.prepare.bind(database);
+	database.prepare = (sql) => {
+		const statement = prepare(sql);
+		const bind = statement.bind.bind(statement);
+		statement.bind = (...values) => {
+			if (values.length > 100) throw new Error(`D1: too many SQL variables (${values.length})`);
+			return bind(...values);
+		};
+		return statement;
+	};
+	await deleteUserSessions(env, "u1");
+	assert.deepEqual(keyIds(database), []);
+	assert.equal(database.db.prepare("SELECT count(*) AS n FROM sessions WHERE user_id = 'u1'").get().n, 0);
 });
 
 test("revoking everything for a user with no keys is a no-op", async (t) => {
 	const { database, env } = await fixture(t);
-	await revokeAllAppPasswords(env, "u1");
+	await deleteUserSessions(env, "u1");
 	assert.deepEqual(keyIds(database), []);
 });
 
@@ -278,15 +298,6 @@ test("a revoked app password stops working at once, even from a warm cache", asy
 	assert.equal((await authenticateAppPassword(env, { secret: key.fullKey, protocol: "caldav", clientIp: null }))?.keyId, "dav");
 	await deleteUserSessions(env, "u1");
 	assert.equal(await authenticateAppPassword(env, { secret: key.fullKey, protocol: "caldav", clientIp: null }), null);
-});
-
-test("a mixed legacy key survives every password-related revocation; jmap-only and app keys do not", async (t) => {
-	const { database, env } = await fixture(t);
-	for (const [id, scopes] of [["send-jmap", ["send", "jmap"]], ["read-jmap", ["read", "jmap"]], ["wild", ["jmap", "calendar:read"]]]) await addKey(database, { id, kind: "legacy", scopes });
-	await addKey(database, { id: "jmap-only", kind: "legacy", scopes: ["jmap"] });
-	await addKey(database, { id: "app", kind: "app", scopes: ["jmap"] });
-	await deleteUserSessions(env, "u1", "keep-this-session");
-	assert.deepEqual(keyIds(database), ["read-jmap", "send-jmap", "wild"]);
 });
 
 test("2FA enable, passkey recovery, admin reset, v1 admin reset and password reset all revoke through deleteUserSessions", () => {

@@ -10,6 +10,7 @@ import { getDomainForUser } from "@/lib/domains/service";
 import { setupReceiving } from "@/lib/domains/receiving";
 import { MxConflictError } from "@/lib/domains/receiving-dns";
 import { getResendReceivingView } from "@/lib/domains/resend-receiving";
+import { clearProviderStates, readProviderState } from "@/lib/domains/provider-state";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
 
 type Params = { params: Promise<{ id: string; provider: string }> };
@@ -18,7 +19,7 @@ const providerSchema = z.enum(["cloudflare", "resend", "ses"]);
 
 const originOf = (env: CloudflareEnv, request: Request) => env.APP_URL?.trim() || new URL(request.url).origin;
 
-/** Setup status for a receiving provider: a checklist of what exists and what is missing. */
+/** Setup status for a receiving provider: a checklist of what exists and what is missing. Saved until `?recheck=true`. */
 export async function GET(request: Request, { params }: Params) {
 	const { id, provider: rawProvider } = await params;
 	const env = getEnv();
@@ -27,12 +28,13 @@ export async function GET(request: Request, { params }: Params) {
 	if (!domain) return NextResponse.json({ error: "Not found" }, { status: 404 });
 	const provider = providerSchema.safeParse(rawProvider);
 	if (!provider.success || provider.data === "cloudflare") return NextResponse.json({ error: "Unknown provider" }, { status: 400 });
+	const options = { recheck: new URL(request.url).searchParams.get("recheck") === "true" };
 	try {
 		if (provider.data === "ses") {
 			if (!(await getAwsConfig(env))) return NextResponse.json({ credentials: false, view: null }, { headers: noStore });
-			return NextResponse.json({ credentials: true, view: await getSesReceivingView(env, domain) }, { headers: noStore });
+			return NextResponse.json({ credentials: true, view: await readProviderState(env, domain, "ses-receiving-view", () => getSesReceivingView(env, domain), options) }, { headers: noStore });
 		}
-		return NextResponse.json({ credentials: true, view: await getResendReceivingView(env, domain, originOf(env, request)) }, { headers: noStore });
+		return NextResponse.json({ credentials: true, view: await readProviderState(env, domain, "resend-receiving-view", () => getResendReceivingView(env, domain, originOf(env, request)), options) }, { headers: noStore });
 	} catch (error) {
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Could not reach the provider" }, { status: 502 });
 	}
@@ -58,5 +60,7 @@ export async function POST(request: Request, { params }: Params) {
 		if (blocked) return blocked;
 		if (error instanceof MxConflictError) return NextResponse.json({ error: error.message, code: error.code, records: error.records }, { status: 409 });
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Setup failed" }, { status: 502 });
+	} finally {
+		await clearProviderStates(env, domain.id);
 	}
 }

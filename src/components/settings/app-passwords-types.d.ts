@@ -14,13 +14,19 @@ export type AppPasswordList = {
 	appPasswords: AppPasswordSummary[];
 	/** The scopes this server can serve, in the order to offer them. */
 	availableProtocols: string[];
+	/** Full `/jmap/session` URL from APP_URL or the request origin, for apps that do not do /.well-known discovery. */
+	jmapSessionUrl?: string;
 	dav: DavStatus;
 };
 
 /** What the page needs to explain calendar and contacts sync and to build its addresses. */
 export type DavStatus = {
-	/** The administrator's switch. */
+	/** Either of the two administrator switches is on. */
 	enabled: boolean;
+	/** CalDAV (calendar sync) switch. */
+	calendarSync: boolean;
+	/** CardDAV (contacts sync) switch. */
+	contactsSync: boolean;
 	userId: string;
 	/** The account address, a sensible username for the device. */
 	email: string;

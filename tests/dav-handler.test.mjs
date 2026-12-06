@@ -53,7 +53,7 @@ async function fixture(t, { enabled = true, calendarEnabled = true, limiter } = 
 	insertUser.run("u2", "u2@one.test", "User Two", 1);
 	database.db.prepare("INSERT INTO domains (id, user_id, zone_id, hostname, created_at) VALUES ('d1', 'u1', 'z', 'one.test', 1)").run();
 	database.db.prepare("INSERT INTO mailboxes (id, user_id, domain_id, local_part, created_at) VALUES ('m1', 'u1', 'd1', 'sales', 1)").run();
-	if (enabled) database.db.prepare("UPDATE app_settings SET dav_enabled = 1 WHERE id = 'default'").run();
+	if (enabled) database.db.prepare("UPDATE app_settings SET dav_enabled = 1, dav_contacts_enabled = 1 WHERE id = 'default'").run();
 	const env = { DB: database, DAV_RATE_LIMIT: limiter };
 	const key = await generateAppPassword();
 	database.db
@@ -97,7 +97,7 @@ test("a database without the column counts as off", async (t) => {
 test("the switch is cached briefly in the isolate and can be cleared", async (t) => {
 	const { env, database } = await fixture(t);
 	assert.equal(await isDavEnabled(env), true);
-	database.db.prepare("UPDATE app_settings SET dav_enabled = 0").run();
+	database.db.prepare("UPDATE app_settings SET dav_enabled = 0, dav_contacts_enabled = 0").run();
 	assert.equal(await isDavEnabled(env), true);
 	clearDavEnabledCache();
 	assert.equal(await isDavEnabled(env), false);
@@ -106,7 +106,7 @@ test("the switch is cached briefly in the isolate and can be cleared", async (t)
 test("dav is offered as an app password protocol only while enabled", async (t) => {
 	const { env, database } = await fixture(t);
 	assert.deepEqual(await availableAppPasswordProtocols(env), ["jmap", "dav"]);
-	database.db.prepare("UPDATE app_settings SET dav_enabled = 0").run();
+	database.db.prepare("UPDATE app_settings SET dav_enabled = 0, dav_contacts_enabled = 0").run();
 	clearDavEnabledCache();
 	assert.deepEqual(await availableAppPasswordProtocols(env), ["jmap"]);
 });
@@ -287,4 +287,21 @@ test("DAV responses carry the baseline security headers, switch off or on", asyn
 		assert.equal(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
 		assert.equal(response.headers.get("Cache-Control"), "no-store");
 	}
+});
+
+test("calendar and contacts sync are switched separately", async (t) => {
+	const { env, database } = await fixture(t);
+	const switches = (calendar, contacts) => {
+		database.db.prepare("UPDATE app_settings SET dav_enabled = ?, dav_contacts_enabled = ?").run(calendar, contacts);
+		clearDavEnabledCache();
+	};
+	const status = async (path) => (await handleDavRequest(new Request(`https://mail.test${path}`, { method: "OPTIONS" }), env)).status;
+	switches(1, 0);
+	assert.equal(await status("/.well-known/caldav"), 200);
+	assert.equal(await status("/.well-known/carddav"), 404);
+	switches(0, 1);
+	assert.equal(await status("/.well-known/caldav"), 404);
+	assert.equal(await status("/.well-known/carddav"), 200);
+	switches(0, 0);
+	assert.equal(await status("/dav/"), 404);
 });

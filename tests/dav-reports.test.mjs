@@ -72,7 +72,7 @@ async function fixture(t, { calendarEnabled = true } = {}) {
 	const insertUser = sql.prepare("INSERT INTO users (id, email, name, password_hash, role, calendar_enabled, time_zone, created_at) VALUES (?, ?, ?, 'x', 'user', ?, ?, 1)");
 	insertUser.run("u1", "u1@one.test", "User One", calendarEnabled ? 1 : 0, "Europe/Berlin");
 	insertUser.run("u2", "u2@one.test", "User Two", 1, null);
-	sql.prepare("UPDATE app_settings SET dav_enabled = 1 WHERE id = 'default'").run();
+	sql.prepare("UPDATE app_settings SET dav_enabled = 1, dav_contacts_enabled = 1 WHERE id = 'default'").run();
 	const key = await generateAppPassword();
 	sql.prepare("INSERT INTO api_keys (id, user_id, name, prefix, key_hash, key_sha256, kind, scopes, created_at) VALUES ('k1', 'u1', 'phone', ?, ?, ?, 'app', '[\"dav\"]', 1)").run(key.prefix, key.hash, key.sha256);
 	const { proxy, stats } = counting(database);

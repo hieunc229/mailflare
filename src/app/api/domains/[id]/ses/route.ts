@@ -7,6 +7,7 @@ import { getAwsConfig } from "@/lib/aws/config";
 import { getSesSendingView, setupSesSending } from "@/lib/aws/ses-sending";
 import { AwsError } from "@/lib/aws/client";
 import { getDomainForUser } from "@/lib/domains/service";
+import { clearProviderStates, readProviderState, saveProviderState } from "@/lib/domains/provider-state";
 import { sendSystemEmail } from "@/lib/email/system-mail";
 
 type Params = { params: Promise<{ id: string }> };
@@ -21,7 +22,7 @@ export async function GET(request: Request, { params }: Params) {
 	if (!domain) return NextResponse.json({ error: "Not found" }, { status: 404 });
 	if (!(await getAwsConfig(env))) return NextResponse.json({ credentials: false, ses: null }, { headers: noStore });
 	try {
-		return NextResponse.json({ credentials: true, ses: await getSesSendingView(env, domain) }, { headers: noStore });
+		return NextResponse.json({ credentials: true, ses: await readProviderState(env, domain, "ses-sending-view", () => getSesSendingView(env, domain)) }, { headers: noStore });
 	} catch (error) {
 		if (error instanceof AwsError && error.accessDenied) return NextResponse.json({ credentials: true, ses: null, error: "These AWS credentials cannot manage SES identities. Re-check them under AWS credentials." }, { headers: noStore });
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Could not reach AWS" }, { status: 502 });
@@ -43,10 +44,13 @@ export async function POST(request: Request, { params }: Params) {
 			if (!sent) return NextResponse.json({ error: `Create a mailbox on ${domain.hostname} to send the test from.` }, { status: 400 });
 			return NextResponse.json({ ok: true, to: user.email });
 		}
-		if (body.action === "setup") return NextResponse.json({ ses: await setupSesSending(env, domain) }, { headers: noStore });
-		if (body.action === "verify") return NextResponse.json({ ses: await getSesSendingView(env, domain) }, { headers: noStore });
-		return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+		if (body.action !== "setup" && body.action !== "verify") return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+		const ses = body.action === "setup" ? await setupSesSending(env, domain) : await getSesSendingView(env, domain);
+		await clearProviderStates(env, domain.id);
+		await saveProviderState(env, domain, "ses-sending-view", ses);
+		return NextResponse.json({ ses }, { headers: noStore });
 	} catch (error) {
+		await clearProviderStates(env, domain.id);
 		return NextResponse.json({ error: error instanceof Error ? error.message : "AWS request failed" }, { status: 502 });
 	}
 }

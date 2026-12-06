@@ -27,9 +27,13 @@ export async function storeUpload(ctx: JmapContext, body: ArrayBuffer, type: str
 	return { accountId: ctx.accountId, blobId: uploadBlobId(id), type, size: body.byteLength };
 }
 
+export function openUpload(ctx: JmapContext, uploadId: string): Promise<R2ObjectBody | null> {
+	if (!UPLOAD_ID.test(uploadId)) return Promise.resolve(null);
+	return ctx.env.BUCKET.get(uploadKey(ctx, uploadId));
+}
+
 export async function readUpload(ctx: JmapContext, uploadId: string) {
-	if (!UPLOAD_ID.test(uploadId)) return null;
-	const object = await ctx.env.BUCKET.get(uploadKey(ctx, uploadId));
+	const object = await openUpload(ctx, uploadId);
 	if (!object) return null;
 	return { content: await object.arrayBuffer(), type: object.httpMetadata?.contentType ?? "application/octet-stream", name: object.customMetadata?.name ?? null };
 }

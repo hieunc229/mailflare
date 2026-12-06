@@ -35,6 +35,7 @@ import {
 	ChevronRightIcon as HugeChevronRightIcon,
 	ChevronUpIcon as HugeChevronUpIcon,
 	CircleXIcon as HugeCircleXIcon,
+	Clock01Icon as HugeClock01Icon,
 	Clock03Icon as HugeClock03Icon,
 	ClockIcon as HugeClockIcon,
 	CloudIcon as HugeCloudIcon,
@@ -227,6 +228,7 @@ export const ChevronUp = createIcon(HugeChevronUpIcon, "ChevronUp");
 export const ChevronsUpDown = createIcon(HugeUnfoldMoreIcon, "ChevronsUpDown");
 export const CircleX = createIcon(HugeCircleXIcon, "CircleX");
 export const Clock = createIcon(HugeClockIcon, "Clock");
+export const Clock1 = createIcon(HugeClock01Icon, "Clock1");
 export const Clock3 = createIcon(HugeClock03Icon, "Clock3");
 export const Cloud = createIcon(HugeCloudIcon, "Cloud");
 export const Columns2 = createIcon(HugeLayout2ColumnIcon, "Columns2");

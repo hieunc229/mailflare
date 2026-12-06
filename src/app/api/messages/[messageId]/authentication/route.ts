@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { messages } from "@/db/schema";
+import { domains, mailboxes, messages } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { getEmailAddress } from "@/lib/email/address";
@@ -56,7 +56,11 @@ export async function GET(request: Request, { params }: MessageAuthenticationRou
 	const fromAddress = getEmailAddress(message.fromAddr);
 	// Imported mail and self-hosted SMTP keep whatever headers the sender wrote.
 	const receivedByWorker = !isOffWorkers(env) && message.rawR2Key.startsWith("inbound/");
-	const authentication = readSesAuthentication(raw, fromAddress)
+	// An SES trace counts only where SES (directly or through Resend) is what receives for the mailbox.
+	const [domain] = await db.select({ receivingProvider: domains.receivingProvider }).from(mailboxes)
+		.innerJoin(domains, eq(domains.id, mailboxes.domainId)).where(eq(mailboxes.id, message.mailboxId)).limit(1);
+	const receivedBySes = message.rawR2Key.startsWith("inbound/") && (domain?.receivingProvider === "ses" || domain?.receivingProvider === "resend");
+	const authentication = (receivedBySes ? readSesAuthentication(raw, fromAddress) : null)
 		?? (receivedByWorker ? readCloudflareAuthentication(raw, fromAddress) : null);
 	if (!authentication) return unavailable("untrusted");
 

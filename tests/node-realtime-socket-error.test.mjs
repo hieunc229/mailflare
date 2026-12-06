@@ -25,7 +25,7 @@ const { RealtimeHubRegistry } = await import(pathToFileURL(join(dir, "r.mjs")).h
 test("a socket error event is handled, not thrown", () => {
 	const hub = new RealtimeHubRegistry();
 	const socket = Object.assign(new EventEmitter(), { terminate() { this.terminated = true; } });
-	hub.attach("user-1", socket);
+	hub.attach("user-1", socket, "session-1");
 	assert.doesNotThrow(() => socket.emit("error", new Error("Invalid WebSocket frame")));
 	assert.equal(socket.terminated, true);
 });

@@ -73,7 +73,7 @@ async function fixture(t, { calendarEnabled = true, enabled = true, limiter, wri
 	const insertUser = sql.prepare("INSERT INTO users (id, email, name, password_hash, role, calendar_enabled, time_zone, created_at) VALUES (?, ?, ?, 'x', 'user', ?, ?, 1)");
 	insertUser.run("u1", "u1@one.test", "User One", calendarEnabled ? 1 : 0, "Europe/Berlin");
 	insertUser.run("u2", "u2@one.test", "User Two", 1, null);
-	if (enabled) sql.prepare("UPDATE app_settings SET dav_enabled = 1 WHERE id = 'default'").run();
+	if (enabled) sql.prepare("UPDATE app_settings SET dav_enabled = 1, dav_contacts_enabled = 1 WHERE id = 'default'").run();
 	const key = await generateAppPassword();
 	sql.prepare("INSERT INTO api_keys (id, user_id, name, prefix, key_hash, key_sha256, kind, scopes, created_at) VALUES ('k1', 'u1', 'phone', ?, ?, ?, 'app', ?, 1)").run(key.prefix, key.hash, key.sha256, scopes);
 	const { proxy, stats } = counting(database);
@@ -410,12 +410,12 @@ test("the sides stay in step while the switch is off: a rename and a new contact
 	const { env, key, sql } = await fixture(t);
 	await propfind(env, key);
 	await putCard(env, key, "ann.vcf", phone());
-	sql.prepare("UPDATE app_settings SET dav_enabled = 0 WHERE id = 'default'").run();
+	sql.prepare("UPDATE app_settings SET dav_enabled = 0, dav_contacts_enabled = 0 WHERE id = 'default'").run();
 	clearDavEnabledCache();
 	assert.equal((await propfind(env, key)).status, 404, "DAV itself is off");
 	await mirrorContactSaved(env, "u1", saved(sql, "ann@example.test", "Anna Lee"));
 	await mirrorContactSaved(env, "u1", saved(sql, "new@example.test", "New Person"));
-	sql.prepare("UPDATE app_settings SET dav_enabled = 1 WHERE id = 'default'").run();
+	sql.prepare("UPDATE app_settings SET dav_enabled = 1, dav_contacts_enabled = 1 WHERE id = 'default'").run();
 	clearDavEnabledCache();
 	assert.ok((await (await get(env, key, "ann.vcf")).text()).includes("FN:Anna Lee"), "the card has the new name");
 	assert.equal(cardRows(sql).length, 2);

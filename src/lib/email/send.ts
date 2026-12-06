@@ -1,3 +1,4 @@
+import { isNodeRuntime } from "@/lib/runtime";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { conversationNotes, mailboxes, messages, outboundJobs } from "@/db/schema";
@@ -9,7 +10,7 @@ import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { getEmailAddress, getEmailAddressList, joinEmailAddressList, splitEmailAddressList } from "@/lib/email/address";
 import { formatMessageIdHeader, normalizeMessageId, parseMessageIdList } from "@/lib/email/threading";
 import { createAuditLog } from "@/lib/mailboxes/audit";
-import { loadMessageAttachmentContents, storeMessageAttachments, validateAttachments } from "@/lib/email/attachments";
+import { hydrateOutboundAttachmentContents, loadMessageAttachmentRefs, storeMessageAttachments, validateAttachments } from "@/lib/email/attachments";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
@@ -51,6 +52,8 @@ export type SendEmailInput = {
 	/** Bring the thread back to the inbox after this many days unless a reply arrives. */
 	followUpDays?: number;
 	publicOrigin?: string;
+	/** An automatic reply: its recipient is whoever wrote in, so it earns no "previously emailed" trust. */
+	automatic?: boolean;
 };
 
 /** How long a send started from the composer waits before it is delivered. */
@@ -103,7 +106,7 @@ export async function sendEmail(
 	}
 	// Before anything is stored: a refused send leaves no draft, contact or job behind.
 	await assertNoSuppressedRecipients(env, sender.fromAddr, [...to, ...cc, ...bcc]);
-	await upsertContactsFromAddresses(env, input.userId, [...to, ...cc, ...bcc], "outbound");
+	if (!input.automatic) await upsertContactsFromAddresses(env, input.userId, [...to, ...cc, ...bcc], "outbound");
 
 	const inReplyTo = normalizeMessageId(input.inReplyTo);
 	const references = Array.isArray(input.references)
@@ -148,7 +151,11 @@ export async function sendEmail(
 	});
 	try {
 		const stored = await storeMessageAttachments(env, messageId, attachments, { validate: false });
-		stored.forEach((attachment, index) => { attachments[index].storageId = attachment.id; });
+		stored.forEach((attachment, index) => {
+			attachments[index].storageId = attachment.id;
+			attachments[index].r2Key = attachment.r2Key;
+			attachments[index].size = attachment.size;
+		});
 	} catch (error) {
 		await db.delete(messages).where(eq(messages.id, messageId));
 		throw error;
@@ -226,6 +233,8 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		if (!mailbox || mailbox.disabled || !(await getMailboxDomainAddresses(db, mailbox)).includes(fromAddress)) {
 			throw new Error("The sender address is no longer available for this mailbox");
 		}
+		// Nor may someone who was disabled or lost access to the mailbox since queueing it.
+		await getAuthorizedSenderAddress(env, { userId: input.userId, mailboxId, from });
 		// Queued sends can outlive the check in sendEmail: an address may have bounced since.
 		const kept = await dropSuppressedRecipients(env, from, { to, cc, bcc });
 		if (kept.dropped.length) {
@@ -241,9 +250,10 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		}
 		const toAddr = joinEmailAddressList(to);
 		const provider = await getOutboundProviderConfig(env, from);
-		// Files the provider cannot carry (Cloudflare's 5 MiB cap, or past 25 MB on Resend/SES)
-		// go out as download links; the admin's outgoing limit still applies.
-		const prepared = await prepareOutboundAttachments(env, provider.provider, attachments, {
+		// Files past the provider and Gmail-safe encoded budget go out as download cards; the admin's
+		// outgoing limit still applies. Only files that can still be attached are read into memory.
+		const hydrated = await hydrateOutboundAttachmentContents(env, attachments);
+		const prepared = await prepareOutboundAttachments(env, provider.provider, hydrated, {
 			subject: input.subject,
 			html: input.html,
 			text: input.text,
@@ -270,7 +280,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 				attachments: prepared.attachments.map((attachment) => ({
 					filename: attachment.filename,
 					type: attachment.type,
-					content: attachment.content,
+					content: attachment.content!,
 					disposition: attachment.disposition === "inline" && attachment.contentId ? "inline" : "attachment",
 					contentId: attachment.contentId,
 				})),
@@ -342,7 +352,9 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 async function withTrackingPixel(env: CloudflareEnv, messageId: string, from: string, html: string, publicOrigin: string | undefined): Promise<string> {
 	try {
 		const host = await getTrackingHostForSender(env, from);
-		const origin = host ? `https://${host}` : resolveTrackingOrigin(env.APP_URL, publicOrigin);
+		const origin = host ? `https://${host}` : resolveTrackingOrigin(env.APP_URL,
+			// The self-hosted server takes the host from whatever the client sent, so only `APP_URL` is trusted there.
+			isNodeRuntime(env) ? undefined : publicOrigin);
 		if (!origin) return html;
 		const token = await ensureTrackingToken(env, messageId);
 		return injectTrackingPixel(html, buildTrackingPixelUrl(origin, token));
@@ -444,7 +456,7 @@ export async function sendScheduledMessageNow(env: CloudflareEnv, messageId: str
 	if (!job) return false;
 	const delivery = deliveryFromJob(job.id, messageId, job.payload);
 	// Load first: a failure here must leave the job queued so the scheduled send can retry.
-	delivery.attachments = await loadMessageAttachmentContents(env, messageId);
+	delivery.attachments = await hydrateOutboundAttachmentContents(env, await loadMessageAttachmentRefs(env, messageId));
 	const claimed = await claimJob(db, job.id);
 	if (!claimed.length) return false;
 	await deliverEmail(env, delivery);
@@ -471,7 +483,7 @@ export async function processOutboundQueue(
 		return;
 	}
 	// Load first: a failure here must leave the job queued so the queue retry can send it.
-	delivery.attachments = await loadMessageAttachmentContents(env, payload.messageId);
+	delivery.attachments = await hydrateOutboundAttachmentContents(env, await loadMessageAttachmentRefs(env, payload.messageId));
 	// Claim the job before delivering. Cancelling deletes only a job that is still
 	// "queued", so exactly one of cancel and delivery wins.
 	const claimed = await claimJob(db, payload.jobId, job.scheduledAt);

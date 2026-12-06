@@ -1,5 +1,8 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Forward, Inbox, Info, Pencil, Plus, Trash2 } from "@/components/icons";
@@ -19,7 +22,6 @@ import { Label } from "@/components/ui/label";
 import { RoutingRuleSelect } from "./routing-rule-select";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip } from "@/components/ui/tooltip";
-import { CardGridSkeleton } from "@/components/page-skeletons";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { canManageDomains } from "@/lib/auth/admin";
@@ -49,6 +51,7 @@ const ACTION_ICONS = {
 } as const;
 
 export function DomainRouting({ domain }: DomainRoutingProps = {}) {
+	const headerClass = useSettingsHeaderClass();
 	const { t } = useLanguage();
 	const qc = useQueryClient();
 	const { selectedMailbox, isLoading: isMailboxLoading } = useSelectedMailbox();
@@ -136,10 +139,11 @@ export function DomainRouting({ domain }: DomainRoutingProps = {}) {
 	const blockRules = (rules.data?.rules ?? []).filter((r) => r.action === "reject");
 	const fallbackRules = (rules.data?.rules ?? []).filter((r) => r.action !== "reject");
 	if (!canManage) return null;
+	const loading = (!domain && isMailboxLoading) || rules.isLoading;
 
 	return (
 		<div className="space-y-6">
-			<div className="flex flex-wrap items-end justify-between gap-4">
+			<div className={cn("flex flex-wrap items-end justify-between gap-4", headerClass)}>
 				<div>
 					<div className="flex items-center gap-2">
 						<h2 className="text-2xl font-semibold">{t("routing.title")}</h2>
@@ -158,9 +162,7 @@ export function DomainRouting({ domain }: DomainRoutingProps = {}) {
 				</div>
 			</div>
 
-			{(!domain && isMailboxLoading) || rules.isLoading ? (
-				<CardGridSkeleton />
-			) : !domain && !mailboxId ? (
+			{!loading && !domain && !mailboxId ? (
 				<Card>
 					<CardContent className="pt-6 text-sm text-neutral-500">
 						{t("routing.selectInboxFirst")}
@@ -175,6 +177,7 @@ export function DomainRouting({ domain }: DomainRoutingProps = {}) {
 						className="rounded-b-lg rounded-t-3xl"
 						title={t("routing.blockRules")}
 						description={t("routing.blockRulesDescription")}
+						loading={loading}
 						rules={blockRules}
 						hostname={hostname}
 						mailboxes={mailboxes}
@@ -186,6 +189,7 @@ export function DomainRouting({ domain }: DomainRoutingProps = {}) {
 						className="rounded-b-3xl rounded-t-lg"
 						title={t("routing.catchAll")}
 						description={t("routing.catchAllDescription")}
+						loading={loading}
 						rules={fallbackRules}
 						hostname={hostname}
 						mailboxes={mailboxes}
@@ -431,6 +435,7 @@ function RuleSection({
 	className,
 	title,
 	description,
+	loading,
 	rules,
 	hostname,
 	mailboxes,
@@ -441,6 +446,7 @@ function RuleSection({
 	className: string;
 	title: string;
 	description: string;
+	loading: boolean;
 	rules: DomainRule[];
 	hostname: string;
 	mailboxes: { id: string; localPart: string; displayName: string | null; disabled: boolean }[];
@@ -460,7 +466,9 @@ function RuleSection({
 				</div>
 			</CardHeader>
 			<CardContent className="space-y-2 pb-5">
-				{rules.length === 0 ? (
+				{loading ? (
+					<Skeleton className="h-12 w-full rounded-xl" />
+				) : rules.length === 0 ? (
 					<p className="text-sm text-neutral-500">{t("routing.noRules")}</p>
 				) : (
 					rules.map((rule) => {

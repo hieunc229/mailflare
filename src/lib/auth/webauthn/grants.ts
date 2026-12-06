@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { authStepUps, passkeyEnrollmentGrants, users } from "@/db/schema";
+import { authStepUps, passkeyEnrollmentGrants, passwordResetTokens, users } from "@/db/schema";
+import { canManageUserAccount } from "@/lib/auth/admin";
 import { newId } from "@/lib/ids";
 import { hashSessionToken } from "@/lib/auth/session";
 import type { StepUpAction } from "./step-up-types";
@@ -70,7 +71,15 @@ export async function getEnrollmentGrant(env: CloudflareEnv, token: string): Pro
 			),
 		)
 		.limit(1);
-	return row ? { id: row.id, userId: row.userId, kind: row.kind, expiresAt: row.expiresAt } : null;
+	if (!row) return null;
+	// A link issued by an administrator lasts only while they may still manage the account.
+	// Operator-issued links have no creator.
+	if (row.createdByUserId) {
+		const [creator] = await db.select().from(users).where(eq(users.id, row.createdByUserId)).limit(1);
+		const [target] = await db.select().from(users).where(eq(users.id, row.userId)).limit(1);
+		if (!creator || creator.disabled || creator.deletedAt || !target || !canManageUserAccount(creator, target)) return null;
+	}
+	return { id: row.id, userId: row.userId, kind: row.kind, expiresAt: row.expiresAt };
 }
 
 /** Burn a grant after the new credential was verified and stored. */
@@ -209,7 +218,7 @@ export async function consumeStepUpGrant(
 	return rows.length > 0;
 }
 
-/** Invalidates every outstanding grant once sign-in methods change. */
+/** Invalidates every outstanding grant, recovery link and reset link once sign-in methods change. */
 export async function bumpSecurityVersion(db: ReturnType<typeof getDb>, userId: string): Promise<void> {
 	// Increment before deleting: createStepUpGrant compares the actor version
 	// again after its insert, so a grant inserted after this delete but before
@@ -222,4 +231,12 @@ export async function bumpSecurityVersion(db: ReturnType<typeof getDb>, userId: 
 	// invalid. The actor binding in grantConditions is authoritative; this
 	// deletion is cleanup and cannot be relied on alone.
 	await db.delete(authStepUps).where(or(eq(authStepUps.userId, userId), eq(authStepUps.targetUserId, userId)));
+	await db
+		.update(passkeyEnrollmentGrants)
+		.set({ usedAt: new Date() })
+		.where(and(eq(passkeyEnrollmentGrants.userId, userId), isNull(passkeyEnrollmentGrants.usedAt)));
+	await db
+		.update(passwordResetTokens)
+		.set({ usedAt: new Date() })
+		.where(and(eq(passwordResetTokens.userId, userId), isNull(passwordResetTokens.usedAt)));
 }

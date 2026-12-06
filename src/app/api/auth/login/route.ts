@@ -14,9 +14,11 @@ import { completeLogin } from "@/lib/auth/login-response";
 import { countPasskeys } from "@/lib/auth/webauthn/credentials";
 import { countUnusedRecoveryCodes } from "@/lib/auth/recovery-codes";
 import { authError } from "@/lib/http/auth-error";
+import { isForeignBrowserRequest } from "@/lib/auth/origin";
 
 export async function POST(request: Request) {
 	const env = getEnv();
+	if (isForeignBrowserRequest(request)) return authError("verification_failed", 403);
 	let body: unknown;
 	try {
 		body = await readJsonBody(request, 16 * 1024);

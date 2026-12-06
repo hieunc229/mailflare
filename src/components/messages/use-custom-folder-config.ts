@@ -1,15 +1,16 @@
 "use client";
 
-import { Folder } from "@/components/icons";
+import { Tag } from "@/components/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { getMailboxFolders } from "@/lib/folders/client";
 import type { CustomFolderSummary } from "./custom-folder-config-types";
 import type { MessageFolderConfig } from "./types";
 
+/** A label is the inbox list filtered to conversations that carry it. Mail is not moved. */
 export function useCustomFolderConfig(folderId: string): MessageFolderConfig {
 	const { selectedMailbox } = useSelectedMailbox();
-	const [folderName, setFolderName] = useState("Folder");
+	const [folderName, setFolderName] = useState("Label");
 	const [revision, setRevision] = useState(0);
 
 	useEffect(() => {
@@ -36,12 +37,13 @@ export function useCustomFolderConfig(folderId: string): MessageFolderConfig {
 
 	return useMemo(
 		() => ({
-			folder: "inbox",
-			folderId,
+			folder: "inbox" as const,
+			labelId: folderId,
 			title: folderName,
-			emptyText: "No emails in this folder",
-			hrefPrefix: `/folders/${folderId}`,
-			icon: Folder,
+			emptyText: "No emails with this label",
+			emptyTextKey: "label.empty",
+			hrefPrefix: `/labels/${folderId}`,
+			icon: Tag,
 			showRowBadge: false,
 		}),
 		[folderId, folderName],

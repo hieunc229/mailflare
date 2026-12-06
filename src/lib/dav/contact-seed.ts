@@ -9,7 +9,7 @@ import { parseCard } from "./card-parse";
 import { cardUsage, MAX_CARDS } from "./card-store";
 import { addressBookCollectionId } from "./changes";
 import { ownAddresses } from "./contact-mirror";
-import { isDavEnabled } from "./settings";
+import { getDavSwitches } from "./settings";
 import { MAX_CARD_BYTES } from "./writes";
 
 /**
@@ -181,11 +181,11 @@ export async function ensureSeeded(env: CloudflareEnv, userId: string): Promise<
 
 /**
  * Cron: one seeding step for one unfinished address book per run (24 contacts, about a dozen statements), the one that has
- * waited longest. Does nothing while the switch is off. Returns the steps taken.
+ * waited longest. Does nothing while the contacts switch is off. Returns the steps taken.
  */
 export async function runContactSeeding(env: CloudflareEnv): Promise<number> {
 	try {
-		if (!(await isDavEnabled(env))) return 0;
+		if (!(await getDavSwitches(env)).contacts) return 0;
 		const [pending] = await getDb(env).select({ userId: davCollections.userId, ...bookColumns }).from(davCollections).where(and(eq(davCollections.kind, "addressbook"), isNull(davCollections.seededAt))).orderBy(asc(davCollections.updatedAt)).limit(1);
 		if (!pending) return 0;
 		try {
@@ -196,7 +196,7 @@ export async function runContactSeeding(env: CloudflareEnv): Promise<number> {
 		}
 		return 1;
 	} catch (error) {
-		// Migration 0105 (or the DAV tables) is applied later from Admin settings on some installations.
+		// Migration 0118 (or the DAV tables) is applied later from Admin settings on some installations.
 		if (isMissingColumnError(error) || isMissingTableError(error)) return 0;
 		throw error;
 	}

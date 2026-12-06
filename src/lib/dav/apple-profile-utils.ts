@@ -8,6 +8,8 @@ export type AppleProfileInput = {
 	password: string;
 	/** Whether the account has the calendar switched on; without it only the contacts account is added. */
 	calendar?: boolean;
+	/** Whether the contacts switch is on; without it no CardDAV account is added. */
+	contacts?: boolean;
 	/** A fresh UUID per call; injected so the output is testable. */
 	uuid: () => string;
 };
@@ -21,7 +23,7 @@ const escapeXml = (value: string) => value.replace(/[&<>"']/g, (char) => ESCAPES
  * browser from the one-time reveal and handed to the user as a download; it is
  * never sent to the server.
  */
-export function buildAppleProfile({ origin, userId, username, password, calendar = true, uuid }: AppleProfileInput): string {
+export function buildAppleProfile({ origin, userId, username, password, calendar = true, contacts = true, uuid }: AppleProfileInput): string {
 	const url = new URL(origin);
 	if (url.protocol !== "https:") throw new Error("An Apple profile needs an https address");
 	const port = url.port || "443";
@@ -54,7 +56,7 @@ export function buildAppleProfile({ origin, userId, username, password, calendar
 		"\t<key>PayloadContent</key>",
 		"\t<array>",
 		...(calendar ? [account("CalDAV", "com.apple.caldav.account", "Mailflare Calendar")] : []),
-		account("CardDAV", "com.apple.carddav.account", "Mailflare Contacts"),
+		...(contacts ? [account("CardDAV", "com.apple.carddav.account", "Mailflare Contacts")] : []),
 		"\t</array>",
 		"\t<key>PayloadDisplayName</key>\n\t<string>Mailflare calendar and contacts</string>",
 		`\t<key>PayloadIdentifier</key>\n\t<string>com.mailflare.dav.${host}.${escapeXml(userId)}</string>`,
