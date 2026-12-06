@@ -1,11 +1,12 @@
 import { eq, and, asc, desc } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
-import { domains, folders, mailboxAliases, mailboxes, routingRules } from "@/db/schema";
+import { domains, folders, mailboxAliases, mailboxes, routingRules, users } from "@/db/schema";
 import { getEmailAddress } from "@/lib/email/address";
 import { getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
 import { isBulkMail, type MailHeaders } from "@/lib/email/bulk-mail";
 import { MAIL_TYPE_BULK } from "@/lib/email/mail-type-rule";
-import { normalizeRecipientFullLocalPart, parseRecipientAddress } from "@/lib/email/recipient-address";
+import { normalizeRecipientLocalPart, parseRecipientAddress } from "@/lib/email/recipient-address";
+import { isBacktrackingRisk, MAX_REGEX_INPUT } from "@/lib/email/rule-regex-utils";
 
 export type ResolvedMailbox = {
 	mailboxId: string;
@@ -47,6 +48,8 @@ export type RuleMatchInput = {
 export type ResolveInboundOptions = {
 	/** Message headers, so domain and mailbox-forward rules can match `mail_type`. */
 	headers?: MailHeaders | null;
+	/** The message carries our forward marker: no rule forwards it again. */
+	alreadyForwarded?: boolean;
 	/**
 	 * Apply the mailbox owner's own forwarding rules. Only the receiving handlers set this:
 	 * they can still forward the live message, and they know the subject.
@@ -64,9 +67,7 @@ export type ResolveInboundOptions = {
  * Domain-scope rules are evaluated in three phases so that a broad catch-all can never
  * shadow a real mailbox:
  *   1. `reject` rules (block lists) — highest precedence, evaluated before delivery.
- *   2. exact mailbox, then multi-domain mailbox aliases. The full `local+tag`
- *      address is tried first; a `+tag` with no claimant then falls back to the
- *      `local` base mailbox or alias (plus-addressing).
+ *   2. exact mailbox, then multi-domain mailbox aliases.
  *   3. remaining `forward` / `store` rules — the catch-all fallback.
  * Within each phase rules run by descending priority, then oldest first.
  */
@@ -104,15 +105,13 @@ export async function resolveInboundAddress(
 		};
 	}
 
-	// Phase 2 — a real mailbox always wins over a catch-all. The full address,
-	// tag included, is tried first so a literal `user+tag` mailbox or alias beats
-	// its `user` base.
+	// Phase 2 — a real mailbox always wins over a catch-all.
 	const exactMailboxes = await db
 		.select()
 		.from(mailboxes)
 		.where(and(eq(mailboxes.domainId, domain.id), eq(mailboxes.disabled, false)));
 	const exactMailbox = exactMailboxes.find(
-		(mailbox) => normalizeRecipientFullLocalPart(mailbox.localPart) === parsed.localPart,
+		(mailbox) => normalizeRecipientLocalPart(mailbox.localPart) === parsed.localPart,
 	);
 	let mailbox = exactMailbox ?? await resolveMailboxAlias(db, domain.id, parsed.localPart);
 	// A disabled alias keeps owning its address: reject instead of letting a
@@ -122,21 +121,9 @@ export async function resolveInboundAddress(
 	}
 	mailbox ??= await resolveMailboxDomainAlias(db, parsed.localPart, parsed.normalizedAddress);
 
-	// `user+tag` delivers to `user` when nothing claimed the tagged address
-	// itself. An empty tag (`user+`) does not split.
-	if (!mailbox && parsed.hasSubaddress) {
-		mailbox = exactMailboxes.find(
-			(mailbox) => normalizeRecipientFullLocalPart(mailbox.localPart) === parsed.baseLocalPart,
-		) ?? await resolveMailboxAlias(db, domain.id, parsed.baseLocalPart);
-		if (!mailbox && await findDisabledAlias(db, domain.id, parsed.baseLocalPart)) {
-			return { action: "reject", rejectReason: "Mailbox unavailable" };
-		}
-		mailbox ??= await resolveMailboxDomainAlias(db, parsed.baseLocalPart, parsed.normalizedBaseAddress);
-	}
-
 	if (mailbox) {
 		const resolved = toResolvedMailbox(mailbox, domain.id, domain.hostname);
-		const forward = options.mailboxForwards
+		const matched = options.mailboxForwards
 			? await findMailboxForward(
 				db,
 				mailbox.id,
@@ -144,6 +131,8 @@ export async function resolveInboundAddress(
 				options.mailboxForwards.from,
 			)
 			: null;
+		// A disabled or deleted owner's own rules stop applying; the mail is still stored.
+		const forward = matched && await isActiveUser(db, mailbox.userId) ? matched : null;
 		if (forward?.forwardTo) {
 			return {
 				action: "forward",
@@ -165,6 +154,11 @@ export async function resolveInboundAddress(
 			const forwardTo = rule.forwardTo?.trim();
 			if (!forwardTo) continue;
 			const catchAll = rule.mailboxId ? await getRuleMailbox(db, rule.mailboxId, domain.id) : null;
+			// Mail that was already forwarded is not sent on again; it stays in the rule's copy mailbox.
+			if (options.alreadyForwarded) {
+				if (catchAll) return { action: "store", mailbox: catchAll, ruleId: rule.id };
+				continue;
+			}
 			const bulkRule = rule.matchField === "mail_type";
 			// Backstop: a mail_type forward always keeps a copy; without a copy target it is skipped.
 			if (bulkRule && !catchAll) continue;
@@ -184,6 +178,11 @@ export async function resolveInboundAddress(
 	}
 
 	return null;
+}
+
+async function isActiveUser(db: AppDatabase, userId: string): Promise<boolean> {
+	const [user] = await db.select({ disabled: users.disabled, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId)).limit(1);
+	return !!user && !user.disabled && !user.deletedAt;
 }
 
 /**
@@ -298,7 +297,7 @@ async function resolveMailboxAlias(db: AppDatabase, domainId: string, localPart:
 			eq(mailboxes.disabled, false),
 		));
 	const row = rows.find(
-		(item) => normalizeRecipientFullLocalPart(item.aliasLocalPart) === localPart,
+		(item) => normalizeRecipientLocalPart(item.aliasLocalPart) === localPart,
 	);
 	return row?.mailbox ?? null;
 }
@@ -308,7 +307,7 @@ async function findDisabledAlias(db: AppDatabase, domainId: string, localPart: s
 		.select({ localPart: mailboxAliases.localPart })
 		.from(mailboxAliases)
 		.where(and(eq(mailboxAliases.domainId, domainId), eq(mailboxAliases.enabled, false)));
-	return rows.some((row) => normalizeRecipientFullLocalPart(row.localPart) === localPart);
+	return rows.some((row) => normalizeRecipientLocalPart(row.localPart) === localPart);
 }
 
 async function resolveMailboxDomainAlias(
@@ -322,7 +321,7 @@ async function resolveMailboxDomainAlias(
 		.where(and(eq(mailboxes.useAllDomains, true), eq(mailboxes.disabled, false)));
 
 	for (const mailbox of candidates) {
-		if (normalizeRecipientFullLocalPart(mailbox.localPart) !== localPart) continue;
+		if (normalizeRecipientLocalPart(mailbox.localPart) !== localPart) continue;
 		const addresses = await getMailboxDomainAddresses(db, mailbox);
 		if (addresses.some((address) => parseRecipientAddress(address)?.normalizedAddress === normalizedAddress)) {
 			return mailbox;
@@ -423,8 +422,12 @@ function compareRuleValue(
  * an invalid pattern must not throw and take down inbound processing.
  */
 function matchesRegex(value: string, pattern: string): boolean {
+	if (isBacktrackingRisk(pattern)) {
+		console.warn("Routing rule skipped: its pattern can backtrack catastrophically");
+		return false;
+	}
 	try {
-		return new RegExp(pattern, "i").test(value);
+		return new RegExp(pattern, "i").test(value.slice(0, MAX_REGEX_INPUT));
 	} catch {
 		return false;
 	}

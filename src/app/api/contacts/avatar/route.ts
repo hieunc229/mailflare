@@ -59,6 +59,9 @@ export async function POST(request: Request) {
 	const db = getDb(env);
 	const access = await getMailboxAccessLevel(db, user, mailboxId);
 	if (!access?.canManage) return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
+	if (!access.isOwner && !(await addressesSeenInMailbox(db, access.mailbox.id, [email], user.id)).has(email)) {
+		return NextResponse.json({ error: "Only the account owner can change this contact" }, { status: 403 });
+	}
 	const account = await getPersonalIdentityForAddress(db, access.mailbox.userId, email);
 	if (account) {
 		if (account.userId !== user.id) {
@@ -103,6 +106,9 @@ export async function DELETE(request: Request) {
 	const db = getDb(env);
 	const access = await getMailboxAccessLevel(db, user, mailboxId);
 	if (!access?.canManage) return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
+	if (!access.isOwner && !(await addressesSeenInMailbox(db, access.mailbox.id, [email], user.id)).has(email)) {
+		return NextResponse.json({ error: "Only the account owner can change this contact" }, { status: 403 });
+	}
 	const account = await getPersonalIdentityForAddress(db, access.mailbox.userId, email);
 	if (account) {
 		if (account.userId !== user.id) {

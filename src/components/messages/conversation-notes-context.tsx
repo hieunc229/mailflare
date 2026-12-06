@@ -3,17 +3,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { authFetch } from "@/lib/auth/client";
 import type { ConversationNote } from "@/lib/notes/types";
+import { changeCachedConversationNotes, fetchConversationNotes, peekConversationNotes, subscribeConversationNotes } from "./conversation-notes-cache";
 import type { ConversationNotesProviderProps, ConversationNotesState } from "./conversation-notes-types";
 
 const ConversationNotesContext = createContext<ConversationNotesState | null>(null);
 
 /**
  * The notes of the open conversation, shared by the toolbar button, the notes
- * under the subject and each email's menu. Refetches when mail changes.
+ * under the subject and each email's menu.
  */
-export function ConversationNotesProvider({ messageId, emails, children }: ConversationNotesProviderProps) {
-	const [notes, setNotes] = useState<ConversationNote[]>([]);
-	const [loading, setLoading] = useState(true);
+export function ConversationNotesProvider({ messageId, conversationKey = messageId, emails, children }: ConversationNotesProviderProps) {
+	const [notes, setNotes] = useState<ConversationNote[]>(() => peekConversationNotes(conversationKey) ?? []);
+	const [loading, setLoading] = useState(() => !peekConversationNotes(conversationKey));
 	const [open, setOpen] = useState(false);
 	const [attachTo, setAttachTo] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
@@ -30,35 +31,22 @@ export function ConversationNotesProvider({ messageId, emails, children }: Conve
 	}, []);
 
 	useEffect(() => {
-		let cancelled = false;
-		let refreshTimer: number | null = null;
-		async function load() {
-			try {
-				const response = await authFetch(`/api/messages/${messageId}/notes`);
-				const data = (await response.json().catch(() => null)) as { notes?: ConversationNote[] } | null;
-				if (!cancelled && response.ok) setNotes(data?.notes ?? []);
-			} catch {
-				// Keep what is on screen; the next change event tries again.
-			} finally {
-				if (!cancelled) setLoading(false);
-			}
-		}
-		void load();
-		function scheduleLoad() {
-			if (document.visibilityState !== "visible") return;
-			if (refreshTimer) window.clearTimeout(refreshTimer);
-			refreshTimer = window.setTimeout(() => {
-				refreshTimer = null;
-				void load();
-			}, 150);
-		}
-		window.addEventListener("mailflare:messages-changed", scheduleLoad);
+		let active = true;
+		const unsubscribe = subscribeConversationNotes(conversationKey, (next) => {
+			if (next === undefined) active = false;
+			setNotes(next ?? []);
+			setLoading(false);
+		});
+		void fetchConversationNotes(messageId, conversationKey).then((next) => {
+			if (active) setNotes(next);
+		}).catch(() => {}).finally(() => {
+			if (active) setLoading(false);
+		});
 		return () => {
-			cancelled = true;
-			window.removeEventListener("mailflare:messages-changed", scheduleLoad);
-			if (refreshTimer) window.clearTimeout(refreshTimer);
+			active = false;
+			unsubscribe();
 		};
-	}, [messageId]);
+	}, [messageId, conversationKey]);
 
 	const startNote = useCallback((target?: string) => {
 		setAttachTo(target ?? null);
@@ -81,29 +69,32 @@ export function ConversationNotesProvider({ messageId, emails, children }: Conve
 		setAdding(true);
 		try {
 			const note = await sendNote(`/api/messages/${attachTo ?? messageId}/notes`, "POST", { html, attachToMessage: attachTo !== null });
+			changeCachedConversationNotes(conversationKey, (current) => [...current, note]);
 			if (!mounted.current) return;
-			setNotes((current) => [...current, note]);
+			setNotes((current) => current.some((item) => item.id === note.id) ? current : [...current, note]);
 			setAttachTo(null);
 			setDraft("");
 		} finally {
 			if (mounted.current) setAdding(false);
 		}
-	}, [attachTo, messageId]);
+	}, [attachTo, messageId, conversationKey]);
 
 	const update = useCallback(async (noteId: string, html: string) => {
 		const note = await sendNote(`/api/messages/${messageId}/notes/${noteId}`, "PATCH", { html });
+		changeCachedConversationNotes(conversationKey, (current) => current.map((item) => item.id === noteId ? note : item));
 		if (!mounted.current) return;
 		setNotes((current) => current.map((item) => (item.id === noteId ? note : item)));
 		setEditDraft(noteId, null);
-	}, [messageId, setEditDraft]);
+	}, [messageId, conversationKey, setEditDraft]);
 
 	const remove = useCallback(async (noteId: string) => {
 		const response = await authFetch(`/api/messages/${messageId}/notes/${noteId}`, { method: "DELETE" });
 		if (!response.ok && response.status !== 404) throw new Error("Note delete failed");
+		changeCachedConversationNotes(conversationKey, (current) => current.filter((item) => item.id !== noteId));
 		if (!mounted.current) return;
 		setNotes((current) => current.filter((item) => item.id !== noteId));
 		setEditDraft(noteId, null);
-	}, [messageId, setEditDraft]);
+	}, [messageId, conversationKey, setEditDraft]);
 
 	const emailById = useMemo(() => new Map(emails.map((item) => [item.id, item])), [emails]);
 	const email = useCallback((id: string) => emailById.get(id), [emailById]);

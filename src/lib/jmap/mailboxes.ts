@@ -8,6 +8,7 @@ import { decodeMailboxRef, encodeMailboxRef, roleToStatus, SYSTEM_ROLES } from "
 import { getMailboxState } from "./state";
 import type { AccessibleMailbox, JmapContext, JmapMethodHandler, SystemRole } from "./types";
 import { listFoldersByMailbox, listJmapMailboxes } from "./access";
+import { cachedForState } from "./state-cache";
 
 const ROLE_NAMES: Record<SystemRole, string> = {
 	inbox: "Inbox",
@@ -25,7 +26,13 @@ type Counts = { total: number; unread: number };
  * Per-mailbox tallies in one pass: rows grouped by (mailbox, status, folder)
  * are folded into the JMAP Mailbox each combination belongs to.
  */
-async function loadCounts(ctx: JmapContext, mailboxIds: string[]): Promise<Map<string, Counts>> {
+async function loadCounts(ctx: JmapContext, mailboxIds: string[]): Promise<ReadonlyMap<string, Counts>> {
+	// The grouped scan reads every message of the mailboxes, and clients ask for it on every poll.
+	// Cached as entries: the stored layer keeps JSON.
+	return new Map(await cachedForState(ctx, `mailbox-counts\n${[...mailboxIds].sort().join(",")}`, async () => [...(await scanCounts(ctx, mailboxIds))]));
+}
+
+async function scanCounts(ctx: JmapContext, mailboxIds: string[]): Promise<Map<string, Counts>> {
 	const result = new Map<string, Counts>();
 	if (mailboxIds.length === 0) return result;
 	const rows = await ctx.db

@@ -25,6 +25,10 @@ export const settingsNavSections: SettingsNavSection[] = [
 				labelKey: "settings.nav.appPasswords",
 			},
 			{
+				href: "/settings/mcp-credentials",
+				labelKey: "settings.nav.mcpCredentials",
+			},
+			{
 				href: "/settings/rules",
 				labelKey: "settings.nav.rules",
 			},

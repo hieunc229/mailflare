@@ -12,7 +12,6 @@ import {
   CalendarClock,
   Clock,
   FileText,
-  Folder,
   Inbox,
   MailPlus,
   Plus,
@@ -38,18 +37,17 @@ import { useMessageCounts } from "@/hooks/use-message-counts";
 import { hasActivePromotions } from "@/lib/promotions/ui-utils";
 import { AUTH_SESSION_CHANGED_EVENT, authFetch } from "@/lib/auth/client";
 import { getMailboxFolders, invalidateFolderCache } from "@/lib/folders/client";
+import { setConversationLabel } from "@/lib/labels/client";
 import {
   DEFAULT_FOLDER_COLOR,
   FOLDER_COLOR_OPTIONS,
 } from "@/lib/folders/colors";
 import type { FolderColor } from "@/lib/folders/types";
-import { cn } from "@/lib/utils";
 import { NavItem } from "./components-nav";
 import type { NavLink } from "./components-nav-types";
 import type { CustomFolder } from "./dashboard-nav-types";
 import {
   getFolderNavCount,
-  moveMessagesToCustomFolder,
   moveMessagesToSystemFolder,
 } from "./dashboard-nav-utils";
 import { NavSectionHeader, useSectionOpen } from "./nav-section-header";
@@ -130,6 +128,7 @@ export function DashboardNav({ className }: { className?: string }) {
   const [addingFolder, setAddingFolder] = useState(false);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const [folderError, setFolderError] = useState<string | null>(null);
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const promotionsOn = hasActivePromotions(counts.promotionModes);
   const linksWithCounts: NavLink[] = links.filter((link) => (link.href !== "/scheduled" || counts.folders.scheduled.total > 0) && (link.href !== "/promotions" || promotionsOn) && (link.href !== "/subscriptions" || promotionsOn)).map(({ labelKey, ...rest }): NavLink => {
     const link = { ...rest, label: t(labelKey) };
@@ -209,20 +208,32 @@ export function DashboardNav({ className }: { className?: string }) {
     if (!selectedMailbox?.id) return;
 
     let cancelled = false;
-    getMailboxFolders<{ folders?: CustomFolder[] }>(selectedMailbox.id)
-      .then((data) => {
-        if (!cancelled) setFolders(data.folders ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setFolders([]);
-      });
-
+    const load = () => {
+      getMailboxFolders<{ folders?: CustomFolder[] }>(selectedMailbox.id)
+        .then((data) => {
+          if (!cancelled) setFolders(data.folders ?? []);
+        })
+        .catch(() => {
+          if (!cancelled) setFolders([]);
+        });
+    };
+    load();
+    window.addEventListener("mailflare:folders-changed", load);
     return () => {
       cancelled = true;
+      window.removeEventListener("mailflare:folders-changed", load);
     };
   }, [selectedMailbox?.id]);
 
-  async function createFolder(event: FormEvent<HTMLFormElement>) {
+  function openFolderDialog(folder?: CustomFolder) {
+    setEditingFolderId(folder?.id ?? null);
+    setNewFolderName(folder?.name ?? "");
+    setNewFolderColor(FOLDER_COLOR_OPTIONS.find((option) => option.value === folder?.color)?.value ?? DEFAULT_FOLDER_COLOR);
+    setFolderError(null);
+    setFolderDialogOpen(true);
+  }
+
+  async function saveFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedMailbox?.id || !newFolderName.trim()) return;
 
@@ -230,9 +241,10 @@ export function DashboardNav({ className }: { className?: string }) {
     setFolderError(null);
     try {
       const response = await authFetch("/api/folders", {
-        method: "POST",
+        method: editingFolderId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: editingFolderId ?? undefined,
           mailboxId: selectedMailbox.id,
           name: newFolderName,
           color: newFolderColor,
@@ -240,14 +252,15 @@ export function DashboardNav({ className }: { className?: string }) {
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
-        setFolderError(typeof body?.error === "string" ? body.error : t("navigation.createFolderFailed"));
+        setFolderError(typeof body?.error === "string" ? body.error : t(editingFolderId ? "navigation.updateFolderFailed" : "navigation.createFolderFailed"));
         return;
       }
       const folder = (await response.json()) as CustomFolder;
       invalidateFolderCache();
       setFolders((items) =>
-        [...items, folder].sort((a, b) => a.name.localeCompare(b.name)),
+        [...items.filter((item) => item.id !== folder.id), folder].sort((a, b) => a.name.localeCompare(b.name)),
       );
+      window.dispatchEvent(new Event("mailflare:folders-changed"));
       setNewFolderName("");
       setNewFolderColor(DEFAULT_FOLDER_COLOR);
       setFolderDialogOpen(false);
@@ -279,7 +292,7 @@ export function DashboardNav({ className }: { className?: string }) {
       {!minimal && (
         <NavSectionHeader label={t("navigation.folders")} open={foldersSectionOpen} onToggle={toggleFoldersSection}>
           {selectedMailbox && (
-            <Dialog open={folderDialogOpen} onOpenChange={(open) => { setFolderDialogOpen(open); if (!open) setFolderError(null); }}>
+            <Dialog open={folderDialogOpen} onOpenChange={(open) => { if (open) openFolderDialog(); else { setFolderDialogOpen(false); setFolderError(null); } }}>
               <DialogTrigger asChild>
                 <button
                   type="button"
@@ -291,12 +304,12 @@ export function DashboardNav({ className }: { className?: string }) {
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>{t("navigation.createFolder")}</DialogTitle>
+                  <DialogTitle>{t(editingFolderId ? "navigation.editFolder" : "navigation.createFolder")}</DialogTitle>
                   <DialogDescription>
-                    {t("navigation.folderDescription")}
+                    {t(editingFolderId ? "navigation.editFolderDescription" : "navigation.folderDescription")}
                   </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={createFolder} className="space-y-4">
+                <form onSubmit={saveFolder} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="folderName">{t("navigation.folderName")}</Label>
                     <Input
@@ -338,7 +351,9 @@ export function DashboardNav({ className }: { className?: string }) {
                     type="submit"
                     disabled={addingFolder || !newFolderName.trim()}
                   >
-                    {addingFolder ? t("navigation.creating") : t("navigation.createFolder")}
+                    {editingFolderId
+                      ? t(addingFolder ? "common.saving" : "common.save")
+                      : t(addingFolder ? "navigation.creating" : "navigation.createFolder")}
                   </Button>
                 </form>
               </DialogContent>
@@ -360,7 +375,7 @@ export function DashboardNav({ className }: { className?: string }) {
           visibleIds: (ordered) => {
             if (!foldersOverflow || foldersOpen) return ordered;
             const first = ordered.slice(0, MAX_VISIBLE_FOLDERS);
-            const active = ordered.slice(MAX_VISIBLE_FOLDERS).find((id) => isActiveHref(`/folders/${id}`));
+            const active = ordered.slice(MAX_VISIBLE_FOLDERS).find((id) => isActiveHref(`/labels/${id}`));
             return active ? [...first, active] : first;
           },
           items: folders.map((folder) => ({
@@ -368,15 +383,19 @@ export function DashboardNav({ className }: { className?: string }) {
             node: (
               <NavItem
                 wrap
+                boldActive={false}
+                onEdit={() => openFolderDialog(folder)}
+                editLabel={t("navigation.editFolder")}
                 link={{
-                  href: `/folders/${folder.id}`,
+                  href: `/labels/${folder.id}`,
                   label: folder.name,
-                  icon: Folder,
+                  icon: Tag,
                   preloadMessages: true,
                   iconColor: folder.color,
                   count: counts.customFolders[folder.id]?.unread,
-                  onMessageDrop: (messageIds: string[]) =>
-                    void moveMessagesToCustomFolder(messageIds, folder.id),
+                  onMessageDrop: (messageIds: string[]) => {
+                    void Promise.all(messageIds.map((messageId) => setConversationLabel(messageId, folder.id, true))).catch(() => {});
+                  },
                 }}
               />
             ),

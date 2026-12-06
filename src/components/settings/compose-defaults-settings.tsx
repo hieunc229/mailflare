@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { loadComposePreferences, updateComposePreferences } from "@/components/compose/compose-preferences-utils";
 import { useLanguage } from "@/components/language-provider";
@@ -54,19 +55,19 @@ export function ComposeDefaultsSettings() {
 					<span className="block text-sm font-medium text-neutral-900">{t("settings.compose.trackOpensTitle")}</span>
 					<span className="mt-1 block text-sm text-neutral-500">{t("settings.compose.trackOpensDescription")}</span>
 				</span>
-				<Switch
+				{loading ? <Skeleton className="h-6 w-11 rounded-full" /> : <Switch
 					checked={preferences.trackOpensDefault}
 					disabled={loading || saving}
 					onCheckedChange={(trackOpensDefault) => change({ trackOpensDefault })}
 					aria-label={t("settings.compose.trackOpensTitle")}
-				/>
+				/>}
 			</label>
 			<div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
 				<span className="flex-1">
 					<label htmlFor="compose-undo-send" className="block text-sm font-medium text-neutral-900">{t("settings.compose.undoTitle")}</label>
 					<span className="mt-1 block text-sm text-neutral-500">{t("settings.compose.undoDescription")}</span>
 				</span>
-				<Select
+				{loading ? <Skeleton className="h-9 w-32" /> : <Select
 					id="compose-undo-send"
 					value={String(preferences.undoSendSeconds)}
 					disabled={loading || saving}
@@ -81,7 +82,7 @@ export function ComposeDefaultsSettings() {
 							{seconds === 0 ? t("settings.compose.undoOff") : t("settings.compose.undoSeconds", { seconds })}
 						</option>
 					))}
-				</Select>
+				</Select>}
 			</div>
 			{error && <p role="alert" className="px-4 text-sm text-red-600">{error}</p>}
 		</div>

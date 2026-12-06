@@ -64,14 +64,15 @@ export async function resolveThreadId(db: Db, input: ResolveThreadInput): Promis
 			const threadId = parent.threadId ?? normalizeMessageId(parent.providerMessageId) ?? newId("thr");
 			// In-Reply-To is attacker-controlled, so an inbound message only joins a conversation
 			// that its sender already takes part in.
-			if (!input.senderAddress || await isThreadParticipant(db, input.mailboxId, threadId, input.senderAddress)) return threadId;
+			// Only imports pass no sender at all; inbound mail with an empty one is a stranger.
+			if (input.senderAddress == null || (input.senderAddress && await isThreadParticipant(db, input.mailboxId, threadId, input.senderAddress))) return threadId;
 			return newId("thr");
 		}
 	}
 
 	const own = normalizeMessageId(input.messageId);
 	// A Message-ID that is already some stored thread's id must not pull this message into it.
-	if (own && input.mailboxId && input.senderAddress) {
+	if (own && input.mailboxId && input.senderAddress != null) {
 		const [taken] = await db.select({ id: messages.id }).from(messages).where(and(eq(messages.mailboxId, input.mailboxId), eq(messages.threadId, own))).limit(1);
 		if (taken) return newId("thr");
 	}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasAdminAccount } from "@/lib/auth/setup";
 import { getEnv } from "@/lib/cloudflare";
+import { canPlatformReceiveByDefault } from "@/lib/domains/platform";
 import { preflightSetupDomain } from "@/lib/domains/preflight";
 import { isManualZone } from "@/lib/domains/provision";
 import { hasConflictingMxRecords } from "@/lib/domains/mx-records";
@@ -30,7 +31,8 @@ export async function POST(request: Request) {
 	try {
 		const domain = await preflightSetupDomain(env, parsed.data.hostname, { skipDns: parsed.data.skipDns });
 		// A manual domain has no Cloudflare zone to inspect, so nothing here conflicts.
-		if (isManualZone(domain.zone.id)) return NextResponse.json({ hasExistingMx: false });
+		// Nor does one that this installation will not receive through Cloudflare.
+		if (isManualZone(domain.zone.id) || !canPlatformReceiveByDefault(env)) return NextResponse.json({ hasExistingMx: false });
 		const hasExistingMx = await hasConflictingMxRecords(
 			env,
 			domain.zone.id,

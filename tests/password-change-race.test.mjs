@@ -17,7 +17,9 @@ const fixture = await loadFixture({
 		"@/lib/auth/webauthn/grants": "export async function consumeStepUpGrant(){return false} export async function bumpSecurityVersion(){globalThis.passwordChangeRace.sqlite.exec('UPDATE users SET security_version=security_version+1')}",
 		"@/lib/auth/webauthn/credentials": "export async function countPasskeys(){return 1}",
 		"@/lib/auth/activity": "export async function recordAuthActivity(){}",
-		"./utils": "export async function parseChangePasswordRequest(){return {currentPassword:'current-password',newPassword:'new-password'}}",
+		"./utils": "export async function parseChangePasswordRequest(){return {currentPassword:'current-password',newPassword:'new-password',code:'123456'}}",
+		"@/lib/auth/rate-limit": "export async function allowLoginAttempt(){return true}",
+		"@/lib/auth/mfa": "export async function verifySecondFactor(){return 'totp'}",
 	},
 });
 const { PATCH } = await fixture.import();

@@ -49,6 +49,8 @@ export async function POST(request: Request) {
 		textBody: text || null,
 		htmlBody: html || null,
 		status: "template",
+		// Private to its author, like a draft, even in a shared mailbox.
+		privateDraft: true,
 		read: true,
 	});
 	return NextResponse.json({ template: { id, subject: title, htmlBody: html || null, textBody: text || null } }, { status: 201 });
