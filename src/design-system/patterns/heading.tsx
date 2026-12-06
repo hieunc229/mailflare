@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import type { PageHeaderProps, PanelSectionProps, SectionHeadingProps } from "./types";
+import { Panel } from "./panel";
+import type { PageHeaderProps, PanelSectionProps, SectionGroupProps, SectionHeadingProps } from "./types";
 
 /**
  * Page title (`h1`) with an optional description.
@@ -44,5 +45,24 @@ export function PanelSection({ title, description, children, className, id }: Pa
 			<SectionHeading level={3} title={title} description={description} className="mb-4" />
 			{children}
 		</div>
+	);
+}
+
+/**
+ * A group of related settings: a level-2 heading over one divided Panel. Put one `PanelSection` per setting inside.
+ * This is the layout of Settings > Inbox and of the admin General page.
+ *
+ * @example
+ * <SectionGroup title="Sending" description="How mail leaves.">
+ * 	<PanelSection title="Attachments">…</PanelSection>
+ * 	<PanelSection title="Shared Files">…</PanelSection>
+ * </SectionGroup>
+ */
+export function SectionGroup({ title, description, children, className, id }: SectionGroupProps) {
+	return (
+		<section id={id} className={cn("space-y-4", className)}>
+			<SectionHeading title={title} description={description} />
+			<Panel className="divide-y divide-line-subtle">{children}</Panel>
+		</section>
 	);
 }

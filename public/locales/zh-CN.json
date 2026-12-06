@@ -3168,5 +3168,12 @@
 	"general.sharedFilesStyleLinks": "纯链接列表",
 	"attachment.sharedExpires": "{days} 天后过期",
 	"general.directAttach": "Send files attached up to (MB)",
-	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB.",
+	"general.groupMail": "Sending mail",
+	"general.groupMailDescription": "How outgoing files are attached or shared.",
+	"general.attachmentsDescribe": "How large a message can be and when files are sent as download cards.",
+	"general.groupStorage": "Storage",
+	"general.groupStorageDescription": "How much space each person gets.",
+	"general.groupSync": "Sync",
+	"general.groupSyncDescription": "Connecting phones and other apps."
 }

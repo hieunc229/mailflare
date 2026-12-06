@@ -221,6 +221,18 @@ Titled group inside a divided panel. Props: `title`, `description`, `children`, 
 </Panel>
 ```
 
+### SectionGroup
+A group of related settings: a level-2 heading over one divided `Panel`, with one `PanelSection` per setting. Props: `title`, `description`, `children`, `id`, `className`. A page is a stack of groups (`space-y-8`), each group a stack of sections. Settings > Inbox and the admin General page use it.
+
+```tsx
+<div className="space-y-8">
+	<SectionGroup title={t("general.groupMail")} description={t("general.groupMailDescription")}>
+		<PanelSection title={t("general.attachments")} description={t("general.attachmentsDescribe")}>{form}</PanelSection>
+		<PanelSection title={t("general.sharedFiles")}>{form}</PanelSection>
+	</SectionGroup>
+</div>
+```
+
 ### Field
 Label, control, hint. Props: `label`, `htmlFor`, `hint`, `spacing` (`sm` \| `md`).
 

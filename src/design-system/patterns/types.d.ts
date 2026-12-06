@@ -17,6 +17,9 @@ export type SectionHeadingProps = PageHeaderProps & { level?: 2 | 3 };
 
 export type PanelSectionProps = PageHeaderProps & { children: ReactNode; id?: string };
 
+/** A titled group of settings: a level-2 heading over one divided panel of `PanelSection`s. */
+export type SectionGroupProps = PageHeaderProps & { children: ReactNode; id?: string };
+
 export type FieldProps = {
 	label: ReactNode;
 	htmlFor: string;
