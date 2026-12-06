@@ -622,6 +622,14 @@
         "INSERT INTO \"conversation_labels\" (\"id\", \"folder_id\", \"mailbox_id\", \"thread_key\", \"created_at\")\nSELECT 'clbl_' || min(\"id\"), \"folder_id\", \"mailbox_id\", coalesce(\"thread_id\", \"id\"), floor(extract(epoch from now()))::bigint\nFROM \"messages\"\nWHERE \"folder_id\" IS NOT NULL AND \"mailbox_id\" IS NOT NULL\nGROUP BY \"folder_id\", \"mailbox_id\", coalesce(\"thread_id\", \"id\");",
         "UPDATE \"messages\" SET \"folder_id\" = NULL WHERE \"folder_id\" IS NOT NULL;"
       ]
+    },
+    {
+      "name": "0036_vacation_responder.sql",
+      "statements": [
+        "ALTER TABLE \"mailboxes\" ADD COLUMN \"auto_reply_start_at\" bigint;",
+        "ALTER TABLE \"mailboxes\" ADD COLUMN \"auto_reply_end_at\" bigint;",
+        "ALTER TABLE \"mailboxes\" ADD COLUMN \"auto_reply_activated_at\" bigint;"
+      ]
     }
   ]
 }

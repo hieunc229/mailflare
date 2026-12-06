@@ -1049,6 +1049,14 @@
         "INSERT INTO `conversation_labels` (`id`, `folder_id`, `mailbox_id`, `thread_key`, `created_at`)\nSELECT 'clbl_' || min(`id`), `folder_id`, `mailbox_id`, coalesce(`thread_id`, `id`), cast(strftime('%s','now') as integer)\nFROM `messages`\nWHERE `folder_id` IS NOT NULL AND `mailbox_id` IS NOT NULL\nGROUP BY `folder_id`, `mailbox_id`, coalesce(`thread_id`, `id`);",
         "UPDATE `messages` SET `folder_id` = NULL WHERE `folder_id` IS NOT NULL;"
       ]
+    },
+    {
+      "name": "0112_vacation_responder.sql",
+      "statements": [
+        "ALTER TABLE `mailboxes` ADD `auto_reply_start_at` integer;",
+        "ALTER TABLE `mailboxes` ADD `auto_reply_end_at` integer;",
+        "ALTER TABLE `mailboxes` ADD `auto_reply_activated_at` integer;"
+      ]
     }
   ]
 }
