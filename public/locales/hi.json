@@ -3175,5 +3175,19 @@
 	"mcp.settings.edit": "संपादित करें",
 	"mcp.settings.editTitle": "{name} संपादित करें",
 	"mcp.settings.saveChanges": "बदलाव सहेजें",
-	"mcp.settings.keepSecret": "सहेजा टोकन रखने के लिए खाली छोड़ें।"
+	"mcp.settings.keepSecret": "सहेजा टोकन रखने के लिए खाली छोड़ें।",
+	"general.sharedFiles": "साझा फ़ाइलें",
+	"general.sharedFilesDescribe": "बड़ी फ़ाइलें डाउनलोड लिंक के रूप में भेजी जाती हैं। प्रस्तुति चुनें।",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "आपका संदेश (वैकल्पिक)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "डाउनलोड लिंक कितने दिनों में समाप्त",
+	"general.sharedFilesDaysHint": "1 से 365 दिन। संदेश में भी यही लिखा जाता है।",
+	"general.sharedFilesLocale": "सूचना की भाषा",
+	"general.sharedFilesLocaleAuto": "स्वचालित (प्रेषक की भाषा)",
+	"general.sharedFilesStyle": "फ़ाइलें कैसे दिखें",
+	"general.sharedFilesStyleCard": "अनुलग्नक जैसे कार्ड (अनुशंसित)",
+	"general.sharedFilesStyleLinks": "लिंक की सादी सूची",
+	"attachment.sharedExpires": "{days} दिनों में समाप्त"
 }

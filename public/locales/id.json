@@ -3152,5 +3152,19 @@
 	"mcp.settings.edit": "Edit",
 	"mcp.settings.editTitle": "Edit {name}",
 	"mcp.settings.saveChanges": "Simpan perubahan",
-	"mcp.settings.keepSecret": "Kosongkan untuk mempertahankan token tersimpan."
+	"mcp.settings.keepSecret": "Kosongkan untuk mempertahankan token tersimpan.",
+	"general.sharedFiles": "File bersama",
+	"general.sharedFilesDescribe": "File yang terlalu besar dikirim sebagai tautan unduhan. Pilih tampilannya.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Pesan Anda (opsional)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "Tautan kedaluwarsa setelah (hari)",
+	"general.sharedFilesDaysHint": "Antara 1 dan 365 hari. Ini juga yang ditampilkan di pesan.",
+	"general.sharedFilesLocale": "Bahasa pemberitahuan",
+	"general.sharedFilesLocaleAuto": "Otomatis (bahasa pengirim)",
+	"general.sharedFilesStyle": "Tampilan file bersama",
+	"general.sharedFilesStyleCard": "Kartu seperti lampiran (disarankan)",
+	"general.sharedFilesStyleLinks": "Daftar tautan sederhana",
+	"attachment.sharedExpires": "Kedaluwarsa dalam {days} hari"
 }

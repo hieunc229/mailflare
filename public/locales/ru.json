@@ -3217,5 +3217,19 @@
 	"agent.action.add_note": "Добавить заметку",
 	"agent.action.approve": "Одобрить",
 	"agent.action.waiting": "Ожидает вас",
-	"agent.action.finishUnsubscribe": "Откройте страницу отправителя, чтобы завершить отписку"
+	"agent.action.finishUnsubscribe": "Откройте страницу отправителя, чтобы завершить отписку",
+	"general.sharedFiles": "Общие файлы",
+	"general.sharedFilesDescribe": "Слишком большие файлы отправляются ссылками. Выберите, как их увидит получатель.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Своё сообщение (необязательно)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "Ссылки действуют (дней)",
+	"general.sharedFilesDaysHint": "От 1 до 365 дней. Это же указывается в сообщении.",
+	"general.sharedFilesLocale": "Язык уведомления",
+	"general.sharedFilesLocaleAuto": "Автоматически (язык отправителя)",
+	"general.sharedFilesStyle": "Вид общих файлов",
+	"general.sharedFilesStyleCard": "Карточки как вложения (рекомендуется)",
+	"general.sharedFilesStyleLinks": "Простой список ссылок",
+	"attachment.sharedExpires": "Истекает через {days} дн."
 }

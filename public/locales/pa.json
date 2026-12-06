@@ -3175,5 +3175,19 @@
 	"mcp.settings.edit": "ਸੋਧੋ",
 	"mcp.settings.editTitle": "{name} ਸੋਧੋ",
 	"mcp.settings.saveChanges": "ਬਦਲਾਅ ਸੰਭਾਲੋ",
-	"mcp.settings.keepSecret": "ਸੰਭਾਲਿਆ ਟੋਕਨ ਰੱਖਣ ਲਈ ਖਾਲੀ ਛੱਡੋ।"
+	"mcp.settings.keepSecret": "ਸੰਭਾਲਿਆ ਟੋਕਨ ਰੱਖਣ ਲਈ ਖਾਲੀ ਛੱਡੋ।",
+	"general.sharedFiles": "Shared Files",
+	"general.sharedFilesDescribe": "Files too large for the message are sent as download links. Choose how those files reach the recipient.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Your own message (optional)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "Download links expire after (days)",
+	"general.sharedFilesDaysHint": "Between 1 and 365 days. This is also what the message states.",
+	"general.sharedFilesLocale": "Notice language",
+	"general.sharedFilesLocaleAuto": "Automatic (the sender's language)",
+	"general.sharedFilesStyle": "How Shared Files appear",
+	"general.sharedFilesStyleCard": "Attachment-style cards (recommended)",
+	"general.sharedFilesStyleLinks": "Plain list of links",
+	"attachment.sharedExpires": "Expires in {days} days"
 }

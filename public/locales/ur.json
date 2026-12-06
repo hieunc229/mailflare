@@ -3175,5 +3175,19 @@
 	"mcp.settings.edit": "ترمیم",
 	"mcp.settings.editTitle": "{name} میں ترمیم",
 	"mcp.settings.saveChanges": "تبدیلیاں محفوظ کریں",
-	"mcp.settings.keepSecret": "محفوظ ٹوکن برقرار رکھنے کے لیے خالی چھوڑیں۔"
+	"mcp.settings.keepSecret": "محفوظ ٹوکن برقرار رکھنے کے لیے خالی چھوڑیں۔",
+	"general.sharedFiles": "مشترکہ فائلیں",
+	"general.sharedFilesDescribe": "بڑی فائلیں ڈاؤن لوڈ لنکس کے طور پر بھیجی جاتی ہیں۔ پیشکش منتخب کریں۔",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "آپ کا اپنا پیغام (اختیاری)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "ڈاؤن لوڈ لنکس کتنے دنوں میں ختم",
+	"general.sharedFilesDaysHint": "1 سے 365 دن۔ پیغام میں بھی یہی لکھا جاتا ہے۔",
+	"general.sharedFilesLocale": "اطلاع کی زبان",
+	"general.sharedFilesLocaleAuto": "خودکار (بھیجنے والے کی زبان)",
+	"general.sharedFilesStyle": "فائلیں کیسے دکھیں",
+	"general.sharedFilesStyleCard": "منسلکہ طرز کارڈز (تجویز کردہ)",
+	"general.sharedFilesStyleLinks": "لنکس کی سادہ فہرست",
+	"attachment.sharedExpires": "{days} دنوں میں ختم ہوگا"
 }

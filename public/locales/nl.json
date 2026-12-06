@@ -3175,5 +3175,19 @@
 	"agent.action.add_note": "Notitie toevoegen",
 	"agent.action.approve": "Goedkeuren",
 	"agent.action.waiting": "Wacht op jou",
-	"agent.action.finishUnsubscribe": "Open de pagina van de afzender om het afmelden te voltooien"
+	"agent.action.finishUnsubscribe": "Open de pagina van de afzender om het afmelden te voltooien",
+	"general.sharedFiles": "Gedeelde bestanden",
+	"general.sharedFilesDescribe": "Te grote bestanden gaan als downloadlinks. Kies hoe ze aankomen.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Eigen bericht (optioneel)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "Links verlopen na (dagen)",
+	"general.sharedFilesDaysHint": "Tussen 1 en 365 dagen. Dat staat ook in het bericht.",
+	"general.sharedFilesLocale": "Taal van de melding",
+	"general.sharedFilesLocaleAuto": "Automatisch (taal van de afzender)",
+	"general.sharedFilesStyle": "Weergave van gedeelde bestanden",
+	"general.sharedFilesStyleCard": "Kaarten als bijlage (aanbevolen)",
+	"general.sharedFilesStyleLinks": "Eenvoudige lijst met links",
+	"attachment.sharedExpires": "Verloopt over {days} dagen"
 }

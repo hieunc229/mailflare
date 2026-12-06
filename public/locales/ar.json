@@ -3259,5 +3259,19 @@
 	"mcp.settings.edit": "تعديل",
 	"mcp.settings.editTitle": "تعديل {name}",
 	"mcp.settings.saveChanges": "حفظ التغييرات",
-	"mcp.settings.keepSecret": "اتركه فارغًا للإبقاء على الرمز المحفوظ."
+	"mcp.settings.keepSecret": "اتركه فارغًا للإبقاء على الرمز المحفوظ.",
+	"general.sharedFiles": "الملفات المشتركة",
+	"general.sharedFilesDescribe": "تُرسل الملفات الكبيرة كروابط تنزيل. اختر طريقة عرضها.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "رسالتك الخاصة (اختياري)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "تنتهي صلاحية الروابط بعد (أيام)",
+	"general.sharedFilesDaysHint": "بين 1 و365 يومًا. تذكر الرسالة ذلك أيضًا.",
+	"general.sharedFilesLocale": "لغة الإشعار",
+	"general.sharedFilesLocaleAuto": "تلقائي (لغة المرسل)",
+	"general.sharedFilesStyle": "طريقة عرض الملفات",
+	"general.sharedFilesStyleCard": "بطاقات كالمرفقات (موصى به)",
+	"general.sharedFilesStyleLinks": "قائمة روابط بسيطة",
+	"attachment.sharedExpires": "تنتهي الصلاحية خلال {days} يومًا"
 }

@@ -1,7 +1,8 @@
 import type { AttachmentContent } from "./attachment-types";
 import { CLOUDFLARE_MESSAGE_LIMIT_BYTES, MIME_SAFETY_MARGIN_BYTES, planAttachmentDelivery } from "./attachment-limits";
 import type { SendingProvider } from "./outbound-provider-types";
-import { SHARED_ATTACHMENT_LINK_DAYS, getOrCreateSharedAttachmentUrl } from "./shared-attachments";
+import { getOrCreateSharedAttachmentUrl } from "./shared-attachments";
+import { getSharedFilesSettings } from "./attachment-policy";
 import { sharedFileNotice } from "./shared-file-notice";
 import type { SharedFileLink } from "./shared-file-notice";
 import { createTranslator, defaultTranslator, loadMessages, resolveLocale } from "@/lib/i18n/utils";
@@ -31,6 +32,7 @@ export async function prepareOutboundAttachments(
 	const encoder = new TextEncoder();
 	const baseSize = encoder.encode(message.subject + (message.html ?? "") + (message.text ?? "") + JSON.stringify(message.headers)).byteLength + 8192;
 	const sizes = attachments.map((attachment) => attachment.content?.byteLength ?? attachment.size ?? 0);
+	const shared = await getSharedFilesSettings(env);
 	const plan = planAttachmentDelivery(provider, sizes, baseSize);
 	const direct: AttachmentContent[] = [];
 	const linked: SharedFileLink[] = [];
@@ -45,14 +47,20 @@ export async function prepareOutboundAttachments(
 			continue;
 		}
 		if (!attachment.storageId) throw new Error("Large attachment was not stored in object storage");
-		linked.push({ filename: attachment.filename, size, url: await getOrCreateSharedAttachmentUrl(env, attachment.storageId, message.publicOrigin) });
+		linked.push({ filename: attachment.filename, size, url: await getOrCreateSharedAttachmentUrl(env, attachment.storageId, message.publicOrigin, shared.sharedFilesLinkDays) });
 	}
 	const cloudflare = provider === "cloudflare";
 	if (!linked.length) {
 		if (cloudflare && estimatedSize > CLOUDFLARE_MESSAGE_LIMIT_BYTES - MIME_SAFETY_MARGIN_BYTES) throw new Error("Message exceeds Cloudflare's 25 MiB email size limit");
 		return { attachments: direct, html: message.html, text: message.text };
 	}
-	const notice = sharedFileNotice(linked, SHARED_ATTACHMENT_LINK_DAYS, await senderTranslator(env, message.locale));
+	// The administrator's fixed language wins; otherwise the sender's own.
+	const translator = await senderTranslator(env, shared.sharedFilesNoticeLocale ?? message.locale);
+	const notice = sharedFileNotice(linked, shared.sharedFilesLinkDays, translator, {
+		enabled: shared.sharedFilesNoticeEnabled,
+		text: shared.sharedFilesNoticeText,
+		style: shared.sharedFilesCardStyle,
+	});
 	const text = notice.textBlock(message.text);
 	const html = `${message.html ?? ""}${notice.htmlBlock}`;
 	if (cloudflare && estimatedSize + encoder.encode(notice.text + notice.html).byteLength + 4096 > CLOUDFLARE_MESSAGE_LIMIT_BYTES - MIME_SAFETY_MARGIN_BYTES) {

@@ -3152,5 +3152,19 @@
 	"mcp.settings.edit": "編集",
 	"mcp.settings.editTitle": "{name} を編集",
 	"mcp.settings.saveChanges": "変更を保存",
-	"mcp.settings.keepSecret": "空欄にすると保存済みのトークンを保持します。"
+	"mcp.settings.keepSecret": "空欄にすると保存済みのトークンを保持します。",
+	"general.sharedFiles": "共有ファイル",
+	"general.sharedFilesDescribe": "大きすぎるファイルはダウンロードリンクとして送信されます。表示方法を選択してください。",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "独自のメッセージ（任意）",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "ダウンロードリンクの有効期限（日）",
+	"general.sharedFilesDaysHint": "1〜365日。メッセージにもこの日数が表示されます。",
+	"general.sharedFilesLocale": "通知の言語",
+	"general.sharedFilesLocaleAuto": "自動（送信者の言語）",
+	"general.sharedFilesStyle": "共有ファイルの表示",
+	"general.sharedFilesStyleCard": "添付ファイル風カード（推奨）",
+	"general.sharedFilesStyleLinks": "リンクの一覧",
+	"attachment.sharedExpires": "{days}日後に失効"
 }

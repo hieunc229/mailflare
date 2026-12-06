@@ -3152,5 +3152,19 @@
 	"mcp.settings.edit": "Sửa",
 	"mcp.settings.editTitle": "Sửa {name}",
 	"mcp.settings.saveChanges": "Lưu thay đổi",
-	"mcp.settings.keepSecret": "Để trống để giữ token đã lưu."
+	"mcp.settings.keepSecret": "Để trống để giữ token đã lưu.",
+	"general.sharedFiles": "Tệp chia sẻ",
+	"general.sharedFilesDescribe": "Tệp quá lớn được gửi dưới dạng liên kết tải xuống. Chọn cách hiển thị.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Tin nhắn của bạn (tùy chọn)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "Liên kết hết hạn sau (ngày)",
+	"general.sharedFilesDaysHint": "Từ 1 đến 365 ngày. Thông báo cũng ghi số ngày này.",
+	"general.sharedFilesLocale": "Ngôn ngữ thông báo",
+	"general.sharedFilesLocaleAuto": "Tự động (ngôn ngữ người gửi)",
+	"general.sharedFilesStyle": "Cách hiển thị tệp",
+	"general.sharedFilesStyleCard": "Thẻ như tệp đính kèm (khuyến nghị)",
+	"general.sharedFilesStyleLinks": "Danh sách liên kết",
+	"attachment.sharedExpires": "Hết hạn sau {days} ngày"
 }

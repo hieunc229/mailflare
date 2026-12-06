@@ -84,3 +84,22 @@ test("two files get two separately escaping cards", () => {
 	assert.match(notice.html, />TXT</);
 	assert.match(notice.html, /href="https:\/\/x\.test\/one\?a=1&amp;b=2"/);
 });
+
+test("the sentence and expiry line appear only when enabled, with the administrator's text and days", () => {
+	const off = sharedFileNotice(files, 14);
+	assert.equal(off.intro, "");
+	assert.doesNotMatch(off.html, /Expires in/);
+	const on = sharedFileNotice(files, 14, undefined, { enabled: true, text: "Shared with you <b>(expires in {days} days)</b>" });
+	assert.equal(on.intro, "Shared with you <b>(expires in 14 days)</b>");
+	assert.match(on.htmlBlock, /Shared with you &lt;b&gt;\(expires in 14 days\)&lt;\/b&gt;/);
+	assert.match(on.html, /Expires in 14 days/);
+	assert.match(on.textBlock("Hi"), /^Hi\n\nShared with you/);
+	assert.match(sharedFileNotice(files, 30, undefined, { enabled: true }).intro, /^Files shared through Mailflare/);
+});
+
+test("the links style keeps a plain list and clamps the lifetime", () => {
+	const links = sharedFileNotice(files, 9999, undefined, { style: "links" });
+	assert.match(links.htmlBlock, /<ul><li>Q3 &lt;report&gt;\.pdf/);
+	assert.doesNotMatch(links.htmlBlock, /role="presentation"/);
+	assert.match(sharedFileNotice(files, 9999, undefined, { enabled: true }).html, /Expires in 365 days/);
+});

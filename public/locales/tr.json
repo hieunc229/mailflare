@@ -3175,5 +3175,19 @@
 	"mcp.settings.edit": "Düzenle",
 	"mcp.settings.editTitle": "{name} öğesini düzenle",
 	"mcp.settings.saveChanges": "Değişiklikleri kaydet",
-	"mcp.settings.keepSecret": "Kayıtlı belirteci korumak için boş bırakın."
+	"mcp.settings.keepSecret": "Kayıtlı belirteci korumak için boş bırakın.",
+	"general.sharedFiles": "Paylaşılan dosyalar",
+	"general.sharedFilesDescribe": "Büyük dosyalar indirme bağlantısı olarak gönderilir. Görünümü seçin.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Kendi mesajınız (isteğe bağlı)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "Bağlantılar kaç gün sonra sona ersin",
+	"general.sharedFilesDaysHint": "1 ile 365 gün arası. Mesajda da bu yazar.",
+	"general.sharedFilesLocale": "Bildirim dili",
+	"general.sharedFilesLocaleAuto": "Otomatik (gönderenin dili)",
+	"general.sharedFilesStyle": "Paylaşılan dosyaların görünümü",
+	"general.sharedFilesStyleCard": "Ek tarzı kartlar (önerilir)",
+	"general.sharedFilesStyleLinks": "Basit bağlantı listesi",
+	"attachment.sharedExpires": "{days} gün içinde sona erer"
 }

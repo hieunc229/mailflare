@@ -3196,5 +3196,19 @@
 	"agent.action.add_note": "Aggiungi nota",
 	"agent.action.approve": "Approva",
 	"agent.action.waiting": "In attesa di te",
-	"agent.action.finishUnsubscribe": "Apri la pagina del mittente per completare l'annullamento dell'iscrizione"
+	"agent.action.finishUnsubscribe": "Apri la pagina del mittente per completare l'annullamento dell'iscrizione",
+	"general.sharedFiles": "File condivisi",
+	"general.sharedFilesDescribe": "I file troppo grandi vengono inviati come link di download. Scegli come presentarli.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Il tuo messaggio (facoltativo)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "I link scadono dopo (giorni)",
+	"general.sharedFilesDaysHint": "Tra 1 e 365 giorni. È anche ciò che indica il messaggio.",
+	"general.sharedFilesLocale": "Lingua del messaggio",
+	"general.sharedFilesLocaleAuto": "Automatico (lingua del mittente)",
+	"general.sharedFilesStyle": "Come appaiono i file",
+	"general.sharedFilesStyleCard": "Schede come allegati (consigliato)",
+	"general.sharedFilesStyleLinks": "Elenco semplice di link",
+	"attachment.sharedExpires": "Scade tra {days} giorni"
 }

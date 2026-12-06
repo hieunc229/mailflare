@@ -3217,5 +3217,19 @@
 	"agent.action.add_note": "Додати нотатку",
 	"agent.action.approve": "Схвалити",
 	"agent.action.waiting": "Очікує на вас",
-	"agent.action.finishUnsubscribe": "Відкрийте сторінку відправника, щоб завершити відписку"
+	"agent.action.finishUnsubscribe": "Відкрийте сторінку відправника, щоб завершити відписку",
+	"general.sharedFiles": "Спільні файли",
+	"general.sharedFilesDescribe": "Завеликі файли надсилаються посиланнями. Виберіть вигляд.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Власне повідомлення (необов'язково)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "Посилання діють (днів)",
+	"general.sharedFilesDaysHint": "Від 1 до 365 днів. Це ж зазначається в повідомленні.",
+	"general.sharedFilesLocale": "Мова повідомлення",
+	"general.sharedFilesLocaleAuto": "Автоматично (мова відправника)",
+	"general.sharedFilesStyle": "Вигляд спільних файлів",
+	"general.sharedFilesStyleCard": "Картки як вкладення (рекомендовано)",
+	"general.sharedFilesStyleLinks": "Простий список посилань",
+	"attachment.sharedExpires": "Спливає через {days} дн."
 }

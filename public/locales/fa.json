@@ -3175,5 +3175,19 @@
 	"mcp.settings.edit": "ویرایش",
 	"mcp.settings.editTitle": "ویرایش {name}",
 	"mcp.settings.saveChanges": "ذخیره تغییرات",
-	"mcp.settings.keepSecret": "برای حفظ توکن ذخیره‌شده خالی بگذارید."
+	"mcp.settings.keepSecret": "برای حفظ توکن ذخیره‌شده خالی بگذارید.",
+	"general.sharedFiles": "فایل‌های اشتراکی",
+	"general.sharedFilesDescribe": "فایل‌های بزرگ به‌صورت پیوند دانلود ارسال می‌شوند. نمایش را انتخاب کنید.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "پیام خودتان (اختیاری)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "انقضای پیوندها پس از (روز)",
+	"general.sharedFilesDaysHint": "بین ۱ تا ۳۶۵ روز. پیام نیز همین را ذکر می‌کند.",
+	"general.sharedFilesLocale": "زبان پیام",
+	"general.sharedFilesLocaleAuto": "خودکار (زبان فرستنده)",
+	"general.sharedFilesStyle": "نحوه نمایش فایل‌ها",
+	"general.sharedFilesStyleCard": "کارت‌های شبیه پیوست (توصیه‌شده)",
+	"general.sharedFilesStyleLinks": "فهرست ساده پیوندها",
+	"attachment.sharedExpires": "{days} روز دیگر منقضی می‌شود"
 }

@@ -1,7 +1,25 @@
 import { defaultTranslator } from "@/lib/i18n/utils";
 import type { Translator } from "@/lib/i18n/utils";
 
+export const SHARED_NOTICE_MAX_LENGTH = 500;
+export const DEFAULT_SHARED_LINK_DAYS = 30;
+
 export type SharedFileLink = { filename: string; size: number; url: string };
+
+export type SharedNoticeOptions = {
+	/** true adds the introductory sentence and the expiry line; the cards are always included. */
+	enabled?: boolean;
+	/** Administrator's own sentence; `{days}` becomes the link lifetime. Empty or null uses the translated default. */
+	text?: string | null;
+	/** "card" renders attachment-like cards, "links" a plain list. */
+	style?: "card" | "links";
+};
+
+/** A usable link lifetime: whole days between 1 and 365, the default when the value is unusable. */
+export function clampSharedLinkDays(value: number | null | undefined): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_SHARED_LINK_DAYS;
+	return Math.min(Math.max(Math.trunc(value), 1), 365);
+}
 
 export function escapeHtml(value: string): string {
 	return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
@@ -31,10 +49,26 @@ function fileBadge(filename: string): string {
 }
 
 /** The card appended to a message whose large files went out as download links, in the sender's language. */
-export function sharedFileNotice(files: SharedFileLink[], _linkDays: number, t: Translator = defaultTranslator) {
+export function sharedFileNotice(files: SharedFileLink[], linkDays: number, t: Translator = defaultTranslator, opts: SharedNoticeOptions = {}) {
+	const days = clampSharedLinkDays(linkDays);
+	const enabled = opts.enabled ?? false;
+	const custom = opts.text?.trim().slice(0, SHARED_NOTICE_MAX_LENGTH) ?? "";
+	const intro = !enabled ? "" : custom ? custom.replace(/\{days\}/g, String(days)) : t("attachment.sharedIntro", { days });
+	const expires = enabled ? t("attachment.sharedExpires", { days }) : "";
+	const introHtml = intro ? escapeHtml(intro).replace(/\r?\n/g, "<br>") : "";
 	const download = t("attachment.sharedDownload");
 	const size = (file: SharedFileLink) => `${(file.size / 1_000_000).toFixed(1)} MB`;
 	const text = files.map((file) => `${file.filename} (${size(file)}): ${file.url}`).join("\n");
+	if (opts.style === "links") {
+		const items = files.map((file) => `<li>${escapeHtml(file.filename)} (${size(file)}): <a href="${escapeHtml(file.url)}">${escapeHtml(download)}</a></li>`).join("");
+		return {
+			intro,
+			text,
+			html: items,
+			htmlBlock: `<div>${introHtml ? `<p>${introHtml}</p>` : ""}<ul>${items}</ul></div>`,
+			textBlock: (body?: string) => [body?.trim(), intro, expires, text].filter(Boolean).join("\n\n"),
+		};
+	}
 	const html = files.map((file) => {
 		const badge = fileBadge(file.filename);
 		const ext = badge === "FILE" ? "" : `${badge} &middot; `;
@@ -49,13 +83,14 @@ export function sharedFileNotice(files: SharedFileLink[], _linkDays: number, t: 
 			+ `<td valign="middle" style="padding:12px;font-family:${CARD.font}">`
 			+ `<div style="font-size:14px;line-height:20px;font-weight:600;color:${CARD.title};word-break:break-word;overflow-wrap:anywhere">${name}</div>`
 			+ `<div style="font-size:12px;line-height:16px;color:${CARD.meta};margin-top:2px">${ext}${size(file)}</div>`
+			+ (expires ? `<div style="font-size:11px;line-height:14px;color:${CARD.meta};margin-top:2px">${escapeHtml(expires)}</div>` : "")
 			+ `</td>`
 			+ `<td valign="middle" align="right" style="padding:12px 12px 12px 0;font-family:${CARD.font};white-space:nowrap">`
 			+ `<span style="display:inline-block;padding:10px 20px;border-radius:12px;background:${CARD.primary};color:${CARD.onFill};font-size:14px;line-height:20px;font-weight:600">${escapeHtml(download)}</span>`
 			+ `</td>`
 			+ `</tr></table></a>`;
 	}).join("");
-	const htmlBlock = `<div>${html}</div>`;
-	const textBlock = (body?: string) => [body?.trim(), text].filter(Boolean).join("\n\n");
-	return { text, html, htmlBlock, textBlock };
+	const htmlBlock = `<div>${introHtml ? `<div style="font-size:13px;line-height:20px;color:${CARD.meta};padding-bottom:8px;font-family:${CARD.font}">${introHtml}</div>` : ""}${html}</div>`;
+	const textBlock = (body?: string) => [body?.trim(), intro, expires, text].filter(Boolean).join("\n\n");
+	return { intro, text, html, htmlBlock, textBlock };
 }

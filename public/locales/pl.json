@@ -3217,5 +3217,19 @@
 	"agent.action.add_note": "Dodaj notatkę",
 	"agent.action.approve": "Zatwierdź",
 	"agent.action.waiting": "Czeka na Ciebie",
-	"agent.action.finishUnsubscribe": "Otwórz stronę nadawcy, aby dokończyć rezygnację z subskrypcji"
+	"agent.action.finishUnsubscribe": "Otwórz stronę nadawcy, aby dokończyć rezygnację z subskrypcji",
+	"general.sharedFiles": "Udostępnione pliki",
+	"general.sharedFilesDescribe": "Zbyt duże pliki są wysyłane jako linki do pobrania. Wybierz prezentację.",
+	"general.sharedFilesEnable": "Add a sentence above the files (and show when each link expires)",
+	"general.sharedFilesText": "Własna wiadomość (opcjonalnie)",
+	"general.sharedFilesTextPlaceholder": "Files shared with you (download links expire after {days} days):",
+	"general.sharedFilesTextHint": "Leave empty to use the translated default. {days} becomes the number of days below. Needs the switch above.",
+	"general.sharedFilesDays": "Linki wygasają po (dniach)",
+	"general.sharedFilesDaysHint": "Od 1 do 365 dni. To samo podaje wiadomość.",
+	"general.sharedFilesLocale": "Język komunikatu",
+	"general.sharedFilesLocaleAuto": "Automatycznie (język nadawcy)",
+	"general.sharedFilesStyle": "Wygląd udostępnionych plików",
+	"general.sharedFilesStyleCard": "Karty jak załączniki (zalecane)",
+	"general.sharedFilesStyleLinks": "Prosta lista linków",
+	"attachment.sharedExpires": "Wygasa za {days} dni"
 }
