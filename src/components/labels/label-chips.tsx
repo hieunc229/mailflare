@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { LabelChip } from "@/lib/labels/types";
 import { cn } from "@/lib/utils";
 
@@ -10,11 +11,8 @@ export function LabelChips({ labels, className }: { labels?: LabelChip[]; classN
 				<span
 					key={label.id}
 					title={label.name}
-					className="inline-block max-w-32 truncate rounded px-1.5 text-xs font-medium leading-5"
-					style={{
-						color: `color-mix(in srgb, ${label.color} 72%, black)`,
-						backgroundColor: `color-mix(in srgb, ${label.color} 14%, white)`,
-					}}
+					className="message-label-chip inline-block max-w-32 truncate rounded px-1.5 text-xs font-medium leading-5"
+					style={{ "--label-color": label.color } as CSSProperties}
 				>
 					{label.name}
 				</span>
