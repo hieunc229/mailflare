@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { agentSendApprovals, messages } from "@/db/schema";
+import { agentSendApprovals, folders, messages } from "@/db/schema";
+import { listConversationLabels, setConversationLabel } from "@/lib/labels/service";
 import { getMailboxAccessLevel, listAccessibleMailboxes } from "@/lib/mailboxes/access";
 import { runEmailTool, EMAIL_TOOL_NAMES, emailToolDescriptions, emailToolSchemas } from "@/lib/agent/tools";
 import { editAgentDraft } from "@/lib/agent/edit-draft";
@@ -164,6 +165,28 @@ export function createMailflareMcpHandler(env: CloudflareEnv, principal: McpPrin
 				return result.ok ? output({ messageId, noteId, deleted: true }) : output({ error: result.error === "forbidden" ? "Only the author or a mailbox manager can delete this note" : "Note not found" }, true);
 			}
 			catch (error) { return output({ error: error instanceof Error ? error.message : "Tool failed" }, true); }
+		});
+		server.registerTool("list_labels", { description: "List the labels of a mailbox. A label is a coloured name on a conversation. Applying one does not move the mail.", inputSchema: z.object({ mailboxId: z.string() }), annotations: { readOnlyHint: true, openWorldHint: false } }, async ({ mailboxId }) => {
+			if (!principal.scopes.includes("mcp:read") || !principal.mailboxIds.includes(mailboxId)) return output({ error: "Permission denied" }, true);
+			audit(principal, "list_labels", mailboxId);
+			const db = getDb(env);
+			const access = await getMailboxAccessLevel(db, principal.user, mailboxId);
+			if (!access?.canRead) return output({ error: "Permission denied" }, true);
+			const labels = await db.select({ id: folders.id, name: folders.name, color: folders.color }).from(folders).where(eq(folders.mailboxId, mailboxId)).orderBy(asc(folders.name));
+			return output({ labels });
+		});
+		server.registerTool("set_conversation_label", { description: "Apply or remove a label on the conversation containing an email. The mail stays where it is. labelId comes from list_labels.", inputSchema: z.object({ mailboxId: z.string(), messageId: z.string(), labelId: z.string(), applied: z.boolean() }), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async ({ mailboxId, messageId, labelId, applied }) => {
+			if (!principal.scopes.includes("mcp:organize") || !principal.mailboxIds.includes(mailboxId)) return output({ error: "Permission denied" }, true);
+			audit(principal, "set_conversation_label", mailboxId);
+			try {
+				const db = getDb(env);
+				const conversation = await conversationForUser(db, principal.user, messageId);
+				if (!conversation || conversation.mailboxId !== mailboxId) return output({ error: "Email not found" }, true);
+				const access = await getMailboxAccessLevel(db, principal.user, mailboxId);
+				if (!access?.canSendOnBehalf) return output({ error: "Permission denied" }, true);
+				if (!await setConversationLabel(db, conversation, labelId, applied)) return output({ error: "Label not found" }, true);
+				return output({ messageId, labels: await listConversationLabels(db, conversation) });
+			} catch (error) { return output({ error: error instanceof Error ? error.message : "Tool failed" }, true); }
 		});
 		server.registerTool("get_send_request", { description: "Read the status of this key's send review request", inputSchema: z.object({ approvalId: z.string() }) }, async ({ approvalId }) => {
 			if (!principal.scopes.includes("mcp:request-send")) return output({ error: "Permission denied" }, true);

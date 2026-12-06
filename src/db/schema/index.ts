@@ -269,6 +269,32 @@ export const folders = sqliteTable(
 	],
 );
 
+/**
+ * A folder row is a label: a named colour on a mailbox. Membership is the
+ * conversation, keyed like conversation notes, and applying one does not set
+ * `messages.folder_id` or take the mail out of the inbox.
+ */
+export const conversationLabels = sqliteTable(
+	"conversation_labels",
+	{
+		id: text("id").primaryKey(),
+		folderId: text("folder_id")
+			.notNull()
+			.references(() => folders.id, { onDelete: "cascade" }),
+		mailboxId: text("mailbox_id")
+			.notNull()
+			.references(() => mailboxes.id, { onDelete: "cascade" }),
+		threadKey: text("thread_key").notNull(),
+		createdAt: timestamp("created_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+	},
+	(t) => [
+		uniqueIndex("conversation_labels_folder_thread_idx").on(t.folderId, t.threadKey),
+		index("conversation_labels_mailbox_thread_idx").on(t.mailboxId, t.threadKey),
+	],
+);
+
 export const jmapMailboxRevisions = sqliteTable("jmap_mailbox_revisions", {
 	mailboxId: text("mailbox_id").primaryKey(),
 	revision: integer("revision").notNull().default(0),
@@ -1873,6 +1899,7 @@ export const schema = {
 	contacts,
 	contactDetails,
 	folders,
+	conversationLabels,
 	apiKeys,
 	messages,
 	spamTokenStats,

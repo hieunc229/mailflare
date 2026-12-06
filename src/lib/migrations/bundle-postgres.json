@@ -610,6 +610,18 @@
       "statements": [
         "CREATE TABLE \"backup_restore_state\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"status\" text NOT NULL,\n\t\"safety_backup_key\" text\n);"
       ]
+    },
+    {
+      "name": "0035_conversation_labels.sql",
+      "statements": [
+        "CREATE TABLE \"conversation_labels\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"folder_id\" text NOT NULL,\n\t\"mailbox_id\" text NOT NULL,\n\t\"thread_key\" text NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
+        "ALTER TABLE \"conversation_labels\" ADD CONSTRAINT \"conversation_labels_folder_id_folders_id_fk\" FOREIGN KEY (\"folder_id\") REFERENCES \"public\".\"folders\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE \"conversation_labels\" ADD CONSTRAINT \"conversation_labels_mailbox_id_mailboxes_id_fk\" FOREIGN KEY (\"mailbox_id\") REFERENCES \"public\".\"mailboxes\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "CREATE UNIQUE INDEX \"conversation_labels_folder_thread_idx\" ON \"conversation_labels\" USING btree (\"folder_id\",\"thread_key\");",
+        "CREATE INDEX \"conversation_labels_mailbox_thread_idx\" ON \"conversation_labels\" USING btree (\"mailbox_id\",\"thread_key\");",
+        "INSERT INTO \"conversation_labels\" (\"id\", \"folder_id\", \"mailbox_id\", \"thread_key\", \"created_at\")\nSELECT 'clbl_' || min(\"id\"), \"folder_id\", \"mailbox_id\", coalesce(\"thread_id\", \"id\"), floor(extract(epoch from now()))::bigint\nFROM \"messages\"\nWHERE \"folder_id\" IS NOT NULL AND \"mailbox_id\" IS NOT NULL\nGROUP BY \"folder_id\", \"mailbox_id\", coalesce(\"thread_id\", \"id\");",
+        "UPDATE \"messages\" SET \"folder_id\" = NULL WHERE \"folder_id\" IS NOT NULL;"
+      ]
     }
   ]
 }

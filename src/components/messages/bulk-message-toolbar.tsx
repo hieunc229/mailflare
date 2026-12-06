@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, ChevronDown, Folder, FolderInput, Inbox, Mail, MailOpen, MoreVertical, ShieldAlert, ShieldCheck, Trash2, Undo2, X } from "@/components/icons";
+import { Archive, ArchiveRestore, ChevronDown, FolderInput, Inbox, Mail, MailOpen, MoreVertical, ShieldAlert, ShieldCheck, Tag, Trash2, Undo2, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Toolbar, ToolbarButton, Tooltip } from "@/design-system";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
@@ -79,7 +79,7 @@ export function BulkMessageToolbar({
 							<DropdownMenuSeparator />
 							<DropdownMenuLabel>{t("navigation.folders")}</DropdownMenuLabel>
 							{folders.map((item) => (
-								<DropdownMenuItem key={item.id} icon={<Folder className="h-4 w-4" style={{ color: item.color }} />} onSelect={() => onAction("folder", item.id)}>
+								<DropdownMenuItem key={item.id} icon={<Tag className="h-4 w-4" style={{ color: item.color }} />} onSelect={() => onAction("folder", item.id)}>
 									<span className="block truncate">{item.name}</span>
 								</DropdownMenuItem>
 							))}
