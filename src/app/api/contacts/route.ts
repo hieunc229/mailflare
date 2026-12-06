@@ -98,6 +98,9 @@ export async function POST(request: Request) {
 	if (!access?.canManage) {
 		return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
 	}
+	if (!access.isOwner && !(await addressesSeenInMailbox(db, access.mailbox.id, [email], user.id)).has(email)) {
+		return NextResponse.json({ error: "Only the account owner can change this contact" }, { status: 403 });
+	}
 
 	// The address can be one of the user's own accounts; keep its name in step like PATCH does.
 	const account = await getPersonalIdentityForAddress(db, access.mailbox.userId, email);
@@ -140,6 +143,9 @@ export async function PATCH(request: Request) {
 	if (!access?.canManage) {
 		return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
 	}
+	if (!access.isOwner && !(await addressesSeenInMailbox(db, access.mailbox.id, [email], user.id)).has(email)) {
+		return NextResponse.json({ error: "Only the account owner can change this contact" }, { status: 403 });
+	}
 	const account = await getPersonalIdentityForAddress(db, access.mailbox.userId, email);
 	if (account) {
 		if (account.userId !== user.id) {
@@ -173,6 +179,9 @@ export async function DELETE(request: Request) {
 	const access = await getMailboxAccessLevel(db, user, mailboxId);
 	if (!access?.canManage) {
 		return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
+	}
+	if (!access.isOwner && !(await addressesSeenInMailbox(db, access.mailbox.id, [email], user.id)).has(email)) {
+		return NextResponse.json({ error: "Only the account owner can change this contact" }, { status: 403 });
 	}
 
 	// The owner's own address carries their account avatar; only they may remove it, as PATCH requires.

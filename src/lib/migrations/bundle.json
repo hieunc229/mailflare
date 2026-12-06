@@ -986,6 +986,69 @@
       "statements": [
         "CREATE TABLE `contact_details` (\n\t`contact_id` text PRIMARY KEY NOT NULL,\n\t`details` text DEFAULT '{}' NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`contact_id`) REFERENCES `contacts`(`id`) ON UPDATE no action ON DELETE cascade\n);"
       ]
+    },
+    {
+      "name": "0103_private_templates.sql",
+      "statements": [
+        "INSERT INTO `jmap_changes` (`mailbox_id`, `object_type`, `object_id`, `thread_id`, `change`)\nSELECT `mailbox_id`, 'email', `id`, COALESCE(`thread_id`, `id`), 'hidden' FROM `messages`\nWHERE `status` = 'template' AND NOT `private_draft` AND `mailbox_id` IS NOT NULL;",
+        "UPDATE `messages` SET `private_draft` = 1 WHERE `status` = 'template';"
+      ]
+    },
+    {
+      "name": "0104_primary_domain.sql",
+      "statements": [
+        "CREATE TABLE `primary_domain` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`domain_id` text NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`domain_id`) REFERENCES `domains`(`id`) ON UPDATE no action ON DELETE cascade\n);"
+      ]
+    },
+    {
+      "name": "0105_domain_provider_states.sql",
+      "statements": [
+        "CREATE TABLE `domain_provider_states` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`domain_id` text NOT NULL,\n\t`value` text NOT NULL,\n\t`checked_at` integer NOT NULL,\n\tFOREIGN KEY (`domain_id`) REFERENCES `domains`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+        "CREATE INDEX `domain_provider_states_domain_idx` ON `domain_provider_states` (`domain_id`);"
+      ]
+    },
+    {
+      "name": "0106_domain_deletions.sql",
+      "statements": [
+        "CREATE TABLE `domain_deletions` (\n\t`domain_id` text PRIMARY KEY NOT NULL,\n\t`plan` text NOT NULL,\n\t`delete_after` integer NOT NULL,\n\t`started_at` integer,\n\t`error` text,\n\t`created_at` integer NOT NULL,\n\tFOREIGN KEY (`domain_id`) REFERENCES `domains`(`id`) ON UPDATE no action ON DELETE cascade\n);"
+      ]
+    },
+    {
+      "name": "0107_mcp_credentials.sql",
+      "statements": [
+        "CREATE TABLE `mcp_credentials` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`user_id` text NOT NULL,\n\t`name` text NOT NULL,\n\t`url` text NOT NULL,\n\t`auth` text DEFAULT 'bearer' NOT NULL,\n\t`header_name` text,\n\t`secret` text,\n\t`encrypted` integer DEFAULT false NOT NULL,\n\t`allowed_tools` text,\n\t`created_at` integer NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+        "CREATE INDEX `mcp_credentials_user_idx` ON `mcp_credentials` (`user_id`);"
+      ]
+    },
+    {
+      "name": "0108_add_jmap_query_cache.sql",
+      "statements": [
+        "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` text PRIMARY KEY NOT NULL,\n\t`scope` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`value` text NOT NULL,\n\t`created_at` integer NOT NULL\n);",
+        "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
+      ]
+    },
+    {
+      "name": "0109_approve_own_sends.sql",
+      "statements": [
+        "ALTER TABLE `api_keys` ADD `can_approve_own_sends` integer DEFAULT false NOT NULL;",
+        "ALTER TABLE \"agent_draft_metadata\" ADD COLUMN \"creator_mcp_key_id\" text;"
+      ]
+    },
+    {
+      "name": "0110_backup_restore_state.sql",
+      "statements": [
+        "CREATE TABLE \"backup_restore_state\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"status\" text NOT NULL,\n\t\"safety_backup_key\" text\n);"
+      ]
+    },
+    {
+      "name": "0111_conversation_labels.sql",
+      "statements": [
+        "CREATE TABLE `conversation_labels` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`folder_id` text NOT NULL,\n\t`mailbox_id` text NOT NULL,\n\t`thread_key` text NOT NULL,\n\t`created_at` integer NOT NULL,\n\tFOREIGN KEY (`folder_id`) REFERENCES `folders`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`mailbox_id`) REFERENCES `mailboxes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+        "CREATE UNIQUE INDEX `conversation_labels_folder_thread_idx` ON `conversation_labels` (`folder_id`,`thread_key`);",
+        "CREATE INDEX `conversation_labels_mailbox_thread_idx` ON `conversation_labels` (`mailbox_id`,`thread_key`);",
+        "INSERT INTO `conversation_labels` (`id`, `folder_id`, `mailbox_id`, `thread_key`, `created_at`)\nSELECT 'clbl_' || min(`id`), `folder_id`, `mailbox_id`, coalesce(`thread_id`, `id`), cast(strftime('%s','now') as integer)\nFROM `messages`\nWHERE `folder_id` IS NOT NULL AND `mailbox_id` IS NOT NULL\nGROUP BY `folder_id`, `mailbox_id`, coalesce(`thread_id`, `id`);",
+        "UPDATE `messages` SET `folder_id` = NULL WHERE `folder_id` IS NOT NULL;"
+      ]
     }
   ]
 }

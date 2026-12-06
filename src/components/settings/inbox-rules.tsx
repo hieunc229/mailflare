@@ -1,5 +1,8 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,6 +39,7 @@ import {
 } from "./inbox-rules-utils";
 
 export function InboxRules() {
+	const headerClass = useSettingsHeaderClass();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const { selectedMailbox } = useSelectedMailbox();
@@ -147,7 +151,7 @@ export function InboxRules() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-row items-center">
+      <div className={cn("flex flex-row items-center", headerClass)}>
         <header className="flex-1">
           <h2 className="text-2xl font-semibold text-neutral-900">
             {t("rules.mailboxTitle")}
@@ -163,7 +167,8 @@ export function InboxRules() {
         </Button>
       </div>
       <div className="rounded-3xl bg-white p-6">
-        {(rules.data?.rules ?? []).length === 0 && (
+        {rules.isLoading && <Skeleton className="h-14 w-full rounded-xl" />}
+        {!rules.isLoading && (rules.data?.rules ?? []).length === 0 && (
           <p className="text-sm text-neutral-500">{t("rules.none")}</p>
         )}
         {remove.isError && (

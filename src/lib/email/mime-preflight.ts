@@ -13,6 +13,9 @@ export const MIME_LIMITS = {
 	// any length exhaust a 128 MB heap. Base64 attachment lines are chunked and stay cheap.
 	maxTextLines: 40_000,
 	maxNestingDepth: 20,
+	maxDeclaredBoundaries: 200,
+	// Lines of one part's header block that stay free; a "header block" longer than this counts as text.
+	maxFreePartHeaderLines: 1_000,
 } as const;
 
 const NEWLINE = 10;
@@ -43,6 +46,18 @@ function lineContainsAscii(bytes: Uint8Array, start: number, end: number, needle
 	return false;
 }
 
+function asciiLine(bytes: Uint8Array, start: number, end: number): string {
+	return String.fromCharCode(...bytes.subarray(start, Math.min(end, start + 1024)));
+}
+
+/** The delimiter a `multipart/*` Content-Type declares, as `--boundary`. */
+function declaredDelimiter(contentType: string): string | null {
+	if (!/^content-type:\s*multipart\//i.test(contentType)) return null;
+	const match = contentType.match(/;\s*boundary\s*=\s*(?:"([^"]+)"|([^\s;"]+))/i);
+	const boundary = match?.[1] ?? match?.[2];
+	return boundary ? `--${boundary}` : null;
+}
+
 export function mimePreflightReason(raw: ArrayBuffer | Uint8Array): string | null {
 	const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
 	let boundaryLines = 0;
@@ -52,6 +67,12 @@ export function mimePreflightReason(raw: ArrayBuffer | Uint8Array): string | nul
 	// Tracks the current part's header block and transfer encoding to tell base64 from text lines.
 	let inPartHeaders = true;
 	let partIsBase64 = false;
+	let partHeaderLines = 0;
+	// Only lines matching a declared boundary start a new part: any other "--" line is body text.
+	const delimiters: string[] = [];
+	let contentType: string | null = null;
+	// The current part is an attached message, so another header block follows its own.
+	let attachedMessage = false;
 
 	let lineStart = 0;
 	while (lineStart < bytes.length) {
@@ -60,10 +81,26 @@ export function mimePreflightReason(raw: ArrayBuffer | Uint8Array): string | nul
 		let contentEnd = lineEnd;
 		if (contentEnd > lineStart && bytes[contentEnd - 1] === CARRIAGE_RETURN) contentEnd--;
 
-		const isBoundary = contentEnd - lineStart > 2 && bytes[lineStart] === DASH && bytes[lineStart + 1] === DASH;
+		const isBoundary = contentEnd - lineStart > 2 && bytes[lineStart] === DASH && bytes[lineStart + 1] === DASH
+			&& delimiters.some((delimiter) => asciiLine(bytes, lineStart, Math.min(contentEnd, lineStart + delimiter.length)) === delimiter);
+		const continuation = bytes[lineStart] === 32 || bytes[lineStart] === 9;
+		if (contentType !== null && continuation && contentEnd > lineStart && contentType.length < 4096) {
+			contentType += asciiLine(bytes, lineStart, contentEnd);
+		} else if (contentType !== null) {
+			const delimiter = declaredDelimiter(contentType);
+			if (delimiter) {
+				if (delimiters.length >= MIME_LIMITS.maxDeclaredBoundaries) return "Message rejected: too many MIME parts.";
+				delimiters.push(delimiter);
+			}
+			attachedMessage = contentType.toLowerCase().includes(MESSAGE_RFC822);
+			contentType = null;
+		}
+		if (inPartHeaders && startsWithAscii(bytes, lineStart, contentEnd, "content-type:")) contentType = asciiLine(bytes, lineStart, contentEnd);
 		if (contentEnd === lineStart) {
 			headerEnded = true;
-			inPartHeaders = false;
+			inPartHeaders = attachedMessage && !partIsBase64;
+			if (inPartHeaders) partHeaderLines = 0;
+			attachedMessage = false;
 		} else if (!headerEnded && lineEnd > MIME_LIMITS.maxHeaderBytes) {
 			return "Message rejected: header block exceeds 64 KiB.";
 		} else if (isBoundary) {
@@ -72,6 +109,8 @@ export function mimePreflightReason(raw: ArrayBuffer | Uint8Array): string | nul
 			}
 			inPartHeaders = true;
 			partIsBase64 = false;
+			partHeaderLines = 0;
+			attachedMessage = false;
 			lineStart = lineEnd + 1;
 			continue;
 		} else {
@@ -81,11 +120,12 @@ export function mimePreflightReason(raw: ArrayBuffer | Uint8Array): string | nul
 					return "Message rejected: too many nested messages.";
 				}
 			}
-			if (inPartHeaders && startsWithAscii(bytes, lineStart, contentEnd, "content-transfer-encoding:") && lineContainsAscii(bytes, lineStart, contentEnd, "base64")) {
+			if (inPartHeaders && startsWithAscii(bytes, lineStart, contentEnd, "content-transfer-encoding:") && /^content-transfer-encoding:\s*base64\s*$/i.test(asciiLine(bytes, lineStart, contentEnd))) {
 				partIsBase64 = true;
 			}
 		}
-		if (!inPartHeaders && !partIsBase64 && ++textLines > MIME_LIMITS.maxTextLines) {
+		const countsAsText = inPartHeaders ? headerEnded && ++partHeaderLines > MIME_LIMITS.maxFreePartHeaderLines : !partIsBase64;
+		if (countsAsText && ++textLines > MIME_LIMITS.maxTextLines) {
 			return "Message rejected: malformed MIME structure (too many lines).";
 		}
 		lineStart = lineEnd + 1;

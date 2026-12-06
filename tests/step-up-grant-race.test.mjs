@@ -21,6 +21,8 @@ function setup() {
 	sqlite = installSqlite("grantRace", {
 		schema: `CREATE TABLE users (id TEXT PRIMARY KEY, security_version INTEGER NOT NULL DEFAULT 0);
 			CREATE TABLE auth_step_ups (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, session_hash TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, purpose TEXT NOT NULL, target_user_id TEXT, security_version INTEGER NOT NULL DEFAULT 0, actor_security_version INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL, used_at INTEGER, created_at INTEGER NOT NULL);
+			CREATE TABLE passkey_enrollment_grants (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, used_at INTEGER);
+			CREATE TABLE password_reset_tokens (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, used_at INTEGER);
 			INSERT INTO users VALUES ('admin',0);
 			INSERT INTO users VALUES ('target',0);`,
 		afterQuery(sql) {

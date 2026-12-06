@@ -41,8 +41,12 @@ export type Message = {
 	/** Opens counted by the read-receipt pixel; absent when the message was sent without one. */
 	openCount?: number;
 	/** Notes on the conversation, with the text of the latest ones; absent when it has none. */
+	/** Carries a calendar invitation; set by the message list only. */
+	hasInvite?: boolean;
 	noteCount?: number;
 	notePreview?: string;
+	/** Labels on this conversation. Absent when it has none. */
+	labels?: Array<{ id: string; name: string; color: string }>;
 	threadId: string | null;
 	inReplyTo?: string | null;
 	references?: string | null;
@@ -61,6 +65,7 @@ export type Message = {
 };
 
 export type ThreadMessage = Message & {
+	bodyDeferred?: boolean;
 	textBody: string | null;
 	htmlBody: string | null;
 	attachments: Array<{
@@ -90,11 +95,14 @@ export type MessageFilterOptions = {
 	offset?: number;
 	/** "thread" collapses each conversation to its newest matching message. */
 	group?: "thread";
+	/** Inbox conversations that carry this label. */
+	labelId?: string;
 };
 
 export type MessageListResponse = {
 	messages?: Message[];
 	total?: number;
+	messageTotal?: number;
 	limit?: number;
 	offset?: number;
 };

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, Check } from "@/components/icons";
 
-export const ROW_GRID = "grid gap-3 rounded-xl px-4 py-3 text-sm sm:grid-cols-[auto_minmax(8rem,14rem)_minmax(0,1fr)_auto] sm:items-start";
+export const ROW_GRID = "grid gap-3 rounded-xl px-4 py-3 text-sm sm:grid-cols-[auto_minmax(8rem,12rem)_minmax(0,1fr)_auto] sm:items-start";
 
 export function StatusBadge({ ok, tone = "red" }: { ok: boolean; tone?: "red" | "neutral" }) {
 	if (ok) {
@@ -19,10 +19,10 @@ export function StatusBadge({ ok, tone = "red" }: { ok: boolean; tone?: "red" | 
 }
 
 /** An icon-left status line shared by the domain setup and sending setup lists. */
-export function StatusRow({ ok, title, hint, children, action }: { ok: boolean; title: string; hint: string; children?: ReactNode; action?: ReactNode }) {
+export function StatusRow({ ok, title, hint, children, action, className = "", badge, surface }: { ok: boolean; title: ReactNode; hint: string; children?: ReactNode; action?: ReactNode; className?: string; /** Replace the pass/fail icon and colours, for rows that are not simply right or wrong. */ badge?: ReactNode; surface?: string }) {
 	return (
-		<li className={`${ROW_GRID} ${ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
-			<StatusBadge ok={ok} />
+		<li className={`${ROW_GRID} ${surface ?? (ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800")} ${className}`}>
+			{badge ?? <StatusBadge ok={ok} />}
 			<span className="min-w-0">
 				<span className="block font-medium text-neutral-900">{title}</span>
 				<span className="block text-xs text-neutral-500">{hint}</span>

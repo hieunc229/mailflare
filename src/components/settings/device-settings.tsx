@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { confirmDestructive } from "@/components/ui/confirm-dialog";
 import { Bell, Smartphone } from "@/components/icons";
@@ -37,7 +38,7 @@ export function DeviceSettings() {
 		}
 	}
 
-	if (!devices) return <p className="text-sm text-neutral-500">{error ?? t("devices.loading")}</p>;
+	if (!devices) return error ? <p className="text-sm text-neutral-500">{error}</p> : <Skeleton className="h-16 w-full rounded-2xl" />;
 	if (devices.length === 0) return <p className="text-sm text-neutral-500">{t("devices.empty")}</p>;
 
 	return (

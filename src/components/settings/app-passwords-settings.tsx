@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Copy, KeyRound } from "@/components/icons";
@@ -126,6 +127,7 @@ export function AppPasswordsSettings() {
 				<div className="space-y-3 rounded-2xl bg-neutral-50 p-4">
 					<h2 className="text-sm font-semibold text-neutral-900">{t("appPasswords.createdTitle")}</h2>
 					<Field label={t("emailClients.server")} value={server} onCopy={copy} copied={copied} />
+					{created.protocols.includes("jmap") && <Field label={t("appPasswords.jmapSessionUrl")} value={list?.jmapSessionUrl ?? `${server}/jmap/session`} onCopy={copy} copied={copied} />}
 					<Field label={t("emailClients.username")} value={created.username || t("emailClients.anyValue")} onCopy={copy} copied={copied} />
 					<Field label={t("emailClients.passwordApiKey")} value={groupAppPassword(created.key)} copyValue={created.key} onCopy={copy} copied={copied} mono />
 					{qr && createdKey && (
@@ -151,6 +153,7 @@ export function AppPasswordsSettings() {
 							{t("emailClients.create")}
 						</Button>
 					</div>
+					{!list && !loadFailed && <Skeleton className="h-16 w-full rounded-xl" />}
 					{list && (
 						<fieldset className="space-y-2">
 							<legend className="text-sm font-medium">{t("appPasswords.protocolsLegend")}</legend>
@@ -167,7 +170,7 @@ export function AppPasswordsSettings() {
 						<fieldset className="space-y-2">
 							<legend className="text-sm font-medium">{t("emailClients.mailboxesLegend")}</legend>
 							{isLoading ? (
-								<p className="text-sm text-neutral-500">{t("emailClients.loadingMailboxes")}</p>
+								<Skeleton className="h-5 w-56" />
 							) : mailboxes.length === 0 ? (
 								<p className="text-sm text-neutral-500">{t("apiKeys.noMailboxes")}</p>
 							) : (
@@ -190,7 +193,7 @@ export function AppPasswordsSettings() {
 				{loadFailed ? (
 					<p role="alert" className="text-sm text-red-600">{t("appPasswords.loadFailed")}</p>
 				) : !list ? (
-					<p className="text-sm text-neutral-500">{t("common.loading")}</p>
+					<Skeleton className="h-16 w-full rounded-2xl" />
 				) : list.appPasswords.length === 0 ? (
 					<p className="text-sm text-neutral-500">{t("appPasswords.empty")}</p>
 				) : (

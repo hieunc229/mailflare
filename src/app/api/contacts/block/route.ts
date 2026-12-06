@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
+import { normalizeEmailAddress } from "@/lib/email/address";
+import { addressesSeenInMailbox } from "../utils";
 import { BlockDomainError, blockContact, blockSenderDomain } from "@/lib/contacts/service";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import type { BlockContactRequest } from "./types";
@@ -16,9 +18,14 @@ export async function POST(request: Request) {
 		return NextResponse.json({ error: "Mailbox and contact are required" }, { status: 400 });
 	}
 
-	const access = await getMailboxAccessLevel(getDb(env), user, body.mailboxId);
+	const db = getDb(env);
+	const access = await getMailboxAccessLevel(db, user, body.mailboxId);
 	if (!access?.canManage) {
 		return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
+	}
+	const address = normalizeEmailAddress(body.address);
+	if (!access.isOwner && !(await addressesSeenInMailbox(db, access.mailbox.id, [address], user.id)).has(address)) {
+		return NextResponse.json({ error: "Only the account owner can change this contact" }, { status: 403 });
 	}
 
 	const target = {

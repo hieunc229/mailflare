@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { MessageAuthenticationResponse } from "@/lib/email/authentication-types";
+import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { fetchMessageAuthentication } from "./message-details-utils";
 
 /** Stored results are immutable, so cache them across the reader. */
@@ -10,6 +11,13 @@ const pending = new Map<string, Promise<MessageAuthenticationResponse>>();
 const queue: Array<() => void> = [];
 const MAX_CONCURRENT_REQUESTS = 4;
 let activeRequests = 0;
+let generation = 0;
+
+if (typeof window !== "undefined") window.addEventListener(AUTH_SESSION_CHANGED_EVENT, () => {
+	generation += 1;
+	resolved.clear();
+	pending.clear();
+});
 
 function schedule<T>(task: () => Promise<T>): Promise<T> {
 	return new Promise<T>((resolve, reject) => {
@@ -33,13 +41,18 @@ function loadMessageAuthentication(messageId: string): Promise<MessageAuthentica
 	const inFlight = pending.get(messageId);
 	if (inFlight) return inFlight;
 
-	const request = schedule(() => fetchMessageAuthentication(messageId))
+	const version = generation;
+	const request = schedule(() => {
+		if (version !== generation) return Promise.reject(new Error("Message authentication request expired"));
+		return fetchMessageAuthentication(messageId);
+	})
 		.then((result) => {
+			if (version !== generation) throw new Error("Message authentication request expired");
 			resolved.set(messageId, result);
 			return result;
 		})
 		.finally(() => {
-			pending.delete(messageId);
+			if (pending.get(messageId) === request) pending.delete(messageId);
 		});
 	pending.set(messageId, request);
 	return request;
@@ -61,12 +74,13 @@ export type MessageAuthenticationState = {
 export function useMessageAuthentication(
 	messageId: string | null | undefined,
 	direction: string | null | undefined,
+	enabled = true,
 ): MessageAuthenticationState {
 	const [state, setState] = useState<AuthenticationState | null>(null);
 	const inbound = !!messageId && direction === "inbound";
 
 	useEffect(() => {
-		if (!messageId || !inbound) return;
+		if (!messageId || !inbound || !enabled) return;
 		let cancelled = false;
 		loadMessageAuthentication(messageId)
 			.then((authentication) => {
@@ -78,7 +92,7 @@ export function useMessageAuthentication(
 		return () => {
 			cancelled = true;
 		};
-	}, [messageId, inbound]);
+	}, [messageId, inbound, enabled]);
 
 	const current = state?.messageId === messageId ? state : null;
 	const authentication = current?.authentication ?? (messageId ? resolved.get(messageId) ?? null : null);

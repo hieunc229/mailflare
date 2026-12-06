@@ -1,5 +1,6 @@
 export type ProfileFormProps = {
-	initialResetEmail: string;
+	/** Undefined while the account is loading. */
+	initialResetEmail?: string;
 };
 
 export type ProfileFormResponse = {

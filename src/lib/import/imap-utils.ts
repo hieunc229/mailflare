@@ -164,22 +164,3 @@ export function parseListMailboxName(line: string, literal?: string): string | n
 	}
 	return value ? decodeImapMailboxName(value) : null;
 }
-
-export function assertSafeImapHost(host: string): void {
-	const value = host.trim().toLowerCase();
-	if (!value || value === "localhost" || value.endsWith(".local")) {
-		throw new Error("IMAP host is not allowed");
-	}
-	if (/^\d+\.\d+\.\d+\.\d+$/.test(value)) {
-		const parts = value.split(".").map(Number);
-		if (
-			parts[0] === 10 ||
-			parts[0] === 127 ||
-			(parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
-			(parts[0] === 192 && parts[1] === 168) ||
-			(parts[0] === 169 && parts[1] === 254)
-		) {
-			throw new Error("Private IMAP hosts are not allowed");
-		}
-	}
-}

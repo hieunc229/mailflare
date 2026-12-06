@@ -240,44 +240,44 @@ test("findSuppressed is scoped to the domain and handles more than 90 addresses"
 test("recordDsnBounces records a failed recipient of a message we sent from that mailbox", async (t) => {
 	const { env, addSent, rows } = await createFixture(t, "record");
 	addSent();
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn()) }), 1);
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) }), 1);
 	assert.deepEqual(rows().map((row) => [row.domain_id, row.email, row.reason, row.source]), [["d1", "anna@example.org", "hard_bounce", "dsn"]]);
 	assert.match(rows()[0].detail, /Recipient address rejected/);
 });
 
 test("recordDsnBounces trusts only a Message-ID we sent from this mailbox", async (t) => {
 	const { env, addSent, rows } = await createFixture(t, "record");
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn()) }), 0, "no such message");
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) }), 0, "no such message");
 	addSent({ id: "m-other", mailboxId: "mb2", from: "sales@other.org" });
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn()) }), 0, "sent from another mailbox");
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) }), 0, "sent from another mailbox");
 	addSent({ id: "m-in", direction: "inbound", providerMessageId: "inbound-1@x.org" });
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn({ original: "Message-ID: <inbound-1@x.org>" })) }), 0, "inbound message");
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn({ original: "Message-ID: <inbound-1@x.org>" })) }), 0, "inbound message");
 	assert.deepEqual(rows(), []);
 });
 
 test("recordDsnBounces ignores recipients we never wrote to, soft failures and old messages", async (t) => {
 	const { env, addSent, rows } = await createFixture(t, "record");
 	addSent();
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn({ recipient: "victim@elsewhere.org" })) }), 0, "forged recipient");
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn({ action: "delayed", status: "4.4.1" })) }), 0, "delayed");
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn({ status: "4.2.2" })) }), 0, "4.x.x");
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn({ recipient: "victim@elsewhere.org" })) }), 0, "forged recipient");
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn({ action: "delayed", status: "4.4.1" })) }), 0, "delayed");
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn({ status: "4.2.2" })) }), 0, "4.x.x");
 	assert.deepEqual(rows(), []);
 	const old = await createFixture(t, "record");
 	old.addSent({ at: new Date(Date.now() - 40 * 24 * 3600 * 1000) });
-	assert.equal(await service.recordDsnBounces(old.env, { mailboxId: "mb1", raw: toBuffer(dsn()) }), 0, "older than 30 days");
+	assert.equal(await service.recordDsnBounces(old.env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) }), 0, "older than 30 days");
 });
 
 test("recordDsnBounces matches a Message-ID stored with angle brackets and bcc recipients", async (t) => {
 	const { env, addSent, rows } = await createFixture(t, "record");
 	addSent({ providerMessageId: "<orig-1@mail.example.com>", to: "bob@example.org", cc: "carol@example.org" });
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn({ recipient: "Carol@Example.org" })) }), 1);
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn({ recipient: "Carol@Example.org" })) }), 1);
 	assert.equal(rows()[0].email, "carol@example.org");
 });
 
 test("recordDsnBounces does not even parse in mode off", async (t) => {
 	const { env, addSent, rows } = await createFixture(t, "off");
 	addSent();
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn()) }), 0);
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) }), 0);
 	assert.deepEqual(rows(), []);
 });
 
@@ -288,7 +288,7 @@ const origin = (id) => `Message-ID: <${id}@mail.example.com>`;
 test("a DSN entry is stored unconfirmed and does not block sending in enforce mode", async (t) => {
 	const { env, addSent, rows } = await createFixture(t, "enforce");
 	addSent();
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn()) }), 1);
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) }), 1);
 	assert.deepEqual(rows().map((row) => [row.email, row.source, row.confirmed]), [["anna@example.org", "dsn", 0]]);
 	assert.equal((await service.findSuppressed(env, "d1", ["anna@example.org"])).size, 0);
 });
@@ -297,10 +297,10 @@ test("a second DSN for the same address from a different original message confir
 	const { env, addSent, rows } = await createFixture(t, "enforce");
 	addSent();
 	addSent({ id: "m2", providerMessageId: "orig-2@mail.example.com" });
-	await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn()) });
-	await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn()) });
+	await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) });
+	await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) });
 	assert.equal(rows()[0].confirmed, 0, "the same message twice is one witness");
-	await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn({ original: origin("orig-2") })) });
+	await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn({ original: origin("orig-2") })) });
 	assert.deepEqual([rows()[0].confirmed, rows()[0].event_count], [1, 3]);
 	assert.deepEqual([...await service.findSuppressed(env, "d1", ["anna@example.org"])], ["anna@example.org"]);
 });
@@ -310,7 +310,7 @@ test("a provider event is enforced and a later unconfirmed DSN does not downgrad
 	addSent();
 	await service.recordSuppressionEvents(env, { sender: "kevin@example.com", source: "ses", entries: [{ email: "anna@example.org", reason: "hard_bounce", detail: "550" }] });
 	assert.equal(rows()[0].confirmed, 1);
-	await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn()) });
+	await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn()) });
 	assert.deepEqual([rows()[0].confirmed, rows()[0].source, rows()[0].detail], [1, "ses", "550"]);
 	assert.equal((await service.findSuppressed(env, "d1", ["anna@example.org"])).size, 1);
 });
@@ -330,10 +330,25 @@ test("a manual entry is confirmed", async (t) => {
 	assert.equal(rows()[0].confirmed, 1);
 });
 
+test("bounces that failed DMARC are recorded but never confirm an entry", async (t) => {
+	const { env, addSent, rows } = await createFixture(t, "enforce");
+	addSent();
+	addSent({ id: "m2", providerMessageId: "orig-2@mail.example.com" });
+	addSent({ id: "m3", providerMessageId: "orig-3@mail.example.com" });
+	const bounce = (original, authenticated) => service.recordDsnBounces(env, { mailboxId: "mb1", authenticated, raw: toBuffer(dsn(original ? { original: origin(original) } : {})) });
+	await bounce(null, false);
+	await bounce("orig-2", false);
+	assert.equal(rows()[0].confirmed, 0);
+	await bounce("orig-2", true);
+	assert.equal(rows()[0].confirmed, 0, "one authenticated witness");
+	await bounce("orig-3", true);
+	assert.equal(rows()[0].confirmed, 1);
+});
+
 test("recordDsnBounces de-duplicates final recipients and caps the entries per DSN", async (t) => {
 	const { env, addSent, rows } = await createFixture(t, "record");
 	addSent({ to: "anna@example.org" });
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: toBuffer(dsn({ recipients: ["anna@example.org", "Anna@Example.org", "anna@example.org"] })) }), 1);
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: toBuffer(dsn({ recipients: ["anna@example.org", "Anna@Example.org", "anna@example.org"] })) }), 1);
 	assert.equal(rows()[0].event_count, 1);
 	const many = Array.from({ length: 80 }, (_, index) => `u${index}@example.org`);
 	const big = await createFixture(t, "record");
@@ -345,5 +360,5 @@ test("recordDsnBounces de-duplicates final recipients and caps the entries per D
 test("recordDsnBounces reads the mode before parsing: mode off never touches the message", async (t) => {
 	const { env } = await createFixture(t, "off");
 	const untouched = { get byteLength() { throw new Error("parsed in mode off"); } };
-	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", raw: untouched }), 0);
+	assert.equal(await service.recordDsnBounces(env, { mailboxId: "mb1", authenticated: true, raw: untouched }), 0);
 });
