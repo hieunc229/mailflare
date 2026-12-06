@@ -4,11 +4,13 @@ import { sharedAttachmentLinks } from "@/db/schema";
 import { newId } from "@/lib/ids";
 
 export const SHARED_ATTACHMENT_LINK_DAYS = 30;
+const NEVER_EXPIRES_DAYS = 365 * 100;
 
 export async function getOrCreateSharedAttachmentUrl(
 	env: CloudflareEnv,
 	attachmentId: string,
 	publicOrigin?: string,
+	days: number = SHARED_ATTACHMENT_LINK_DAYS,
 ): Promise<string> {
 	const origin = env.APP_URL?.trim() || publicOrigin;
 	if (!origin) throw new Error("Set APP_URL before sending large attachments as download links");
@@ -23,7 +25,8 @@ export async function getOrCreateSharedAttachmentUrl(
 	await db.insert(sharedAttachmentLinks).values({
 		id,
 		attachmentId,
-		expiresAt: new Date(now.getTime() + SHARED_ATTACHMENT_LINK_DAYS * 24 * 60 * 60_000),
+		// 0 days means the link never expires; stored as a date far enough away to behave that way.
+		expiresAt: new Date(now.getTime() + (days > 0 ? days : NEVER_EXPIRES_DAYS) * 24 * 60 * 60_000),
 	}).onConflictDoNothing();
 	const [link] = await db.select({ id: sharedAttachmentLinks.id }).from(sharedAttachmentLinks).where(eq(sharedAttachmentLinks.attachmentId, attachmentId)).limit(1);
 	if (!link) throw new Error("Could not create a large attachment link");

@@ -4,7 +4,7 @@ import { agentDraftMetadata, agentSendApprovals, contacts, messageAttachments, m
 import { isUniqueConstraintError } from "@/lib/database-errors";
 import { getEmailAddress, splitEmailAddressList } from "@/lib/email/address";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
-import { loadMessageAttachmentContents } from "@/lib/email/attachments";
+import { loadMessageAttachmentRefs } from "@/lib/email/attachments";
 import { sendEmail } from "@/lib/email/send";
 import { newId } from "@/lib/ids";
 import type { SessionUser } from "@/lib/auth/types";
@@ -125,7 +125,7 @@ export async function confirmAgentSend(env: CloudflareEnv, user: SessionUser, ap
 			cc: draft.ccAddr || undefined, bcc: draft.bccAddr || undefined,
 			subject: draft.subject || "", text: draft.textBody || undefined, html: draft.htmlBody || undefined,
 		inReplyTo: draft.inReplyTo, references: draft.references, threadId: draft.threadId,
-			attachments: await loadMessageAttachmentContents(env, draft.id),
+			attachments: await loadMessageAttachmentRefs(env, draft.id),
 			scheduledAt: metadata.scheduledAt ?? undefined,
 			publicOrigin,
 		});

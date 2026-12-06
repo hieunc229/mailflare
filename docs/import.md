@@ -119,7 +119,7 @@ Resuming a large file first re-reads the uploaded part from your computer, so it
 | Item | Limit |
 | --- | --- |
 | Storage per user | Set by admin; import stops with **Drive storage is full** |
-| One file | About 640 GB (10,000 parts of 64 MiB); mail attachment limits do not apply |
+| One file | About 640 GB (10,000 parts of 64 MiB); mail attachment limits (100 MB by default) do not apply |
 | Files per import | 200,000 |
 | Entries per zip | 500,000; 64 MB directory |
 | Folder depth | 24, including parent folders |

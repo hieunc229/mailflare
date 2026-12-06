@@ -1,0 +1,1 @@
+ALTER TABLE `app_settings` ADD `outbound_direct_attach_mb` integer NOT NULL DEFAULT 20;

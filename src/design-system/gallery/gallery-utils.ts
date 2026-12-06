@@ -9,6 +9,6 @@ export const gallerySections = [
 	},
 	{
 		title: "Patterns",
-		items: ["Panel", "Headings", "Field", "Alert", "InfoRow and EmptyState", "Spinner and ProgressBar", "IconButton", "DropdownMenu", "Toolbar"],
+		items: ["Panel", "Headings", "SectionGroup and Section", "Field", "Alert", "InfoRow and EmptyState", "Spinner and ProgressBar", "IconButton", "DropdownMenu", "Toolbar"],
 	},
 ];

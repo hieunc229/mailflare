@@ -32,6 +32,7 @@ const nextConfig: NextConfig = {
 				: {},
 	},
   allowedDevOrigins: ['mail.dev'],
+	experimental: { serverActions: { bodySizeLimit: "100mb" } },
 	typescript: {
     // !! WARN !!
     // Dangerously allow production builds to successfully complete

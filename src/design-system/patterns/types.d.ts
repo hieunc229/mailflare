@@ -17,6 +17,14 @@ export type SectionHeadingProps = PageHeaderProps & { level?: 2 | 3 };
 
 export type PanelSectionProps = PageHeaderProps & { children: ReactNode; id?: string };
 
+/** A group of settings: a stack of `Section` tiles, with an optional level-2 heading above. */
+export type SectionGroupProps = Partial<PageHeaderProps> & { children: ReactNode; id?: string };
+
+/** One tile of a `SectionGroup`. */
+export type SectionProps = PageHeaderProps & { children: ReactNode; id?: string };
+
+export type SettingRowProps = { label: ReactNode; htmlFor?: string; description?: ReactNode; children: ReactNode; className?: string };
+
 export type FieldProps = {
 	label: ReactNode;
 	htmlFor: string;

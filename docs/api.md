@@ -72,12 +72,12 @@ Threaded reply:
 | --- | --- |
 | `/api/v1/send` JSON body | 40 MiB (about 30 MB of files) |
 | Composer attachments | 10 files |
-| Outgoing per file and total | Admin sets on **General**: 1 MB up to 25 MB (Workers) or 50 MB (Node/Docker); default 25 MB |
+| Outgoing per file and total | Admin sets on **General**: 1 MB up to 100 MB; default 100 MB. Files over 20 MB upload in 64 MiB parts straight to storage |
 | Incoming | 25 MB decoded attachments (and a count limit), else rejected. Cloudflare also caps the raw message at 25 MiB. |
 
-**Cloudflare sending** caps the whole message at 5 MiB (25 MiB to verified addresses), 50 recipients, 998-character subject and 16 KB headers. Files over 3 MB, or over the message budget, become download links valid 30 days. **Anyone with the link can download.** Admins can change the sentence above the links on **General** (`{days}` is the lifetime; empty removes the sentence, not the links). It defaults to the sender's language.
+**Cloudflare sending** allows a whole encoded message of up to 25 MiB (files stay attached up to the admin's direct-attach limit, 20 MB by default), 50 recipients, 998-character subject and 16 KB headers. Files past that limit become download cards valid 30 days. **Anyone with the link can download.** 
 
-Resend and SES attach files directly, and use links above 20 MB.
+Resend and SES follow the same direct-attach limit (never above Gmail's 25 MB), and use download cards beyond that. Admins set it on **General** from 1 to 25 MB.
 
 The web composer sends HTML with a plain-text copy. Quotes are wrapped in `<div class="mailflare-quote" data-mailflare-quote="1">`.
 

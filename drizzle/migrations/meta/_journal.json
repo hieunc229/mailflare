@@ -729,6 +729,27 @@
       "when": 1796004391183,
       "tag": "0112_vacation_responder",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "6",
+      "when": 1796004392183,
+      "tag": "0113_shared_files_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "6",
+      "when": 1796004393183,
+      "tag": "0114_direct_attach_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "6",
+      "when": 1796004394183,
+      "tag": "0115_dav_contacts_enabled",
+      "breakpoints": true
     }
   ]
 }

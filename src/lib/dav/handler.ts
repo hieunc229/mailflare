@@ -4,7 +4,7 @@ import { domains, mailboxAliases, mailboxes } from "@/db/schema";
 import { authenticateAppPasswordRequest } from "@/lib/auth/app-passwords";
 import { getSecurityHeaders } from "@/lib/security/headers";
 import { MAX_XML_BODY, readBodyText } from "./body";
-import { isDavEnabled } from "./settings";
+import { getDavSwitches } from "./settings";
 import { DavXmlError, parseDavXml, type DavElement } from "./xml";
 import { escapeXml, multistatus, type DavPropstat, type DavResponse } from "./xml-writer";
 
@@ -176,7 +176,11 @@ export async function handleDavRequest(request: Request, env: CloudflareEnv): Pr
 async function route(request: Request, env: CloudflareEnv): Promise<Response | null> {
 	const url = new URL(request.url);
 	if (!isDavPath(url.pathname)) return null;
-	if (!(await isDavEnabled(env))) return text(404, "Not found");
+	const switches = await getDavSwitches(env);
+	if (!switches.calendar && !switches.contacts) return text(404, "Not found");
+	// Discovery paths name the protocol; a turned-off one answers as if it did not exist.
+	if (url.pathname === "/.well-known/caldav" && !switches.calendar) return text(404, "Not found");
+	if (url.pathname === "/.well-known/carddav" && !switches.contacts) return text(404, "Not found");
 
 	if (request.method === "OPTIONS") return new Response(null, { status: 200, headers: { ...BASE_HEADERS, DAV: DAV_CLASSES, Allow: ALLOW, "Content-Length": "0" } });
 
@@ -197,6 +201,8 @@ async function route(request: Request, env: CloudflareEnv): Promise<Response | n
 	if (request.method === "MKCALENDAR" || request.method === "MKCOL") return text(403, "Collections cannot be created");
 	const target = locate(pathname, auth.userId);
 	if (!target) return text(404, "Not found");
+	if (target.kind === "calendars" && !switches.calendar) return text(404, "Not found");
+	if (target.kind === "addressbooks" && !switches.contacts) return text(404, "Not found");
 	if (target.kind === "calendars" && !auth.user.calendarEnabled) return text(403, "Calendar is turned off for this account");
 
 	if (request.method !== "PROPFIND") return text(405, "Method not allowed", { Allow: ALLOW });

@@ -21,8 +21,8 @@ export {
 	DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "./patterns/dropdown-menu";
 export { Alert, InfoRow, EmptyState, Spinner, ProgressBar } from "./patterns/feedback";
-export { Field } from "./patterns/field";
-export { PageHeader, SectionHeading, PanelSection } from "./patterns/heading";
+export { Field, SettingRow } from "./patterns/field";
+export { PageHeader, SectionHeading, PanelSection, Section, SectionGroup } from "./patterns/heading";
 export { IconButton } from "./patterns/icon-button";
 export { Panel } from "./patterns/panel";
 export { Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow } from "./patterns/toolbar";

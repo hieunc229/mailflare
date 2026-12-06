@@ -18,6 +18,8 @@ export type RichTextEditorProps = {
 	toolbarStart?: React.ReactNode;
 	toolbarEnd?: React.ReactNode;
 	footerContent?: React.ReactNode;
+	/** Shown at the end of the message, after the editable area and the quoted text, inside the scrolling body. */
+	bodyEndContent?: React.ReactNode;
 };
 
 export type ToolbarCommand = {
