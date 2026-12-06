@@ -1,25 +1,21 @@
 "use client";
 
+import { SettingsHeading } from "@/components/settings/settings-heading";
 import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
-import { Folder, Server, Upload } from "@/components/icons";
+import { Upload } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { ImportJobs } from "@/components/settings/import-jobs";
 import { importMessageFiles } from "@/components/settings/import-messages-utils";
+import { TakeoutDataImport } from "@/components/settings/takeout-data-import";
 import { TakeoutImport } from "@/components/settings/takeout-import";
 import type {
   ImapFormState,
@@ -200,14 +196,7 @@ export default function SettingsImportPage() {
       <ImportJobs refreshKey={jobsRefresh} />
 
       <section className="space-y-4">
-        <div>
-          <h2 className="text-xl font-semibold text-neutral-900">
-            {t("importPage.title")}
-          </h2>
-          <p className="mt-1 text-sm text-neutral-500">
-            {t("importPage.description")}
-          </p>
-        </div>
+        <SettingsHeading title={t("importPage.title")} description={t("importPage.description")} />
         <div className="space-y-1 overflow-hidden rounded-3xl">
           <CardContent className="space-y-6 rounded-b-lg rounded-t-3xl bg-white p-6">
             <div className="flex flex-col gap-2">
@@ -224,10 +213,13 @@ export default function SettingsImportPage() {
                 <option value="file">{t("importPage.backupFile")}</option>
                 <option value="imap">{t("importPage.imap")}</option>
                 <option value="takeout">{t("importPage.takeout")}</option>
+                <option value="takeoutData">{t("importPage.takeoutData")}</option>
               </Select>
             </div>
             {activeTab === "takeout" ? (
               <TakeoutImport />
+            ) : activeTab === "takeoutData" ? (
+              <TakeoutDataImport />
             ) : (
             <>
             <div className="space-y-2">

@@ -16,6 +16,8 @@ const fixture = await loadFixture({
 		"@/lib/auth/webauthn/credentials": "export async function countPasskeys(){return 1}",
 		"@/lib/auth/activity": "export async function recordAuthActivity(){}",
 		"./utils": "export async function parseChangePasswordRequest(){throw new Error('Unused')}",
+		"@/lib/auth/rate-limit": "export async function allowLoginAttempt(){return true}",
+		"@/lib/auth/mfa": "export async function verifySecondFactor(){return null}",
 	},
 });
 const { POST } = await fixture.import();

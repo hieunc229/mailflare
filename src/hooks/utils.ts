@@ -45,6 +45,11 @@ export function getMessageQueryParams(
 		params.set("direction", "inbound");
 		params.set("status", "received");
 	}
+	if (folder === "promotions") {
+		params.set("direction", "inbound");
+		params.set("status", "received");
+		params.set("category", "promotions");
+	}
 	if (folder === "starred") params.set("starred", "true");
 	if (folder === "snoozed") params.set("snoozed", "true");
 
@@ -68,6 +73,7 @@ export function getMessageQueryParams(
 	}
 
 	if (folderId) params.set("folderId", folderId);
+	if (filters?.labelId) params.set("labelId", filters.labelId);
 	if (mailboxId) params.set("mailboxId", mailboxId);
 	const searchFilters = filters?.query ? parseMessageSearchQuery(filters.query) : null;
 	const parsedFilters = searchFilters

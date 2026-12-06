@@ -4,10 +4,9 @@ import { requireUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { isNodeRuntime } from "@/lib/runtime";
 import type {
-  GitHubContentResponse,
+  GitHubReleaseResponse,
   GitHubRepositoryResponse,
   GitHubWorkflowDispatchResponse,
-  PackageMetadata,
   GitHubCompareResponse,
   UpdateChannel,
   UpdateConfigurationItem,
@@ -153,30 +152,16 @@ function isNewerVersion(
   return false;
 }
 
-async function getTargetVersion(): Promise<string> {
-  // const sourceConfig: UpdateDispatchConfig = {
-  //   repository: UPDATE_SOURCE_REPOSITORY,
-  //   token,
-  // };
-  // const ref = await getDispatchRef(sourceConfig);
-  const { data, response } = await githubRequest<GitHubContentResponse>(
-    `/repos/${UPDATE_SOURCE_REPOSITORY}/contents/package.json`,
+/** The tag of the latest published release, or null while the source repository has none. */
+async function getLatestReleaseTag(): Promise<string | null> {
+  const { data, response } = await githubRequest<GitHubReleaseResponse>(
+    `/repos/${UPDATE_SOURCE_REPOSITORY}/releases/latest`,
   );
-
-  if (!response.ok || !data?.content || data.encoding !== "base64") {
-    throw new Error(
-      data?.message ?? "Could not read the target repository version",
-    );
+  if (response.status === 404) return null;
+  if (!response.ok || !data?.tag_name) {
+    throw new Error(data?.message ?? "Could not read the latest release");
   }
-
-  const dataStr = atob(data.content.replace(/\n/g, ""));
-
-  const packageJson = JSON.parse(dataStr) as PackageMetadata;
-  if (!packageJson.version) {
-    throw new Error("The target repository package.json has no version");
-  }
-
-  return packageJson.version;
+  return data.tag_name;
 }
 
 async function getCommitStatus(env: CloudflareEnv) {
@@ -236,20 +221,23 @@ export async function getUpdateStatus(
     };
   }
 
-  const targetVersion = await getTargetVersion();
+  const targetTag = (await getLatestReleaseTag()) ?? undefined;
+  const targetVersion = targetTag?.replace(/^v/, "");
 
   return {
-    available: isNewerVersion(targetVersion, currentVersion),
+    available: !!targetVersion && isNewerVersion(targetVersion, currentVersion),
     channel,
     configuration,
     configured,
     currentVersion,
     repository: UPDATE_SOURCE_REPOSITORY,
     targetVersion,
+    targetTag,
   };
 }
 
-export async function dispatchUpdateWorkflow() {
+/** `target` is the release tag or commit the update was offered for; the workflow installs exactly that. */
+export async function dispatchUpdateWorkflow(target?: string) {
   const env = getEnv();
 
   const config = getDispatchConfig(env);
@@ -258,14 +246,16 @@ export async function dispatchUpdateWorkflow() {
 
   // Dispatch by workflow file name; GitHub accepts it in place of the numeric
   // workflow id, so this does not depend on the workflow's display name.
-  const { data, response } =
-    await githubRequest<GitHubWorkflowDispatchResponse>(
+  const dispatch = (body: object) =>
+    githubRequest<GitHubWorkflowDispatchResponse>(
       `/repos/${repository}/actions/workflows/${UPDATE_WORKFLOW}/dispatches`,
-      {
-        method: "POST",
-        body: JSON.stringify({ ref }),
-      },
+      { method: "POST", body: JSON.stringify(body) },
     );
+  let { data, response } = await dispatch(target ? { ref, inputs: { target } } : { ref });
+  // A workflow installed before the `target` input rejects it; running it once is what installs the new one.
+  if (target && response.status === 422 && /unexpected inputs/i.test(data?.message ?? "")) {
+    ({ data, response } = await dispatch({ ref }));
+  }
 
   if (!response.ok) {
     throw new Error(

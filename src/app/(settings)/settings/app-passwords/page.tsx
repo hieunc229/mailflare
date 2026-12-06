@@ -1,16 +1,16 @@
-import { getServerTranslator } from "@/lib/i18n/server";
-import { EmailClientsSettings } from "@/components/settings/email-clients-settings";
+"use client";
 
-export default async function EmailAppsSettingsPage() {
-	const t = await getServerTranslator();
-	return <div className="space-y-8 py-4">
+import { SettingsHeading } from "@/components/settings/settings-heading";
+import { useLanguage } from "@/components/language-provider";
+import { AppPasswordsSettings } from "@/components/settings/app-passwords-settings";
+
+export default function EmailAppsSettingsPage() {
+	const { t } = useLanguage();
+	return <div className="space-y-8 pb-4">
 		<section className="space-y-4">
-			<div>
-				<h1 className="text-xl font-semibold text-neutral-900">{t("settingsPage.appPasswords.title")}</h1>
-				<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.appPasswords.description")}</p>
-			</div>
+			<SettingsHeading title={t("settingsPage.appPasswords.title")} description={t("settingsPage.appPasswords.description")} />
 			<div className="space-y-4 rounded-3xl bg-white p-6">
-				<EmailClientsSettings />
+				<AppPasswordsSettings />
 			</div>
 		</section>
 	</div>;

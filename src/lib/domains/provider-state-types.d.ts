@@ -1,0 +1,14 @@
+export type ProviderStateKind =
+	| "resend-status"
+	| "ses-identity"
+	| "resend-receiving-presence"
+	| "ses-receiving-presence"
+	| "resend-sending-view"
+	| "ses-sending-view"
+	| "resend-receiving-view"
+	| "ses-receiving-view"
+	| "aws-report";
+
+export type ProviderStateOptions = { recheck?: boolean };
+
+export type SavedProviderStates = Partial<Record<ProviderStateKind, unknown>>;

@@ -1,6 +1,6 @@
 export type MessageStatus = "received" | "sent" | "draft" | "queued" | "failed" | "archived" | "trash" | "spam";
 
-export type MessageFolder = "inbox" | "starred" | "snoozed" | "sent" | "scheduled" | "drafts" | "archived" | "trash" | "spam";
+export type MessageFolder = "inbox" | "promotions" | "starred" | "snoozed" | "sent" | "scheduled" | "drafts" | "archived" | "trash" | "spam";
 
 export type MessageDirection = "inbound" | "outbound";
 
@@ -32,13 +32,21 @@ export type Message = {
 	starred: boolean;
 	snoozedUntil?: string | null;
 	hasUnsubscribe?: boolean;
+	/** `promotions` for filed bulk mail, `primary` after a manual move to Inbox, null when unclassified. */
+	category?: string | null;
+	/** Normalised sender address, null on rows from before promotions. */
+	senderAddress?: string | null;
 	/** When a scheduled send will go out; set on rows in the Scheduled list. */
 	scheduledAt?: string | null;
 	/** Opens counted by the read-receipt pixel; absent when the message was sent without one. */
 	openCount?: number;
 	/** Notes on the conversation, with the text of the latest ones; absent when it has none. */
+	/** Carries a calendar invitation; set by the message list only. */
+	hasInvite?: boolean;
 	noteCount?: number;
 	notePreview?: string;
+	/** Labels on this conversation. Absent when it has none. */
+	labels?: Array<{ id: string; name: string; color: string }>;
 	threadId: string | null;
 	inReplyTo?: string | null;
 	references?: string | null;
@@ -57,6 +65,7 @@ export type Message = {
 };
 
 export type ThreadMessage = Message & {
+	bodyDeferred?: boolean;
 	textBody: string | null;
 	htmlBody: string | null;
 	attachments: Array<{
@@ -86,11 +95,14 @@ export type MessageFilterOptions = {
 	offset?: number;
 	/** "thread" collapses each conversation to its newest matching message. */
 	group?: "thread";
+	/** Inbox conversations that carry this label. */
+	labelId?: string;
 };
 
 export type MessageListResponse = {
 	messages?: Message[];
 	total?: number;
+	messageTotal?: number;
 	limit?: number;
 	offset?: number;
 };
@@ -111,8 +123,11 @@ export type MessageCounts = {
 	folders: Record<MessageFolder, FolderCount>;
 	customFolders: Record<string, FolderCount>;
 	mailboxes: MailboxCount[];
+	/** Mailboxes in scope with Promotions on (`show` or `separate`); off mailboxes are absent. Missing from older responses. */
+	promotionModes?: Record<string, "show" | "separate">;
 };
 
 export type MessageCountsDelta = {
 	inboxUnreadDelta?: number;
+	promotionsUnreadDelta?: number;
 };

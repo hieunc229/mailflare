@@ -47,7 +47,7 @@ export async function POST(request: Request) {
 	const email = `${username}@${domainName}`;
 	const password = firstRunParsed.data.password;
 	const usePasskey = !!firstRunParsed.data.usePasskey;
-	const name = username;
+	const name = firstRunParsed.data.name || username;
 
 	const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 	if (existing) {
@@ -97,15 +97,18 @@ export async function POST(request: Request) {
 		});
 		const domain = added.domain;
 		changes = added.changes;
-		await ensureEmailRoutingRuleToWorker(env, domain.zoneId, email);
-		changes.createdAddressRules.push(email);
+		// No Worker route where this installation cannot receive through Cloudflare.
+		if (domain.receivingProvider !== "none") {
+			await ensureEmailRoutingRuleToWorker(env, domain.zoneId, email);
+			changes.createdAddressRules.push(email);
+		}
 		const mailboxId = newId("mbx");
 		await db.insert(mailboxes).values({
 			id: mailboxId,
 			userId,
 			domainId: domain.id,
 			localPart: username,
-			displayName: username,
+			displayName: name,
 		});
 		await ensureMailboxDomainRouting(env, db, { id: mailboxId, domainId: domain.id, localPart: username, useAllDomains: true });
 	} catch (err) {

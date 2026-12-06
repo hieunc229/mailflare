@@ -3,17 +3,22 @@ import { join, resolve } from "node:path";
 import { parse } from "node:url";
 import next from "next";
 import { WebSocketServer } from "ws";
-import { getUserFromSession } from "@/lib/auth/session";
+import { getSessionFromToken, getUserFromSession } from "@/lib/auth/session";
 import { getSessionTokenFromRequest } from "@/lib/realtime/utils";
 import { processInboundMessage } from "@/lib/email/inbound";
 import { processAgentDraftJob } from "@/lib/agent/jobs/utils";
 import { processOutboundQueue, type OutboundQueueMessage } from "@/lib/email/send";
 import { processWebhookRetry, type WebhookRetryMessage } from "@/lib/email/webhooks";
 import { processImportJob } from "@/lib/import/jobs";
+import { handleDavRequest, isDavPath } from "@/lib/dav/handler";
+import { guardMtaStsHost, hostnameOf, isMtaStsHost } from "@/lib/deliverability/mta-sts";
 import { applyPendingMigrations } from "@/lib/migrations/service";
 import { isImportJobMessage, isInboundQueueMessage, isWebhookRetryMessage } from "../worker-utils";
 import { createNodeRuntime } from "./runtime/env";
+import { resolveMaxHeaderSize } from "./runtime/http-options";
 import { isRealtimeOriginAllowed } from "./runtime/realtime-origin";
+import { serveFetch } from "./runtime/fetch-adapter";
+import { installPublicFetch } from "./runtime/public-fetch";
 import { applyMigrations } from "./runtime/migrate";
 import { startScheduler } from "./runtime/scheduler";
 import { startSmtpListener } from "./runtime/smtp";
@@ -27,6 +32,7 @@ async function main() {
 	const port = Number(process.env.PORT ?? 3000);
 	const host = process.env.HOST ?? "0.0.0.0";
 	const dev = process.env.NODE_ENV !== "production";
+	installPublicFetch();
 	const runtime = createNodeRuntime();
 	const { env } = runtime;
 	globalThis.__mailflareNodeEnv = env;
@@ -57,7 +63,16 @@ async function main() {
 	// Direct exposure must leave it unset so only the socket IP is trusted.
 	const trustProxy = ["1", "true", "yes"].includes((process.env.TRUST_PROXY ?? "").toLowerCase());
 
-	const server = createServer((request, response) => {
+	const server = createServer({ maxHeaderSize: resolveMaxHeaderSize(process.env.MAX_HTTP_HEADER_SIZE) }, (request, response) => {
+		// An mta-sts.<domain> host serves the policy file and nothing else of the app.
+		const blocked = guardMtaStsHost({ hostname: hostnameOf(request.headers.host ?? ""), pathname: parse(request.url ?? "/").pathname ?? "/", method: request.method ?? "GET" });
+		if (blocked) {
+			void blocked.text().then((body) => {
+				response.writeHead(blocked.status, Object.fromEntries(blocked.headers));
+				response.end(request.method === "HEAD" ? undefined : body);
+			});
+			return;
+		}
 		// The only client IP that cannot be forged is the socket's. Next sees
 		// re-serialized headers, so stamp the resolved IP into a private header
 		// after removing every client-supplied forwarding header — otherwise a
@@ -72,11 +87,18 @@ async function main() {
 		delete request.headers["x-forwarded-for"];
 		delete request.headers["x-mailflare-client-ip"];
 		if (clientIp) request.headers["x-mailflare-client-ip"] = clientIp;
-		void handle(request, response, parse(request.url ?? "/", true));
+		const parsedUrl = parse(request.url ?? "/", true);
+		// CalDAV/CardDAV: PROPFIND and REPORT cannot be Next route handlers, so they are served before Next.
+		if (isDavPath(parsedUrl.pathname ?? "")) return void serveFetch(handleDavRequest, request, response, env);
+		void handle(request, response, parsedUrl);
 	});
 
 	const wss = new WebSocketServer({ noServer: true });
 	server.on("upgrade", (request, socket, head) => {
+		if (isMtaStsHost(hostnameOf(request.headers.host ?? ""))) {
+			socket.destroy();
+			return;
+		}
 		const { pathname } = parse(request.url ?? "/");
 		if (pathname !== "/api/realtime") {
 			// Next's own dev-mode HMR socket, or anything else, is not ours.
@@ -91,13 +113,13 @@ async function main() {
 		}
 		const cookie = request.headers.cookie ?? "";
 		const token = getSessionTokenFromRequest(new Request("http://localhost/", { headers: { cookie } }));
-		void getUserFromSession(env, token).then((user) => {
-			if (!user || user.disabled) {
+		void Promise.all([getUserFromSession(env, token), getSessionFromToken(env, token)]).then(([user, session]) => {
+			if (!user || !session || user.disabled || user.deletedAt) {
 				socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
 				socket.destroy();
 				return;
 			}
-			wss.handleUpgrade(request, socket, head, (ws) => runtime.realtime.attach(user.id, ws));
+			wss.handleUpgrade(request, socket, head, (ws) => runtime.realtime.attach(user.id, ws, session.id));
 		}).catch((error) => {
 			// A failed session lookup must not leave the socket hanging.
 			console.error("Realtime session lookup failed", error);

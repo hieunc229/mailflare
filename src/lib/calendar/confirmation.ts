@@ -4,6 +4,12 @@ import type { CalendarToolName } from "./tool-types";
 /** Calendar tools that change or remove existing events; an assistant may only propose these. */
 export const CONFIRMED_CALENDAR_TOOLS: ReadonlySet<CalendarToolName> = new Set(["update_events", "delete_events"]);
 
+/**
+ * Whether a call must wait for the user. The chat assistant reads untrusted mail, so there creating an event is
+ * a proposal too; an MCP key with calendar write permission still creates directly.
+ */
+export const needsCalendarConfirmation = (name: CalendarToolName, origin?: string) => CONFIRMED_CALENDAR_TOOLS.has(name) || (name === "create_event" && origin === "chat");
+
 const LIFETIME_MS = 15 * 60_000;
 
 export type CalendarConfirmation = { userId: string; name: CalendarToolName; input: unknown; expiresAt: number };
@@ -34,7 +40,7 @@ export async function readCalendarConfirmation(env: CloudflareEnv, token: string
 	if (diff !== 0) return null;
 	try {
 		const parsed = JSON.parse(decode(payload)) as CalendarConfirmation;
-		if (parsed.userId !== userId || parsed.expiresAt < now || !CONFIRMED_CALENDAR_TOOLS.has(parsed.name)) return null;
+		if (parsed.userId !== userId || parsed.expiresAt < now || !needsCalendarConfirmation(parsed.name, "chat")) return null;
 		return parsed;
 	} catch {
 		return null;

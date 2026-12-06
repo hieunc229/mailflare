@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { domains } from "@/db/schema";
 import { normalizeEmailAddress } from "@/lib/email/address";
@@ -18,7 +18,7 @@ export const MAX_PROVIDER_MESSAGE_BYTES = 25 * 1024 * 1024;
  */
 export async function intakeProviderMail(
 	env: CloudflareEnv,
-	input: { from: string; recipients: string[]; raw: ArrayBuffer; headers?: Record<string, string>; verdicts?: ProviderVerdicts },
+	input: { provider: "ses" | "resend"; from: string; recipients: string[]; raw: ArrayBuffer; headers?: Record<string, string>; verdicts?: ProviderVerdicts },
 ): Promise<{ delivered: number; dropped: string | null }> {
 	if (input.raw.byteLength > MAX_PROVIDER_MESSAGE_BYTES) return { delivered: 0, dropped: "Message exceeds the 25 MiB receiving limit" };
 	const limit = await inboundAttachmentLimitReasonFromRaw(input.raw);
@@ -27,13 +27,14 @@ export async function intakeProviderMail(
 	const verdicts = input.verdicts ?? trace.verdicts;
 	if (verdicts?.virus?.toUpperCase() === "FAIL") return { delivered: 0, dropped: "Message failed the virus scan" };
 
-	// Providers that give no header map (Resend) still get the plain headers read from the message.
+	// Providers that give no header map (Resend, or SES with a truncated list) still get the plain headers read from the message.
 	const headers = input.headers ?? readHeaderMap(input.raw);
 	const db = getDb(env);
 	let delivered = 0;
 	for (const recipient of [...new Set(input.recipients.map(normalizeEmailAddress).filter(Boolean))]) {
 		const hostname = recipient.slice(recipient.lastIndexOf("@") + 1);
-		const [domain] = await db.select({ id: domains.id }).from(domains).where(eq(domains.hostname, hostname)).limit(1);
+		// Only a domain that receives through this provider: other recipients on the message have their own route.
+		const [domain] = await db.select({ id: domains.id }).from(domains).where(and(eq(domains.hostname, hostname), eq(domains.receivingProvider, input.provider))).limit(1);
 		if (!domain) continue;
 		const result = await intakeIncomingMail(
 			env,
