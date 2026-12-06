@@ -143,8 +143,11 @@ export async function generateRecoveryCodes(stepUpToken: string): Promise<string
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ stepUpToken }),
 	});
-	const data = (await res.json()) as { recoveryCodes?: string[]; error?: string; code?: string };
-	if (!res.ok || !data.recoveryCodes) throw requestError(data, "Could not generate recovery codes");
+	const fallback = "Could not generate recovery codes";
+	// An error body is not always JSON (a platform 500 is HTML), so fall back to the generic message.
+	if (!res.ok) throw requestError((await res.json().catch(() => ({}))) as { error?: unknown; code?: unknown }, fallback);
+	const data = (await res.json()) as { recoveryCodes?: string[] };
+	if (!data.recoveryCodes) throw requestError({}, fallback);
 	return data.recoveryCodes;
 }
 

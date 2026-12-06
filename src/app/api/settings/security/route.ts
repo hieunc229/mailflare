@@ -11,7 +11,7 @@ export async function GET(request: Request) {
 	if (auth.error) return auth.error;
 	const [passkeys, recoveryCodesLeft] = await Promise.all([
 		listPasskeys(env, auth.user.id),
-		countUnusedRecoveryCodes(env, auth.user.id),
+		auth.user.totpEnabled ? countUnusedRecoveryCodes(env, auth.user.id) : 0,
 	]);
 	return NextResponse.json({
 		passwordSet: hasPasswordHash(auth.user.passwordHash),

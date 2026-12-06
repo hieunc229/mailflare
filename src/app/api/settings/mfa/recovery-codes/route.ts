@@ -3,7 +3,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { requireSessionUser } from "@/lib/api/auth";
 import { readJsonBody } from "@/lib/http/request";
 import { getDb } from "@/db";
-import { issueRecoveryCodes } from "@/lib/auth/recovery-codes";
+import { issueRecoveryCodes, RecoveryCodesSupersededError } from "@/lib/auth/recovery-codes";
 import { mfaEnrollSchema } from "@/lib/validators";
 import { getSessionTokenFromRequestHeaders } from "@/lib/auth/session";
 import { authorizeSecurityChange } from "@/lib/auth/webauthn/authorize";
@@ -21,7 +21,13 @@ export async function POST(request: Request) {
 	if (!(await authorizeSecurityChange(env, auth.user, getSessionTokenFromRequestHeaders(request), parsed.data, "mfa.codes"))) {
 		return authError("verification_failed", 401);
 	}
-	const recoveryCodes = await issueRecoveryCodes(env, auth.user.id);
+	let recoveryCodes: string[];
+	try {
+		recoveryCodes = await issueRecoveryCodes(env, auth.user.id);
+	} catch (error) {
+		if (error instanceof RecoveryCodesSupersededError) return authError("recovery_codes_superseded", 409);
+		throw error;
+	}
 	await bumpSecurityVersion(getDb(env), auth.user.id);
 	return NextResponse.json({ recoveryCodes }, { headers: { "Cache-Control": "no-store" } });
 }
