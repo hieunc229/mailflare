@@ -9,6 +9,7 @@ export async function GET(request: Request) {
 	return Response.json({
 		maxMb: await getOutboundAttachmentMaxMb(env),
 		multipartThresholdBytes: ATTACHMENT_MULTIPART_THRESHOLD_BYTES,
+		directMb: await getDirectAttachMb(env),
 		mimeBudgetBytes: maxMimeAttachmentRawBytes(await getDirectAttachMb(env)),
 	}, { headers: { "Cache-Control": "no-store" } });
 }

@@ -11,8 +11,18 @@ export const PREVIOUS_DEFAULT_OUTBOUND_ATTACHMENT_MAX_MB = 25;
 /** Receiving stays on the old 25 MB limit; only the outgoing limit follows the administrator. */
 export const INBOUND_ATTACHMENT_LIMIT_BYTES = 25_000_000;
 
-/** Smaller files still use the familiar multipart/form-data request; larger ones upload in R2 parts. */
-export const ATTACHMENT_MULTIPART_THRESHOLD_BYTES = 20 * 1024 * 1024;
+/**
+ * Files up to this size use one multipart/form-data request; larger ones upload in parts, which report progress and
+ * avoid the form-body size cap some runtimes apply. Kept small so almost every attachment shows its progress.
+ */
+export const ATTACHMENT_MULTIPART_THRESHOLD_BYTES = 1024 * 1024;
+/**
+ * Size of each part of a chunked attachment upload. 8 MiB sits where object stores and browsers do best: well above
+ * the 5 MiB minimum of R2, S3 and B2 (every part but the last must reach it), small enough that a failed part is cheap
+ * to resend, that progress moves in fine steps and that a Worker or function never holds more than a few MiB, and
+ * the 100 MB attachment cap needs at most 13 parts.
+ */
+export const ATTACHMENT_PART_BYTES = 8 * 1024 * 1024;
 /** Encoded message size (MB) up to which files stay attached; the administrator can change it. 20 MB suits Outlook.com and iCloud as well as Gmail. */
 export const DEFAULT_DIRECT_ATTACH_MB = 20;
 /** The ceiling for that setting: Gmail's 25 MB, the tightest limit among the providers we send through. */

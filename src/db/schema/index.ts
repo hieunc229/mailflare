@@ -1651,8 +1651,10 @@ export const appSettings = sqliteTable("app_settings", {
 	sharedFilesLinkDays: integer("shared_files_link_days").notNull().default(30),
 	sharedFilesNoticeLocale: text("shared_files_notice_locale"),
 	sharedFilesCardStyle: text("shared_files_card_style").notNull().default("card"),
-	/** CalDAV/CardDAV endpoints (/dav/*) answer only when an administrator turns this on. */
+	/** CalDAV (calendar sync) endpoints under /dav/* answer only when an administrator turns this on. The column keeps its original name. */
 	davEnabled: bool("dav_enabled").notNull().default(false),
+	/** CardDAV (contacts sync) endpoints answer only when an administrator turns this on; migration 0115 copies `dav_enabled` into it. */
+	davContactsEnabled: bool("dav_contacts_enabled").notNull().default(false),
 	/** "off" ignores bounce and complaint events, "record" stores them, "enforce" also refuses to send to those recipients. */
 	suppressionMode: text("suppression_mode", { enum: ["off", "record", "enforce"] }).notNull().default("off"),
 	/** Resend webhook for email.bounced and email.complained; separate from the receiving webhook above. */

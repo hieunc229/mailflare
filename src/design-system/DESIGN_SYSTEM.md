@@ -221,14 +221,21 @@ Titled group inside a divided panel. Props: `title`, `description`, `children`, 
 </Panel>
 ```
 
-### SectionGroup
-A group of related settings: a level-2 heading over one divided `Panel`, with one `PanelSection` per setting. Props: `title`, `description`, `children`, `id`, `className`. A page is a stack of groups (`space-y-8`), each group a stack of sections. Settings > Inbox and the admin General page use it.
+### SettingRow
+One setting as two columns: label and description left, control (input, select, switch) right, top-aligned; stacks on small screens. Props: `label`, `htmlFor`, `description`, `children`, `className`. Wrap several rows in `divide-y divide-line-subtle`. Admin General uses it.
+
+```tsx
+<SettingRow label="Link lifetime" htmlFor="days" description="Days a link works."><Input id="days" type="number" /></SettingRow>
+```
+
+### SectionGroup, Section
+A group of related settings. `SectionGroup` is a stack of `Section` tiles with an optional level-2 heading (`title`, `description`) above; the tiles sit 4px apart and only the outer corners of the stack are fully rounded. Each `Section` has its own title (`h3`) and optional description, a border under that header, then its content, so it can hold its own form. Both take `children`, `id`, `className`. A page is a stack of groups (`space-y-8`). Settings > Account > General (Language, Time zone) and the admin General page use it. For one panel with dividers use `Panel` and `PanelSection`.
 
 ```tsx
 <div className="space-y-8">
-	<SectionGroup title={t("general.groupMail")} description={t("general.groupMailDescription")}>
-		<PanelSection title={t("general.attachments")} description={t("general.attachmentsDescribe")}>{form}</PanelSection>
-		<PanelSection title={t("general.sharedFiles")}>{form}</PanelSection>
+	<SectionGroup>
+		<Section title={t("general.attachments")} description={t("general.attachmentsDescribe")}>{rows}</Section>
+		<Section title={t("general.drive")} description={t("general.driveHint")}>{rows}</Section>
 	</SectionGroup>
 </div>
 ```

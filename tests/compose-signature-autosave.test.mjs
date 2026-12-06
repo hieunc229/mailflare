@@ -26,7 +26,8 @@ const mock = new Map([
   ["@/components/mailbox-provider", `export function useSelectedMailbox() { return globalThis.__signatureTestMailboxes; }`],
   ["@/components/compose/compose-context", `export function useCompose() { return { showNotice() {} }; }`],
   ["@/lib/auth/client", `export const AUTH_SESSION_CHANGED_EVENT = "auth-session-changed";
-export function authFetch(...args) { return globalThis.__signatureTestFetch(...args); }`],
+export function authFetch(...args) { return globalThis.__signatureTestFetch(...args); }
+export function getAuthHeaders(headers) { return new Headers(headers); }`],
   ["@/lib/messages/detail-cache", `export function clearMessageDetailCache() {}`],
   ["@/components/compose/utils", `
 export async function fetchDraft() { throw new Error("No draft to load in this test"); }

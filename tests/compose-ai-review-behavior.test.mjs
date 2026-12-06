@@ -32,6 +32,7 @@ export function useCompose() { return { showNotice() {}, openComposer() {} }; }
   ["@/lib/auth/client", `
 export const AUTH_SESSION_CHANGED_EVENT = "auth-session-changed";
 export function authFetch(...args) { return globalThis.__reviewTestFetch(...args); }
+export function getAuthHeaders(headers) { return new Headers(headers); }
 `],
   ["@/lib/messages/detail-cache", `
 export function clearMessageDetailCache() {}

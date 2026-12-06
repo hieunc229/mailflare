@@ -1073,6 +1073,13 @@
       "statements": [
         "ALTER TABLE `app_settings` ADD `outbound_direct_attach_mb` integer NOT NULL DEFAULT 20;"
       ]
+    },
+    {
+      "name": "0115_dav_contacts_enabled.sql",
+      "statements": [
+        "ALTER TABLE `app_settings` ADD `dav_contacts_enabled` integer NOT NULL DEFAULT 0;",
+        "UPDATE `app_settings` SET `dav_contacts_enabled` = `dav_enabled`;"
+      ]
     }
   ]
 }

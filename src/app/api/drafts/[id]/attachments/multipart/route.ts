@@ -5,10 +5,9 @@ import { getDb } from "@/db";
 import { messages } from "@/db/schema";
 import { requireUser } from "@/lib/auth/cookies";
 import { newId } from "@/lib/ids";
-import { isVercelRuntime } from "@/lib/runtime";
-import { DRIVE_MAX_PARTS, DRIVE_PART_BYTES, DRIVE_VERCEL_PART_BYTES } from "@/lib/drive/utils";
+import { DRIVE_MAX_PARTS } from "@/lib/drive/utils";
 import { MAX_ATTACHMENT_COUNT, listMessageAttachments, sanitizeFilename } from "@/lib/email/attachments";
-import { outgoingSizeError } from "@/lib/email/attachment-limits";
+import { ATTACHMENT_PART_BYTES, outgoingSizeError } from "@/lib/email/attachment-limits";
 import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { newAttachmentUpload, saveAttachmentUpload } from "@/lib/email/attachment-uploads";
 import { userOwnsDraft } from "../../../utils";
@@ -36,7 +35,7 @@ export async function POST(request: Request, { params }: DraftRouteParams) {
 		return NextResponse.json({ error: "Draft attachments exceed the allowed count or outgoing size limit" }, { status: 400 });
 	}
 
-	const partSize = isVercelRuntime(env) ? DRIVE_VERCEL_PART_BYTES : DRIVE_PART_BYTES;
+	const partSize = ATTACHMENT_PART_BYTES;
 	const parts = Math.ceil(size / partSize);
 	if (parts > DRIVE_MAX_PARTS) return NextResponse.json({ error: "File is too large" }, { status: 413 });
 

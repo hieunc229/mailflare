@@ -11,7 +11,7 @@ import { clampSharedLinkDays, SHARED_NOTICE_MAX_LENGTH } from "@/lib/email/share
 import { locales } from "@/lib/i18n/locales";
 import { isNodeRuntime } from "@/lib/runtime";
 import { getDriveStorageLimit } from "@/lib/drive/storage";
-import { clearDavEnabledCache, isDavEnabled } from "@/lib/dav/settings";
+import { clearDavEnabledCache, getDavSwitches } from "@/lib/dav/settings";
 import { isMissingColumnError } from "@/lib/database-errors";
 
 const GIB = 1024 ** 3;
@@ -22,24 +22,31 @@ const schema = z.object({
 	outboundDirectAttachMb: z.number().int().min(1).optional(),
 	/** Per-user Drive limit in GB; null removes the limit. */
 	driveStorageLimitGb: z.number().positive().max(1_000_000).nullable().optional(),
-	/** CalDAV/CardDAV sync; off until an administrator turns it on. */
+	/** CalDAV calendar sync; off until an administrator turns it on. */
 	davEnabled: z.boolean().optional(),
+	/** CardDAV contacts sync; off until an administrator turns it on. */
+	davContactsEnabled: z.boolean().optional(),
 	/** Sentence above the Shared Files cards. */
 	sharedFilesNoticeEnabled: z.boolean().optional(),
 	/** The administrator's own sentence; empty or null uses the translated default. */
 	sharedFilesNoticeText: z.string().max(SHARED_NOTICE_MAX_LENGTH).nullable().optional(),
-	/** How long the download links stay valid, 1 to 365 days. */
-	sharedFilesLinkDays: z.number().int().min(1).max(365).optional(),
+	/** How long the download links stay valid, 1 to 365 days; 0 means they never expire. */
+	sharedFilesLinkDays: z.number().int().min(0).max(365).optional(),
 	/** Fixed notice language; null follows the sender's. */
 	sharedFilesNoticeLocale: z.string().nullable().optional(),
 	sharedFilesCardStyle: z.enum(["card", "links"]).optional(),
 });
 
+async function readDavSwitches(env: CloudflareEnv) {
+	const switches = await getDavSwitches(env);
+	return { davEnabled: switches.calendar, davContactsEnabled: switches.contacts };
+}
+
 async function readSettings(env: CloudflareEnv) {
 	const limit = await getDriveStorageLimit(env);
 	clearDavEnabledCache();
 	const shared = await getSharedFilesSettings(env);
-	return { ...shared, outboundAttachmentMaxMb: await getOutboundAttachmentMaxMb(env), outboundDirectAttachMb: await getDirectAttachMb(env), outboundAttachmentCeilingMb: getOutboundAttachmentCeilingMb(env), driveStorageLimitGb: limit === null ? null : Math.round((limit / GIB) * 100) / 100, davEnabled: await isDavEnabled(env) };
+	return { ...shared, outboundAttachmentMaxMb: await getOutboundAttachmentMaxMb(env), outboundDirectAttachMb: await getDirectAttachMb(env), outboundAttachmentCeilingMb: getOutboundAttachmentCeilingMb(env), driveStorageLimitGb: limit === null ? null : Math.round((limit / GIB) * 100) / 100, ...(await readDavSwitches(env)) };
 }
 
 export async function GET(request: Request) {
@@ -64,6 +71,7 @@ export async function PUT(request: Request) {
 	if (data.outboundDirectAttachMb !== undefined) values.outboundDirectAttachMb = clampDirectAttachMb(data.outboundDirectAttachMb);
 	if (data.driveStorageLimitGb !== undefined) values.driveStorageLimitBytes = data.driveStorageLimitGb === null ? null : Math.round(data.driveStorageLimitGb * GIB);
 	if (data.davEnabled !== undefined) values.davEnabled = data.davEnabled;
+	if (data.davContactsEnabled !== undefined) values.davContactsEnabled = data.davContactsEnabled;
 	if (data.sharedFilesNoticeEnabled !== undefined) values.sharedFilesNoticeEnabled = data.sharedFilesNoticeEnabled;
 	// An empty box means "use the translated default", stored as null.
 	if (data.sharedFilesNoticeText !== undefined) values.sharedFilesNoticeText = data.sharedFilesNoticeText?.trim().slice(0, SHARED_NOTICE_MAX_LENGTH) || null;

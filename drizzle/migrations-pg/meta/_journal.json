@@ -274,6 +274,13 @@
       "when": 1796004393183,
       "tag": "0038_direct_attach_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796004394183,
+      "tag": "0039_dav_contacts_enabled",
+      "breakpoints": true
     }
   ]
 }

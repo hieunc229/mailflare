@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
-import { Panel } from "./panel";
-import type { PageHeaderProps, PanelSectionProps, SectionGroupProps, SectionHeadingProps } from "./types";
+import type { PageHeaderProps, PanelSectionProps, SectionGroupProps, SectionHeadingProps, SectionProps } from "./types";
 
 /**
  * Page title (`h1`) with an optional description.
@@ -49,20 +48,40 @@ export function PanelSection({ title, description, children, className, id }: Pa
 }
 
 /**
- * A group of related settings: a level-2 heading over one divided Panel. Put one `PanelSection` per setting inside.
- * This is the layout of Settings > Inbox and of the admin General page.
+ * A group of related settings: a stack of `Section` tiles, with an optional level-2 heading above. The tiles sit 4px
+ * apart; only the outer corners of the stack are fully rounded. This is Settings > Account > General (Language, Time
+ * zone) and the admin General page, which has no heading.
  *
  * @example
- * <SectionGroup title="Sending" description="How mail leaves.">
- * 	<PanelSection title="Attachments">…</PanelSection>
- * 	<PanelSection title="Shared Files">…</PanelSection>
+ * <SectionGroup title="General" description="Language and time zone.">
+ * 	<Section title="Language">…</Section>
+ * 	<Section title="Time zone">…</Section>
  * </SectionGroup>
  */
 export function SectionGroup({ title, description, children, className, id }: SectionGroupProps) {
 	return (
 		<section id={id} className={cn("space-y-4", className)}>
-			<SectionHeading title={title} description={description} />
-			<Panel className="divide-y divide-line-subtle">{children}</Panel>
+			{title && <SectionHeading title={title} description={description} />}
+			<div className="space-y-1 overflow-hidden rounded-3xl">{children}</div>
 		</section>
+	);
+}
+
+/**
+ * One tile of a `SectionGroup`: a white block with its own title and optional description, a border under that header,
+ * then the content.
+ *
+ * @example
+ * <Section title="Language" description="Shown across the app."><LanguageSelector /></Section>
+ */
+export function Section({ title, description, children, className, id }: SectionProps) {
+	return (
+		<div id={id} className={cn("rounded-lg bg-surface p-6", className)}>
+			<div className="border-b border-line-subtle pb-4">
+				<h3 className="text-lg font-semibold text-fg">{title}</h3>
+				{description && <p className="mt-1 text-sm text-fg-muted">{description}</p>}
+			</div>
+			<div className="mt-4">{children}</div>
+		</div>
 	);
 }

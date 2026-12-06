@@ -15,9 +15,10 @@ export type SharedNoticeOptions = {
 	style?: "card" | "links";
 };
 
-/** A usable link lifetime: whole days between 1 and 365, the default when the value is unusable. */
+/** A usable link lifetime: 0 (links never expire), or whole days between 1 and 365; the default when the value is unusable. */
 export function clampSharedLinkDays(value: number | null | undefined): number {
 	if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_SHARED_LINK_DAYS;
+	if (value <= 0) return 0;
 	return Math.min(Math.max(Math.trunc(value), 1), 365);
 }
 
@@ -53,8 +54,9 @@ export function sharedFileNotice(files: SharedFileLink[], linkDays: number, t: T
 	const days = clampSharedLinkDays(linkDays);
 	const enabled = opts.enabled ?? false;
 	const custom = opts.text?.trim().slice(0, SHARED_NOTICE_MAX_LENGTH) ?? "";
-	const intro = !enabled ? "" : custom ? custom.replace(/\{days\}/g, String(days)) : t("attachment.sharedIntro", { days });
-	const expires = enabled ? t("attachment.sharedExpires", { days }) : "";
+	// 0 days means the links never expire, so there is no lifetime to state.
+	const intro = !enabled ? "" : custom ? custom.replace(/\{days\}/g, String(days)) : days ? t("attachment.sharedIntro", { days }) : "";
+	const expires = enabled && days ? t("attachment.sharedExpires", { days }) : "";
 	const introHtml = intro ? escapeHtml(intro).replace(/\r?\n/g, "<br>") : "";
 	const download = t("attachment.sharedDownload");
 	const size = (file: SharedFileLink) => `${(file.size / 1_000_000).toFixed(1)} MB`;
