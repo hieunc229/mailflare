@@ -291,6 +291,8 @@ test("guardrails: bulk, list and automated mail get no reply", async (t) => {
 		{ envelopeFrom: "<>" },
 		{ envelopeFrom: "" },
 		{ headers: { "Return-Path": "<>" } },
+		{ headers: { "Content-Type": 'multipart/report; report-type=delivery-status; boundary="b"' } },
+		{ headers: { "content-type": "Multipart/Report; report-type=disposition-notification" } },
 		{ fromAddress: "MAILER-DAEMON@other.example" },
 		{ fromAddress: "postmaster@other.example" },
 		{ fromAddress: "noreply@other.example" },

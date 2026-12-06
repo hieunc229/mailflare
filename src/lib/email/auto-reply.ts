@@ -129,6 +129,10 @@ function shouldSkipAutoReply(recipient: string, envelopeFrom: string | null | un
 	if (/^(mailerdaemon|postmaster|bounces?)$/.test(localPart)) return true;
 	if (/(noreply|donotreply)/.test(localPart)) return true;
 
+	// Delivery status notifications and read receipts (RFC 3464, RFC 3798) are
+	// multipart/report. Resend gives no envelope sender, so this covers bounces there.
+	if (/^\s*multipart\/report\b/i.test(getHeader(headers, "content-type"))) return true;
+
 	const autoSubmitted = getHeader(headers, "auto-submitted").toLowerCase();
 	if (autoSubmitted && autoSubmitted !== "no") return true;
 	if (hasListOrBulkPrecedence(headers)) return true;
