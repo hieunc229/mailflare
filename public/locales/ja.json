@@ -3166,5 +3166,7 @@
 	"general.sharedFilesStyle": "共有ファイルの表示",
 	"general.sharedFilesStyleCard": "添付ファイル風カード（推奨）",
 	"general.sharedFilesStyleLinks": "リンクの一覧",
-	"attachment.sharedExpires": "{days}日後に失効"
+	"attachment.sharedExpires": "{days}日後に失効",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }

@@ -3189,5 +3189,7 @@
 	"general.sharedFilesStyle": "Weergave van gedeelde bestanden",
 	"general.sharedFilesStyleCard": "Kaarten als bijlage (aanbevolen)",
 	"general.sharedFilesStyleLinks": "Eenvoudige lijst met links",
-	"attachment.sharedExpires": "Verloopt over {days} dagen"
+	"attachment.sharedExpires": "Verloopt over {days} dagen",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }

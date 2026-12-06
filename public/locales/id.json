@@ -3166,5 +3166,7 @@
 	"general.sharedFilesStyle": "Tampilan file bersama",
 	"general.sharedFilesStyleCard": "Kartu seperti lampiran (disarankan)",
 	"general.sharedFilesStyleLinks": "Daftar tautan sederhana",
-	"attachment.sharedExpires": "Kedaluwarsa dalam {days} hari"
+	"attachment.sharedExpires": "Kedaluwarsa dalam {days} hari",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }

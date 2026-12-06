@@ -75,9 +75,9 @@ Threaded reply:
 | Outgoing per file and total | Admin sets on **General**: 1 MB up to 100 MB; default 100 MB. Files over 20 MB upload in 64 MiB parts straight to storage |
 | Incoming | 25 MB decoded attachments (and a count limit), else rejected. Cloudflare also caps the raw message at 25 MiB. |
 
-**Cloudflare sending** caps the whole encoded message at 25 MiB, 50 recipients, 998-character subject and 16 KB headers. Files past that budget become download cards valid 30 days. **Anyone with the link can download.** 
+**Cloudflare sending** allows a whole encoded message of up to 25 MiB (files stay attached up to the admin's direct-attach limit, 20 MB by default), 50 recipients, 998-character subject and 16 KB headers. Files past that limit become download cards valid 30 days. **Anyone with the link can download.** 
 
-Resend and SES attach files while the encoded message stays within a Gmail-safe 25 MB, and use download cards beyond that.
+Resend and SES follow the same direct-attach limit (never above Gmail's 25 MB), and use download cards beyond that. Admins set it on **General** from 1 to 25 MB.
 
 The web composer sends HTML with a plain-text copy. Quotes are wrapped in `<div class="mailflare-quote" data-mailflare-quote="1">`.
 

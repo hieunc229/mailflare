@@ -3166,5 +3166,7 @@
 	"general.sharedFilesStyle": "共享文件的显示方式",
 	"general.sharedFilesStyleCard": "附件样式卡片（推荐）",
 	"general.sharedFilesStyleLinks": "纯链接列表",
-	"attachment.sharedExpires": "{days} 天后过期"
+	"attachment.sharedExpires": "{days} 天后过期",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }

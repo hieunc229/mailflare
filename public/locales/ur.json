@@ -3189,5 +3189,7 @@
 	"general.sharedFilesStyle": "فائلیں کیسے دکھیں",
 	"general.sharedFilesStyleCard": "منسلکہ طرز کارڈز (تجویز کردہ)",
 	"general.sharedFilesStyleLinks": "لنکس کی سادہ فہرست",
-	"attachment.sharedExpires": "{days} دنوں میں ختم ہوگا"
+	"attachment.sharedExpires": "{days} دنوں میں ختم ہوگا",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }

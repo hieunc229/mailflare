@@ -3231,5 +3231,7 @@
 	"general.sharedFilesStyle": "Вид общих файлов",
 	"general.sharedFilesStyleCard": "Карточки как вложения (рекомендуется)",
 	"general.sharedFilesStyleLinks": "Простой список ссылок",
-	"attachment.sharedExpires": "Истекает через {days} дн."
+	"attachment.sharedExpires": "Истекает через {days} дн.",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }

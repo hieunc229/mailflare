@@ -14,11 +14,11 @@ import type {
 } from "./attachment-types";
 import {
 	DEFAULT_OUTBOUND_ATTACHMENT_MAX_MB,
-	MAX_MIME_ATTACHMENT_RAW_BYTES,
+	maxMimeAttachmentRawBytes,
 	MIME_LOAD_BUDGET_BYTES,
 	outgoingSizeError,
 } from "./attachment-limits";
-import { getOutboundAttachmentMaxMb } from "./attachment-policy";
+import { getDirectAttachMb, getOutboundAttachmentMaxMb } from "./attachment-policy";
 import { deleteUnreferencedObjects } from "@/lib/drive/shared-objects";
 
 /** The default outgoing cap, kept in bytes for callers that need a fixed ceiling. */
@@ -234,10 +234,11 @@ export async function hydrateOutboundAttachmentContents(
 	attachments: AttachmentContent[],
 ): Promise<AttachmentContent[]> {
 	let loaded = 0;
+	const maxRawBytes = maxMimeAttachmentRawBytes(await getDirectAttachMb(env));
 	const result: AttachmentContent[] = [];
 	for (const attachment of attachments) {
 		const size = attachmentSize(attachment);
-		if (attachment.content || !attachment.r2Key || size > MAX_MIME_ATTACHMENT_RAW_BYTES || loaded + size > MIME_LOAD_BUDGET_BYTES) {
+		if (attachment.content || !attachment.r2Key || size > maxRawBytes || loaded + size > MIME_LOAD_BUDGET_BYTES) {
 			result.push({ ...attachment, size });
 			continue;
 		}

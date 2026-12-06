@@ -13,8 +13,21 @@ export const INBOUND_ATTACHMENT_LIMIT_BYTES = 25_000_000;
 
 /** Smaller files still use the familiar multipart/form-data request; larger ones upload in R2 parts. */
 export const ATTACHMENT_MULTIPART_THRESHOLD_BYTES = 20 * 1024 * 1024;
-/** Roughly the largest raw file that fits a 25 MiB encoded message; the composer uses it for its hint. */
-export const MAX_MIME_ATTACHMENT_RAW_BYTES = 19_000_000;
+/** Encoded message size (MB) up to which files stay attached; the administrator can change it. 20 MB suits Outlook.com and iCloud as well as Gmail. */
+export const DEFAULT_DIRECT_ATTACH_MB = 20;
+/** The ceiling for that setting: Gmail's 25 MB, the tightest limit among the providers we send through. */
+export const MAX_DIRECT_ATTACH_MB = 25;
+
+/** A stored or submitted direct-attach budget forced into 1 to 25 MB; unusable values give the default. */
+export function clampDirectAttachMb(value: number | null | undefined): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_DIRECT_ATTACH_MB;
+	return Math.min(Math.max(Math.trunc(value), 1), MAX_DIRECT_ATTACH_MB);
+}
+
+/** Roughly the largest raw file whose Base64 form fits that budget (a third is added by encoding); the composer hint and the preload gate use it. */
+export function maxMimeAttachmentRawBytes(directMb: number = DEFAULT_DIRECT_ATTACH_MB): number {
+	return Math.max(0, Math.floor((clampDirectAttachMb(directMb) * 1_000_000 * 3) / 4) - 64 * 1024);
+}
 /** Enough raw bytes to preload every file a provider might still attach before a queued send is claimed. */
 export const MIME_LOAD_BUDGET_BYTES = 32 * 1024 * 1024;
 
@@ -64,17 +77,16 @@ export function requestBodyLimit(maxMb: number): number {
 
 /**
  * For each file, true when it must go as a Shared Files link instead of an attachment.
- * `baseBytes` is the size of the message without its files (Cloudflare counts the whole encoded message).
+ * `baseBytes` is the size of the message without its files. The budget is the administrator's `directMb` of encoded
+ * message (20 MB by default), never above the provider's own hard limit.
  *
  * Cloudflare: https://developers.cloudflare.com/email-service/platform/limits/ (25 MiB complete message).
  * Gmail: https://support.google.com/mail/answer/6584 (25 MB attachment limit).
  * Resend: https://resend.com/docs/dashboard/emails/attachments (40 MB after Base64 encoding).
  */
-export function planAttachmentDelivery(provider: SendingProvider, sizes: number[], baseBytes: number): boolean[] {
-	// Resend's 40 MB is looser than Gmail's 25 MB, so the Gmail budget is the one that matters.
-	const limit = (provider === "cloudflare"
-		? CLOUDFLARE_MESSAGE_LIMIT_BYTES
-		: Math.min(GMAIL_ATTACHMENT_LIMIT_BYTES, RESEND_ENCODED_LIMIT_BYTES)) - MIME_SAFETY_MARGIN_BYTES;
+export function planAttachmentDelivery(provider: SendingProvider, sizes: number[], baseBytes: number, directMb: number = DEFAULT_DIRECT_ATTACH_MB): boolean[] {
+	const providerLimit = provider === "cloudflare" ? CLOUDFLARE_MESSAGE_LIMIT_BYTES : Math.min(GMAIL_ATTACHMENT_LIMIT_BYTES, RESEND_ENCODED_LIMIT_BYTES);
+	const limit = Math.min(clampDirectAttachMb(directMb) * 1_000_000, providerLimit) - MIME_SAFETY_MARGIN_BYTES;
 	let used = baseBytes;
 	return sizes.map((size) => {
 		const encoded = Math.ceil(size / 3) * 4 + 2048;

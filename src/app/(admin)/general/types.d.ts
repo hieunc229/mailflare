@@ -1,6 +1,8 @@
 export interface GeneralSettings {
 	outboundAttachmentMaxMb: number;
 	outboundAttachmentCeilingMb: number;
+	/** Encoded message size in MB up to which files stay attached (1 to 25, default 20). */
+	outboundDirectAttachMb: number;
 	/** Per-user Drive cap in GB; null when unlimited. */
 	driveStorageLimitGb: number | null;
 	/** CalDAV/CardDAV sync; off until an administrator turns it on. */

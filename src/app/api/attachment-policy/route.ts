@@ -1,6 +1,6 @@
 import { getEnv } from "@/lib/cloudflare";
 import { requireSessionUser } from "@/lib/api/auth";
-import { ATTACHMENT_MULTIPART_THRESHOLD_BYTES, MAX_MIME_ATTACHMENT_RAW_BYTES, getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
+import { ATTACHMENT_MULTIPART_THRESHOLD_BYTES, getDirectAttachMb, getOutboundAttachmentMaxMb, maxMimeAttachmentRawBytes } from "@/lib/email/attachment-policy";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -9,6 +9,6 @@ export async function GET(request: Request) {
 	return Response.json({
 		maxMb: await getOutboundAttachmentMaxMb(env),
 		multipartThresholdBytes: ATTACHMENT_MULTIPART_THRESHOLD_BYTES,
-		mimeBudgetBytes: MAX_MIME_ATTACHMENT_RAW_BYTES,
+		mimeBudgetBytes: maxMimeAttachmentRawBytes(await getDirectAttachMb(env)),
 	}, { headers: { "Cache-Control": "no-store" } });
 }

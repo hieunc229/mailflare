@@ -1099,9 +1099,9 @@
 	"general.attachments": "File attachments",
 	"general.maxAttachments": "Maximum attachments per email (MB)",
 	"general.appliesToMax": "Applies to each file and all files combined. Maximum: {max} MB; up to 10 files.",
-	"general.cloudflareLimit": "Cloudflare Email Sending allows a complete message, including attachments and encoding, of up to 25 MiB. Files that do not fit are sent as download cards. You can upload files up to the configured attachment limit (100 MB by default).",
-	"general.largeFiles": "Files are stored in your storage bucket and sent as download cards when they would take the encoded message past Cloudflare's 25 MiB limit. Links expire after 30 days. Anyone with a card can download the file until it expires. Set APP_URL to your public HTTPS address when sending through the API or background workflows.",
-	"general.largeFilesOthers": "With Resend or SES, files are attached while the complete encoded message stays within Gmail's 25 MB limit (Resend allows 40 MB after base64 encoding). Files past that budget are sent as download cards.",
+	"general.cloudflareLimit": "Files stay attached while the complete encoded message fits the limit below (Cloudflare itself allows up to 25 MiB). Files that do not fit are sent as download cards. You can upload files up to the configured attachment limit (100 MB by default).",
+	"general.largeFiles": "Files are stored in your storage bucket and sent as download cards when they would take the encoded message past the limit above. Links expire after 30 days. Anyone with a card can download the file until it expires. Set APP_URL to your public HTTPS address when sending through the API or background workflows.",
+	"general.largeFilesOthers": "The same limit applies to Resend and SES, never above Gmail's 25 MB. Files past that budget are sent as download cards.",
 	"general.drive": "Drive storage",
 	"general.driveUnlimited": "Unlimited storage",
 	"general.driveLimit": "Storage limit per user (GB)",
@@ -3189,5 +3189,7 @@
 	"general.sharedFilesStyle": "How Shared Files appear",
 	"general.sharedFilesStyleCard": "Attachment-style cards (recommended)",
 	"general.sharedFilesStyleLinks": "Plain list of links",
-	"attachment.sharedExpires": "Expires in {days} days"
+	"attachment.sharedExpires": "Expires in {days} days",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }

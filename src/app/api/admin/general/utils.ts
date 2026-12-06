@@ -5,8 +5,8 @@ import { getEnv } from "@/lib/cloudflare";
 import { requireSessionUser } from "@/lib/api/auth";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { clampOutboundAttachmentMb } from "@/lib/email/attachment-limits";
-import { getOutboundAttachmentCeilingMb, getOutboundAttachmentMaxMb, getSharedFilesSettings } from "@/lib/email/attachment-policy";
+import { clampDirectAttachMb, clampOutboundAttachmentMb } from "@/lib/email/attachment-limits";
+import { getDirectAttachMb, getOutboundAttachmentCeilingMb, getOutboundAttachmentMaxMb, getSharedFilesSettings } from "@/lib/email/attachment-policy";
 import { clampSharedLinkDays, SHARED_NOTICE_MAX_LENGTH } from "@/lib/email/shared-file-notice";
 import { locales } from "@/lib/i18n/locales";
 import { isNodeRuntime } from "@/lib/runtime";
@@ -18,6 +18,8 @@ const GIB = 1024 ** 3;
 
 const schema = z.object({
 	outboundAttachmentMaxMb: z.number().int().min(1).optional(),
+	/** Encoded message size (MB) up to which files stay attached; larger files go as download cards. */
+	outboundDirectAttachMb: z.number().int().min(1).optional(),
 	/** Per-user Drive limit in GB; null removes the limit. */
 	driveStorageLimitGb: z.number().positive().max(1_000_000).nullable().optional(),
 	/** CalDAV/CardDAV sync; off until an administrator turns it on. */
@@ -37,7 +39,7 @@ async function readSettings(env: CloudflareEnv) {
 	const limit = await getDriveStorageLimit(env);
 	clearDavEnabledCache();
 	const shared = await getSharedFilesSettings(env);
-	return { ...shared, outboundAttachmentMaxMb: await getOutboundAttachmentMaxMb(env), outboundAttachmentCeilingMb: getOutboundAttachmentCeilingMb(env), driveStorageLimitGb: limit === null ? null : Math.round((limit / GIB) * 100) / 100, davEnabled: await isDavEnabled(env) };
+	return { ...shared, outboundAttachmentMaxMb: await getOutboundAttachmentMaxMb(env), outboundDirectAttachMb: await getDirectAttachMb(env), outboundAttachmentCeilingMb: getOutboundAttachmentCeilingMb(env), driveStorageLimitGb: limit === null ? null : Math.round((limit / GIB) * 100) / 100, davEnabled: await isDavEnabled(env) };
 }
 
 export async function GET(request: Request) {
@@ -59,6 +61,7 @@ export async function PUT(request: Request) {
 	if (!data || Object.values(data).every((value) => value === undefined)) return Response.json({ error: `Enter a valid attachment limit (1 to ${getOutboundAttachmentCeilingMb(env)} MB), Drive storage limit, Shared Files setting or calendar and contacts sync setting` }, { status: 400 });
 	const values: Partial<typeof appSettings.$inferInsert> = { updatedAt: new Date() };
 	if (data.outboundAttachmentMaxMb !== undefined) values.outboundAttachmentMaxMb = clampOutboundAttachmentMb(data.outboundAttachmentMaxMb, isNodeRuntime(env));
+	if (data.outboundDirectAttachMb !== undefined) values.outboundDirectAttachMb = clampDirectAttachMb(data.outboundDirectAttachMb);
 	if (data.driveStorageLimitGb !== undefined) values.driveStorageLimitBytes = data.driveStorageLimitGb === null ? null : Math.round(data.driveStorageLimitGb * GIB);
 	if (data.davEnabled !== undefined) values.davEnabled = data.davEnabled;
 	if (data.sharedFilesNoticeEnabled !== undefined) values.sharedFilesNoticeEnabled = data.sharedFilesNoticeEnabled;

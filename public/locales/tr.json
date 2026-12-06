@@ -3189,5 +3189,7 @@
 	"general.sharedFilesStyle": "Paylaşılan dosyaların görünümü",
 	"general.sharedFilesStyleCard": "Ek tarzı kartlar (önerilir)",
 	"general.sharedFilesStyleLinks": "Basit bağlantı listesi",
-	"attachment.sharedExpires": "{days} gün içinde sona erer"
+	"attachment.sharedExpires": "{days} gün içinde sona erer",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }

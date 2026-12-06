@@ -2,7 +2,7 @@ import type { AttachmentContent } from "./attachment-types";
 import { CLOUDFLARE_MESSAGE_LIMIT_BYTES, MIME_SAFETY_MARGIN_BYTES, planAttachmentDelivery } from "./attachment-limits";
 import type { SendingProvider } from "./outbound-provider-types";
 import { getOrCreateSharedAttachmentUrl } from "./shared-attachments";
-import { getSharedFilesSettings } from "./attachment-policy";
+import { getDirectAttachMb, getSharedFilesSettings } from "./attachment-policy";
 import { sharedFileNotice } from "./shared-file-notice";
 import type { SharedFileLink } from "./shared-file-notice";
 import { createTranslator, defaultTranslator, loadMessages, resolveLocale } from "@/lib/i18n/utils";
@@ -33,7 +33,7 @@ export async function prepareOutboundAttachments(
 	const baseSize = encoder.encode(message.subject + (message.html ?? "") + (message.text ?? "") + JSON.stringify(message.headers)).byteLength + 8192;
 	const sizes = attachments.map((attachment) => attachment.content?.byteLength ?? attachment.size ?? 0);
 	const shared = await getSharedFilesSettings(env);
-	const plan = planAttachmentDelivery(provider, sizes, baseSize);
+	const plan = planAttachmentDelivery(provider, sizes, baseSize, await getDirectAttachMb(env));
 	const direct: AttachmentContent[] = [];
 	const linked: SharedFileLink[] = [];
 	let estimatedSize = baseSize;

@@ -1643,6 +1643,8 @@ export const appSettings = sqliteTable("app_settings", {
 	/** "release": update on a new package.json version; "commit": update on any new upstream commit. */
 	autoUpdateChannel: text("auto_update_channel", { enum: ["release", "commit"] }).notNull().default("release"),
 	autoUpdateDispatchedVersion: text("auto_update_dispatched_version"),
+	/** Largest encoded message (MB) sent with its files attached; bigger files go as download cards. */
+	outboundDirectAttachMb: integer("outbound_direct_attach_mb").notNull().default(20),
 	/** Sentence above the Shared Files cards; off by default, the cards speak for themselves. */
 	sharedFilesNoticeEnabled: bool("shared_files_notice_enabled").notNull().default(false),
 	sharedFilesNoticeText: text("shared_files_notice_text"),

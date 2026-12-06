@@ -3166,5 +3166,7 @@
 	"general.sharedFilesStyle": "Cách hiển thị tệp",
 	"general.sharedFilesStyleCard": "Thẻ như tệp đính kèm (khuyến nghị)",
 	"general.sharedFilesStyleLinks": "Danh sách liên kết",
-	"attachment.sharedExpires": "Hết hạn sau {days} ngày"
+	"attachment.sharedExpires": "Hết hạn sau {days} ngày",
+	"general.directAttach": "Send files attached up to (MB)",
+	"general.directAttachHint": "The whole encoded message, files included. Default 20 MB, which Gmail, Outlook.com and iCloud all accept. Larger files are sent as download cards. 1 to 25 MB."
 }
