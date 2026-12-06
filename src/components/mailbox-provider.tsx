@@ -72,7 +72,7 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
 		const sessionToken = getClientSessionToken();
 		const isCurrent = () => id === loadId.current && sessionToken === getClientSessionToken();
 
-		fetchMailboxOptions()
+		fetchMailboxOptions(false, true)
 			.then((items) => {
 				if (!isCurrent()) return;
 				setMailboxes(items);

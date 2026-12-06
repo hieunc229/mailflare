@@ -663,8 +663,71 @@
     {
       "idx": 95,
       "version": "6",
-      "when": 1795369865790,
-      "tag": "0103_vacation_responder",
+      "when": 1795027688014,
+      "tag": "0103_private_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "6",
+      "when": 1795027689014,
+      "tag": "0104_primary_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "6",
+      "when": 1795958200000,
+      "tag": "0105_domain_provider_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "6",
+      "when": 1795958201000,
+      "tag": "0106_domain_deletions",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "6",
+      "when": 1795958202000,
+      "tag": "0107_mcp_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "6",
+      "when": 1795958203000,
+      "tag": "0108_add_jmap_query_cache",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1795958204000,
+      "tag": "0109_approve_own_sends",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "6",
+      "when": 1795958205000,
+      "tag": "0110_backup_restore_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "6",
+      "when": 1796004390183,
+      "tag": "0111_conversation_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "6",
+      "when": 1796004391183,
+      "tag": "0112_vacation_responder",
       "breakpoints": true
     }
   ]

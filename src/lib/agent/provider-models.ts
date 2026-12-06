@@ -1,5 +1,7 @@
 import type { AgentModelOption, AgentModelRates, AgentProviderPreset } from "./provider-types";
 import { getAgentProviderConfig, resolveAgentBaseUrl } from "./provider";
+import { assertPublicAgentEndpoint, isOperatorAgentEndpoint } from "@/lib/agent/endpoint-guard";
+import { publicFetch } from "@/lib/security/public-fetch";
 
 export const CLOUDFLARE_TOOL_MODELS: AgentModelOption[] = [
 	{ id: "@cf/moonshotai/kimi-k2.5", name: "Kimi K2.5" },
@@ -52,7 +54,9 @@ export async function listCompatibleAgentModels(env: CloudflareEnv, input: { pre
 	const anthropic = new URL(baseUrl).hostname === "api.anthropic.com";
 	const headers: Record<string, string> = { Authorization: `Bearer ${key}`, Accept: "application/json" };
 	if (anthropic) headers["anthropic-version"] = "2023-06-01";
-	const response = await fetch(`${baseUrl}/models${anthropic ? "?limit=1000" : ""}`, { headers, signal: AbortSignal.timeout(10_000), redirect: "manual" });
+	const guarded = input.preset === "custom" && !isOperatorAgentEndpoint(env, baseUrl);
+	if (guarded) await assertPublicAgentEndpoint(baseUrl);
+	const response = await (guarded ? publicFetch : fetch)(`${baseUrl}/models${anthropic ? "?limit=1000" : ""}`, { headers, signal: AbortSignal.timeout(10_000), redirect: "manual" });
 	if (!response.ok) throw new Error(`Model list request failed (${response.status})`);
 	const json = await response.json() as { data?: { id?: unknown; name?: unknown; display_name?: unknown; pricing?: unknown }[] };
 	const models = (json.data ?? []).filter((item) => typeof item.id === "string" && item.id.length <= 200).map((item) => ({ id: item.id as string, name: typeof item.name === "string" ? item.name : typeof item.display_name === "string" ? item.display_name : item.id as string, rates: input.preset === "openrouter" ? openRouterRates(item.pricing) : undefined })).slice(0, 2_000).sort((a, b) => a.name.localeCompare(b.name));

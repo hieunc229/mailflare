@@ -1,88 +1,142 @@
 # Troubleshooting
 
+Fixes for common Mailflare setup and mail problems. Find your symptom below.
+
+## Quick lookup
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| [Error 9109: Invalid access token](#cloudflare-error-9109-invalid-access-token) | `CF_TOKEN` missing or wrong | Create a runtime token |
+| [Error 10000 on Email Routing](#cloudflare-error-10000-on-email-routing) | Token lacks permissions | Add the permissions |
+| [Error 2008, existing MX records](#cloudflare-error-2008-or-mx-records-for-another-mail-service) | Another service owns MX | Confirm replacement |
+| [D1 error 7404](#d1-error-7404-database-could-not-be-found) | Wrong database ID | Use your own ID |
+| [Resend or SES "not verified"](#resend-or-ses-domain-stays-not-verified) | DNS not seen yet or wrong | Check records |
+| [Resend key can only send](#resend-says-the-key-can-only-send-mail) | Sending-only key | Use a full-access key |
+| [SES receiving setup fails](#ses-receiving-setup-fails) | Region, URL, permissions | See table |
+| [Mail not arriving](#inbound-mail-is-not-arriving) | Routing or MX | Run the checklist |
+| [No password-reset email](#the-password-reset-email-never-arrives) | No recovery email or sender | Read Worker logs |
+| [Backups not running](#scheduled-backups-are-not-running) | Cron not deployed | `npm run deploy` |
+
 ## Cloudflare error 9109: Invalid access token
 
-The Deploy to Cloudflare flow can deploy the Worker, but its deployment token is not exposed to Mailflare at runtime. Create a separate Cloudflare API token and set it as `CF_TOKEN`.
+The token that deploys the Worker is not available to Mailflare. Create a separate token and set it as `CF_TOKEN`.
 
-Verify the token:
+Verify it:
 
 ```bash
 curl "https://api.cloudflare.com/client/v4/user/tokens/verify" \
-  -H "Authorization: Bearer <CF_TOKEN>"
+  -H "Authorization: Bearer $CF_TOKEN"
 ```
 
-The response should report `success: true` and an active status. Check that:
+Expect `success: true` and an active status. Check that:
 
-- `CF_TOKEN` contains the token secret, not its ID.
-- The value does not include the word `Bearer`.
-- The token is currently valid and its IP restrictions allow the Worker.
-- You redeployed after changing Cloudflare variables or secrets.
+- `CF_TOKEN` holds the token secret, not its ID.
+- The value does not include `Bearer`.
+- The token is valid and its IP restrictions allow the Worker.
+- You redeployed after changing variables or secrets.
 
-If you use a legacy Global API Key, set `CF_EMAIL` and `CF_API_KEY` instead of placing it in `CF_TOKEN`.
+For a legacy Global API Key, set `CF_EMAIL` and `CF_API_KEY` instead of `CF_TOKEN`.
 
 ## Cloudflare error 10000 on Email Routing
 
-Update the token so it can read the zone and manage its DNS, Email Routing settings, and Email Routing rules. The recommended scoped permissions are listed in the [deployment guide](deployment.md#required-configuration).
+The token must read the zone and manage its DNS, Email Routing settings and Email Routing rules. See the [`CF_TOKEN` permissions](deploy-cloudflare.md#1-create-cf_token).
 
-## Cloudflare error 2008 for existing MX records
+## Cloudflare error 2008, or "MX records for another mail service"
 
-Cloudflare Email Routing cannot be enabled while another mail provider's MX records are present. Mailflare shows a confirmation before replacing them. Continuing deletes the existing MX records and points incoming mail to Cloudflare Email Routing, so the previous provider will stop receiving mail. The `CF_TOKEN` needs **DNS Edit** permission for this action.
+Only one service can own a domain's MX records. Mailflare shows the records it would replace and waits for your confirmation.
 
-## Resend or SES domain stays "not verified"
+> **Warning:** Confirming deletes those records. Your previous provider stops receiving mail for the domain.
 
-The status is the provider's own, not Mailflare's. After the DNS records are added it can stay pending for several minutes (Resend and SES check public DNS, not Cloudflare's dashboard), and **Check status** re-asks the provider without creating anything. If one record stays stuck, look at the per-record statuses listed under the domain row, then check for a duplicate or older TXT record on the same name, a CNAME that is proxied through Cloudflare (it must be DNS only), or a record created at the wrong name (`send.example.com.example.com`). `dig TXT resend._domainkey.example.com +short` shows what the public sees.
-
-## "This domain has MX records for another mail service"
-
-Only one service can own a domain's MX records. Setting up a receiving provider shows the records it would replace and waits for your confirmation; confirming means the previous service stops receiving mail for that domain.
-
-## Resend says the key can only send mail
-
-A sending-only Resend key cannot add domains or webhooks. Replace it with a full-access key under the domain's Resend card, or add the domain in the Resend dashboard yourself (and, for receiving, create an `email.received` webhook pointing at `/api/inbound/resend`).
-
-## SES receiving setup fails
-
-- **Region.** SES receives mail only in some regions. Use one such as us-east-1, us-west-2 or eu-west-1.
-- **Public address.** SNS must reach `/api/inbound/ses`, so `APP_URL` has to be a public HTTPS address; localhost does not work.
-- **Permissions.** The AWS card lists the permissions the key lacks, with the IAM policy that grants them. Use **Re-check** after attaching it.
-- **Sandbox.** An account in the SES sandbox can send only to verified addresses. Request production access in the SES console.
-- **Subscription pending.** The SNS subscription confirms itself when SNS calls the endpoint; the checklist shows it as not ready until then. Use **Check again** after a minute.
+On Cloudflare, `CF_TOKEN` needs **DNS Edit** for this.
 
 ## D1 error 7404: Database could not be found
 
-D1 database IDs belong to a specific Cloudflare account. This error commonly means `wrangler.jsonc` contains an ID copied from another account.
+`wrangler.jsonc` usually holds a database ID from another account.
 
-For a reusable one-click deployment repository, remove the committed `database_id` and keep only `database_name`. Cloudflare can then provision the database in the target account.
+For a one-click deploy repository, remove `database_id` and keep `database_name`. Cloudflare then creates the database in your account.
 
-For remote migrations after the first deployment:
+To run remote migrations later:
 
-1. Open the Worker's **Settings → Bindings** page in Cloudflare.
-2. Open the `DB` D1 binding and copy its database ID.
-3. Add that ID to your local `wrangler.jsonc`.
-4. Run `npm run db:migrate:remote`.
+1. Open the Worker's **Settings → Bindings** page.
+2. Open the `DB` binding and copy its database ID.
+3. Add the ID to your local `wrangler.jsonc`. Do not commit it to a public repository.
+4. Run the migrations:
 
-Do not commit that account-specific ID to a reusable public repository.
+   ```bash
+   npm run db:migrate:remote
+   ```
 
-## Scheduled backups are not running
+## Resend or SES domain stays "not verified"
 
-Deploy the complete Worker with `npm run deploy`. A local Next.js server or a source-only update does not provision the cron trigger declared in `wrangler.jsonc`.
+The status comes from the provider, which checks public DNS. It can stay pending for several minutes. **Check status** asks again without creating anything.
 
-Also confirm that automatic backups are enabled under **Admin → Backups** and that the Worker has its `DB` and `BUCKET` bindings.
+If one record stays stuck, check the per-record status under the domain, then look for:
+
+- A duplicate or old TXT record with the same name.
+- A proxied CNAME. It must be **DNS only**.
+- A doubled name, such as `send.example.com.example.com`.
+
+See what the public sees:
+
+```bash
+dig TXT resend._domainkey.example.com +short
+```
+
+## Resend says the key can only send mail
+
+A sending-only key cannot add domains or webhooks. Do one of:
+
+- Save a full-access key on the domain's Resend card.
+- Add the domain in the Resend dashboard yourself. For receiving, also create an `email.received` webhook to `/api/inbound/resend`.
+
+## SES receiving setup fails
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Region rejected | SES receives mail only in some regions | Use one such as `us-east-1`, `us-west-2` or `eu-west-1` |
+| SNS cannot reach the app | `APP_URL` is not public HTTPS (localhost fails) | Set a public `APP_URL` |
+| Missing permissions | IAM policy incomplete | Attach the policy shown on the AWS card, then **Re-check** |
+| Can send only to verified addresses | SES sandbox | Request production access in the SES console |
+| Subscription pending | SNS has not called the endpoint yet | Wait a minute, then **Check again** |
 
 ## Inbound mail is not arriving
 
-Confirm that:
+For Cloudflare receiving, check that:
 
-- The deployed Worker is named `mailflare`.
-- `services[].service` in `wrangler.jsonc` is also `mailflare`.
-- Email Routing is enabled for the domain in Cloudflare.
-- The mailbox has an Email Routing rule pointing to the Worker.
-- If the domain receives through Resend or Amazon SES instead, its receiving checklist is all green, the MX record points at that provider, and `APP_URL` is a public HTTPS address.
+1. The Worker is named `mailflare`.
+2. `services[].service` in `wrangler.jsonc` is also `mailflare`.
+3. Email Routing is enabled for the domain.
+4. The mailbox has a routing rule pointing to the Worker.
+
+For Resend or SES receiving, check that:
+
+1. The receiving checklist is all green.
+2. The MX record points to that provider.
+3. `APP_URL` is a public HTTPS address.
 
 ## The password-reset email never arrives
 
-The reset form always answers success, so it cannot tell you why no mail was sent. Check the Worker logs for one of these lines:
+The form always reports success. Find one of these lines in the Worker logs:
 
-- `Password reset skipped: account has no recovery email` — set the recovery email on the account first.
-- `Password reset requested but no domain can send mail` — enable sending on a domain (Cloudflare, Resend or SES) with an active mailbox owned by an enabled user.
-- `Password reset request failed` — the sending provider rejected the message; the error follows.
+| Log line | Fix |
+| --- | --- |
+| `Password reset skipped: account has no recovery email` | Set a recovery email on the account |
+| `Password reset requested but no domain can send mail` | Enable sending on a domain with an active mailbox owned by an enabled user |
+| `Password reset request failed` | The provider rejected the message; read the error that follows |
+
+## Scheduled backups are not running
+
+1. Deploy the whole Worker. A local server or a source-only update does not create the cron trigger.
+
+   ```bash
+   npm run deploy
+   ```
+
+2. Enable automatic backups under **Admin → Backups**.
+3. Check the Worker has the `DB` and `BUCKET` bindings.
+
+## Related
+
+- [Cloudflare deployment](deploy-cloudflare.md)
+- [Providers](providers.md)
+- [Self-hosting](deploy-docker.md)

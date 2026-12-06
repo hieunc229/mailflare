@@ -5,12 +5,14 @@ import { mailboxes, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { getMailboxSettingsAccess } from "@/lib/mailboxes/settings-access";
+import { getProtectedMailboxId, PRIMARY_MAILBOX_DELETE_ERROR } from "@/lib/mailboxes/primary-mailbox";
 import { ensureMailboxDomainRouting, removeMailboxDomainRouting } from "@/lib/mailboxes/domain-addresses";
 import { isPrimaryMailbox, tracksAccountIdentity } from "@/lib/profile/identity-utils";
 import { syncPersonalIdentity } from "@/lib/profile/sync";
 import { updateMailboxSchema } from "@/lib/validators";
 import type { MailboxRouteParams } from "./types";
 import { getMailboxUpdateValues, selectMailboxById } from "./utils";
+import { canManageUserAccount } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request, { params }: MailboxRouteParams) {
@@ -38,6 +40,7 @@ export async function GET(request: Request, { params }: MailboxRouteParams) {
 			permission: access.permission,
 			canManageSharing: user.role === "admin" && mailbox.type === "shared" && mailbox.userId === user.id,
 			isPrimary: isPrimaryMailbox(mailbox, ownerEmail),
+			isProtected: (await getProtectedMailboxId(db)) === mailbox.id,
 		},
 	});
 }
@@ -116,6 +119,7 @@ export async function PATCH(request: Request, { params }: MailboxRouteParams) {
 			permission: access.permission,
 			canManageSharing: user.role === "admin" && mailbox!.type === "shared" && mailbox!.userId === user.id,
 			isPrimary: isPrimaryMailbox(mailbox!, ownerEmail),
+			isProtected: (await getProtectedMailboxId(db)) === mailbox!.id,
 		},
 	});
 }
@@ -131,10 +135,11 @@ export async function DELETE(request: Request, { params }: MailboxRouteParams) {
 
 	let allowed = mailbox.userId === user.id && user.canManageMailboxes;
 	if (!allowed && user.role === "admin") {
-		const [owner] = await db.select({ createdByUserId: users.createdByUserId }).from(users).where(eq(users.id, mailbox.userId)).limit(1);
-		allowed = mailbox.userId === user.id || owner?.createdByUserId === user.id;
+		const [owner] = await db.select({ createdByUserId: users.createdByUserId, role: users.role, isPrimaryAdmin: users.isPrimaryAdmin }).from(users).where(eq(users.id, mailbox.userId)).limit(1);
+		allowed = mailbox.userId === user.id || (!!owner && owner.createdByUserId === user.id && canManageUserAccount(user, owner));
 	}
 	if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+	if ((await getProtectedMailboxId(db)) === mailbox.id) return NextResponse.json({ error: PRIMARY_MAILBOX_DELETE_ERROR }, { status: 409 });
 
 	try {
 		await removeMailboxDomainRouting(env, db, {

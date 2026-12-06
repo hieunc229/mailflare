@@ -37,7 +37,7 @@ export async function getAuthorizedSenderAddress(
 
 	if (!mailbox) throw new Error("Mailbox not found");
 	const [actor] = await db.select().from(users).where(eq(users.id, input.userId)).limit(1);
-	if (!actor || actor.disabled) throw new Error("Sender account not found");
+	if (!actor || actor.disabled || actor.deletedAt) throw new Error("Sender account not found");
 
 	const access = await getMailboxAccessLevel(db, actor, mailbox.id);
 	if (!access?.canSendOnBehalf) {

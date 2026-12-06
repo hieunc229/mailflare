@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBacktrackingRisk } from "@/lib/email/rule-regex-utils";
 import { APP_PASSWORD_PROTOCOLS } from "@/lib/api/scopes";
 import { isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE } from "@/lib/security/public-url";
 import { isValidHostname, normalizeHostname } from "@/lib/domains/utils";
@@ -66,6 +67,7 @@ const hostnameField = z
 
 export const firstRunRegisterSchema = z
 	.object({
+		name: z.string().trim().max(100).optional(),
 		domain: hostnameField,
 		enableSending: z.boolean().optional(),
 		replaceMxRecords: z.boolean().optional(),
@@ -146,18 +148,28 @@ export const stepUpActionSchema = z.enum([
 	"passkey.remove",
 	"password.set",
 	"password.remove",
+	"password.change",
 	"mfa.enroll",
 	"mfa.disable",
 	"mfa.codes",
 	"second_factor.toggle",
 	"admin.password_reset",
 	"admin.recovery_link",
+	"admin.transfer_primary",
 	"admin.forwarding_email",
 	"profile.recovery_email",
+	"account.login_email",
 	"routing.forward",
 	"webhook.change",
 	"app_password.create",
+	"api_key.create",
+	"mcp_key.approve_own_sends",
 ]);
+
+export const loginEmailChangeSchema = z.object({
+	email: z.string().trim().toLowerCase().email().max(320),
+	stepUpToken: z.string().min(8).max(200),
+});
 
 export const appPasswordCreateSchema = z.object({
 	name: z.string().trim().min(1).max(100),
@@ -372,6 +384,11 @@ export const folderSchema = z.object({
 	color: z.enum(FOLDER_COLOR_VALUES).default(DEFAULT_FOLDER_COLOR),
 });
 
+export const folderUpdateSchema = folderSchema.extend({
+	id: z.string().min(1),
+	color: z.enum(FOLDER_COLOR_VALUES),
+});
+
 /** Proof of identity for changing where password-reset or forwarded mail goes. */
 const recoveryProofFields = {
 	password: z.string().min(1).max(1024).optional(),
@@ -429,6 +446,9 @@ export const updateRecipientAddressSettingsSchema = z.object({
 export const changePasswordSchema = z.object({
 	currentPassword: z.string().min(1),
 	newPassword: z.string().min(8).max(128),
+	/** One of these is required when the account requires a second step. */
+	stepUpToken: z.string().min(8).max(200).optional(),
+	code: z.string().min(1).max(64).optional(),
 });
 
 /**
@@ -512,6 +532,13 @@ export const domainRoutingRuleSchema = z
 		if (value.matchOperator === "regex") {
 			try {
 				new RegExp(value.matchValue);
+				if (isBacktrackingRisk(value.matchValue)) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["matchValue"],
+						message: "This pattern repeats a repetition and can stall mail delivery. Simplify it",
+					});
+				}
 			} catch {
 				ctx.addIssue({
 					code: "custom",

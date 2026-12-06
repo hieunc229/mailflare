@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
+import { getDomainPlatform } from "@/lib/domains/platform";
 import { hasPrimaryDomain, userHasMailboxes } from "@/lib/user";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
-import { hasCloudflareCredentials, isNodeRuntime } from "@/lib/runtime";
+import { hasCloudflareCredentials, isNodeRuntime, isVercelRuntime } from "@/lib/runtime";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -44,8 +45,9 @@ export async function GET(request: Request) {
 			hasAvatar: !!user.avatarKey,
 			mfaEnabled: user.totpEnabled,
 		},
-		runtime: isNodeRuntime(env) ? "node" : "cloudflare",
+		runtime: isNodeRuntime(env) ? "node" : isVercelRuntime(env) ? "vercel" : "cloudflare",
 		managesDns: hasCloudflareCredentials(env),
+		platform: getDomainPlatform(env),
 		hasMailboxes,
 		isSetup,
 	});

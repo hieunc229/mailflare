@@ -15,12 +15,15 @@ export type CurrentUser = {
 	calendarEnabled: boolean;
 	driveEnabled: boolean;
 	hasAvatar: boolean;
+	showFullRecipientAddresses?: boolean;
 };
 
 export type SessionInfo = {
 	status: number;
 	hasMailboxes?: boolean;
 	isSetup?: boolean;
+	managesDns?: boolean;
+	platform?: import("@/lib/domains/platform-types").DomainPlatform;
 	user?: (CurrentUser & { timeZone?: string | null }) | null;
 };
 

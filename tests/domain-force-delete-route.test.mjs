@@ -17,7 +17,8 @@ const mocks = {
 	"@/lib/auth/cookies": "export async function requireUser(){return globalThis.__user}",
 	"@/lib/auth/origin": "export const hasValidSessionMutationOrigin=()=>true",
 	"@/lib/deliverability/mta-sts-block-response": "export async function mtaStsBlockedResponse(){return null}",
-	"@/lib/domains/service": "export const dnsSkippedUpdate=()=>({});export const getDomainForUser=async()=>null;export async function removeDomainForUser(env,userId,id,force){globalThis.__calls.push(force);if(force&&force.confirm!=='example.com')throw Object.assign(new Error('Type the domain name'),{status:400});return {leftovers:[{name:'_mta-sts.example.com',type:'TXT'}],cachedUntil:'2026-01-01T00:00:00.000Z'}}",
+	"@/lib/domains/service": "export const dnsSkippedUpdate=()=>({});export const getDomainForUser=async()=>({id:'d1',hostname:'example.com'})",
+	"./deletion": "export class DomainDeletionError extends Error{};export async function scheduleDomainDeletion(env,domain,plan){globalThis.__calls.push(plan);return new Date('2026-01-08T00:00:00.000Z')}",
 };
 const names = Object.keys(mocks).map((name) => name.replace(/[/.-]/g, "\\$&")).join("|");
 await build({
@@ -40,17 +41,20 @@ test("a forced delete is for admins who can manage domains: others get 403 and n
 	assert.deepEqual(globalThis.__calls, []);
 });
 
-test("force and the typed confirmation reach the service; a wrong confirmation is a 400; a plain delete is not forced", async () => {
+test("force needs the typed confirmation; the choices and force reach the schedule; a plain delete is not forced", async () => {
 	globalThis.__user = admin;
 	globalThis.__calls = [];
 	assert.equal((await del({ force: true, confirm: "nope" })).status, 400);
 	assert.equal((await del({ force: true })).status, 400);
-	const forced = await del({ force: true, confirm: "example.com" });
+	assert.deepEqual(globalThis.__calls, []);
+	const mailboxes = { m1: { action: "delete" }, m2: { action: "move", domainId: "d2" } };
+	const forced = await del({ force: true, confirm: "example.com", mailboxes });
 	assert.equal(forced.status, 200);
-	assert.deepEqual(await forced.json(), { ok: true, leftovers: [{ name: "_mta-sts.example.com", type: "TXT" }], cachedUntil: "2026-01-01T00:00:00.000Z" });
+	assert.deepEqual(await forced.json(), { ok: true, deleteAfter: "2026-01-08T00:00:00.000Z" });
+	assert.deepEqual(globalThis.__calls, [{ mailboxes, force: true }]);
 	for (const body of [undefined, {}, { force: "yes", confirm: "example.com" }]) {
 		globalThis.__calls = [];
-		assert.deepEqual(await (await del(body)).json(), { ok: true });
-		assert.deepEqual(globalThis.__calls, [undefined]);
+		assert.equal((await del(body)).status, 200);
+		assert.deepEqual(globalThis.__calls, [{ mailboxes: {}, force: false }]);
 	}
 });

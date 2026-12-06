@@ -1,12 +1,13 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { folders } from "@/db/schema";
+import { requireSessionUser } from "@/lib/api/auth";
 import { requireUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { newId } from "@/lib/ids";
-import { folderSchema } from "@/lib/validators";
-import { getMailboxFolderAccess, listFoldersForMailbox } from "./utils";
+import { folderSchema, folderUpdateSchema } from "@/lib/validators";
+import { getFolderForMailbox, getMailboxFolderAccess, listFoldersForMailbox } from "./utils";
 import { readJsonObject } from "@/lib/http/request";
 
 export async function GET(request: Request) {
@@ -46,10 +47,10 @@ export async function POST(request: Request) {
 	const [existing] = await db
 		.select()
 		.from(folders)
-		.where(and(eq(folders.mailboxId, parsed.data.mailboxId), eq(folders.name, name)))
+		.where(and(eq(folders.mailboxId, parsed.data.mailboxId), sql`lower(${folders.name}) = ${name.toLowerCase()}`))
 		.limit(1);
 	if (existing) {
-		return NextResponse.json({ error: "Folder already exists" }, { status: 409 });
+		return NextResponse.json({ error: "Label already exists" }, { status: 409 });
 	}
 
 	const id = newId("fld");
@@ -62,4 +63,53 @@ export async function POST(request: Request) {
 	});
 
 	return NextResponse.json({ id, mailboxId: parsed.data.mailboxId, name, color: parsed.data.color });
+}
+
+export async function PATCH(request: Request) {
+	const env = getEnv();
+	const auth = await requireSessionUser(env, request);
+	if (auth.error) return auth.error;
+	const parsed = folderUpdateSchema.safeParse(await readJsonObject(request));
+	if (!parsed.success) {
+		return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+	}
+
+	const { id, mailboxId, name, color } = parsed.data;
+	const db = getDb(env);
+	const access = await getMailboxFolderAccess(db, auth.user, mailboxId);
+	if (!access?.canManage) {
+		return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
+	}
+	if (!(await getFolderForMailbox(db, id, mailboxId))) {
+		return NextResponse.json({ error: "Folder not found" }, { status: 404 });
+	}
+
+	const [existing] = await db
+		.select({ id: folders.id })
+		.from(folders)
+		.where(and(eq(folders.mailboxId, mailboxId), sql`lower(${folders.name}) = ${name.toLowerCase()}`, ne(folders.id, id)))
+		.limit(1);
+	if (existing) {
+		return NextResponse.json({ error: "Label already exists" }, { status: 409 });
+	}
+
+	await db.update(folders).set({ name, color }).where(and(eq(folders.id, id), eq(folders.mailboxId, mailboxId)));
+
+	return NextResponse.json({ id, mailboxId, name, color });
+}
+
+/** Deletes a label. Full access is required; the foreign key takes it off every conversation. */
+export async function DELETE(request: Request) {
+	const env = getEnv();
+	const user = await requireUser(env, request);
+	const id = new URL(request.url).searchParams.get("id");
+	if (!id) return NextResponse.json({ error: "Label is required" }, { status: 400 });
+
+	const db = getDb(env);
+	const [folder] = await db.select().from(folders).where(eq(folders.id, id)).limit(1);
+	if (!folder) return NextResponse.json({ error: "Label not found" }, { status: 404 });
+	const access = await getMailboxFolderAccess(db, user, folder.mailboxId);
+	if (!access?.canManage) return NextResponse.json({ error: "Label not found" }, { status: 404 });
+	await db.delete(folders).where(eq(folders.id, id));
+	return NextResponse.json({ id });
 }

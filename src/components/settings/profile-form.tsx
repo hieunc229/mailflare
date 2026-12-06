@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
@@ -22,8 +23,14 @@ export function ProfileForm({
   const { selectedMailbox, setSelectedMailbox, isLoading } = useSelectedMailbox();
   const [name, setName] = useState(selectedMailbox?.displayName ?? "");
   const [savedName, setSavedName] = useState(selectedMailbox?.displayName ?? "");
-  const [resetEmail, setResetEmail] = useState(initialResetEmail);
-  const [savedResetEmail, setSavedResetEmail] = useState(initialResetEmail);
+  const [resetEmail, setResetEmail] = useState(initialResetEmail ?? "");
+  const [savedResetEmail, setSavedResetEmail] = useState(initialResetEmail ?? "");
+  const [syncedResetEmail, setSyncedResetEmail] = useState(initialResetEmail);
+  if (syncedResetEmail !== initialResetEmail) {
+    setSyncedResetEmail(initialResetEmail);
+    setResetEmail(initialResetEmail ?? "");
+    setSavedResetEmail(initialResetEmail ?? "");
+  }
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
   const [recoveryStatus, setRecoveryStatus] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -120,15 +127,13 @@ export function ProfileForm({
     }
   }
 
-  if (isLoading) {
-    return <p className="rounded-t-3xl rounded-b-lg bg-white p-6 text-sm text-neutral-500">{t("settings.signature.loadingInbox")}</p>;
-  }
-  if (!selectedMailbox) {
+  if (!isLoading && !selectedMailbox) {
     return <p className="rounded-t-3xl rounded-b-lg bg-white p-6 text-sm text-neutral-500">{t("settings.signature.selectInbox")}</p>;
   }
 
-  const address = getMailboxAddress(selectedMailbox);
-  const canManage = selectedMailbox.permission === "full_access";
+  const loading = isLoading || !selectedMailbox;
+  const address = selectedMailbox ? getMailboxAddress(selectedMailbox) : "";
+  const canManage = selectedMailbox?.permission === "full_access";
 
   return (
     <>
@@ -136,14 +141,18 @@ export function ProfileForm({
         onSubmit={onProfileSubmit}
         className="space-y-6 rounded-b-lg rounded-t-3xl bg-white p-6"
       >
-        <InboxSwitcher />
+        {loading ? <Skeleton className="h-16 w-full rounded-2xl" /> : <InboxSwitcher />}
         <div className="flex items-center gap-4">
-          <ProfileAvatarForm
-            mailboxId={selectedMailbox.id}
-            initialHasAvatar={!!selectedMailbox.hasAvatar}
-            name={savedName || selectedMailbox.localPart}
-            colorSeed={address}
-          />
+          {selectedMailbox && !isLoading ? (
+            <ProfileAvatarForm
+              mailboxId={selectedMailbox.id}
+              initialHasAvatar={!!selectedMailbox.hasAvatar}
+              name={savedName || selectedMailbox.localPart}
+              colorSeed={address}
+            />
+          ) : (
+            <Skeleton className="h-20 w-20 rounded-full" />
+          )}
           <div>
             <p className="text-sm font-medium text-neutral-900">
               {t("settings.profile.pictureTitle")}
@@ -156,7 +165,7 @@ export function ProfileForm({
 
         <div className="space-y-2">
           <Label htmlFor="name">{t("common.name")}</Label>
-          <Input
+          {loading ? <Skeleton className="h-10 w-full" /> : <Input
             id="name"
             autoComplete="name"
             value={name}
@@ -164,11 +173,11 @@ export function ProfileForm({
             placeholder={selectedMailbox.localPart}
             required={isPrimary}
             disabled={!canManage || savingProfile}
-          />
+          />}
         </div>
         <div className="space-y-2">
           <Label htmlFor="accountEmail">{t("settings.profile.currentEmail")}</Label>
-          <Input
+          {loading ? <Skeleton className="h-10 w-full" /> : <Input
             id="accountEmail"
             autoComplete="email"
             value={address}
@@ -176,13 +185,13 @@ export function ProfileForm({
             readOnly
             aria-readonly="true"
             className="bg-neutral-50"
-          />
+          />}
         </div>
 
         <div className="flex items-center gap-3">
           <Button
             type="submit"
-            disabled={!canManage || savingProfile || name.trim() === savedName}
+            disabled={loading || !canManage || savingProfile || name.trim() === savedName}
           >
             {savingProfile ? t("common.saving") : t("settings.profile.save")}
           </Button>
@@ -206,14 +215,14 @@ export function ProfileForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="resetEmail">{t("settings.profile.emailAddress")}</Label>
-          <Input
+          {initialResetEmail === undefined ? <Skeleton className="h-10 w-full" /> : <Input
             id="resetEmail"
             autoComplete="email"
             value={resetEmail}
             onChange={(event) => setResetEmail(event.target.value)}
             type="email"
             placeholder="recovery@example.com"
-          />
+          />}
         </div>
         <div className="flex items-center gap-3">
           <Button

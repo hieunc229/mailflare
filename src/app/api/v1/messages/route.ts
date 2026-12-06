@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq, desc, and, inArray } from "drizzle-orm";
+import { eq, desc, and, inArray, ne } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { getEnv } from "@/lib/cloudflare";
 import { authenticateApiKey, requireScope } from "@/lib/api/auth";
@@ -51,6 +51,7 @@ export async function GET(request: Request) {
 	}
 	// Other users' drafts in a shared mailbox are private, as in the web list.
 	conditions.push(draftsVisibleTo(auth.userId));
+	conditions.push(ne(messages.status, "template"));
 	if (direction === "inbound" || direction === "outbound") {
 		conditions.push(eq(messages.direction, direction));
 	}

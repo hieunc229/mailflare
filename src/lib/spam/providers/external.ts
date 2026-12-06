@@ -1,5 +1,6 @@
 import { queryDns } from "@/lib/dns-query";
-import { isPublicHttpsUrl } from "@/lib/security/public-url";
+import { publicFetch } from "@/lib/security/public-fetch";
+import { assertResolvesPublic, isPublicHttpsUrl } from "@/lib/security/public-url";
 import { registrableDomain } from "../domain-utils";
 import { cachedLookup } from "../lookup-cache";
 import type { SpamIntelligenceConfig, SpamIntelligenceInput, SpamIntelligenceProvider, SpamSignal } from "../types";
@@ -21,6 +22,7 @@ async function fetchPublic(fetcher: typeof fetch, url: string, init: RequestInit
 		if (!location) return response;
 		current = new URL(location, current).href;
 		if (!isPublicHttpsUrl(current)) throw new Error("Lookup redirected to a non-public address");
+		await assertResolvesPublic(new URL(current).hostname);
 	}
 	throw new Error("Lookup redirected too many times");
 }
@@ -60,7 +62,7 @@ export class ExternalSpamIntelligenceProvider implements SpamIntelligenceProvide
 	constructor(
 		private readonly config: SpamIntelligenceConfig,
 		private readonly bucket?: Pick<R2Bucket, "get" | "put">,
-		private readonly fetcher: typeof fetch = fetch,
+		private readonly fetcher: typeof fetch = (input, init) => publicFetch(input as string, init),
 	) {}
 
 	async check(input: SpamIntelligenceInput): Promise<SpamSignal[]> {

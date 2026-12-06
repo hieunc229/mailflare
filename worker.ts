@@ -1,4 +1,3 @@
-import { runAutoUpdate } from "@/lib/update/auto-update";
 import { withDatabase } from "./src/db/with-database";
 import { withStorage } from "./src/lib/storage";
 import vinextHandler from "vinext/server/fetch-handler";
@@ -12,18 +11,18 @@ import {
 	isImportJobMessage,
 	isInboundQueueMessage,
 	isWebhookRetryMessage,
-	settleFailedInboundMessage,
+	settleInboundFailure,
 	withD1BookmarkCookie,
 	withD1ReadSession,
 } from "./worker-utils";
 import { runWithD1Session } from "./src/lib/d1-session-context";
-import { sweepOrphanedRawMail } from "./src/lib/email/raw-sweeper";
-import { pruneExpiredMessageActionUndoClaims } from "./src/lib/messages/actions/claims";
-import { processImportJob, sweepImportJobs } from "./src/lib/import/jobs";
+import { processImportJob } from "./src/lib/import/jobs";
+import { autoUpdateJob } from "./src/lib/scheduled/auto-update-job";
+import { dailyJobs, frequentJobs, runScheduledJob } from "./src/lib/scheduled/jobs";
 import { processWebhookRetry, type WebhookRetryMessage } from "./src/lib/email/webhooks";
 import { resolveIncomingMail, forwardMessage } from "./src/lib/email/incoming";
 import { createBatchBudget } from "./src/lib/deliverability/ingest";
-import { getUserFromSession } from "./src/lib/auth/session";
+import { getSessionFromToken, getUserFromSession } from "./src/lib/auth/session";
 import { getSessionTokenFromRequest } from "./src/lib/realtime/utils";
 import { inboundAttachmentLimitReasonFromRaw } from "./src/lib/email/inbound-attachments";
 import { hasValidSessionMutationOrigin } from "./src/lib/auth/origin";
@@ -32,20 +31,8 @@ import {
 	isForwardedMarkerValid,
 	MAILFLARE_FORWARDED_HEADER,
 } from "./src/lib/email/account-forwarding";
-import { runScheduledDatabaseBackup } from "./src/lib/backups/runner";
 import { processAgentDraftJob } from "./src/lib/agent/jobs/utils";
-import { runAgentMaintenance } from "./src/lib/agent/maintenance";
-import { runTrashRetention } from "./src/lib/email/trash-retention";
-import { runDriveTrashRetention } from "./src/lib/drive/retention";
-import { runAccountRetention } from "./src/lib/accounts/deletion";
-import { purgeExpiredAuthRows } from "./src/lib/auth/purge";
-import { runJmapChangeRetention } from "./src/lib/jmap/changes";
-import { runDavChangeRetention } from "./src/lib/dav/changes";
-import { runFollowUpReminders } from "./src/lib/follow-ups/service";
-import { runPromotionsBackfill } from "@/lib/promotions/backfill";
-import { runCalendarReminders } from "./src/lib/calendar/reminders";
 import { handleDavRequest, isDavPath } from "./src/lib/dav/handler";
-import { runDeliverabilityDaily } from "./src/lib/deliverability/daily";
 import { guardMtaStsHost, isMtaStsHost } from "./src/lib/deliverability/mta-sts";
 export { RealtimeHub } from "./src/lib/realtime/hub";
 
@@ -74,14 +61,16 @@ export default {
 				return new Response("Invalid origin", { status: 403 });
 			}
 
-			const user = await getUserFromSession(env, getSessionTokenFromRequest(request));
-			if (!user || user.disabled) {
+			const token = getSessionTokenFromRequest(request);
+			const [user, session] = await Promise.all([getUserFromSession(env, token), getSessionFromToken(env, token)]);
+			if (!user || !session || user.disabled || user.deletedAt) {
 				return new Response("Unauthorized", { status: 401 });
 			}
 
 			const hub = env.REALTIME.getByName(user.id);
 			const hubRequest = new Request("https://mailflare-realtime/connect", request);
 			hubRequest.headers.set("X-Mailflare-Realtime-User", user.id);
+			hubRequest.headers.set("X-Mailflare-Realtime-Session", session.id);
 			return hub.fetch(hubRequest);
 		}
 
@@ -98,8 +87,8 @@ export default {
 			}
 			// Domain routing rules are resolved here rather than in the queue because reject and
 			// forward can only be actioned on the live ForwardableEmailMessage.
-			const alreadyForwarded = await isForwardedMarkerValid(env, message.headers.get(MAILFLARE_FORWARDED_HEADER));
 			const headerMap = Object.fromEntries(message.headers);
+			const alreadyForwarded = await isForwardedMarkerValid(env, message.headers.get(MAILFLARE_FORWARDED_HEADER), headerMap);
 			const decision = await resolveIncomingMail(env, message.from, message.to, {
 				subject: message.headers.get("subject"),
 				from: message.headers.get("from"),
@@ -174,7 +163,7 @@ export default {
 					attempts: msg.attempts,
 					error: err,
 				});
-				if (isInboundQueueMessage(msg.body)) settleFailedInboundMessage(msg, err);
+				if (isInboundQueueMessage(msg.body)) await settleInboundFailure({ attempts: msg.attempts, body: msg.body, ack: () => msg.ack(), retry: (o) => msg.retry(o) }, env, err);
 				else msg.retry({ delaySeconds: 10 });
 			}
 		}
@@ -182,23 +171,10 @@ export default {
 
 	async scheduled(controller: ScheduledController, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
 		const env = withDatabase(withStorage(rawEnv));
-		if (controller.cron === "0 2 * * *") ctx.waitUntil(runScheduledDatabaseBackup(env, new Date(controller.scheduledTime)));
-		ctx.waitUntil(runAgentMaintenance(env));
-		ctx.waitUntil(runAutoUpdate(env));
-		ctx.waitUntil(runTrashRetention(env, new Date(controller.scheduledTime)));
-		ctx.waitUntil(runFollowUpReminders(env, new Date(controller.scheduledTime)));
-		ctx.waitUntil(runCalendarReminders(env, new Date(controller.scheduledTime)));
-		ctx.waitUntil(runPromotionsBackfill(env, new Date(controller.scheduledTime)).catch((error) => console.error("Promotions backfill failed", error)));
-		ctx.waitUntil(sweepImportJobs(env, new Date(controller.scheduledTime)));
-		ctx.waitUntil(pruneExpiredMessageActionUndoClaims(env, new Date(controller.scheduledTime)));
-		// DAV log retention takes a small slice per run (one collection, 90 rows, 3 queries), so it runs on every cron tick.
-		ctx.waitUntil(runDavChangeRetention(env, new Date(controller.scheduledTime)).catch((error) => console.error("DAV change retention failed", error)));
-		if (controller.cron === "0 2 * * *") ctx.waitUntil(runAccountRetention(env, new Date(controller.scheduledTime)));
-		if (controller.cron === "0 2 * * *") ctx.waitUntil(purgeExpiredAuthRows(env, new Date(controller.scheduledTime)));
-		// Drive trash is emptied once a day, with the 02:00 UTC cron; the 5-minute cron is for queue-like upkeep.
-		if (controller.cron === "0 2 * * *") ctx.waitUntil(runDriveTrashRetention(env, new Date(controller.scheduledTime)));
-		if (controller.cron === "0 2 * * *") ctx.waitUntil(runJmapChangeRetention(env, new Date(controller.scheduledTime)));
-		if (controller.cron === "0 2 * * *") ctx.waitUntil(runDeliverabilityDaily(env, new Date(controller.scheduledTime)).catch((error) => console.error("Deliverability daily job failed", error)));
-		if (controller.cron === "0 2 * * *") ctx.waitUntil(sweepOrphanedRawMail(env, new Date(controller.scheduledTime)).catch((error) => console.error("Raw mail sweep failed", error)));
+		const now = new Date(controller.scheduledTime);
+		// Both crons run the frequent jobs; the daily ones belong to 02:00 UTC alone. The lists are shared with
+		// the self-hosted scheduler and the Vercel cron routes (src/lib/scheduled/jobs.ts).
+		const jobs = [...frequentJobs(env, now), autoUpdateJob(env), ...(controller.cron === "0 2 * * *" ? dailyJobs(env, now) : [])];
+		for (const job of jobs) ctx.waitUntil(runScheduledJob(job));
 	},
 } satisfies ExportedHandler<CloudflareEnv>;

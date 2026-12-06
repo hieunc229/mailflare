@@ -83,6 +83,17 @@ export async function assertDomainRemovable(env: CloudflareEnv, domain: Domain, 
 export type ForceCleanup = { leftovers: { name: string; type: string }[]; cachedUntil: string | null };
 
 /**
+ * The same refusals as `assertDomainRemovable`, changing nothing: for scheduling a removal that can still be
+ * cancelled. TLS reports on a zone we manage are only turned off when the removal runs.
+ */
+export async function assertDomainSchedulable(env: CloudflareEnv, domain: Domain): Promise<void> {
+	const row = await readPolicy(env, domain.id);
+	if (!row) return;
+	if (row.policyId) throw new MtaStsBlockedError("MTA_STS_PUBLISHED", "An MTA-STS policy is published for this domain. Turn MTA-STS off and let the removal period end first.");
+	if (row.tlsRpt && isManual(domain)) throw new MtaStsBlockedError("TLS_RPT_ENABLED", "TLS reports are on for this domain. Turn them off and remove the _smtp._tls record first.");
+}
+
+/**
  * For a forced delete, which skips `assertDomainRemovable`: tries to take our records out of DNS (`_mta-sts`, our address
  * in `_smtp._tls`) and never throws, whatever fails is logged. Returns the records the admin has to remove by hand (the
  * ones that could not be removed, and the `mta-sts` host record, which the admin created) and the latest date senders

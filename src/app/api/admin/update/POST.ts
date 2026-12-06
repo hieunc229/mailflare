@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeAdminRequest, dispatchUpdateWorkflow, getUpdateStatus } from "./utils";
 import { isNodeRuntime } from "@/lib/runtime";
+import { getAutoUpdateSettings } from "@/lib/update/auto-update";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 
 export async function POST(request: Request) {
@@ -12,13 +13,9 @@ export async function POST(request: Request) {
 	}
 
 	try {
-    // assume it's already passed
-		// const status = await getUpdateStatus(authorization.env);
-		// if (!status.available) {
-		// 	return NextResponse.json({ error: "Mailflare is already up to date", ...status }, { status: 409 });
-		// }
-
-		const dispatch = await dispatchUpdateWorkflow();
+		const { channel } = await getAutoUpdateSettings(authorization.env);
+		const status = await getUpdateStatus(authorization.env, channel);
+		const dispatch = await dispatchUpdateWorkflow(status.targetCommit ?? status.targetTag);
 
 		return NextResponse.json({ ok: true, ...dispatch }, { status: 202 });
 	} catch (error) {
