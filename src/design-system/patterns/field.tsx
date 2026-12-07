@@ -27,7 +27,7 @@ export function Field({ label, htmlFor, hint, spacing = "sm", children, classNam
  */
 export function SettingRow({ label, htmlFor, description, children, className }: SettingRowProps) {
 	return (
-		<div className={cn("grid items-start gap-x-8 gap-y-2 py-4 first:pt-0 last:pb-0 md:grid-cols-2", className)}>
+		<div data-setting-block="" className={cn("grid items-start gap-x-8 gap-y-2 py-4 first:pt-0 last:pb-0 md:grid-cols-2", className)}>
 			<div className="space-y-1">
 				<Label htmlFor={htmlFor}>{label}</Label>
 				{description && <p className="text-sm text-fg-muted">{description}</p>}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { useLanguage } from "@/components/language-provider";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader, Section, SectionGroup, SettingRow } from "@/design-system";
@@ -98,7 +98,6 @@ export default function GeneralSettingsPage() {
 
 	return <div className="space-y-8">
 		<PageHeader title={t("general.title")} />
-		<Toaster position="bottom-left" containerClassName="text-sm" />
 		<SectionGroup>
 				<Section title={t("general.attachments")} description={t("general.attachmentsDescribe")}>
 					<div className="divide-y divide-line-subtle">

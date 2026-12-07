@@ -76,7 +76,7 @@ export function SectionGroup({ title, description, children, className, id }: Se
  */
 export function Section({ title, description, children, className, id }: SectionProps) {
 	return (
-		<div id={id} className={cn("rounded-lg bg-surface p-6", className)}>
+		<div id={id} data-setting-block="" className={cn("rounded-lg bg-surface p-6", className)}>
 			<div className="border-b border-line-subtle pb-4">
 				<h3 className="text-lg font-semibold text-fg">{title}</h3>
 				{description && <p className="mt-1 text-sm text-fg-muted">{description}</p>}

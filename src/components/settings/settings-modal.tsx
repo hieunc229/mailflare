@@ -15,7 +15,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ComponentType } from "react";
 import { Settings } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
-import { Button, Dialog, DialogContent, DialogTitle } from "@/design-system";
+import { headerButtonClass } from "@/components/page-header-utils";
+import { Dialog, DialogContent, DialogTitle, ToolbarButton } from "@/design-system";
 import { SettingsModalContext } from "./settings-modal-context";
 import { getSettingsHref, parseSettingsParam, SETTINGS_PARAM, type SettingsSection } from "./settings-modal-utils";
 import { SettingsNav } from "./settings-nav";
@@ -48,9 +49,7 @@ export function SettingsModal() {
 
 	return (
 		<>
-			<Button type="button" variant="ghost" size="sm" onClick={() => router.push(getSettingsHref(pathname, search, "account"), { scroll: false })} aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open}>
-				<Settings className="h-5 w-5" />
-			</Button>
+			<ToolbarButton label={label} icon={<Settings className="h-5 w-5" />} className={headerButtonClass} onClick={() => router.push(getSettingsHref(pathname, search, "account"), { scroll: false })} aria-haspopup="dialog" aria-expanded={open} />
 			<Dialog open={open} onOpenChange={(next) => { if (!next) router.replace(getSettingsHref(pathname, search, null), { scroll: false }); }}>
 				<DialogContent aria-describedby={undefined} className="flex h-5/6 w-11/12 max-w-5xl flex-col overflow-hidden bg-canvas p-0">
 					<DialogTitle className="sr-only">{label}</DialogTitle>

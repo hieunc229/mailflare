@@ -538,3 +538,8 @@ button {
 	padding-bottom: env(safe-area-inset-bottom);
 	padding-left: env(safe-area-inset-left);
 }
+
+/* Settings filtered out by the admin search (see use-settings-filter.ts). */
+[data-search-hidden] {
+	display: none !important;
+}

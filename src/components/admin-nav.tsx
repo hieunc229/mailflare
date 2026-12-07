@@ -17,6 +17,7 @@ import {
   ShieldAlert,
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { matchesAdminSearch } from "./admin-search-utils";
 import { useLanguage } from "./language-provider";
 import type { TranslationKey } from "@/lib/i18n/types";
 import type { NavLink } from "./components-nav-types";
@@ -77,10 +78,10 @@ const sections: { id?: string; labelKey?: TranslationKey; links: AdminNavLink[] 
   },
 ];
 
-function AdminSection({ id, label, links, showDivider, minimal }: { id?: string; label?: string; links: NavLink[]; showDivider: boolean; minimal: boolean }) {
+function AdminSection({ id, label, links, showDivider, minimal, searching }: { id?: string; label?: string; links: NavLink[]; showDivider: boolean; minimal: boolean; searching: boolean }) {
   const [open, toggle] = useSectionOpen(`mailflare:nav:admin-section-open:${id ?? ""}`);
   // Unlabelled sections have nothing to toggle; the icon rail always shows everything.
-  const expanded = minimal || !label || open;
+  const expanded = searching || minimal || !label || open;
   return (
     <section>
       {showDivider && <hr className="mx-6 mb-3 border-neutral-200/70" />}
@@ -96,10 +97,11 @@ function AdminSection({ id, label, links, showDivider, minimal }: { id?: string;
   );
 }
 
-export function AdminNav({ className }: { className?: string }) {
+export function AdminNav({ className, query }: { className?: string; query: string }) {
   const { t } = useLanguage();
   const { minimal } = useSidebar();
   const user = useCurrentUser();
+  const searching = query.trim() !== "";
 
   function canSee(link: AdminNavLink): boolean {
     if (!link.permission) return true;
@@ -113,12 +115,15 @@ export function AdminNav({ className }: { className?: string }) {
     <SidebarScaffold className={className} header={<SidebarHeader href="/inbox" label={t("account.admin")} />} footer={<SidebarFooter />}>
       <div className={cn("space-y-4", minimal && "space-y-2 pl-1")}>
         {sections.map((section, sectionIndex) => {
-          const links = section.links.filter(canSee).map(({ labelKey, ...link }): NavLink => ({ ...link, label: t(labelKey) }));
+          const sectionLabel = section.labelKey ? t(section.labelKey) : undefined;
+          const links = section.links
+            .filter((link) => canSee(link) && matchesAdminSearch(query, link.href, [t(link.labelKey), sectionLabel ?? ""], t))
+            .map(({ labelKey, ...link }): NavLink => ({ ...link, label: t(labelKey) }));
           if (links.length === 0) return null;
 
           return (
             // The first section has no label, so fall back to its first href for a stable key.
-            <AdminSection key={section.id ?? links[0].href} id={section.id} label={section.labelKey ? t(section.labelKey) : undefined} links={links} showDivider={minimal && sectionIndex > 0} minimal={minimal} />
+            <AdminSection key={section.id ?? links[0].href} id={section.id} label={sectionLabel} links={links} showDivider={minimal && sectionIndex > 0} minimal={minimal} searching={searching} />
           );
         })}
       </div>
