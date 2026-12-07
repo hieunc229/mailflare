@@ -119,6 +119,8 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
   const navLink = (
     <Link
       href={link.href}
+      // The whole page ahead of the click: by default only an empty frame is fetched and the click waits for the rest.
+      prefetch={true}
       onPointerEnter={prefetch}
       onFocus={prefetch}
       aria-current={active ? "page" : undefined}
