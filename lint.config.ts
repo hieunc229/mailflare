@@ -19,7 +19,7 @@ function designSystemRules(level: "off" | "warn" | "error") {
     "no-restricted-imports": level === "off" ? "off" as const : [level, {
       "patterns": [
         {
-          "group": ["@radix-ui/*", "@hugeicons/*"],
+          "group": ["@radix-ui/*", "@phosphor-icons/*"],
           "message": "Use components from `@/design-system` (icons: `@/components/icons`). See src/design-system/DESIGN_SYSTEM.md."
         },
         {
@@ -205,7 +205,9 @@ const lintConfig = {
         "src/design-system/primitives/**",
         "src/design-system/lint/**",
         "src/components/ui/**",
-        "src/components/icons.tsx"
+        "src/components/icons.tsx",
+        "src/components/icons-types.d.ts",
+        "src/components/icons-utils.ts"
       ],
       "rules": designSystemRules("off")
     },

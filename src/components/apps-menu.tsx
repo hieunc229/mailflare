@@ -25,7 +25,7 @@ export function AppsMenu({ user }: AppsMenuProps) {
 
 	return (
 		<div ref={ref} className="relative">
-			<ToolbarButton label={t("account.openApps")} icon={<More01 size={20} />} className={headerButtonClass} onClick={() => setOpen((value) => !value)} aria-expanded={open} />
+			<ToolbarButton label={t("account.openApps")} icon={<More01 strokeWidth={5} size={20} />} className={headerButtonClass} onClick={() => setOpen((value) => !value)} aria-expanded={open} />
 			{open && (
 				<div className="absolute right-0 top-12 z-90 w-56 rounded-2xl border border-neutral-200 bg-white p-2 shadow-2xl shadow-neutral-900/20">
 					{items.map(({ href, label, icon: Icon }) => (
