@@ -51,6 +51,24 @@ export async function getUserFromSession(
 	return result?.user ?? null;
 }
 
+/** The account and session id a realtime socket is opened with, in one read of the primary. */
+export async function getUserAndSessionId(
+	env: CloudflareEnv,
+	token: string | undefined,
+): Promise<{ user: typeof users.$inferSelect; sessionId: string } | null> {
+	if (!token) return null;
+	// Authentication always reads the primary: a read-replica session could still honor a
+	// session another device just revoked — no bookmark covers other clients' writes.
+	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
+	const tokenHash = await hashSessionToken(token);
+	const [result] = await db.select({ user: users, sessionId: sessions.id })
+		.from(sessions)
+		.innerJoin(users, eq(users.id, sessions.userId))
+		.where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+		.limit(1);
+	return result ?? null;
+}
+
 export async function getSessionFromToken(
 	env: CloudflareEnv,
 	token: string | undefined,

@@ -217,31 +217,37 @@ export async function summarizeNotesForRows(
 	if (scoped.length === 0) return summaries;
 	const keys = [...new Set(scoped.flatMap((row) => [row.id, ...(row.threadId ? [row.threadId] : [])]))];
 	const mailboxIds = [...new Set(scoped.map((row) => row.mailboxId))];
+	// Bodies are left out here: only the few that are previewed get read below.
 	const found = await selectInBatches(keys, (batch) => db
 		.select({
 			id: conversationNotes.id,
 			createdAt: conversationNotes.createdAt,
 			mailboxId: conversationNotes.mailboxId,
 			threadKey: conversationNotes.threadKey,
-			html: conversationNotes.html,
-			authorName: users.name,
 		})
 		.from(conversationNotes)
-		.leftJoin(users, eq(conversationNotes.authorUserId, users.id))
 		.where(and(inArray(conversationNotes.mailboxId, mailboxIds), inArray(conversationNotes.threadKey, batch))));
 	// Batches arrive one after another; the previews want the notes oldest first.
 	found.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1));
 	if (found.length === 0) return summaries;
-	for (const row of scoped) {
+	const matches = scoped.map((row) => {
 		const mine = found.filter((note) => note.mailboxId === row.mailboxId && (note.threadKey === row.id || note.threadKey === row.threadId));
-		if (mine.length === 0) continue;
-		const lines = mine.slice(-PREVIEW_NOTES).map((note) => {
+		return { rowId: row.id, count: mine.length, latest: mine.slice(-PREVIEW_NOTES).map((note) => note.id) };
+	}).filter((match) => match.count > 0);
+	const bodies = await selectInBatches(matches.flatMap((match) => match.latest), (batch) => db
+		.select({ id: conversationNotes.id, html: conversationNotes.html, authorName: users.name })
+		.from(conversationNotes)
+		.leftJoin(users, eq(conversationNotes.authorUserId, users.id))
+		.where(inArray(conversationNotes.id, batch)));
+	const byId = new Map(bodies.map((note) => [note.id, note]));
+	for (const { rowId, count, latest } of matches) {
+		const lines = latest.flatMap((id) => byId.get(id) ?? []).map((note) => {
 			const text = noteText(note.html);
 			const clipped = text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text;
 			return `${note.authorName ?? "?"}: ${clipped}`;
 		});
-		const more = mine.length - lines.length;
-		summaries.set(row.id, { count: mine.length, preview: more > 0 ? `${lines.join("\n")}\n+${more}` : lines.join("\n") });
+		const more = count - lines.length;
+		summaries.set(rowId, { count, preview: more > 0 ? `${lines.join("\n")}\n+${more}` : lines.join("\n") });
 	}
 	return summaries;
 }

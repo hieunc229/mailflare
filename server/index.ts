@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { parse } from "node:url";
 import next from "next";
 import { WebSocketServer } from "ws";
-import { getSessionFromToken, getUserFromSession } from "@/lib/auth/session";
+import { getUserAndSessionId } from "@/lib/auth/session";
 import { getSessionTokenFromRequest } from "@/lib/realtime/utils";
 import { processInboundMessage } from "@/lib/email/inbound";
 import { processAgentDraftJob } from "@/lib/agent/jobs/utils";
@@ -113,13 +113,13 @@ async function main() {
 		}
 		const cookie = request.headers.cookie ?? "";
 		const token = getSessionTokenFromRequest(new Request("http://localhost/", { headers: { cookie } }));
-		void Promise.all([getUserFromSession(env, token), getSessionFromToken(env, token)]).then(([user, session]) => {
-			if (!user || !session || user.disabled || user.deletedAt) {
+		void getUserAndSessionId(env, token).then((auth) => {
+			if (!auth || auth.user.disabled || auth.user.deletedAt) {
 				socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
 				socket.destroy();
 				return;
 			}
-			wss.handleUpgrade(request, socket, head, (ws) => runtime.realtime.attach(user.id, ws, session.id));
+			wss.handleUpgrade(request, socket, head, (ws) => runtime.realtime.attach(auth.user.id, ws, auth.sessionId));
 		}).catch((error) => {
 			// A failed session lookup must not leave the socket hanging.
 			console.error("Realtime session lookup failed", error);
