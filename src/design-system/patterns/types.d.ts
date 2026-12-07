@@ -10,6 +10,8 @@ export type PanelProps = HTMLAttributes<HTMLElement> & {
 export type PageHeaderProps = {
 	title: ReactNode;
 	description?: ReactNode;
+	/** Detail beyond the one-line description, behind an info icon. */
+	info?: string;
 	className?: string;
 };
 
@@ -23,15 +25,18 @@ export type SectionGroupProps = Partial<PageHeaderProps> & { children: ReactNode
 /** One tile of a `SectionGroup`. */
 export type SectionProps = PageHeaderProps & { children: ReactNode; id?: string };
 
-export type SettingRowProps = { label: ReactNode; htmlFor?: string; description?: ReactNode; wide?: boolean; children: ReactNode; className?: string };
+export type SettingRowProps = {
+	label: ReactNode;
+	htmlFor?: string;
+	description?: ReactNode;
+	/** Detail beyond the one-line description, behind an info icon. */
+	info?: string;
+	wide?: boolean;
+	children: ReactNode;
+	className?: string;
+};
 
 export type FieldProps = {
-	/** Detail beyond the one-line description, behind an info icon. */
-	info?: string;
-	/** Detail beyond the one-line description, behind an info icon. */
-	info?: string;
-	/** Detail beyond the one-line description, behind an info icon. */
-	info?: string;
 	label: ReactNode;
 	htmlFor: string;
 	hint?: ReactNode;

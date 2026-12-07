@@ -12,12 +12,12 @@ export function sortDnsRecords(records: DnsTableRecord[], hostname: string): Dns
 }
 
 /** Splits an MX content such as "10 mail.example.com" into its priority and host. */
-export function toDnsTableRecord(record: { type: string; name: string; content?: string; priority?: number }): DnsTableRecord {
+export function toDnsTableRecord(record: { type?: string; name?: string; content?: string; priority?: number }): DnsTableRecord {
 	const content = record.content ?? "";
 	const match = record.type === "MX" ? /^(\d+)\s+(.+)$/.exec(content) : null;
 	return {
-		type: record.type,
-		name: record.name,
+		type: record.type ?? "",
+		name: record.name ?? "",
 		value: match ? match[2] : content,
 		priority: record.priority ?? (match ? Number(match[1]) : null),
 	};

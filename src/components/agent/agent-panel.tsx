@@ -192,8 +192,14 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 
 	useEffect(() => {
 		if (!open) return;
-		const timer = window.setInterval(() => void refresh(), 30_000);
-		return () => window.clearInterval(timer);
+		// A hidden tab does not poll; it catches up as soon as it is looked at again.
+		const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 30_000);
+		const onVisibilityChange = () => { if (!document.hidden) void refresh(); };
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		return () => {
+			window.clearInterval(timer);
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+		};
 	}, [open, refresh]);
 
 	async function selectConversation(id: string) {

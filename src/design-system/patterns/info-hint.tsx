@@ -11,7 +11,7 @@ import { IconButton } from "./icon-button";
 export function InfoHint({ text }: { text: string }) {
 	return (
 		<Tooltip label={text} closeOnClick={false} className="align-middle">
-			<IconButton className="p-0.5 text-fg-muted">
+			<IconButton aria-label={text} className="p-0.5 text-fg-muted">
 				<Info aria-hidden="true" className="h-3.5 w-3.5" />
 				{/* Read by screen readers and found by settings search. */}
 				<span className="sr-only">{text}</span>

@@ -1,6 +1,6 @@
 import { count, countDistinct, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { messages } from "@/db/schema";
-import type { ConversationPage, ConversationPageInput, MessageListColumns } from "./types";
+import type { ConversationPage, ConversationPageInput, ConversationTotals, MessageListColumns } from "./types";
 
 export function getMessageListColumns(): MessageListColumns {
 	return Object.fromEntries(
@@ -30,15 +30,21 @@ export async function loadConversationPage({ db, where, offset, limit }: Convers
 	const seen = new Set<string>();
 	let fetched = 0;
 	let exhausted = false;
+	// Counted alongside the first batch: neither needs the other's result.
+	let totals: ConversationTotals | undefined;
 	while (headIds.length < needed && !exhausted && fetched < SCAN_CAP) {
 		const batch = Math.min(1000, Math.max(200, needed * 4));
-		const rows = await db
-			.select({ id: messages.id, key: threadKey })
-			.from(messages)
-			.where(where)
-			.orderBy(desc(messages.createdAt), desc(messages.id))
-			.limit(batch)
-			.offset(fetched);
+		const [rows, counted] = await Promise.all([
+			db
+				.select({ id: messages.id, key: threadKey })
+				.from(messages)
+				.where(where)
+				.orderBy(desc(messages.createdAt), desc(messages.id))
+				.limit(batch)
+				.offset(fetched),
+			totals ?? countConversations({ db, where }),
+		]);
+		totals = counted;
 		fetched += rows.length;
 		if (rows.length < batch) exhausted = true;
 		for (const row of rows) {
@@ -50,19 +56,25 @@ export async function loadConversationPage({ db, where, offset, limit }: Convers
 		// ~10 rows per head — the windowed plan wins on that shape, so bail
 		// early rather than discovering it at the cap.
 		if (headIds.length < needed && headIds.length * 10 < fetched) {
-			return loadConversationPageWindowed({ db, where, offset, limit });
+			return loadConversationPageWindowed({ db, where, offset, limit }, totals);
 		}
 	}
 	// Only reachable on degenerate thread shapes; keep the old plan as the
 	// correctness net rather than walking the table forever.
 	if (!exhausted && headIds.length < needed) {
-		return loadConversationPageWindowed({ db, where, offset, limit });
+		return loadConversationPageWindowed({ db, where, offset, limit }, totals);
 	}
-	const [totals] = await db.select({ total: countDistinct(threadKey), messageTotal: count() }).from(messages).where(where);
-	return { ids: headIds.slice(offset, offset + limit), total: totals?.total ?? 0, messageTotal: totals?.messageTotal ?? 0 };
+	return { ids: headIds.slice(offset, offset + limit), ...(totals ?? await countConversations({ db, where })) };
 }
 
-async function loadConversationPageWindowed({ db, where, offset, limit }: ConversationPageInput): Promise<ConversationPage> {
+/** Matching conversations and the messages behind them. */
+async function countConversations({ db, where }: Pick<ConversationPageInput, "db" | "where">): Promise<ConversationTotals> {
+	const threadKey = sql<string>`coalesce(${messages.threadId}, ${messages.id})`;
+	const [totals] = await db.select({ total: countDistinct(threadKey), messageTotal: count() }).from(messages).where(where);
+	return { total: totals?.total ?? 0, messageTotal: totals?.messageTotal ?? 0 };
+}
+
+async function loadConversationPageWindowed({ db, where, offset, limit }: ConversationPageInput, known?: ConversationTotals): Promise<ConversationPage> {
 	const threadKey = sql<string>`coalesce(${messages.threadId}, ${messages.id})`;
 	const ranked = db
 		.select({
@@ -74,9 +86,9 @@ async function loadConversationPageWindowed({ db, where, offset, limit }: Conver
 		.where(where)
 		.as("conversation_heads");
 
-	// Always two queries, even for deep pages or threads with many messages.
+	// At most two queries, even for deep pages or threads with many messages.
 	const [totals, heads] = await Promise.all([
-		db.select({ total: countDistinct(threadKey), messageTotal: count() }).from(messages).where(where),
+		known ?? countConversations({ db, where }),
 		db
 			.select({ id: ranked.id })
 			.from(ranked)
@@ -86,5 +98,5 @@ async function loadConversationPageWindowed({ db, where, offset, limit }: Conver
 			.offset(offset),
 	]);
 
-	return { ids: heads.map((head) => head.id), total: totals[0]?.total ?? 0, messageTotal: totals[0]?.messageTotal ?? 0 };
+	return { ids: heads.map((head) => head.id), ...totals };
 }

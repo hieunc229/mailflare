@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { messages, domains, mailboxes } from "@/db/schema";
 import { getStoredPrimaryDomainId } from "@/lib/domains/primary";
 import { isOthersDraft, logMessageHidden, privateDraftForStatus } from "@/lib/email/draft-access";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import { getMailboxAccessLevel, getMessageWithAccess } from "@/lib/mailboxes/access";
 import { createAuditLog } from "@/lib/mailboxes/audit";
 import type { SessionUser } from "@/lib/auth/types";
 import { applySpamFeedback } from "@/lib/spam/feedback";
@@ -33,14 +33,12 @@ export async function getPrimaryDomain(env: CloudflareEnv) {
 
 export async function markMessageAsReadForUser(env: CloudflareEnv, user: SessionUser, messageId: string) {
 	const db = getDb(env);
-	const [message] = await db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
-	if (!message?.mailboxId || isOthersDraft(message, user.id)) return false;
-	const access = await getMailboxAccessLevel(db, user, message.mailboxId);
-	if (!access?.canRead) return false;
+	const found = await getMessageWithAccess(db, user, messageId);
+	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return false;
 	await db.update(messages).set({ read: true }).where(eq(messages.id, messageId));
 	await createAuditLog(env, {
 		actorUserId: user.id,
-		mailboxId: message.mailboxId,
+		mailboxId: found.access.mailbox.id,
 		messageId,
 		action: "email.read",
 	});

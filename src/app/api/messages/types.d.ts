@@ -13,10 +13,13 @@ export type ConversationPageInput = {
 	limit: number;
 };
 
-export type ConversationPage = {
-	ids: string[];
+export type ConversationTotals = {
 	/** Matching conversations, which pagination counts. */
 	total: number;
 	/** Matching messages across all those conversations. */
 	messageTotal: number;
+};
+
+export type ConversationPage = ConversationTotals & {
+	ids: string[];
 };
