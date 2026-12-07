@@ -61,7 +61,7 @@ export default function CalendarLayout({ children }: { children: React.ReactNode
                     <LicenseIndicator />
                     <div className="flex shrink-0 items-center gap-1">
                       <Suspense fallback={null}><SettingsModal /></Suspense>
-                      {assistantEnabled && <AssistantButton />}
+                      {assistantEnabled && <AssistantButton open={assistantOpen} onToggle={() => { setAssistantOpen((current) => !current); setAssistantFullSize(false); }} />}
                       <MailboxSelector />
                     </div>
                   </header>

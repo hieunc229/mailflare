@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import { scheduledMessageCondition } from "@/lib/email/scheduled";
@@ -9,6 +9,7 @@ import { messages } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { categoryScopeCondition } from "@/lib/promotions/settings";
+import { hasLabelId } from "@/lib/labels/conditions";
 import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@/lib/mailboxes/access";
 import type { MessageFolder } from "@/hooks/types";
 import type { MessageNavigationEntry } from "./types";
@@ -28,6 +29,7 @@ export async function GET(request: Request) {
 
 	const mailboxId = params.get("mailboxId");
 	const folderId = params.get("folderId");
+	const labelId = params.get("labelId");
 	const grouped = params.get("group") === "thread";
 	const around = params.get("around");
 	const windowSize = Math.min(Math.max(Number(params.get("limit") ?? 250) || 250, 25), 1000);
@@ -68,6 +70,7 @@ export async function GET(request: Request) {
 		conditions.push((await categoryScopeCondition(db, scope, "promotions"))!);
 	} else if (folder === "starred") {
 		conditions.push(eq(messages.starred, true));
+		conditions.push(notInArray(messages.status, ["trash", "spam"]));
 	} else if (folder === "snoozed") {
 		conditions.push(eq(messages.status, "received"));
 		conditions.push(isNull(messages.folderId));
@@ -81,6 +84,7 @@ export async function GET(request: Request) {
 		conditions.push(eq(messages.status, folder));
 	}
 	if (folderId) conditions.push(eq(messages.folderId, folderId));
+	if (labelId) conditions.push(hasLabelId(labelId));
 
 	const { rows, hasNewer, hasOlder } = await loadNavigationRows(db, conditions, around, windowSize);
 

@@ -103,6 +103,8 @@ export async function GET(request: Request) {
 	}
 	if (starred === "true") {
 		conditions.push(eq(messages.starred, true));
+		// Starred spans folders, but not what was thrown out.
+		conditions.push(notInArray(messages.status, ["trash", "spam"]));
 	}
 	if (snoozed === "true") {
 		conditions.push(eq(messages.status, "received"));

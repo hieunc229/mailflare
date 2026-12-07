@@ -138,9 +138,6 @@ export function DashboardNav({ className }: { className?: string }) {
     if (link.href === "/promotions") {
       return { ...link, count: getFolderNavCount("promotions", counts.folders) };
     }
-    if (link.href === "/starred") {
-      return { ...link, count: getFolderNavCount("starred", counts.folders) };
-    }
     if (link.href === "/snoozed") {
       return { ...link, count: getFolderNavCount("snoozed", counts.folders) };
     }
