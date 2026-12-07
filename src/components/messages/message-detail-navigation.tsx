@@ -191,6 +191,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 					type="button"
 					variant="round"
 					size="round"
+					className="text-fg"
 					aria-label={t("message.nav.newer")}
 					disabled={!previousId}
 					onPointerEnter={() => prefetchMessage(previousId)}
@@ -201,7 +202,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 						if (previousId) router.push(`${hrefPrefix}/${previousId}`);
 					}}
 				>
-					<ChevronLeft size={18} />
+					<ChevronLeft size={14} strokeWidth={4} />
 				</Button>
 			</Tooltip>
 			<Tooltip label={t("message.nav.older")}>
@@ -209,6 +210,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 					type="button"
 					variant="round"
 					size="round"
+					className="text-fg"
 					aria-label={t("message.nav.older")}
 					disabled={!nextId}
 					onPointerEnter={() => prefetchMessage(nextId)}
@@ -219,7 +221,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 						if (nextId) router.push(`${hrefPrefix}/${nextId}`);
 					}}
 				>
-					<ChevronRight size={18} />
+					<ChevronRight size={14} strokeWidth={4} />
 				</Button>
 			</Tooltip>
 		</div>

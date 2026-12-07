@@ -134,7 +134,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
         weight={active ? "fill" : undefined}
         className={cn("max-md:h-5 max-md:w-5", iconClassName)}
       />
-      {!minimal && <span className={cn("flex-1", wrap && "min-w-0 wrap-break-words leading-4 max-md:leading-6", labelClassName, active ? "font-bold" : typeof link.count === "number" && link.count > 0 ? "font-bold" : "font-[450]")}>{link.label}</span>}
+      {!minimal && <span className={cn("flex-1 text-[13.6px]", wrap && "min-w-0 wrap-break-words leading-4 max-md:leading-6", labelClassName, active ? "font-bold" : typeof link.count === "number" && link.count > 0 ? "font-bold" : "font-[450]")}>{link.label}</span>}
       {!minimal && typeof link.count === "number" && link.count > 0 && (
         <span className={cn("ml-auto mr-3 rounded-full px-2 py-0.5 text-xs font-semibold text-neutral-700", wrap && "shrink-0 py-0 leading-5", onEdit && "[@media(hover:hover)]:group-focus-within/nav:invisible [@media(hover:hover)]:group-hover/nav:invisible", active ? "font-semibold" : "font-normal")}>
           {link.count > 99 ? "99+" : link.count}

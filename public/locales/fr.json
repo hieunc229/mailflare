@@ -261,6 +261,7 @@
 	"compose.dialogLabel": "Rédiger un message",
 	"compose.dropFiles": "Déposez des fichiers pour les joindre",
 	"compose.title.loading": "Chargement du brouillon",
+	"compose.editTitle": "Cliquez pour modifier le titre",
 	"compose.title.reply": "Réponse",
 	"compose.title.forward": "Transfert",
 	"compose.title.saved": "Brouillon enregistré",

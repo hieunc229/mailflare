@@ -3,7 +3,7 @@
 import { createElement, useCallback, useMemo, useState } from "react";
 import { confirmDestructive, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, Toolbar, ToolbarOverflow, type ToolbarAction } from "@/design-system";
 import { usePathname, useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, Ban, BellOff, Clock, FileCode2, Forward, Inbox, Mail, MailOpen, Note, Reply, ReplyAll, ShieldAlert, ShieldCheck, Tag, Trash2 } from "@/components/icons";
+import { Archive, ArchiveRestore, Ban, BellOff, Clock, FileCode2, Inbox, Note, ShieldAlert, ShieldCheck, Tag, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { useMessageCounts } from "@/hooks/use-message-counts";
@@ -19,7 +19,8 @@ import { MessageLabelsDialog } from "@/components/labels/message-labels-dialog";
 import { requestUnsubscribe } from "@/components/messages/unsubscribe-button-utils";
 import { useHotkeys, useShortcuts } from "@/components/shortcuts";
 import type { BulkMessageAction } from "@/app/api/messages/bulk/types";
-import type { MessageActionsProps, ReplyMode } from "./types";
+import type { MessageActionsProps } from "./types";
+import { useReplyActions } from "./use-reply-actions";
 import { getPermanentDeleteConfirmText, PartialDeleteError, supportsPermanentDelete } from "@/lib/messages/permanent-delete-utils";
 import {
 	confirmTrashWithoutUnsubscribe,
@@ -27,15 +28,10 @@ import {
 	canBlockSenderDomain,
 	getBlockErrorKey,
 	getSenderDomain,
-	createForwardDraft,
-	createReplyDraft,
 	createTrashSenderRule,
 	getMessageActionRedirect,
 	getMessageBackHref,
 	getMoveMessageActions,
-	getReplyRecipients,
-	getReplyThreading,
-	hasAdditionalRecipients,
 	openUnsubscribeUrl,
 	runSingleMessageAction,
 } from "./utils";
@@ -60,7 +56,7 @@ export function MessageActions({
 }: MessageActionsProps) {
 	const { t } = useLanguage();
 	const router = useRouter();
-	const { openDraftComposer, showNotice } = useCompose();
+	const { showNotice } = useCompose();
 	const { backHref: listHref } = useMessageListVisibility();
 	const { shortcutsEnabled } = useShortcuts();
 	const autoAdvance = useAutoAdvance(messageId);
@@ -69,7 +65,7 @@ export function MessageActions({
 	const { selectedMailbox, mailboxes } = useSelectedMailbox();
 	const { counts } = useMessageCounts(selectedMailbox?.id);
 	const [pendingAction, setPendingAction] = useState<
-		BulkMessageAction | "unsubscribe" | ReplyMode | "forward" | "block" | "category" | null
+		BulkMessageAction | "unsubscribe" | "block" | "category" | null
 	>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [sourceOpen, setSourceOpen] = useState(false);
@@ -110,41 +106,9 @@ export function MessageActions({
 	const onTrashClick = () => (canDeleteForever ? void deleteForever() : void runAction("trash"));
 	const trashLabel = canDeleteForever ? t("common.deleteForever") : t("actions.moveToTrash");
 
-	const replyable = useMemo(() => message ?? {
-		direction,
-		fromAddr: senderAddress,
-		toAddr: "",
-		ccAddr: null,
-		replyTo: null,
-		providerMessageId: null,
-		references: null,
-		threadId: null,
-	}, [message, direction, senderAddress]);
-	const canReplyAll = hasAdditionalRecipients(replyable, ownAddresses);
-
-	const sentAt = messageMeta?.createdAt;
-	const handleReply = useCallback(async (mode: ReplyMode) => {
-		setPendingAction(mode);
-		setError(null);
-		try {
-			const draftId = await createReplyDraft({
-				mailboxId,
-				senderAddress,
-				ownAddress,
-				subject,
-				bodyText,
-				bodyHtml,
-				sentAt,
-				recipients: getReplyRecipients(replyable, ownAddresses, mode),
-				threading: getReplyThreading(replyable),
-			});
-			openDraftComposer(draftId);
-		} catch (replyError) {
-			setError(replyError instanceof Error ? replyError.message : t("message.error.reply"));
-		} finally {
-			setPendingAction(null);
-		}
-	}, [mailboxId, senderAddress, ownAddress, subject, bodyText, bodyHtml, sentAt, replyable, ownAddresses, openDraftComposer, t]);
+	const { handleReply, pending: replyPending, error: replyError } = useReplyActions({
+		mailboxId, senderAddress, direction, subject, bodyText, bodyHtml, ownAddress, ownAddresses, message, messageMeta,
+	});
 
 	const shortcuts = useMemo(
 		() => [
@@ -237,25 +201,6 @@ export function MessageActions({
 		}
 	}
 
-	async function handleForward() {
-		if (!message || !messageMeta) return;
-		setPendingAction("forward");
-		setError(null);
-		try {
-			const draftId = await createForwardDraft({
-				mailboxId,
-				ownAddress,
-				message: { ...message, ...messageMeta },
-				bodyText,
-				bodyHtml,
-			});
-			openDraftComposer(draftId);
-		} catch (forwardError) {
-			setError(forwardError instanceof Error ? forwardError.message : t("message.error.forward"));
-		} finally {
-			setPendingAction(null);
-		}
-	}
 	async function onBlockContact() {
 		setError(null);
 		if (!mailboxId) {
@@ -339,7 +284,7 @@ export function MessageActions({
 		}
 	}
 
-	const disabled = pendingAction !== null;
+	const disabled = pendingAction !== null || replyPending;
 	const markAction: BulkMessageAction = read ? "unread" : "read";
 	const moveActions = getMoveMessageActions(status, direction);
 
@@ -356,7 +301,7 @@ export function MessageActions({
 			id: archiveAction.action === "inbox" ? "unarchive" : "archive",
 			label: archiveAction.label,
 			hint: archiveAction.action === "archive" ? t("actions.archiveHint") : undefined,
-			icon: <archiveAction.Icon size={iconSize} />,
+			icon: <archiveAction.Icon size={toolbarIconSize} />,
 			onSelect: () => void runAction(archiveAction.action),
 			group: "primary",
 		});
@@ -366,7 +311,7 @@ export function MessageActions({
 			? {
 				id: "notSpam",
 				label: t("common.notSpam"),
-				icon: <ShieldCheck size={iconSize} />,
+				icon: <ShieldCheck size={toolbarIconSize} />,
 				onSelect: () => void runAction("inbox"),
 				group: "primary",
 			}
@@ -374,7 +319,7 @@ export function MessageActions({
 				id: "spam",
 				label: t("common.reportSpam"),
 				hint: t("actions.reportSpamHint"),
-				icon: <ShieldAlert size={iconSize} />,
+				icon: <ShieldAlert size={toolbarIconSize} />,
 				onSelect: () => void runAction("spam"),
 				group: "primary",
 			});
@@ -383,7 +328,7 @@ export function MessageActions({
 		id: canDeleteForever ? "deleteForever" : "trash",
 		label: trashLabel,
 		hint: canDeleteForever ? undefined : t("actions.moveToTrashHint"),
-		icon: <Trash2 size={iconSize} />,
+		icon: <Trash2 size={toolbarIconSize} />,
 		onSelect: onTrashClick,
 		group: "primary",
 		destructive: canDeleteForever,
@@ -392,7 +337,7 @@ export function MessageActions({
 		inlineActions.push({
 			id: "labels",
 			label: t("navigation.folders"),
-			icon: <Tag size={iconSize} />,
+			icon: <Tag size={toolbarIconSize} />,
 			onSelect: () => setLabelsOpen(true),
 			group: "secondary",
 		});
@@ -402,42 +347,16 @@ export function MessageActions({
 		inlineActions.push({
 			id: "notes",
 			label: noteCount > 0 ? t("note.count", { count: noteCount }) : t("note.add"),
-			icon: <Note size={iconSize} />,
+			icon: <Note size={toolbarIconSize} />,
 			count: noteCount,
 			onSelect: () => (notes.open ? notes.setOpen(false) : notes.startNote()),
 			group: "secondary",
 		});
 	}
-	inlineActions.push({
-		id: "reply",
-		label: t("message.reply"),
-		hint: t("actions.replyHint"),
-		icon: <Reply size={iconSize} />,
-		onSelect: () => void handleReply("reply"),
-		group: "secondary",
-	});
-	if (canReplyAll) {
-		inlineActions.push({
-			id: "replyAll",
-			label: t("message.replyAll"),
-			icon: <ReplyAll size={iconSize} />,
-			onSelect: () => void handleReply("replyAll"),
-			group: "secondary",
-		});
-	}
-	if (message && messageMeta) {
-		inlineActions.push({
-			id: "forward",
-			label: t("message.forward"),
-			icon: <Forward size={iconSize} />,
-			onSelect: () => void handleForward(),
-			group: "secondary",
-		});
-	}
 
 	return (
-		<Toolbar aria-label={t("toolbar.messageActions")} className="ml-4 flex-1">
-			{error && <span role="alert" className="text-xs text-danger">{error}</span>}
+		<Toolbar aria-label={t("toolbar.messageActions")} className="ml-4.5 flex-1 text-fg">
+			{(error ?? replyError) && <span role="alert" className="text-xs text-danger">{error ?? replyError}</span>}
 			<ToolbarOverflow
 				// Hints name keyboard shortcuts, so they show only while shortcuts are on.
 				actions={inlineActions.map((action) => ({ ...action, hint: shortcutsEnabled ? action.hint : undefined }))}
@@ -510,3 +429,4 @@ export function MessageActions({
 }
 
 const iconSize = 16;
+const toolbarIconSize = 18;

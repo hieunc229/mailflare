@@ -21,11 +21,11 @@ export function MessageReadingHeaderButton() {
 				type="button"
 				variant="round"
 				size="round"
-				className="z-10 text-neutral-600 hover:text-neutral-900"
+				className="z-10 text-fg"
 				onClick={() => router.push(backHref)}
 				aria-label={label}
 			>
-				<ArrowLeft02 size={16} />
+				<ArrowLeft02 size={18} />
 			</Button>
 		</Tooltip>
 	);

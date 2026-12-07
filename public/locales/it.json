@@ -261,6 +261,7 @@
 	"compose.dialogLabel": "Scrivi messaggio",
 	"compose.dropFiles": "Trascina i file per allegarli",
 	"compose.title.loading": "Caricamento della bozza",
+	"compose.editTitle": "Fai clic per modificare il titolo",
 	"compose.title.reply": "Rispondi",
 	"compose.title.forward": "Inoltra",
 	"compose.title.saved": "Bozza salvata",

@@ -266,6 +266,7 @@
 	"compose.dialogLabel": "Написать сообщение",
 	"compose.dropFiles": "Перетащите файлы, чтобы прикрепить",
 	"compose.title.loading": "Загрузка черновика",
+	"compose.editTitle": "Нажмите, чтобы изменить тему",
 	"compose.title.reply": "Ответ",
 	"compose.title.forward": "Пересылка",
 	"compose.title.saved": "Черновик сохранён",

@@ -251,6 +251,7 @@
 	"compose.dialogLabel": "メールを作成",
 	"compose.dropFiles": "ファイルをドロップして添付",
 	"compose.title.loading": "下書きを読み込み中",
+	"compose.editTitle": "クリックして件名を編集",
 	"compose.title.reply": "返信",
 	"compose.title.forward": "転送",
 	"compose.title.saved": "下書きを保存しました",

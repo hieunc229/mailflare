@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import toast from "react-hot-toast";
-import { CalendarDays, Check, ChevronDown, Clock, Clock1, MoreVerticalCircle01, Note, UserMultiple02, X } from "@/components/icons";
+import { CalendarDays, Check, ChevronDown, Clock, Clock1, MoreVerticalOutline, Note, UserMultiple02, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { MessageActionMenu, MessageActionMenuItem } from "@/components/message-actions/action-menu";
 import { Button } from "@/components/ui/button";
@@ -367,7 +367,7 @@ export function MessageInviteCard({ messageId, hasCalendarAttachment, className 
 			{!cancelled && (
 				<div className="absolute right-2 top-2" ref={menuRef}>
 					<Button ref={overflowBtnRef} type="button" variant="round" size="round" aria-label={t("invite.moreOptions")} title={t("invite.moreOptions")} aria-haspopup="menu" aria-expanded={menuOpen} disabled={inFlight !== null} onClick={() => setMenuOpen((open) => !open)} className="text-neutral-600 before:hidden">
-						<MoreVerticalCircle01 size={16} aria-hidden="true" />
+						<MoreVerticalOutline size={14} weight="fill" aria-hidden="true" />
 					</Button>
 					{menuOpen && (
 						<div role="menu" className="absolute right-0 top-full z-10 mt-1 min-w-44 overflow-hidden rounded-xl border border-neutral-200 bg-white py-1 shadow-lg">

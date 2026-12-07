@@ -255,6 +255,7 @@
 	"compose.dialogLabel": "메시지 작성",
 	"compose.dropFiles": "첨부할 파일을 여기에 놓으세요",
 	"compose.title.loading": "임시보관 메일 불러오는 중",
+	"compose.editTitle": "클릭하여 제목 편집",
 	"compose.title.reply": "답장",
 	"compose.title.forward": "전달",
 	"compose.title.saved": "임시보관 메일 저장됨",

@@ -267,6 +267,7 @@
 	"compose.dialogLabel": "Compose message",
 	"compose.dropFiles": "Drop files to attach",
 	"compose.title.loading": "Loading draft",
+	"compose.editTitle": "Click to edit title",
 	"compose.title.reply": "Reply",
 	"compose.title.forward": "Forward",
 	"compose.title.saved": "Draft saved",

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { AlertCircle, BellRing, ChevronUp, Eye, EyeOff, FileText, Forward, Link2, Loader2, Maximize2, Minimize2, Minus, Paperclip, Reply, Trash2, X } from "@/components/icons";
+import { AlertCircle, BellRing, ChevronUp, Eye, EyeOff, FileText, Link2, Loader2, Maximize2, Minimize2, Minus, Paperclip, Pencil, Trash2, X } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,10 @@ export function ComposeForm({
 	const [showBcc, setShowBcc] = useState(false);
 	const [threading, setThreading] = useState<ComposeThreading | null>(null);
 	const [subject, setSubject] = useState("");
+	// A reply or forward shows its subject as the title, with the field hidden until asked for. Decided when the
+	// draft loads, so typing "Fwd:" into a new email never hides the field.
+	const [titleKind, setTitleKind] = useState<"reply" | "forward" | null>(null);
+	const [editingSubject, setEditingSubject] = useState(false);
 	// The body is HTML; quoted/forwarded content is kept aside and folded.
 	const [html, setHtml] = useState("");
 	const [quotedHtml, setQuotedHtml] = useState<string | null>(null);
@@ -231,6 +235,8 @@ export function ComposeForm({
 						: null,
 				);
 				setSubject(draft.subject ?? "");
+				setTitleKind(draft.inReplyTo ? "reply" : /^fwd?:/i.test(draft.subject ?? "") ? "forward" : null);
+				setEditingSubject(false);
 				const stored = splitQuotedHtml(draft.htmlBody || textToHtml(draft.textBody));
 				setHtml(stored.body);
 				setQuotedHtml(stored.quoted);
@@ -466,6 +472,8 @@ export function ComposeForm({
 		setThreading(null);
 		setStoredAttachments([]);
 		setSubject("");
+		setTitleKind(null);
+		setEditingSubject(false);
 		setHtml(applyMailboxSignatureHtml("", "", selectedMailbox?.signature));
 		setQuotedHtml(null);
 		setAttachments([]);
@@ -662,6 +670,8 @@ export function ComposeForm({
 		setThreading(null);
 		setStoredAttachments([]);
 		setSubject("");
+		setTitleKind(null);
+		setEditingSubject(false);
 		setHtml(applyMailboxSignatureHtml("", "", selectedMailbox?.signature));
 		setQuotedHtml(null);
 		setAttachments([]);
@@ -873,18 +883,24 @@ export function ComposeForm({
 				)}
 				{/* While minimized the whole bar restores; its buttons keep their own action, and the chevron serves the keyboard. */}
 				<div {...sheetDrag} onClick={minimized ? (event) => { if (!(event.target as HTMLElement).closest("button")) setMinimized(false); } : undefined} className={cn("flex h-9 shrink-0 items-center justify-between max-md:h-12 max-md:touch-none bg-neutral-800 text-white dark:bg-neutral-100 px-4 text-sm font-medium", minimized && "cursor-pointer")}>
-					<span className="flex min-w-0 items-center gap-2 truncate  dark:text-neutral-900">
-						{threading?.inReplyTo && <Reply className="h-3.5 w-3.5 text-neutral-300" />}
-						{!threading?.inReplyTo && /^fwd?:/i.test(subject) && <Forward className="h-3.5 w-3.5 text-neutral-300" />}
-						{loadingDraft
-							? t("compose.title.loading")
-							: threading?.inReplyTo
-								? t("compose.title.reply")
-								: /^fwd?:/i.test(subject)
-									? t("compose.title.forward")
+					<span className="group/title mr-3 flex min-w-0 flex-1 items-center gap-1">
+						<span className="min-w-0 truncate dark:text-neutral-900">
+							{loadingDraft
+								? t("compose.title.loading")
+								: titleKind
+									? subject || t(titleKind === "reply" ? "compose.title.reply" : "compose.title.forward")
 									: draftId && !saveFailed
 										? t("compose.title.saved")
 										: t("compose.title.new")}
+						</span>
+						{titleKind && !editingSubject && !loadingDraft && !minimized && (
+							// Touch screens have no hover, so the button stays visible there.
+							<Tooltip label={t("compose.editTitle")} className="shrink-0">
+								<Button type="button" variant="ghost" size="icon" onClick={() => setEditingSubject(true)} aria-label={t("compose.editTitle")} className="h-6 w-6 rounded p-1 text-neutral-300 hover:bg-neutral-700 hover:text-white focus-visible:opacity-100 dark:hover:bg-neutral-200 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/title:opacity-100">
+									<Pencil className="h-3.5 w-3.5" />
+								</Button>
+							</Tooltip>
+						)}
 					</span>
 					{mode === "popup" && (
 						<div className="flex shrink-0 items-center gap-3 text-neutral-300">
@@ -974,18 +990,21 @@ export function ComposeForm({
 						autoFocus={!loadingDraft && bcc.length === 0}
 					/>
 				)}
-				<div className="border-b border-neutral-100 px-4 py-1">
-					<Label htmlFor={`${mode}-subject`} className="sr-only">{t("compose.subject")}</Label>
-					<Input
-						id={`${mode}-subject`}
-						value={subject}
-						onChange={(event) => setSubject(event.target.value)}
-						placeholder={t("compose.subject")}
-						required
-						disabled={loadingDraft}
-						className="h-8 border-0 px-0 py-1 shadow-none focus-visible:ring-0"
-					/>
-				</div>
+				{(!titleKind || editingSubject) && (
+					<div className="border-b border-neutral-100 px-4 py-1">
+						<Label htmlFor={`${mode}-subject`} className="sr-only">{t("compose.subject")}</Label>
+						<Input
+							id={`${mode}-subject`}
+							value={subject}
+							onChange={(event) => setSubject(event.target.value)}
+							placeholder={t("compose.subject")}
+							required
+							autoFocus={editingSubject}
+							disabled={loadingDraft}
+							className="h-8 border-0 px-0 py-1 shadow-none focus-visible:ring-0"
+						/>
+					</div>
+				)}
 				<Label htmlFor={`${mode}-text`} className="sr-only">{t("compose.body")}</Label>
 				<RichTextEditor
 					id={`${mode}-text`}

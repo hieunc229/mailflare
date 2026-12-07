@@ -256,6 +256,7 @@
 	"compose.dialogLabel": "Nachricht verfassen",
 	"compose.dropFiles": "Dateien zum Anhängen hierher ziehen",
 	"compose.title.loading": "Entwurf wird geladen",
+	"compose.editTitle": "Zum Bearbeiten des Titels klicken",
 	"compose.title.reply": "Antwort",
 	"compose.title.forward": "Weiterleitung",
 	"compose.title.saved": "Entwurf gespeichert",

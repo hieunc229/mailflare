@@ -261,6 +261,7 @@
 	"compose.dialogLabel": "Escrever mensagem",
 	"compose.dropFiles": "Solte ficheiros para anexar",
 	"compose.title.loading": "A carregar rascunho",
+	"compose.editTitle": "Clique para editar o título",
 	"compose.title.reply": "Resposta",
 	"compose.title.forward": "Encaminhamento",
 	"compose.title.saved": "Rascunho guardado",

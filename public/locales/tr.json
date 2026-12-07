@@ -254,6 +254,7 @@
 	"compose.dialogLabel": "İleti yaz",
 	"compose.dropFiles": "Eklemek için dosyaları bırakın",
 	"compose.title.loading": "Taslak yükleniyor",
+	"compose.editTitle": "Başlığı düzenlemek için tıklayın",
 	"compose.title.reply": "Yanıt",
 	"compose.title.forward": "İlet",
 	"compose.title.saved": "Taslak kaydedildi",

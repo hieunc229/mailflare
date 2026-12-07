@@ -67,7 +67,7 @@ export function ContactAvatar({
 			{avatarUrl && !imageFailed && (
 				<ProgressiveAvatarImage
 					src={avatarUrl}
-					alt=""
+					alt={name}
 					className="absolute inset-0 h-full w-full object-cover"
 					onError={() => {
 						if (managedAvatarUrl) setImageFailed(true);

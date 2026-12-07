@@ -255,6 +255,7 @@
 	"compose.dialogLabel": "เขียนข้อความ",
 	"compose.dropFiles": "วางไฟล์เพื่อแนบ",
 	"compose.title.loading": "กำลังโหลดแบบร่าง",
+	"compose.editTitle": "คลิกเพื่อแก้ไขชื่อเรื่อง",
 	"compose.title.reply": "ตอบกลับ",
 	"compose.title.forward": "ส่งต่อ",
 	"compose.title.saved": "บันทึกแบบร่างแล้ว",

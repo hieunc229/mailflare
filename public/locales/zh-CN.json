@@ -251,6 +251,7 @@
 	"compose.dialogLabel": "撰写邮件",
 	"compose.dropFiles": "拖放文件以添加附件",
 	"compose.title.loading": "正在加载草稿",
+	"compose.editTitle": "点击编辑标题",
 	"compose.title.reply": "回复",
 	"compose.title.forward": "转发",
 	"compose.title.saved": "草稿已保存",
