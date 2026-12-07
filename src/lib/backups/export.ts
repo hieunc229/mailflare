@@ -11,7 +11,7 @@ export const BACKUP_TABLES: DatabaseBackupTable[] = ["users", "user_compose_pref
  * optional here and are filled in as empty on restore.
  */
 /** Added by migrations 0068 and later; databases that have not applied them yet back up and restore without them. */
-const LATER_MIGRATION_TABLES: DatabaseBackupTable[] = ["primary_domain", "domain_tracking_hosts", "message_tracking", "message_opens", "follow_ups", "conversation_notes", "user_compose_preferences", "booking_confirmation_templates", "mailbox_promotion_settings", "mailbox_sender_preferences", "dav_collections", "dav_cards", "dav_calendar_objects", "email_suppressions", "domain_deliverability", "deliverability_reports", "dmarc_daily_stats", "deliverability_alerts", "tls_daily_stats", "contact_details", "mcp_credentials"];
+const LATER_MIGRATION_TABLES: DatabaseBackupTable[] = ["primary_domain", "domain_tracking_hosts", "message_tracking", "message_opens", "follow_ups", "conversation_labels", "conversation_notes", "user_compose_preferences", "booking_confirmation_templates", "mailbox_promotion_settings", "mailbox_sender_preferences", "dav_collections", "dav_cards", "dav_calendar_objects", "email_suppressions", "domain_deliverability", "deliverability_reports", "dmarc_daily_stats", "deliverability_alerts", "tls_daily_stats", "contact_details", "mcp_credentials"];
 const REQUIRED_BACKUP_TABLES: DatabaseBackupTable[] = ["users", "domains", "mailboxes", "mailbox_access", "contacts", "folders", "mailbox_promotion_settings", "mailbox_sender_preferences", "api_keys", "messages", "message_attachments", "outbound_jobs", "routing_rules", "webhooks", "webhook_deliveries", "sessions", "audit_logs", "backup_settings", "backups", "app_settings", "license_settings"];
 /**
  * Insert batches: one `db.batch` is one D1 query and one transaction, so rows go in as large batches, bounded by
@@ -395,10 +395,12 @@ async function applyDatabaseBackup(db: D1Database, content: ArrayBuffer, options
 	const messageColumns = await listColumnNames(db, "messages");
 	// The backfill state columns of `mailbox_promotion_settings` (stall count, error, daily counter) arrive with a later migration than the table; they are job bookkeeping, so dropping them restarts nothing that matters.
 	const promotionSettingColumns = restoreTables.includes("mailbox_promotion_settings") ? await listColumnNames(db, "mailbox_promotion_settings") : null;
-	// These tables gained columns after they shipped (MTA-STS settings, the report kind); a backup from a newer
-	// database drops them here instead of failing after the teardown.
-	const deliverabilityColumns = new Map<string, Set<string>>();
-	for (const table of ["domain_deliverability", "deliverability_reports"]) if (existing.has(table)) deliverabilityColumns.set(table, await listColumnNames(db, table));
+	// These tables gained columns after they shipped; a backup from a newer database drops the ones this database
+	// lacks here instead of failing after the teardown.
+	const grownColumns = new Map<string, Set<string>>();
+	for (const table of ["domain_deliverability", "deliverability_reports", "app_settings", "mailboxes", "api_keys", "calendar_events", "contacts", "dav_collections"]) {
+		if (existing.has(table)) grownColumns.set(table, await listColumnNames(db, table));
+	}
 	const columnsFor = (table: DatabaseBackupTable) => table === "users"
 		? userColumns
 		: table === "booking_events"
@@ -409,7 +411,7 @@ async function applyDatabaseBackup(db: D1Database, content: ArrayBuffer, options
 					? messageColumns
 					: table === "mailbox_promotion_settings"
 						? promotionSettingColumns
-						: deliverabilityColumns.get(table) ?? null;
+						: grownColumns.get(table) ?? null;
 	// Every row of every table is checked now, while nothing has been deleted; building the statement is what rejects a bad row.
 	for (const table of restoreTables) {
 		const columns = columnsFor(table);
@@ -420,7 +422,7 @@ async function applyDatabaseBackup(db: D1Database, content: ArrayBuffer, options
 		const inserts = restoreTables.reduce((total, table) => total + insertBatches(document.tables[table] ?? []).length, 0);
 		const teardown = restoreTables.length + 4;
 		// Table and column lookups above, the estimate itself and a margin for the audit entry that follows.
-		const total = 16 + safety.own + safety.queries + teardown + inserts;
+		const total = 22 + safety.own + safety.queries + teardown + inserts;
 		if (total > options.maxQueries) throw new Error(`Restore refused: it needs about ${total} database queries (safety backup ${safety.queries}, teardown ${teardown}, inserts ${inserts}) and at most ${options.maxQueries} are allowed per request. Nothing was changed.`);
 	}
 	const safetyBackupKey = recoveringKey ?? `${PRE_RESTORE_BACKUP_PREFIX}/${(options.now ?? new Date()).toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID()}.json`;
