@@ -60,10 +60,10 @@ const sections: { id?: string; labelKey?: TranslationKey; links: AdminNavLink[] 
     id: "Administration",
     labelKey: "admin.nav.administration",
     links: [
-      { href: "/api-keys", labelKey: "admin.nav.apiKeys", icon: KeyRound, permission: "primary" },
       { href: "/general", labelKey: "admin.nav.general", icon: Settings, permission: "primary" },
-      { href: "/agent", labelKey: "admin.nav.agent", icon: Bot, permission: "primary" },
       { href: "/accounts", labelKey: "admin.nav.accounts", icon: Users },
+      { href: "/agent", labelKey: "admin.nav.agent", icon: Bot, permission: "primary" },
+      { href: "/api-keys", labelKey: "admin.nav.apiKeys", icon: KeyRound, permission: "primary" },
       { href: "/activity", labelKey: "admin.nav.activity", icon: Activity, permission: "primary" },
       { href: "/backups", labelKey: "admin.nav.backups", icon: DatabaseBackup, permission: "primary" },
     ],
