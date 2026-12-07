@@ -31,6 +31,7 @@ import React from "react";
 export function Button({children, size, variant, pill, ...props}) {return React.createElement("button",props,children);}
 export const Input = React.forwardRef(function Input({size,variant,containerClassName,...props},ref){return React.createElement("input",{...props,ref});});
 export const Textarea = React.forwardRef(function Textarea(props,ref){return React.createElement("textarea",{...props,ref});});
+export function Skeleton(props){return React.createElement("div",props);}
 export function Label({children,...props}){return React.createElement("label",props,children);}
 export function Checkbox(props){return React.createElement("input",{type:"checkbox",...props});}
 `;

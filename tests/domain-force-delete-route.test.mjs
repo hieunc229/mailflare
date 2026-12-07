@@ -17,7 +17,7 @@ const mocks = {
 	"@/lib/auth/cookies": "export async function requireUser(){return globalThis.__user}",
 	"@/lib/auth/origin": "export const hasValidSessionMutationOrigin=()=>true",
 	"@/lib/deliverability/mta-sts-block-response": "export async function mtaStsBlockedResponse(){return null}",
-	"@/lib/domains/service": "export const dnsSkippedUpdate=()=>({});export const getDomainForUser=async()=>({id:'d1',hostname:'example.com'})",
+	"@/lib/domains/service": "export const dnsSkippedUpdate=()=>({});export const getDomainDns=async()=>({});export const getDomainForUser=async()=>({id:'d1',hostname:'example.com'})",
 	"./deletion": "export class DomainDeletionError extends Error{};export async function scheduleDomainDeletion(env,domain,plan){globalThis.__calls.push(plan);return new Date('2026-01-08T00:00:00.000Z')}",
 };
 const names = Object.keys(mocks).map((name) => name.replace(/[/.-]/g, "\\$&")).join("|");
