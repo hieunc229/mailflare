@@ -7,7 +7,7 @@ Counts are regex matches over `src/` (excluding `db`, `lib/i18n`, `lib/migration
 | Area | Finding |
 | --- | --- |
 | Framework | Next.js 16 App Router, React 19; built with vinext (Vite) for Workers, `next build` for Node and Vercel |
-| Styling | Tailwind CSS 4.3, CSS-first (`src/app/globals.css`, 524 lines); one SCSS file (`components/agent/style.scss`) |
+| Styling | Tailwind CSS 4.3, CSS-first (`src/app/globals.css`, 524 lines); one component CSS file (`components/agent/style.css`) |
 | Components | shadcn-style files in `src/components/ui/` (`components.json`, new-york); Radix (dialog, dropdown-menu, label, select, slot); `cva`, `clsx`, `tailwind-merge` via `cn()` |
 | Icons | Phosphor icons exposed through `@/components/icons` |
 | Toasts | `react-hot-toast`, 11 importers, 4 separate `<Toaster>` mounts |

@@ -1,9 +1,7 @@
-.message-content {
-  hr {
-    margin-top: 1.6em;
-    margin-bottom: 1.6em;
-    color: var(--color-neutral-100)
-  }
+.message-content hr {
+  margin-top: 1.6em;
+  margin-bottom: 1.6em;
+  color: var(--color-neutral-100);
 }
 
 @keyframes agent-welcome-enter {

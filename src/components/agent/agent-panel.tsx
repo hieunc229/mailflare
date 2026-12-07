@@ -1,6 +1,6 @@
 "use client";
 
-import "./style.scss"
+import "./style.css"
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
