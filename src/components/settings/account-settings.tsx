@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingRow } from "@/design-system";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { LanguageSelector } from "@/components/language-selector";
@@ -36,7 +37,7 @@ export function AccountSettings() {
 	}
 
 	return (
-		<div className="space-y-8 pb-4">
+		<div className="space-y-12 pb-4">
 			<h1 className="sr-only">{t("settings.nav.account")}</h1>
 			{/* <div>
 				<h1 className="text-2xl md:text-3xl font-medium text-neutral-900">Account</h1>
@@ -45,14 +46,10 @@ export function AccountSettings() {
 
 			<section className="space-y-4">
 				<SettingsHeading title={t("settings.account.detailsTitle")} description={t("settings.account.detailsDescription")} />
-				<div className="space-y-1 overflow-hidden rounded-3xl">
+				<div>
 					<ProfileForm initialResetEmail={user ? user.resetEmail ?? "" : undefined} />
 
-					<div className="space-y-4 rounded-b-3xl rounded-t-lg bg-white p-6">
-						<div>
-							<h3 className="text-lg font-semibold text-neutral-900">{t("settings.account.signatureTitle")}</h3>
-							<p className="mt-1 text-sm text-neutral-500">{t("settings.account.signatureDescription")}</p>
-						</div>
+					<div>
 					<MailboxSignatureForm />
 					</div>
 				</div>
@@ -60,11 +57,10 @@ export function AccountSettings() {
 
 			<section className="space-y-4">
 				<SettingsHeading title={t("settings.account.generalTitle")} description={t("settings.account.generalDescription")} />
-				<div className="space-y-1 overflow-hidden rounded-3xl">
-					<div className="rounded-t-3xl rounded-b-lg bg-white p-6">
-						<h3 className="mb-3 text-lg font-semibold text-neutral-900">{t("language.label")}</h3>
-						<div className="max-w-xs [&>div]:px-0 [&_label]:sr-only"><LanguageSelector /></div>
-					</div>
+				<div>
+					<SettingRow label={t("language.label")}>
+						<div className="[&>div]:px-0 [&_label]:sr-only"><LanguageSelector /></div>
+					</SettingRow>
 					<TimeZoneForm userId={user?.id} initialTimeZone={user?.timeZone} />
 				</div>
 			</section>

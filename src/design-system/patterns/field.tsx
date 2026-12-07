@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Label } from "../primitives/label";
+import { InfoHint } from "./info-hint";
 import type { FieldProps, SettingRowProps } from "./types";
 
 /**
@@ -25,14 +26,17 @@ export function Field({ label, htmlFor, hint, spacing = "sm", children, classNam
  * @example
  * <SettingRow label="Link lifetime" htmlFor="days" description="Days a link works."><Input id="days" /></SettingRow>
  */
-export function SettingRow({ label, htmlFor, description, children, className }: SettingRowProps) {
+export function SettingRow({ label, htmlFor, description, info, wide = false, children, className }: SettingRowProps) {
 	return (
-		<div data-setting-block="" className={cn("grid items-start gap-x-8 gap-y-2 py-4 first:pt-0 last:pb-0 md:grid-cols-2", className)}>
+		<div data-setting-block="" data-setting-row="" className={cn("grid items-start gap-x-8 gap-y-2 py-4 first:pt-0 last:pb-0 md:grid-cols-2", className)}>
 			<div className="space-y-1">
-				<Label htmlFor={htmlFor}>{label}</Label>
+				<div className="flex items-center gap-1">
+					<Label htmlFor={htmlFor}>{label}</Label>
+					{info && <InfoHint text={info} />}
+				</div>
 				{description && <p className="text-sm text-fg-muted">{description}</p>}
 			</div>
-			<div className="flex md:justify-end [&>:not([role=switch])]:w-full [&>:not([role=switch])]:max-w-64">{children}</div>
+			<div className={cn("flex md:justify-end [&>:not([role=switch])]:w-full", !wide && "[&>:not([role=switch])]:max-w-64")}>{children}</div>
 		</div>
 	);
 }

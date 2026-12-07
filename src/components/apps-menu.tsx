@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { CalendarClock, CalendarDays, HardDrive, Inbox, More01, UsersRound } from "@/components/icons";
+import { ArrowRight, CalendarClock, CalendarDays, HardDrive, HelpCircle, Inbox, More01, UsersRound } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useDismissible } from "@/components/use-dismissible";
 import { headerButtonClass } from "@/components/page-header-utils";
@@ -39,6 +39,18 @@ export function AppsMenu({ user }: AppsMenuProps) {
 							{label}
 						</Link>
 					))}
+					<hr className="my-2 border-line" />
+					<a
+						href="https://github.com/hieunc229/mailflare/discussions"
+						target="_blank"
+						rel="noopener noreferrer"
+						onClick={() => setOpen(false)}
+						className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-[#f2f6fc]"
+					>
+						<HelpCircle size={18} className="text-neutral-600" />
+						{t("account.support")}
+						<ArrowRight size={16} aria-hidden="true" className="ml-auto text-fg-muted rtl:rotate-180" />
+					</a>
 				</div>
 			)}
 		</div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingRow } from "@/design-system";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -108,7 +109,7 @@ export function PromotionsSettings() {
 	if (!isLoading && mailboxes.length === 0) return <p className="text-sm text-neutral-500">{t("settings.promotions.noMailboxes")}</p>;
 
 	return (
-		<div className="space-y-3">
+		<div>
 			{isLoading && <Skeleton className="h-20 rounded-xl" />}
 			{!isLoading && mailboxes.map((mailbox) => (
 				<MailboxRow
@@ -120,7 +121,7 @@ export function PromotionsSettings() {
 					onReload={() => void load(mailbox.id)}
 				/>
 			))}
-			<p className="px-1 text-sm text-neutral-500">
+			<p className="pt-3 text-sm text-neutral-500">
 				<Link href="/subscriptions" className="font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
 					{t("settings.promotions.manageSubscriptions")}
 				</Link>
@@ -149,9 +150,11 @@ function MailboxRow({ mailbox, state, onChange, onRetry, onReload }: MailboxRowP
 	const notice = ready && state.mode !== "off" ? getBackfillNotice(state.backfill) : { kind: "none" as const };
 
 	return (
-		<div className="rounded-xl bg-neutral-50 p-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<span id={labelId} className="min-w-0 truncate text-sm font-medium text-neutral-900">{address}</span>
+		<div>
+			<SettingRow
+				label={<span id={labelId} className="break-all">{address}</span>}
+				description={ready ? <><span id={helpId} className="block">{t(MODE_HELP[state.mode])}</span>{!canManage && <span id={noteId} className="block">{t("settings.promotions.readOnlyNote")}</span>}</> : undefined}
+			>
 				{!state || state.status === "loading" ? (
 					<Skeleton className="h-9 w-56" />
 				) : state.status === "error" ? (
@@ -165,7 +168,6 @@ function MailboxRow({ mailbox, state, onChange, onRetry, onReload }: MailboxRowP
 						disabled={!canManage || state.saving}
 						onChange={(event) => onChange(event.target.value as PromotionModeValue)}
 						className="py-1.5 text-sm text-neutral-800"
-						containerClassName="w-full sm:w-64"
 						aria-labelledby={labelId}
 						aria-describedby={canManage ? helpId : `${helpId} ${noteId}`}
 					>
@@ -174,13 +176,7 @@ function MailboxRow({ mailbox, state, onChange, onRetry, onReload }: MailboxRowP
 						))}
 					</Select>
 				)}
-			</div>
-			{ready && (
-				<p id={helpId} className="mt-2 text-sm text-neutral-500">{t(MODE_HELP[state.mode])}</p>
-			)}
-			{ready && !canManage && (
-				<p id={noteId} className="mt-1 text-sm text-neutral-500">{t("settings.promotions.readOnlyNote")}</p>
-			)}
+			</SettingRow>
 			{state?.saving && <p role="status" className="mt-2 text-sm text-neutral-500">{t("settings.promotions.saving")}</p>}
 			{state?.error && <p role="alert" className="mt-2 text-sm text-red-600">{state.error}</p>}
 			<div aria-live="polite">

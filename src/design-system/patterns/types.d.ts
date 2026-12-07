@@ -1,5 +1,5 @@
 import type * as Menu from "@radix-ui/react-dropdown-menu";
-import type { ButtonHTMLAttributes, ComponentPropsWithoutRef, HTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ComponentPropsWithoutRef, HTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
 export type PanelProps = HTMLAttributes<HTMLElement> & {
 	radius?: "2xl" | "3xl";
@@ -23,9 +23,15 @@ export type SectionGroupProps = Partial<PageHeaderProps> & { children: ReactNode
 /** One tile of a `SectionGroup`. */
 export type SectionProps = PageHeaderProps & { children: ReactNode; id?: string };
 
-export type SettingRowProps = { label: ReactNode; htmlFor?: string; description?: ReactNode; children: ReactNode; className?: string };
+export type SettingRowProps = { label: ReactNode; htmlFor?: string; description?: ReactNode; wide?: boolean; children: ReactNode; className?: string };
 
 export type FieldProps = {
+	/** Detail beyond the one-line description, behind an info icon. */
+	info?: string;
+	/** Detail beyond the one-line description, behind an info icon. */
+	info?: string;
+	/** Detail beyond the one-line description, behind an info icon. */
+	info?: string;
 	label: ReactNode;
 	htmlFor: string;
 	hint?: ReactNode;
@@ -116,4 +122,35 @@ export type ToolbarOverflowProps = {
 	children?: ReactNode;
 	disabled?: boolean;
 	className?: string;
+};
+
+export type TableProps = ComponentPropsWithoutRef<"table">;
+
+export type TableActionProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "name"> & { label: string; name?: string };
+
+export type EditableRowProps = Pick<InputHTMLAttributes<HTMLInputElement>, "type" | "required" | "maxLength" | "list" | "autoComplete"> & {
+	/** Detail beyond the one-line description, behind an info icon. */
+	info?: string;
+	id: string;
+	label: ReactNode;
+	description?: ReactNode;
+	value: string;
+	placeholder?: string;
+	multiline?: boolean;
+	disabled?: boolean;
+	onSave: (value: string) => void | Promise<void>;
+};
+
+export type PreviewProps = {
+	/** `auto` follows the current theme; `system` is half light, half dark. */
+	tone?: "auto" | "light" | "dark" | "system";
+	layout?: "message" | "columns" | "rows";
+};
+
+export type ChoicePickerProps<Value extends string> = {
+	/** Names the group for screen readers. */
+	label: string;
+	value: Value;
+	options: { value: Value; label: string; preview: ReactNode }[];
+	onChange: (value: Value) => void;
 };

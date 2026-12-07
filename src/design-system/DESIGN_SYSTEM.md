@@ -236,6 +236,14 @@ One setting as two columns: label and description left, control (input, select, 
 <SettingRow label="Link lifetime" htmlFor="days" description="Days a link works."><Input id="days" type="number" /></SettingRow>
 ```
 
+Pass `wide` when the control (such as a textarea) should fill its column.
+
+### EditableRow
+A `SettingRow` for text: shows the value with an edit button; editing gives a field with Save and Cancel. `onSave` may reject to keep the row open with the message. `multiline` for a textarea.
+```tsx
+<EditableRow id="name" label="Name" value={name} onSave={rename} />
+```
+
 ### SectionGroup, Section
 A group of related settings. `SectionGroup` is a stack of `Section` tiles with an optional level-2 heading (`title`, `description`) above; the tiles sit 4px apart and only the outer corners of the stack are fully rounded. Each `Section` has its own title (`h3`) and optional description, a border under that header, then its content, so it can hold its own form. Both take `children`, `id`, `className`. A page is a stack of groups (`space-y-8`). Settings > Account > General (Language, Time zone) and the admin General page use it. For one panel with dividers use `Panel` and `PanelSection`.
 
@@ -288,6 +296,24 @@ Determinate progress. `value` (0–100), `aria-label` required.
 
 ```tsx
 <ProgressBar value={percent} aria-label={t("importPage.takeoutDataDrive")} />
+```
+
+### InfoHint
+Info circle with extra detail. Descriptions are one sentence of at most 12 words; anything more goes in `info` on `SettingRow`, `EditableRow`, `SectionHeading` or `PanelSection`, or in `InfoHint` after a loose note.
+```tsx
+<InfoHint text="Saved in this browser." />
+```
+
+### ChoicePicker, Preview
+Pick one of a few options by its picture (theme, layout). `Preview` draws a tiny app window: `tone` `auto|light|dark|system`, `layout` `message|columns|rows`.
+```tsx
+<ChoicePicker label="Theme" value={theme} onChange={setTheme} options={[{ value: "light", label: "Light", preview: <Preview tone="light" /> }]} />
+```
+
+### Table, TableAction
+Flat table for lists of records: row dividers only, no outer box or side padding, scrolls sideways on narrow screens. Write plain `thead`/`tbody`/`tr`/`th`/`td` inside. Group closely related details in one cell. Row actions are `TableAction` (icon button with a tooltip; `name` identifies the row for screen readers).
+```tsx
+<Table><thead><tr><th>Name</th></tr></thead><tbody><tr><td>Laptop</td></tr></tbody></Table>
 ```
 
 ### IconButton
@@ -363,4 +389,4 @@ Each of these exists in the codebase today.
 
 ## Not covered yet
 
-Tables, `DialogFrame` (one use), app-shell pieces (sidebar scaffold, page skeletons) stay in `src/components`.
+`DialogFrame` (one use), app-shell pieces (sidebar scaffold, page skeletons) stay in `src/components`.

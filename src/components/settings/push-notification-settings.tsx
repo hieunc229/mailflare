@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingRow } from "@/design-system";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -67,12 +68,8 @@ export function PushNotificationSettings() {
 
 	return (
 		<div>
-			<label className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
-				<span className="flex-1">
-					<span className="block text-sm font-medium text-neutral-900">{t("settings.push.title")}</span>
-					<span className="mt-1 block text-sm text-neutral-500">{description}</span>
-				</span>
-				{state === initialState ? <Skeleton className="h-6 w-11 rounded-full" /> : <Switch
+			<SettingRow label={t("settings.push.title")} description={description}>
+				{state === initialState ? <div className="flex md:justify-end"><Skeleton className="h-6 w-11 rounded-full" /></div> : <Switch
 					checked={state.subscribed}
 					disabled={disabled}
 					onCheckedChange={(enabled) => {
@@ -90,8 +87,8 @@ export function PushNotificationSettings() {
 					}}
 					aria-label={t("settings.push.toggleLabel")}
 				/>}
-			</label>
-			{state.error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{state.error}</p>}
+			</SettingRow>
+			{state.error && <p role="alert" className="mt-2 text-sm text-red-600">{state.error}</p>}
 		</div>
 	);
 }

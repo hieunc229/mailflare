@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoHint } from "@/design-system";
 import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Input } from "@/components/ui/input";
@@ -60,7 +61,7 @@ export function TakeoutDataImport() {
 					onChange={(event) => void onFiles(Array.from(event.target.files ?? []))}
 					className="block w-full rounded-md border border-neutral-200 bg-white px-3 py-1 text-sm shadow-sm shadow-neutral-200/50 file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-sm file:font-medium"
 				/>
-				<p className="text-xs leading-5 text-neutral-500">{t("importPage.takeoutDataHint")}</p>
+				<p className="text-xs leading-5 text-neutral-500">{t("importPage.takeoutDataHint")} <InfoHint text={t("importPage.takeoutDataHintInfo")} /></p>
 			</div>
 			{calendarOff && (!scan || scan.calendars.length > 0) && <p role="status" className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">{t("importPage.takeoutDataCalendarOff")}</p>}
 			{driveOff && (!scan || hasDrive(scan)) && <p role="status" className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">{t("importPage.takeoutDriveOff")}</p>}

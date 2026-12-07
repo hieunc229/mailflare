@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingRow } from "@/design-system";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Switch } from "@/components/ui/switch";
@@ -30,13 +31,7 @@ export function BrowserNotificationSettings() {
 
 	return (
 		<div>
-			<label className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
-				<span className="flex-1">
-					<span className="block text-sm font-medium text-neutral-900">{t("settings.notifications.title")}</span>
-					<span className="mt-1 block text-sm text-neutral-500">
-						{t("settings.notifications.description")}
-					</span>
-				</span>
+			<SettingRow label={t("settings.notifications.title")} description={t("settings.notifications.description")}>
 				<Switch
 					checked={permission === "granted" && enabled}
 					disabled={permission === "unsupported" || permission === "denied"}
@@ -65,14 +60,14 @@ export function BrowserNotificationSettings() {
 					}}
 					aria-label={t("settings.notifications.enable")}
 				/>
-			</label>
+			</SettingRow>
 			{permission === "denied" && (
-				<p className="mt-2 px-4 text-sm text-neutral-500">{t("settings.notifications.blocked")}</p>
+				<p className="mt-2 text-sm text-neutral-500">{t("settings.notifications.blocked")}</p>
 			)}
 			{permission === "unsupported" && (
-				<p className="mt-2 px-4 text-sm text-neutral-500">{t("settings.notifications.unavailable")}</p>
+				<p className="mt-2 text-sm text-neutral-500">{t("settings.notifications.unavailable")}</p>
 			)}
-			{error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{error}</p>}
+			{error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
 		</div>
 	);
 }

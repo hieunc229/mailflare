@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingRow } from "@/design-system";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { loadComposePreferences, updateComposePreferences } from "@/components/compose/compose-preferences-utils";
@@ -49,25 +50,17 @@ export function ComposeDefaultsSettings() {
 	}
 
 	return (
-		<div className="space-y-3">
-			<label className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
-				<span className="flex-1">
-					<span className="block text-sm font-medium text-neutral-900">{t("settings.compose.trackOpensTitle")}</span>
-					<span className="mt-1 block text-sm text-neutral-500">{t("settings.compose.trackOpensDescription")}</span>
-				</span>
-				{loading ? <Skeleton className="h-6 w-11 rounded-full" /> : <Switch
+		<div>
+			<SettingRow label={t("settings.compose.trackOpensTitle")} description={t("settings.compose.trackOpensDescription")} info={t("settings.compose.trackOpensDescriptionInfo")}>
+				{loading ? <div className="flex md:justify-end"><Skeleton className="h-6 w-11 rounded-full" /></div> : <Switch
 					checked={preferences.trackOpensDefault}
 					disabled={loading || saving}
 					onCheckedChange={(trackOpensDefault) => change({ trackOpensDefault })}
 					aria-label={t("settings.compose.trackOpensTitle")}
 				/>}
-			</label>
-			<div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
-				<span className="flex-1">
-					<label htmlFor="compose-undo-send" className="block text-sm font-medium text-neutral-900">{t("settings.compose.undoTitle")}</label>
-					<span className="mt-1 block text-sm text-neutral-500">{t("settings.compose.undoDescription")}</span>
-				</span>
-				{loading ? <Skeleton className="h-9 w-32" /> : <Select
+			</SettingRow>
+			<SettingRow label={t("settings.compose.undoTitle")} htmlFor="compose-undo-send" description={t("settings.compose.undoDescription")}>
+				{loading ? <div className="flex md:justify-end"><Skeleton className="h-9 w-32" /></div> : <Select
 					id="compose-undo-send"
 					value={String(preferences.undoSendSeconds)}
 					disabled={loading || saving}
@@ -83,8 +76,8 @@ export function ComposeDefaultsSettings() {
 						</option>
 					))}
 				</Select>}
-			</div>
-			{error && <p role="alert" className="px-4 text-sm text-red-600">{error}</p>}
+			</SettingRow>
+			{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 		</div>
 	);
 }

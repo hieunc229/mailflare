@@ -28,7 +28,7 @@ export function DavSyncPanel({ dav, origin, onCopy, copied }: Props) {
 	// iOS and macOS only take these accounts over TLS; this machine is the one exception.
 	const insecure = !!urls && new URL(origin).protocol === "http:" && !["localhost", "127.0.0.1"].includes(new URL(origin).hostname);
 	return (
-		<details className="group rounded-2xl bg-surface p-4">
+		<details className="group border-t border-line-subtle pt-4">
 			<summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md text-sm font-semibold text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
 				{t("appPasswords.dav.title")}
 				<ChevronDown className="h-4 w-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180" aria-hidden="true" />

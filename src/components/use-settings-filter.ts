@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 
+// A section is hidden like a single setting, so no heading is left standing over nothing.
+const SEARCHABLE = "section, [data-setting-section], [data-setting-block]";
+
 /**
- * Hides the setting blocks (`data-setting-block`) under `root` that do not mention the query, and reports whether
- * all of them are hidden. A block whose title matches keeps everything inside it. Pages without blocks, such as
- * plain lists, are left alone.
+ * Hides the sections and settings under `root` that do not mention the query, and reports whether all of them are
+ * hidden. One whose title matches keeps everything inside it. Pages without any, such as plain lists, are left alone.
  */
 export function useSettingsFilter(root: HTMLElement | null, query: string, showAll: boolean) {
 	const [noMatch, setNoMatch] = useState(false);
@@ -17,11 +19,11 @@ export function useSettingsFilter(root: HTMLElement | null, query: string, showA
 		const titleMatches = (block: Element) => includes(block.querySelector("h2, h3, h4, label"));
 
 		function apply() {
-			const blocks = Array.from(root!.querySelectorAll("[data-setting-block]"));
+			const blocks = Array.from(root!.querySelectorAll(SEARCHABLE));
 			let shown = 0;
 			for (const block of blocks) {
 				let visible = !needle || includes(block);
-				for (let parent = block.parentElement?.closest("[data-setting-block]"); !visible && parent; parent = parent.parentElement?.closest("[data-setting-block]")) {
+				for (let parent = block.parentElement?.closest(SEARCHABLE); !visible && parent && root!.contains(parent); parent = parent.parentElement?.closest(SEARCHABLE)) {
 					visible = titleMatches(parent);
 				}
 				block.toggleAttribute("data-search-hidden", !visible);

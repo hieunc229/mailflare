@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoHint } from "@/design-system";
 import clsx from "clsx";
 import type { FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -164,7 +165,7 @@ export function TakeoutDriveCard({ drive }: TakeoutDriveCardProps) {
 				{free !== null && rootKey !== "" && bytes > free && <p role="status" className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">{t("importPage.takeoutDriveStorageWarning", { size: formatDriveSize(bytes), free: formatDriveSize(free) })}</p>}
 				{chosenRoot?.tooMany && <p role="status" className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">{t("importPage.takeoutDriveTooMany", { count: chosenRoot.files })}</p>}
 				{unusable > 0 && <p className="text-xs leading-5 text-neutral-500">{t("importPage.takeoutDriveUnusable", { count: unusable })}</p>}
-				<p className="text-xs leading-5 text-neutral-500">{t("importPage.takeoutDriveNote")}</p>
+				<p className="text-xs leading-5 text-neutral-500">{t("importPage.takeoutDriveNote")} <InfoHint text={t("importPage.takeoutDriveNoteInfo")} /></p>
 			</fieldset>
 			<p className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs leading-5 text-neutral-500">{t("importPage.takeoutKeepOpen")}</p>
 			<div className="flex flex-wrap gap-2">

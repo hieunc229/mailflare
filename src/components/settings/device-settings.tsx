@@ -44,9 +44,9 @@ export function DeviceSettings() {
 	return (
 		<div className="space-y-3">
 			{error ? <p className="text-sm text-red-600">{error}</p> : null}
-			<ul className="divide-y divide-neutral-100 rounded-2xl bg-neutral-50">
+			<ul className="divide-y divide-line-subtle border-y border-line-subtle">
 				{devices.map((device) => (
-					<li key={device.id} className="flex items-center gap-3 p-4">
+					<li key={device.id} className="flex items-center gap-3 py-3">
 						<Smartphone className="h-5 w-5 shrink-0 text-neutral-500" />
 						<div className="min-w-0 flex-1">
 							<p className="flex items-center gap-2 truncate text-sm font-medium text-neutral-900">

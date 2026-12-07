@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, confirmDestructive, IconButton, Input, Label, List, ListRow, Skeleton, Switch } from "@/design-system";
+import { Button, Checkbox, confirmDestructive, IconButton, Input, SettingRow, Skeleton, Switch, Table, TableAction } from "@/design-system";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { ArrowLeft, Download, KeyRound, Plus, Trash2 } from "@/components/icons";
@@ -26,10 +26,6 @@ const MAX_KEY_MAILBOXES = 30;
 
 /** Protocols that read mail are limited to the mailboxes picked below; `dav` is user-level. */
 const needsMailboxes = (protocols: string[]) => protocols.some((protocol) => protocol !== "dav");
-
-const COLUMNS = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)_auto]";
-
-const MAILBOX_COLUMNS = "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)]";
 
 type Created = CreatedAppPassword & { username: string };
 
@@ -183,7 +179,7 @@ export function AppPasswordsSettings() {
 			</p>
 			{view === "create" ? (
 				created ? (
-				<div className="space-y-3 rounded-3xl bg-surface p-6">
+				<div className="space-y-3">
 					<h2 className="text-sm font-semibold text-fg">{t("appPasswords.createdTitle")}</h2>
 					<Field id="new-server" label={t("emailClients.server")} value={server} onCopy={copy} copied={copied?.id ?? null} />
 					{created.protocols.includes("jmap") && <Field id="new-jmap-session" label={t("appPasswords.jmapSessionUrl")} value={list?.jmapSessionUrl ?? `${server}/jmap/session`} onCopy={copy} copied={copied?.id ?? null} />}
@@ -210,20 +206,18 @@ export function AppPasswordsSettings() {
 					<Button type="button" variant="outline" onClick={() => { setCreated(null); setQr(null); setView("list"); }}>{t("common.done")}</Button>
 				</div>
 			) : (
-				<form onSubmit={(event) => { event.preventDefault(); setConfirming(true); }} className="space-y-6 rounded-3xl bg-surface p-6">
-					<div className="space-y-2">
-						<Label htmlFor="app-password-name">{t("emailClients.deviceName")}</Label>
+				<form onSubmit={(event) => { event.preventDefault(); setConfirming(true); }} className="space-y-6">
+					<SettingRow label={t("emailClients.deviceName")} htmlFor="app-password-name">
 						<Input id="app-password-name" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} placeholder={t("emailClients.devicePlaceholder")} />
-					</div>
+					</SettingRow>
 					{!list && !loadFailed && <Skeleton className="h-16 w-full rounded-xl" />}
 					{list && (
 						<fieldset className="space-y-2">
 							<legend className="text-sm font-medium">{t("appPasswords.protocolsLegend")}</legend>
 							{list.availableProtocols.map((protocol) => (
-								<div key={protocol} className="flex items-center justify-between gap-4 py-1">
-									<Label htmlFor={`app-password-protocol-${protocol}`} className="text-sm font-normal">{protocolLabel(protocol)}</Label>
+								<SettingRow key={protocol} className="py-2" label={protocolLabel(protocol)} htmlFor={`app-password-protocol-${protocol}`}>
 									<Switch id={`app-password-protocol-${protocol}`} checked={protocols.includes(protocol)} onCheckedChange={(checked) => setChosenProtocols(toggle(protocols, protocol, checked))} />
-								</div>
+								</SettingRow>
 							))}
 							{protocols.length === 0 && <p role="alert" className="text-sm text-danger">{t("appPasswords.chooseProtocol")}</p>}
 						</fieldset>
@@ -236,28 +230,25 @@ export function AppPasswordsSettings() {
 							) : mailboxes.length === 0 ? (
 								<p className="text-sm text-fg-muted">{t("apiKeys.noMailboxes")}</p>
 							) : (
-								<List>
-									<div className={`${MAILBOX_COLUMNS} bg-surface-subtle px-5 py-3 text-xs font-medium uppercase text-fg-muted`}>
-										<span className="w-5" />
-										<span>{t("common.name")}</span>
-										<span className="hidden md:block">{t("mailboxes.emailAddress")}</span>
-										<span className="hidden md:block">{t("mailboxes.type")}</span>
-									</div>
-									{mailboxes.map((mailbox) => (
-										<ListRow key={mailbox.id} asChild className={`${MAILBOX_COLUMNS} bg-surface-subtle px-5 py-3`}>
-											<label>
-												<Checkbox checked={mailboxIds.includes(mailbox.id)} onChange={(event) => setChosenMailboxIds(toggle(mailboxIds, mailbox.id, event.target.checked))} aria-label={`${mailbox.localPart}@${mailbox.hostname}`} />
-												<span className="min-w-0 truncate text-sm font-semibold text-fg">{mailbox.displayName?.trim() || mailbox.localPart}</span>
-												<span className="hidden truncate text-sm text-fg-muted md:block">{mailbox.localPart}@{mailbox.hostname}</span>
-												<span className="hidden md:block">
-													<span className={`rounded-full px-2 py-0.5 text-xs font-medium ${mailbox.type === "shared" ? "bg-accent-tint text-accent" : "bg-surface-muted text-fg-secondary"}`}>
-														{mailbox.type === "shared" ? t("mailboxes.sharedInbox") : t("mailboxes.personalInbox")}
-													</span>
-												</span>
-											</label>
-										</ListRow>
-									))}
-								</List>
+								<Table>
+									<thead>
+										<tr><th /><th>{t("common.name")}</th><th>{t("mailboxes.type")}</th></tr>
+									</thead>
+									<tbody>
+										{mailboxes.map((mailbox) => (
+											<tr key={mailbox.id}>
+												<td><Checkbox id={`app-password-mailbox-${mailbox.id}`} checked={mailboxIds.includes(mailbox.id)} onChange={(event) => setChosenMailboxIds(toggle(mailboxIds, mailbox.id, event.target.checked))} aria-label={`${mailbox.localPart}@${mailbox.hostname}`} /></td>
+												<td className="w-full">
+													<label htmlFor={`app-password-mailbox-${mailbox.id}`} className="block cursor-pointer">
+														<span className="block font-semibold text-fg">{mailbox.displayName?.trim() || mailbox.localPart}</span>
+														<span className="block text-fg-muted">{mailbox.localPart}@{mailbox.hostname}</span>
+													</label>
+												</td>
+												<td className="whitespace-nowrap text-fg-muted">{mailbox.type === "shared" ? t("mailboxes.sharedInbox") : t("mailboxes.personalInbox")}</td>
+											</tr>
+										))}
+									</tbody>
+								</Table>
 							)}
 							<p className="text-xs text-fg-muted">{t("emailClients.aliasLimit", { max: MAX_KEY_MAILBOXES })}</p>
 						</fieldset>
@@ -280,28 +271,28 @@ export function AppPasswordsSettings() {
 						) : !list ? (
 							<SectionRowSkeleton />
 						) : list.appPasswords.length === 0 ? (
-							<p className="rounded-2xl bg-surface px-5 py-4 text-sm text-fg-muted">{t("appPasswords.empty")}</p>
+							<p className="text-sm text-fg-muted">{t("appPasswords.empty")}</p>
 						) : (
-							<List>
-								<div className={`${COLUMNS} bg-surface px-5 py-3 text-xs font-medium uppercase text-fg-muted`}>
-									<span>{t("common.name")}</span>
-									<span className="hidden md:block">{t("appPasswords.colAccess")}</span>
-									<span className="hidden md:block">{t("appPasswords.colCreated")}</span>
-									<span className="hidden md:block">{t("appPasswords.colLastUsed")}</span>
-									<span className="w-8" />
-								</div>
-								{list.appPasswords.map((item) => (
-									<ListRow key={item.id} className={`${COLUMNS} px-5 py-4`}>
-										<span className="min-w-0 truncate text-sm font-semibold text-fg">{item.name}</span>
-										<span className="hidden text-sm text-fg-muted md:block">{item.legacy ? t("appPasswords.legacyJmap") : item.protocols.map(protocolLabel).join(", ")}</span>
-										<span className="hidden text-sm text-fg-muted md:block">{formatUserDate(item.createdAt, { dateStyle: "short" })}</span>
-										<span className="hidden text-sm text-fg-muted md:block">{lastUsed(item)}</span>
-										<IconButton title={t("common.revoke")} aria-label={`${t("common.revoke")}: ${item.name}`} onClick={() => void revoke(item)}>
-											<Trash2 className="h-4 w-4" />
-										</IconButton>
-									</ListRow>
-								))}
-							</List>
+							<Table>
+								<thead>
+									<tr><th>{t("common.name")}</th><th>{t("appPasswords.colAccess")}</th><th>{t("common.activity")}</th><th><span className="sr-only">{t("common.actions")}</span></th></tr>
+								</thead>
+								<tbody>
+									{list.appPasswords.map((item) => (
+										<tr key={item.id}>
+											<td className="font-semibold text-fg">{item.name}</td>
+											<td className="text-fg-muted">{item.legacy ? t("appPasswords.legacyJmap") : item.protocols.map(protocolLabel).join(", ")}</td>
+											<td className="text-fg-muted">
+												<span className="block">{t("apiKeys.createdOn", { date: formatUserDate(item.createdAt, { dateStyle: "short" }) })}</span>
+												<span className="block">{lastUsed(item)}</span>
+											</td>
+											<td className="text-right">
+												<TableAction label={t("common.revoke")} name={item.name} onClick={() => void revoke(item)}><Trash2 className="h-4 w-4" /></TableAction>
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</Table>
 						)}
 					</section>
 					{list && <DavSyncPanel dav={list.dav} origin={davOrigin} onCopy={copy} copied={copied?.id ?? null} />}

@@ -23,9 +23,13 @@ export {
 } from "./patterns/dropdown-menu";
 export { Alert, InfoRow, EmptyState, Spinner, ProgressBar } from "./patterns/feedback";
 export { Field, SettingRow } from "./patterns/field";
+export { EditableRow } from "./patterns/editable-row";
 export { PageHeader, SectionHeading, PanelSection, Section, SectionGroup } from "./patterns/heading";
 export { IconButton } from "./patterns/icon-button";
 export { Panel } from "./patterns/panel";
+export { Table, TableAction } from "./patterns/table";
+export { ChoicePicker, Preview } from "./patterns/choice-picker";
+export { InfoHint } from "./patterns/info-hint";
 export { Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow } from "./patterns/toolbar";
 export type { SelectProps } from "./primitives/select-types";
 export type { TooltipProps } from "./primitives/tooltip-types";

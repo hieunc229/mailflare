@@ -23,10 +23,14 @@ const pageKeyPrefixes: Record<string, string[]> = {
 const allKeys = Object.keys(en) as TranslationKey[];
 
 export function matchesAdminSearch(query: string, href: string, names: string[], t: (key: TranslationKey) => string): boolean {
+	return matchesPageSearch(query, pageKeyPrefixes[href] ?? [], names, t);
+}
+
+/** True when the query is in one of the page's names, or in any text whose key starts with one of its prefixes. */
+export function matchesPageSearch(query: string, prefixes: string[], names: string[], t: (key: TranslationKey) => string): boolean {
 	const needle = query.trim().toLocaleLowerCase();
 	if (!needle) return true;
 	const includes = (text: string) => text.toLocaleLowerCase().includes(needle);
 	if (names.some(includes)) return true;
-	const prefixes = pageKeyPrefixes[href] ?? [];
 	return allKeys.some((key) => prefixes.some((prefix) => key.startsWith(prefix)) && includes(t(key)));
 }

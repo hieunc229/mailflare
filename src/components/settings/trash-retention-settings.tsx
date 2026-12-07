@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingRow } from "@/design-system";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -55,14 +56,8 @@ export function TrashRetentionSettings() {
 
 	return (
 		<div>
-			<label className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
-				<span className="flex-1">
-					<span className="block text-sm font-medium text-neutral-900">{t("settings.trash.title")}</span>
-					<span className="mt-1 block text-sm text-neutral-500">
-						{t("settings.trash.description")}
-					</span>
-				</span>
-				{!loaded ? <Skeleton className="h-9 w-32" /> : <Select
+			<SettingRow label={t("settings.trash.title")} description={t("settings.trash.description")} info={t("settings.trash.descriptionInfo")}>
+				{!loaded ? <div className="flex md:justify-end"><Skeleton className="h-9 w-32" /></div> : <Select
 					value={days ?? ""}
 					disabled={loading}
 					onChange={(event) => void updateDays(event.target.value ? Number(event.target.value) : null)}
@@ -74,8 +69,8 @@ export function TrashRetentionSettings() {
 						<option key={value} value={value}>{describeTrashRetention(value, t)}</option>
 					))}
 				</Select>}
-			</label>
-			{error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{error}</p>}
+			</SettingRow>
+			{error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
 		</div>
 	);
 }
