@@ -1,8 +1,7 @@
-import { and, eq, gt, ne } from "drizzle-orm";
-import { revokeAllDeviceKeys } from "@/lib/auth/device-keys";
+import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { newId } from "@/lib/ids";
 import { getDb } from "@/db";
-import { sessions, users } from "@/db/schema";
+import { agentSendApprovals, apiKeys, sessions, users } from "@/db/schema";
 
 export const SESSION_COOKIE = "ep_session";
 const SESSION_DAYS = 30;
@@ -39,12 +38,35 @@ export async function getUserFromSession(
 	env: CloudflareEnv,
 	token: string | undefined,
 ): Promise<typeof users.$inferSelect | null> {
-	const session = await getSessionFromToken(env, token);
-	if (!session) return null;
-	// Same reason as below: `disabled` must be seen as soon as another admin writes it.
+	if (!token) return null;
+	// Read the session and current account together on the primary so revocation and
+	// account changes are visible immediately.
 	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
-	const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
-	return user ?? null;
+	const tokenHash = await hashSessionToken(token);
+	const [result] = await db.select({ user: users })
+		.from(sessions)
+		.innerJoin(users, eq(users.id, sessions.userId))
+		.where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+		.limit(1);
+	return result?.user ?? null;
+}
+
+/** The account and session id a realtime socket is opened with, in one read of the primary. */
+export async function getUserAndSessionId(
+	env: CloudflareEnv,
+	token: string | undefined,
+): Promise<{ user: typeof users.$inferSelect; sessionId: string } | null> {
+	if (!token) return null;
+	// Authentication always reads the primary: a read-replica session could still honor a
+	// session another device just revoked — no bookmark covers other clients' writes.
+	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
+	const tokenHash = await hashSessionToken(token);
+	const [result] = await db.select({ user: users, sessionId: sessions.id })
+		.from(sessions)
+		.innerJoin(users, eq(users.id, sessions.userId))
+		.where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+		.limit(1);
+	return result ?? null;
 }
 
 export async function getSessionFromToken(
@@ -71,17 +93,22 @@ export async function deleteSession(env: CloudflareEnv, token: string): Promise<
 }
 
 /**
- * Sign the user out everywhere, optionally keeping the session that made the
- * request. Used after a password change or reset and when MFA is switched on.
+ * Deletes every key the user holds (API, MCP, admin, device and app passwords) and cancels the sends those
+ * keys were waiting to have approved. A key outlives the sign-in that made it, so a security change ends it.
  */
+export async function revokeAllUserKeys(env: CloudflareEnv, userId: string): Promise<void> {
+	const db = getDb(env);
+	await db.update(agentSendApprovals).set({ status: "cancelled" }).where(and(eq(agentSendApprovals.userId, userId), eq(agentSendApprovals.status, "pending"), isNotNull(agentSendApprovals.requestKeyId)));
+	await db.delete(apiKeys).where(eq(apiKeys.userId, userId));
+}
+
 /**
- * Signs the user out everywhere: every session (but `keepToken`'s) and every
- * mobile device key, so a password change or "sign out everywhere" also
- * disconnects the apps.
+ * Signs the user out everywhere: every session (but `keepToken`'s) and every key, so a password change or
+ * reset, or switching on a second step, also disconnects apps and scripts.
  */
 export async function deleteUserSessions(env: CloudflareEnv, userId: string, keepToken?: string): Promise<void> {
 	const db = getDb(env);
-	await revokeAllDeviceKeys(env, userId);
+	await revokeAllUserKeys(env, userId);
 	if (keepToken) {
 		const keepHash = await hashSessionToken(keepToken);
 		await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, keepHash)));

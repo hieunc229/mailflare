@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
 import { mobilePrimaryActionClass } from "@/components/page-header-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -7,6 +9,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Plus } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
+import { useSettingsModal } from "@/components/settings/settings-modal-context";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -36,10 +39,13 @@ const STATUS_STYLES = {
 };
 
 export default function MailboxesPage() {
+	const headerClass = useSettingsHeaderClass();
 	const { t } = useLanguage();
 	const qc = useQueryClient();
 	const router = useRouter();
-	const base = getMailboxesBase(usePathname());
+	const settingsModal = useSettingsModal();
+	const routeBase = getMailboxesBase(usePathname());
+	const base = settingsModal?.mailboxesBase ?? routeBase;
 	const [displayName, setDisplayName] = useState("");
 	const [localPart, setLocalPart] = useState("");
 	const [domainId, setDomainId] = useState("");
@@ -93,13 +99,16 @@ export default function MailboxesPage() {
 		},
 	});
 
+	// The domain list puts the primary domain first, so it is the preselected one.
+	const selectedDomainId = domainId || (domains.data?.domains?.[0]?.id ?? "");
+
 	const create = useMutation({
 		mutationFn: async () => {
 			const res = await authFetch("/api/mailboxes", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
-					domainId,
+					domainId: selectedDomainId,
 					...(mailboxType === "personal" ? { ownerUserId } : {}),
 					localPart,
 					displayName: displayName.trim(),
@@ -138,8 +147,8 @@ export default function MailboxesPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="flex items-center justify-between gap-4">
-				<h1 className="text-2xl md:text-3xl font-medium">{t("mailboxes.title")}</h1>
+			<div className={cn("flex items-center justify-end gap-4", headerClass)}>
+				<h1 className={settingsModal ? "mr-auto text-xl font-semibold text-fg" : "mr-auto text-2xl md:text-3xl font-medium"}>{t("mailboxes.title")}</h1>
 				<Dialog open={createOpen} onOpenChange={setCreateOpen}>
 					<DialogTrigger asChild>
 						<Button className={mobilePrimaryActionClass}>
@@ -218,7 +227,7 @@ export default function MailboxesPage() {
 										aria-label={t("accounts.domain")}
 										containerClassName="max-w-[55%] rounded-none border-0 p-0"
 						className="h-full rounded-none border-0 bg-transparent px-3 text-sm text-neutral-700 shadow-none"
-										value={domainId}
+										value={selectedDomainId}
 										onChange={(event) => setDomainId(event.target.value)}
 									>
 										<option value="">{t("accounts.selectDomain")}</option>
@@ -235,7 +244,7 @@ export default function MailboxesPage() {
 							)}
 							<Button
 								onClick={() => create.mutate()}
-								disabled={(mailboxType === "personal" && !ownerUserId) || !displayName.trim() || !domainId || !localPart || create.isPending}
+								disabled={(mailboxType === "personal" && !ownerUserId) || !displayName.trim() || !selectedDomainId || !localPart || create.isPending}
 							>
 								{create.isPending ? t("accounts.creating") : t("mailboxes.createButton")}
 							</Button>
@@ -253,11 +262,11 @@ export default function MailboxesPage() {
 					<SectionRowSkeleton />
 				)}
 				{!mailboxes.isLoading && (mailboxes.data?.mailboxes ?? []).length === 0 && (
-					<p className="rounded-2xl bg-white px-5 py-4 text-sm text-neutral-500">
+					<p className={cn("text-sm text-neutral-500", !settingsModal && "rounded-2xl bg-white px-5 py-4")}>
 						{t("mailboxes.none")}
 					</p>
 				)}
-				<List>
+				<List className={cn(settingsModal && "gap-0 divide-y divide-line-subtle [&>*]:rounded-none! [&>*]:px-0")}>
 					<div className={`${COLUMNS} bg-white px-5 py-3 text-xs font-medium uppercase text-neutral-500`}>
 						<span className="w-10" />
 						<span>{t("common.name")}</span>

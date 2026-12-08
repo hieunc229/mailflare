@@ -7,6 +7,7 @@ import { authenticateAdminApiKey, canManageAdminAccounts } from "@/lib/api/admin
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { updateManagedAccountSchema } from "@/lib/validators";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
+import { getAccountSeatError } from "@/lib/licenses/seats";
 import { AccountSecurityChangedError, PasskeyOnlyPasswordError, selectAccountById, updateAccountCredentials } from "@/app/api/accounts/[id]/utils";
 import { deleteUserSessions } from "@/lib/auth/session";
 import { createAuditLog } from "@/lib/mailboxes/audit";
@@ -39,6 +40,16 @@ export async function PATCH(request: Request, { params }: AdminAccountRouteParam
 	if (!account || (account.id !== auth.userId && account.createdByUserId !== auth.userId)) return NextResponse.json({ error: "Account not found" }, { status: 404 });
 	const parsed = updateManagedAccountSchema.safeParse(await request.json().catch(() => null));
 	if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+	if (account.deletedAt) return NextResponse.json({ error: "This account has been deleted" }, { status: 409 });
+	// As in the web app, enabling an account takes a license seat.
+	if (account.disabled && !parsed.data.disabled) {
+		const seatError = await getAccountSeatError(env);
+		if (seatError) return NextResponse.json({ error: seatError }, { status: 403 });
+	}
+	// A key cannot prove who is holding it, so it never sets its owner's own password.
+	if (account.id === auth.userId && parsed.data.password) {
+		return NextResponse.json({ error: "Change your own password from the web app, where it asks you to confirm it is you", code: "verification_required" }, { status: 403 });
+	}
 	if (!isPrimaryAdmin(auth.user) && (account.isPrimaryAdmin || account.role === "admin" || parsed.data.role !== account.role)) {
 		return NextResponse.json({ error: "Only the primary admin can manage admin accounts" }, { status: 403 });
 	}

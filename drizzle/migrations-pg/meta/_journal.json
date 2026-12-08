@@ -120,6 +120,195 @@
       "when": 1795027621043,
       "tag": "0016_calendar_invite_complete",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795027622043,
+      "tag": "0017_spam_strictness",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795027623043,
+      "tag": "0018_promotions",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795027624043,
+      "tag": "0019_promotion_sender_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795027625043,
+      "tag": "0020_app_password_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795027626043,
+      "tag": "0021_dav_enabled",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795027627043,
+      "tag": "0022_dav_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795027628043,
+      "tag": "0023_email_suppressions",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795027629043,
+      "tag": "0024_dmarc_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795027630043,
+      "tag": "0025_mta_sts_tls_rpt",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795027631043,
+      "tag": "0026_contact_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795027632043,
+      "tag": "0027_private_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795958109097,
+      "tag": "0028_primary_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795969512983,
+      "tag": "0029_domain_provider_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795973606695,
+      "tag": "0030_domain_deletions",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796004384348,
+      "tag": "0031_mcp_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796004385348,
+      "tag": "0032_add_jmap_query_cache",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796004386348,
+      "tag": "0033_approve_own_sends",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796004387348,
+      "tag": "0034_backup_restore_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796004390183,
+      "tag": "0035_conversation_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796004391183,
+      "tag": "0036_vacation_responder",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796004392183,
+      "tag": "0037_shared_files_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796004393183,
+      "tag": "0038_direct_attach_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796004394183,
+      "tag": "0039_dav_contacts_enabled",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796004395183,
+      "tag": "0040_calendar_event_rrule",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796004396183,
+      "tag": "0041_dav_change_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796004397183,
+      "tag": "0042_contacts_dav_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796004398183,
+      "tag": "0043_starred_and_thread_indexes",
+      "breakpoints": true
     }
   ]
 }

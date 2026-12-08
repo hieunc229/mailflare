@@ -9,8 +9,10 @@ import { normalizeCalendarColor } from "./colors";
 import { listEventOverrides } from "./invite-store";
 import { chunkIds } from "./chunks";
 import { DEFAULT_REPEAT_DAYS, normalizeCalendarRepeatDays, normalizeRepeatInterval, normalizeRepeatWeek, normalizeRepeatWeekday, parseCalendarOccurrenceId } from "./recurrence";
+import { CUSTOM_DAY_LOCKED, editedTimeZone, keepsCustomRepeat, repeatForToolUpdate, shiftCustomSeries } from "./repeat-fields";
+import { deleteSeriesRows, shiftOverrides } from "./series-rows";
 import { expandToolEvents } from "./tool-occurrences";
-import { CONFIRMED_CALENDAR_TOOLS, createCalendarConfirmation } from "./confirmation";
+import { createCalendarConfirmation, needsCalendarConfirmation } from "./confirmation";
 import type { CalendarToolContext, CalendarToolName } from "./tool-types";
 
 const id = z.string().min(1).max(160);
@@ -39,7 +41,7 @@ export const calendarToolDescriptions: Record<CalendarToolName, string> = {
 	get_schedule: "List the user's calendar events and recurring occurrences in an ISO 8601 time range, up to 90 days.",
 	search_events: "Search event title, description, and location in an ISO 8601 time range, up to 90 days.",
 	get_event: "Get an event or recurring occurrence by ID. Returns its series ID for edits.",
-	create_event: "Create an event in the user's personal calendar. This saves immediately; attendees are recorded but invitations are not sent.",
+	create_event: "Create an event in the user's personal calendar. In chat this only proposes the event: nothing is saved until the user approves it at the returned reviewUrl in Mailflare. Elsewhere it saves immediately. Attendees are recorded but invitations are not sent.",
 	update_events: "Propose changes to up to 20 owned event series by series ID. Nothing changes until the user approves it at the returned reviewUrl in Mailflare; changes apply to whole series and no invitations are sent.",
 	delete_events: "Propose deleting up to 20 owned event series by series ID. Nothing is deleted until the user approves it at the returned reviewUrl in Mailflare; no cancellations are sent.",
 	find_free_time: "Find available slots using the user's events in an ISO 8601 time range, up to 90 days. Returns UTC instants.",
@@ -79,13 +81,13 @@ export async function runCalendarTool(context: CalendarToolContext, name: Calend
 	if (!context.user.calendarEnabled) throw new Error("Calendar is disabled for this account");
 	const input = calendarToolSchemas[name].parse(rawInput) as Record<string, unknown>;
 	const db = getDb(context.env);
-	// Editing or deleting events is only proposed by an assistant; the user approves it in the app.
-	if (CONFIRMED_CALENDAR_TOOLS.has(name) && !context.confirmed) {
+	// Editing or deleting events (and, in chat, creating one) is only proposed; the user approves it in the app.
+	if (needsCalendarConfirmation(name, context.origin) && !context.confirmed) {
 		const token = await createCalendarConfirmation(context.env, context.user.id, name, rawInput);
-		const count = ((input.updates ?? input.eventIds) as unknown[]).length;
+		const count = ((input.updates ?? input.eventIds) as unknown[] | undefined)?.length ?? 1;
 		return {
 			status: "confirmation_required",
-			message: `${count} event series would be ${name === "delete_events" ? "deleted" : "changed"}. Nothing happened yet: ask the user to review and approve it in Mailflare.`,
+			message: `${count} event series would be ${name === "delete_events" ? "deleted" : name === "create_event" ? "created" : "changed"}. Nothing happened yet: ask the user to review and approve it in Mailflare.`,
 			reviewUrl: `/agent/calendar-review?token=${encodeURIComponent(token)}`,
 			expiresInMinutes: 15,
 		};
@@ -149,24 +151,29 @@ export async function runCalendarTool(context: CalendarToolContext, name: Calend
 		for (const [index, item] of updates.entries()) {
 			const row = existing[index]!;
 			if ((item.endsAt ? new Date(item.endsAt) : row.endsAt) <= (item.startsAt ? new Date(item.startsAt) : row.startsAt)) throw new Error("Event end must be after its start");
-			if ((item.repeat ?? row.repeat) === "weekdays" && !normalizeCalendarRepeatDays(item.repeatDays ?? JSON.parse(row.repeatDays)).length) throw new Error("Choose at least one weekday");
-			const effectiveRepeat = item.repeat ?? row.repeat;
+			// Weekdays with no list given repeats on the start's weekday (repeatForToolUpdate); a list that is given must name a day.
+			if ((item.repeat ?? row.repeat) === "weekdays" && item.repeatDays && !normalizeCalendarRepeatDays(item.repeatDays).length) throw new Error("Choose at least one weekday");
+			const effectiveRepeat = keepsCustomRepeat(row, item.repeat) ? "custom" : item.repeat ?? row.repeat;
 			const effectiveWeekday = item.repeatWeekday !== undefined ? normalizeRepeatWeekday(item.repeatWeekday) : normalizeRepeatWeekday(row.repeatWeekday);
 			const effectiveWeek = item.repeatWeek !== undefined ? normalizeRepeatWeek(item.repeatWeek) : normalizeRepeatWeek(row.repeatWeek);
 			if (effectiveRepeat !== "monthly" && ((item.repeatWeekday !== undefined && effectiveWeekday != null) || (item.repeatWeek !== undefined && effectiveWeek != null))) throw new Error("Weekday repeats are only valid for monthly events");
 			if (effectiveRepeat === "monthly" && (effectiveWeekday == null) !== (effectiveWeek == null)) throw new Error("Set both a weekday and a week for this repeat");
+			// A kept custom rule is not editable here: the series may change time of day, never day.
+			if (keepsCustomRepeat(row, item.repeat) && !shiftCustomSeries(row, item.startsAt ? new Date(item.startsAt) : row.startsAt, editedTimeZone(row, item.repeat, item.timeZone))) throw new Error(CUSTOM_DAY_LOCKED);
 		}
 		for (const [index, item] of updates.entries()) {
 			const row = existing[index]!;
 			const startsAt = item.startsAt ? new Date(item.startsAt) : row.startsAt;
 			const endsAt = item.endsAt ? new Date(item.endsAt) : row.endsAt;
-			const timeZone = item.timeZone ? normalizeTimeZone(item.timeZone) : normalizeTimeZone(row.timeZone);
-			const effectiveRepeat = item.repeat ?? row.repeat;
-			// A listed-days repeat steps day by day, so its interval is always 1.
-			const effectiveInterval = effectiveRepeat === "weekdays" ? 1 : item.repeatInterval !== undefined ? normalizeRepeatInterval(item.repeatInterval) : normalizeRepeatInterval(row.repeatInterval);
-			const effectiveWeekday = effectiveRepeat === "monthly" ? (item.repeatWeekday !== undefined ? normalizeRepeatWeekday(item.repeatWeekday) : normalizeRepeatWeekday(row.repeatWeekday)) : null;
-			const effectiveWeek = effectiveRepeat === "monthly" ? (item.repeatWeek !== undefined ? normalizeRepeatWeek(item.repeatWeek) : normalizeRepeatWeek(row.repeatWeek)) : null;
-			await db.update(calendarEvents).set({ title: item.title ?? row.title, description: item.description ?? row.description, location: item.location ?? row.location, startsAt, endsAt, timeZone, color: item.color ? normalizeCalendarColor(item.color) : row.color, repeat: item.repeat ?? row.repeat, repeatDays: item.repeatDays ? JSON.stringify(normalizeCalendarRepeatDays(item.repeatDays)) : row.repeatDays, repeatInterval: effectiveInterval, repeatWeekday: effectiveWeekday, repeatWeek: effectiveWeek, repeatAnchorDay: (item.repeat ?? row.repeat) === "monthly" ? zonedDateFields(startsAt, timeZone).getUTCDate() : null, attendees: item.attendees ? JSON.stringify(item.attendees) : row.attendees, updatedAt: new Date() }).where(and(eq(calendarEvents.id, row.id), eq(calendarEvents.userId, context.user.id)));
+			const timeZone = editedTimeZone(row, item.repeat, item.timeZone);
+			const shifted = keepsCustomRepeat(row, item.repeat) ? shiftCustomSeries(row, startsAt, timeZone) : null;
+			const repeatFields = repeatForToolUpdate(row, item, startsAt, timeZone);
+			// A listed-days or custom repeat steps by its own rule, so its interval is always 1.
+			const effectiveInterval = repeatFields.repeat === "weekdays" || repeatFields.repeat === "custom" ? 1 : item.repeatInterval !== undefined ? normalizeRepeatInterval(item.repeatInterval) : normalizeRepeatInterval(row.repeatInterval);
+			const effectiveWeekday = repeatFields.repeat === "monthly" ? (item.repeatWeekday !== undefined ? normalizeRepeatWeekday(item.repeatWeekday) : normalizeRepeatWeekday(row.repeatWeekday)) : null;
+			const effectiveWeek = repeatFields.repeat === "monthly" ? (item.repeatWeek !== undefined ? normalizeRepeatWeek(item.repeatWeek) : normalizeRepeatWeek(row.repeatWeek)) : null;
+			await db.update(calendarEvents).set({ title: item.title ?? row.title, description: item.description ?? row.description, location: item.location ?? row.location, startsAt, endsAt, timeZone, color: item.color ? normalizeCalendarColor(item.color) : row.color, ...repeatFields, repeatInterval: effectiveInterval, repeatWeekday: effectiveWeekday, repeatWeek: effectiveWeek, ...(shifted ? { excludedOccurrences: shifted.excludedOccurrences } : {}), attendees: item.attendees ? JSON.stringify(item.attendees) : row.attendees, updatedAt: new Date() }).where(and(eq(calendarEvents.id, row.id), eq(calendarEvents.userId, context.user.id)));
+			if (shifted?.moved) await shiftOverrides(db, context.user.id, row.id, shifted.shift);
 		}
 		return { eventIds: ids, status: "updated" };
 	}
@@ -174,6 +181,6 @@ export async function runCalendarTool(context: CalendarToolContext, name: Calend
 	if (new Set(ids).size !== ids.length || ids.some((value) => parseCalendarOccurrenceId(value))) throw new Error("Use unique series IDs for deletion");
 	const existing = await Promise.all(ids.map(async (eventId) => (await db.select({ id: calendarEvents.id }).from(calendarEvents).where(and(eq(calendarEvents.id, eventId), eq(calendarEvents.userId, context.user.id))).limit(1))[0]));
 	if (existing.some((row) => !row)) throw new Error("Event not found");
-	for (const eventId of ids) await db.delete(calendarEvents).where(and(eq(calendarEvents.id, eventId), eq(calendarEvents.userId, context.user.id)));
+	for (const eventId of ids) await deleteSeriesRows(db, context.user.id, eventId);
 	return { eventIds: ids, status: "deleted" };
 }

@@ -5,7 +5,7 @@ import { readJsonBody } from "@/lib/http/request";
 import { getDb } from "@/db";
 import { disableMfa } from "@/lib/auth/mfa";
 import { mfaDisableSchema } from "@/lib/validators";
-import { getSessionTokenFromRequestHeaders } from "@/lib/auth/session";
+import { getSessionTokenFromRequestHeaders, revokeAllUserKeys } from "@/lib/auth/session";
 import { authorizeSecurityChange } from "@/lib/auth/webauthn/authorize";
 import { bumpSecurityVersion } from "@/lib/auth/webauthn/grants";
 import { authError } from "@/lib/http/auth-error";
@@ -24,5 +24,6 @@ export async function POST(request: Request) {
 	}
 	await disableMfa(env, auth.user.id);
 	await bumpSecurityVersion(getDb(env), auth.user.id);
+	await revokeAllUserKeys(env, auth.user.id);
 	return NextResponse.json({ ok: true });
 }

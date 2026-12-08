@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isBacktrackingRisk } from "@/lib/email/rule-regex-utils";
+import { APP_PASSWORD_PROTOCOLS } from "@/lib/api/scopes";
 import { isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE } from "@/lib/security/public-url";
 import { isValidHostname, normalizeHostname } from "@/lib/domains/utils";
 import { getEmailAddress, splitEmailAddressList } from "@/lib/email/address";
@@ -6,6 +8,7 @@ import { normalizeRecipientLocalPart } from "@/lib/email/recipient-address";
 import { DEFAULT_FOLDER_COLOR, FOLDER_COLOR_VALUES } from "@/lib/folders/colors";
 import { MAX_FOLLOW_UP_DAYS } from "@/lib/follow-ups/follow-up-utils";
 import { isValidBase64 } from "@/lib/email/base64";
+import { MAIL_TYPE_BULK, MAIL_TYPE_UNSAFE_ACTION } from "@/lib/email/mail-type-rule";
 
 /**
  * Recipients arrive either as one comma-separated header string (the composer)
@@ -64,11 +67,12 @@ const hostnameField = z
 
 export const firstRunRegisterSchema = z
 	.object({
+		name: z.string().trim().max(100).optional(),
 		domain: hostnameField,
 		enableSending: z.boolean().optional(),
 		replaceMxRecords: z.boolean().optional(),
 		skipDns: z.boolean().optional(),
-		username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+		username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 		password: z.string().min(8).optional(),
 		/** Create the first account with a passkey only; the password may be omitted. */
 		usePasskey: z.boolean().optional(),
@@ -77,7 +81,7 @@ export const firstRunRegisterSchema = z
 	.refine((value) => value.usePasskey || !!value.password, { message: "Enter a password or choose a passkey", path: ["password"] });
 
 export const primaryDomainRegisterSchema = z.object({
-	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	password: z.string().min(8),
 	resetEmail: z.string().email(),
 });
@@ -144,17 +148,35 @@ export const stepUpActionSchema = z.enum([
 	"passkey.remove",
 	"password.set",
 	"password.remove",
+	"password.change",
 	"mfa.enroll",
 	"mfa.disable",
 	"mfa.codes",
 	"second_factor.toggle",
 	"admin.password_reset",
 	"admin.recovery_link",
+	"admin.transfer_primary",
 	"admin.forwarding_email",
 	"profile.recovery_email",
+	"account.login_email",
 	"routing.forward",
 	"webhook.change",
+	"app_password.create",
+	"api_key.create",
+	"mcp_key.approve_own_sends",
 ]);
+
+export const loginEmailChangeSchema = z.object({
+	email: z.string().trim().toLowerCase().email().max(320),
+	stepUpToken: z.string().min(8).max(200),
+});
+
+export const appPasswordCreateSchema = z.object({
+	name: z.string().trim().min(1).max(100),
+	protocols: z.array(z.enum(APP_PASSWORD_PROTOCOLS)).min(1).max(APP_PASSWORD_PROTOCOLS.length),
+	mailboxIds: z.array(z.string().min(1).max(191)).max(30),
+	stepUpToken: z.string().min(8).max(200).optional(),
+});
 
 export const passkeyRegistrationSchema = passkeyCeremonySchema.extend({
 	name: z.string().trim().max(100).optional().default(""),
@@ -237,7 +259,7 @@ export const domainSchema = z.object({
 export const mailboxSchema = z.object({
 	domainId: z.string().min(1),
 	ownerUserId: z.string().min(1).optional(),
-	localPart: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	localPart: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	displayName: z.string().optional(),
 	type: z.enum(["personal", "shared"]).optional(),
 });
@@ -266,7 +288,7 @@ export const updateManagedAccountSchema = z.object({
 
 export const createAccountSchema = z.object({
 	domainId: z.string().min(1),
-	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	password: z.string().min(8),
 	name: z.string().trim().min(1).max(100).optional(),
 	resetEmail: z.preprocess(
@@ -277,7 +299,7 @@ export const createAccountSchema = z.object({
 
 export const createMailboxAliasSchema = z.object({
 	domainId: z.string().min(1),
-	localPart: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/)
+	localPart: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)")
 		.transform((value) => value.toLowerCase()),
 });
 
@@ -310,7 +332,7 @@ export const updateMailboxAliasSchema = z.object({
 });
 
 export const createUserAccountSchema = z.object({
-	username: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	username: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	domainId: z.string().min(1),
 	password: z.string().min(8).max(128),
 	role: z.enum(["admin", "user"]).default("user"),
@@ -341,7 +363,7 @@ export const accountMailboxAccessSchema = z.object({
 
 export const accountMailboxSchema = z.object({
 	domainId: z.string().min(1),
-	localPart: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
+	localPart: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%-]+$/, "Names cannot contain +, which is reserved for tags (name+tag@)"),
 	displayName: z.string().trim().max(100).optional(),
 });
 
@@ -351,6 +373,8 @@ export const updateMailboxSchema = z.object({
 	autoReplyEnabled: z.boolean().optional(),
 	autoReplySubject: z.string().trim().max(200).optional(),
 	autoReplyBody: z.string().max(10_000).optional(),
+	autoReplyStartAt: z.string().datetime().nullable().optional(),
+	autoReplyEndAt: z.string().datetime().nullable().optional(),
 	useAllDomains: z.boolean().optional(),
 });
 
@@ -358,6 +382,11 @@ export const folderSchema = z.object({
 	mailboxId: z.string().min(1),
 	name: z.string().trim().min(1).max(80),
 	color: z.enum(FOLDER_COLOR_VALUES).default(DEFAULT_FOLDER_COLOR),
+});
+
+export const folderUpdateSchema = folderSchema.extend({
+	id: z.string().min(1),
+	color: z.enum(FOLDER_COLOR_VALUES),
 });
 
 /** Proof of identity for changing where password-reset or forwarded mail goes. */
@@ -394,8 +423,9 @@ export const updateShortcutsSettingsSchema = z.object({
 });
 
 export const updateSpamSettingsSchema = z.object({
-	enabled: z.boolean(),
-});
+	enabled: z.boolean().optional(),
+	strictness: z.enum(["relaxed", "normal", "strict"]).optional(),
+}).refine((value) => value.enabled !== undefined || value.strictness !== undefined, { message: "Nothing to update" });
 
 export const updateTrashRetentionSettingsSchema = z.object({
 	days: z.number().int().min(1).max(365).nullable(),
@@ -416,13 +446,35 @@ export const updateRecipientAddressSettingsSchema = z.object({
 export const changePasswordSchema = z.object({
 	currentPassword: z.string().min(1),
 	newPassword: z.string().min(8).max(128),
+	/** One of these is required when the account requires a second step. */
+	stepUpToken: z.string().min(8).max(200).optional(),
+	code: z.string().min(1).max(64).optional(),
 });
+
+/**
+ * A `mail_type` rule is a yes/no condition, so its value must name the one supported type. It
+ * also matches some notifications, so it may only act on mail that stays recoverable: a folder,
+ * Spam, Trash, or a forward that keeps a copy. Reject and a forward without a copy would lose mail.
+ */
+function checkMailTypeRule(
+	value: { matchField: string; matchValue: string; action?: string; destination?: string; keepCopy?: boolean },
+	ctx: z.RefinementCtx,
+) {
+	if (value.matchField !== "mail_type") return;
+	if (value.matchValue.toLowerCase() !== MAIL_TYPE_BULK) {
+		ctx.addIssue({ code: "custom", path: ["matchValue"], message: 'Mail type must be "bulk"' });
+	}
+	const forwards = value.action === "forward" || value.destination === "forward";
+	if (value.action === "reject" || (forwards && !value.keepCopy)) {
+		ctx.addIssue({ code: "custom", path: ["action"], message: MAIL_TYPE_UNSAFE_ACTION });
+	}
+}
 
 export const routingRuleSchema = z.object({
 	...recoveryProofFields,
 	domainId: z.string().optional(),
 	pattern: z.string().trim().min(1).max(200).optional(),
-	matchField: z.enum(["email", "content", "title"]).default("email"),
+	matchField: z.enum(["email", "content", "title", "mail_type"]).default("email"),
 	matchOperator: z.enum(["contains", "exact"]).default("contains"),
 	matchValue: z.string().trim().min(1).max(500),
 	action: z.enum(["store", "forward", "reject", "spam", "trash"]).optional(),
@@ -432,7 +484,7 @@ export const routingRuleSchema = z.object({
 	forwardTo: z.string().trim().email().optional(),
 	keepCopy: z.boolean().optional(),
 	priority: z.number().int().default(0),
-});
+}).superRefine(checkMailTypeRule);
 
 export const domainRoutingRuleSchema = z
 	.object({
@@ -440,7 +492,7 @@ export const domainRoutingRuleSchema = z
 		domainId: z.string().min(1),
 		name: z.string().trim().max(120).optional(),
 		enabled: z.boolean().default(true),
-		matchField: z.enum(["recipient", "sender", "title", "content"]).default("recipient"),
+		matchField: z.enum(["recipient", "sender", "title", "content", "mail_type"]).default("recipient"),
 		matchOperator: z.enum(["contains", "exact", "starts_with", "ends_with", "regex"]).default("contains"),
 		matchValue: z.string().trim().min(1).max(500),
 		action: z.enum(["store", "forward", "reject"]),
@@ -455,6 +507,7 @@ export const domainRoutingRuleSchema = z
 		priority: z.number().int().min(0).max(1000).default(0),
 	})
 	.superRefine((value, ctx) => {
+		checkMailTypeRule(value, ctx);
 		if (value.action === "store" && !value.mailboxId) {
 			ctx.addIssue({
 				code: "custom",
@@ -479,6 +532,13 @@ export const domainRoutingRuleSchema = z
 		if (value.matchOperator === "regex") {
 			try {
 				new RegExp(value.matchValue);
+				if (isBacktrackingRisk(value.matchValue)) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["matchValue"],
+						message: "This pattern repeats a repetition and can stall mail delivery. Simplify it",
+					});
+				}
 			} catch {
 				ctx.addIssue({
 					code: "custom",

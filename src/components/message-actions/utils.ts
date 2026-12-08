@@ -6,14 +6,17 @@ import { dispatchMessagesChanged } from "@/lib/messages/change-events";
 import { performMessageAction } from "@/lib/messages/actions/client";
 import { isReversibleMessageAction } from "@/lib/messages/actions/definitions";
 import { getEmailAddress, normalizeEmailAddress, splitEmailAddressList } from "@/lib/email/address";
+import { isSharedMailDomain } from "@/lib/spam/domain-utils";
 import { getLatestEmailContent } from "@/lib/email/reply-content-utils";
 import { formatUserDate } from "@/lib/time/utils";
 import { sanitizeEmailHtml } from "@/app/(dashboard)/inbox/[messageId]/email-html-sanitizer";
 import { escapeHtml, htmlToPlainText, textToHtml, wrapQuotedHtml } from "@/components/compose/rich-text-utils";
+import type { ComposePreparedDraft } from "@/components/compose/types";
 import type {
   BlockMessageContactInput,
   ForwardDraftInput,
   MoveMessageActionItem,
+  NewDraftPayload,
   ReplyableMessage,
   ReplyDraftInput,
   ReplyMode,
@@ -22,12 +25,9 @@ import type {
 } from "./types";
 import {
   ArchiveIcon,
-  Inbox,
   InboxIcon,
   ShieldAlertIcon,
-  ShieldIcon,
   Trash2Icon,
-  TrashIcon,
 } from "@/components/icons";
 
 export function getMessageBackHref(
@@ -106,14 +106,41 @@ export async function createTrashSenderRule({
 export async function blockMessageContact({
   mailboxId,
   senderAddress,
+  scope,
 }: BlockMessageContactInput) {
   const response = await authFetch("/api/contacts/block", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mailboxId, address: senderAddress }),
+    body: JSON.stringify({ mailboxId, address: senderAddress, scope }),
   });
-  const data = (await response.json()) as { error?: string };
-  if (!response.ok) throw new Error(data.error ?? "Unable to block contact");
+  const data = (await response.json()) as { error?: string; code?: string };
+  if (!response.ok) throw new BlockContactError(data.error ?? "Unable to block contact", data.code);
+}
+
+/** A failed block request; `code` is an API value such as OWN_DOMAIN that the UI maps to a translated message. */
+export class BlockContactError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
+/** The translation key for a failed block request, falling back to the generic message. */
+export function getBlockErrorKey(error: unknown): "message.error.blockDomainOwn" | "message.error.blockDomainShared" | "message.error.block" {
+  const code = error instanceof BlockContactError ? error.code : undefined;
+  if (code === "OWN_DOMAIN") return "message.error.blockDomainOwn";
+  if (code === "SHARED_PROVIDER") return "message.error.blockDomainShared";
+  return "message.error.block";
+}
+
+/** False for addresses whose whole domain must not be blocked (no domain, or a shared mailbox provider). */
+export function canBlockSenderDomain(senderAddress: string): boolean {
+  const domain = getSenderDomain(senderAddress);
+  return !!domain && domain.includes(".") && !isSharedMailDomain(domain);
+}
+
+export function getSenderDomain(senderAddress: string): string {
+  const address = getEmailAddress(senderAddress).trim().toLowerCase();
+  return address.includes("@") ? address.slice(address.lastIndexOf("@") + 1) : "";
 }
 
 export function getMoveMessageActions(
@@ -265,29 +292,56 @@ export function buildForwardHtml(
  * A forward keeps the original's attachments (copied onto the draft server-side)
  * and references its Message-ID so recipients who already have it see the link.
  */
-export async function createForwardDraft({ mailboxId, ownAddress, message, bodyText, bodyHtml }: ForwardDraftInput) {
-  const html = buildForwardHtml(message, bodyText, bodyHtml);
-  const response = await authFetch("/api/drafts", {
+let preparedCount = 0;
+
+/** Starts saving a draft and returns what the composer needs to show it right away. */
+function prepareDraft(payload: NewDraftPayload, needsServerDraft: boolean, failure: string): ComposePreparedDraft {
+  const created = authFetch("/api/drafts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      mailboxId,
-      from: getEmailAddress(ownAddress ?? ""),
-      to: "",
-      subject: buildForwardSubject(message.subject),
-      html,
-      text: htmlToPlainText(html),
-      references: getReplyThreading(message).references,
-      threadId: message.threadId,
-      forwardOfMessageId: message.id,
-    }),
+    body: JSON.stringify(payload),
+  }).then(async (response) => {
+    const data = (await response.json()) as { draft?: { id: string }; error?: string };
+    if (!response.ok || !data.draft) throw new Error(data.error ?? failure);
+    return data.draft.id;
   });
-  const data = (await response.json()) as { draft?: { id: string }; error?: string };
-  if (!response.ok || !data.draft) throw new Error(data.error ?? "Unable to start forward");
-  return data.draft.id;
+  created.catch(() => {});
+  return {
+    key: `prepared-${++preparedCount}`,
+    draft: {
+      id: "",
+      mailboxId: payload.mailboxId ?? null,
+      fromAddr: payload.from,
+      toAddr: payload.to,
+      ccAddr: payload.cc,
+      subject: payload.subject,
+      textBody: payload.text,
+      htmlBody: payload.html,
+      inReplyTo: payload.inReplyTo,
+      references: payload.references,
+      threadId: payload.threadId,
+    },
+    created,
+    needsServerDraft,
+  };
 }
 
-export async function createReplyDraft({
+export function prepareForwardDraft({ mailboxId, ownAddress, message, bodyText, bodyHtml }: ForwardDraftInput) {
+  const html = buildForwardHtml(message, bodyText, bodyHtml);
+  return prepareDraft({
+    mailboxId,
+    from: getEmailAddress(ownAddress ?? ""),
+    to: "",
+    subject: buildForwardSubject(message.subject),
+    html,
+    text: htmlToPlainText(html),
+    references: getReplyThreading(message).references,
+    threadId: message.threadId,
+    forwardOfMessageId: message.id,
+  }, true, "Unable to start forward");
+}
+
+export function prepareReplyDraft({
   mailboxId,
   senderAddress,
   ownAddress,
@@ -300,27 +354,15 @@ export async function createReplyDraft({
 }: ReplyDraftInput) {
   if (recipients.to.length === 0) throw new Error("Sender address is required");
   const html = buildReplyQuoteHtml(senderAddress, sentAt, bodyText, bodyHtml) ?? "";
-
-  const response = await authFetch("/api/drafts", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      mailboxId,
-      // The API rejects the draft unless `from` matches the mailbox address.
-      from: getEmailAddress(ownAddress ?? ""),
-      to: recipients.to.join(", "),
-      cc: recipients.cc.join(", "),
-      subject: buildReplySubject(subject),
-      html,
-      text: htmlToPlainText(html),
-      ...threading,
-    }),
-  });
-  const data = (await response.json()) as {
-    draft?: { id: string };
-    error?: string;
-  };
-  if (!response.ok || !data.draft)
-    throw new Error(data.error ?? "Unable to create reply draft");
-  return data.draft.id;
+  return prepareDraft({
+    mailboxId,
+    // The API rejects the draft unless `from` matches the mailbox address.
+    from: getEmailAddress(ownAddress ?? ""),
+    to: recipients.to.join(", "),
+    cc: recipients.cc.join(", "),
+    subject: buildReplySubject(subject),
+    html,
+    text: htmlToPlainText(html),
+    ...threading,
+  }, false, "Unable to create reply draft");
 }

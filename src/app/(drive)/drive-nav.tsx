@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import toast from "react-hot-toast";
-import { ChevronRight, Folder, FolderPlus, HardDrive, Paperclip, Plus, Trash2, UploadCloud, UsersRound } from "@/components/icons";
+import { ChevronRight, Folder, FolderPlus, Server, Paperclip, Plus, Trash2, UploadCloud, UsersRound } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -118,7 +118,7 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 	const dropProps = (key: string, target: DriveDropTarget) => driveDropHandlers(target, () => canDropDrive(target, isInside), t, (over) => setDropKey((current) => (over ? key : current === key ? null : current)));
 	const dropHighlight = "bg-blue-100 text-blue-900 ring-2 ring-inset ring-blue-500";
 	const links = [
-		{ key: "my", href: "/drive", label: t("drive.myDrive"), icon: HardDrive },
+		{ key: "my", href: "/drive", label: t("drive.myDrive"), icon: Server },
 		{ key: "attachments", href: "/drive?view=attachments", label: t("drive.attachments"), icon: Paperclip },
 		{ key: "shared", href: "/drive?view=shared", label: t("drive.sharedWithMe"), icon: UsersRound },
 		{ key: "trash", href: "/drive?view=trash", label: t("drive.trash"), icon: Trash2 },

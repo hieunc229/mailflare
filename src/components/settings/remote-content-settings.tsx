@@ -1,5 +1,7 @@
 "use client";
 
+import { Radio } from "@/design-system";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import {
@@ -47,21 +49,20 @@ export function RemoteContentSettings() {
 
 	return (
 		<div>
-			<div role="radiogroup" aria-label={t("settingsPage.inbox.remoteContent")} className="space-y-3">
+			<div role="radiogroup" aria-label={t("settingsPage.inbox.remoteContent")} className="divide-y divide-line-subtle border-t border-line-subtle">
 				{OPTIONS.map((option) => (
-					<label key={option.mode} className="flex cursor-pointer items-center gap-3 rounded-xl bg-neutral-50 p-4">
-						<input
-							type="radio"
+					<label key={option.mode} className="flex cursor-pointer items-center justify-between gap-3 py-3">
+						<span className="flex-1 text-sm font-medium text-neutral-900">{t(option.title)}</span>
+						{loading ? <Skeleton className="h-4 w-4 rounded-full" /> : <Radio
 							name="remote-content-mode"
-														checked={mode === option.mode}
+							checked={mode === option.mode}
 							disabled={loading || saving}
 							onChange={() => choose(option.mode)}
-						/>
-						<span className="flex-1 text-sm font-medium text-neutral-900">{t(option.title)}</span>
+						/>}
 					</label>
 				))}
 			</div>
-			{error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{error}</p>}
+			{error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
 		</div>
 	);
 }

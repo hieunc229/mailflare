@@ -91,7 +91,13 @@ const EXEMPT = {
 	"mobile/push/route.ts": "device key bearer token",
 	"inbound/route.ts": "signed webhook from the relay Worker (INBOUND_WEBHOOK_SECRET)",
 	"inbound/resend/route.ts": "Svix-signed provider webhook",
+	"inbound/upload/route.ts": "signed request from the relay Worker (INBOUND_WEBHOOK_SECRET), Vercel only",
+	"internal/not-found/route.ts": "answers 404 and does nothing",
+	"internal/queue/[name]/route.ts": "QStash-signed queue delivery, Vercel only",
+	"queues/route.ts": "Vercel Queues delivery to a private function, Vercel only",
 	"inbound/ses/route.ts": "SNS endpoint guarded by a secret URL token",
+	"provider-events/resend/route.ts": "Svix-signed provider webhook (bounce and complaint events)",
+	"provider-events/ses/route.ts": "SNS endpoint guarded by a secret URL token and the SNS signature",
 	"public/booking/[eventId]/route.ts": "public booking form, designed to be posted from external pages",
 	"auth/login/route.ts": "pre-session credential endpoint (Turnstile and password), no cookie authority to ride",
 	"auth/register/route.ts": "pre-session sign-up (Turnstile / setup token)",
@@ -107,6 +113,7 @@ const EXEMPT = {
 	"setup/domain/route.ts": "first-run setup, only works before any account exists",
 	"setup/domain/mx/route.ts": "first-run setup, only works before any account exists",
 	"setup/prepare/route.ts": "first-run setup, refuses a database that already has tables",
+	"backups/recover/route.ts": "recovery after a failed restore, when no account may be left: proves a server secret and checks the origin",
 	"seed/route.ts": "development seeding, refuses outside a fresh dev database",
 };
 const exemptReason = (relative) => Object.entries(EXEMPT).find(([prefix]) => relative === prefix || (prefix.endsWith("/") && relative.startsWith(prefix)))?.[1];

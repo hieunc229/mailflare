@@ -1,132 +1,185 @@
 # Databases
 
-Mailflare stores its data in **Cloudflare D1** by default. Nothing needs configuring for that: deploy with the `DB` binding from `wrangler.jsonc` and you are done.
+Mailflare uses **Cloudflare D1** by default, with nothing to configure. Set `DATABASE_URL` to use SQLite, PostgreSQL or MySQL elsewhere.
 
-Set `DATABASE_URL` to use another database instead. Every database [Drizzle ORM](https://orm.drizzle.team) supports is covered by three dialects:
+## Prerequisites
 
-| Dialect | Drivers (`DATABASE_DRIVER`) | Typical services |
-| --- | --- | --- |
-| SQLite | `d1` (default), `libsql`, `better-sqlite3`, `bun-sqlite` | Cloudflare D1, Turso / libSQL, a local file |
-| PostgreSQL | `node-postgres`, `postgres-js`, `neon`, `pglite` | Supabase, Neon, Vercel Postgres, RDS, Cloud SQL, self-hosted, embedded PGlite |
-| MySQL | `mysql2`, `planetscale` | MySQL 8, MariaDB 11, TiDB, PlanetScale, Aurora |
+- An **empty** database and user. Mailflare creates the tables.
+- To move existing data, a [backup](#move-to-another-database) first.
 
-The driver is inferred from the URL. Set `DATABASE_DRIVER` only to override it. Names such as `pg`, `postgres`, `supabase`, `vercel`, `turso`, `mysql`, `tidb` and `mariadb` are accepted as aliases.
+## Use another database
 
-## Configuration
+1. Set the variables:
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | Connection string. Unset means D1 (Workers) or the local SQLite file (self-hosted). |
-| `DATABASE_DRIVER` | Optional driver override, see the table above. |
-| `DATABASE_AUTH_TOKEN` | Auth token for libSQL / Turso. |
+   | Variable | Purpose |
+   | --- | --- |
+   | `DATABASE_URL` | Connection string. Unset means D1 (Workers) or a local SQLite file (self-hosted). |
+   | `DATABASE_DRIVER` | Optional. Overrides the driver guessed from the URL. |
+   | `DATABASE_AUTH_TOKEN` | Token for Turso / libSQL |
 
-On Cloudflare Workers set them as Worker variables or secrets (`npx wrangler secret put DATABASE_URL`). Self-hosted, put them in the container environment (`.env.docker`).
+2. On Cloudflare, add them as Worker variables or secrets. They must exist before the app starts.
 
-### Per database
+   ```bash
+   npx wrangler secret put DATABASE_URL
+   ```
+
+   Self-hosted, put them in `.env.docker`.
+
+3. Finish `/setup`, or restart the self-hosted app.
+
+## Connection strings
 
 | Database | `DATABASE_URL` | Notes |
 | --- | --- | --- |
-| Cloudflare D1 | unset | Default. Apply migrations with `npm run db:migrate:remote` or from Admin → Settings. |
-| Turso / libSQL | `libsql://my-db.turso.io` + `DATABASE_AUTH_TOKEN` | Runs on Workers and Node. |
-| Local SQLite file | `file:./data/mailflare.db` | Node only (better-sqlite3). The self-hosted default is already a SQLite file in `DATA_DIR`. |
-| Bun SQLite | `file:./mailflare.db` + `DATABASE_DRIVER=bun-sqlite` | Bun only. |
-| PostgreSQL | `postgres://user:pass@host:5432/db` | node-postgres. Add `?sslmode=require` where TLS is required. |
-| Supabase | the pooler or direct URL from the dashboard | node-postgres. Use the transaction pooler on Workers. |
-| Neon / Vercel Postgres | `postgres://…neon.tech/db?sslmode=require` | Detected from the hostname; uses Neon's HTTP driver (works on Workers). `DATABASE_DRIVER=node-postgres` selects TCP instead. |
-| postgres.js | any `postgres://` URL + `DATABASE_DRIVER=postgres-js` | |
-| PGlite | `pglite://./data/pg` or `pglite://memory` | Embedded Postgres, Node only; useful for development and tests. |
-| MySQL / MariaDB / TiDB | `mysql://user:pass@host:3306/db` | mysql2. TiDB Cloud hosts get TLS automatically; `?ssl=true` forces it elsewhere. |
-| PlanetScale | `mysql://user:pass@aws.connect.psdb.cloud/db` | Detected from the hostname; HTTP driver, works on Workers. |
-| Hyperdrive (Workers) | `DATABASE_DRIVER=node-postgres` (or `mysql2`) and a `HYPERDRIVE` binding | The binding's connection string is used when `DATABASE_URL` is unset. |
+| Cloudflare D1 | unset | Default. Migrate with `npm run db:migrate:remote` or Admin → Settings. |
+| Turso / libSQL | `libsql://my-db.turso.io` + `DATABASE_AUTH_TOKEN` | Workers and Node |
+| SQLite file | `file:./data/mailflare.db` | Node only. The self-hosted default is already a file in `DATA_DIR`. |
+| Bun SQLite | `file:./mailflare.db` + `DATABASE_DRIVER=bun-sqlite` | Bun only |
+| PostgreSQL | `postgres://user:pass@host:5432/db` | Add `?sslmode=require` if TLS is required |
+| Supabase | Pooler or direct URL from the dashboard | Use the transaction pooler on Workers |
+| Neon / Vercel Postgres | `postgres://…neon.tech/db?sslmode=require` | HTTP driver, detected by hostname; `DATABASE_DRIVER=node-postgres` uses TCP |
+| Prisma Postgres | `postgres://…@db.prisma.io:5432/postgres?sslmode=require` | Search is indexed. On Workers use `pooled.db.prisma.io`, or connections run out. |
+| postgres.js | Any `postgres://` URL + `DATABASE_DRIVER=postgres-js` | |
+| PGlite (embedded) | `pglite://./data/pg` or `pglite://memory` | Node only; for development and tests |
+| MySQL / MariaDB / TiDB | `mysql://user:pass@host:3306/db` | TLS automatic on TiDB Cloud; `?ssl=true` forces it |
+| PlanetScale | `mysql://user:pass@aws.connect.psdb.cloud/db` | HTTP driver, detected by hostname |
+| Hyperdrive (Workers) | `DATABASE_DRIVER=node-postgres` or `mysql2`, plus a `HYPERDRIVE` binding | The binding's URL is used if `DATABASE_URL` is unset |
 
-Create an empty database (and user) first. Mailflare creates its tables.
+## Drivers
 
-### Workers and the schema dialect
+A **dialect** is the SQL variant. A **driver** is the library that connects.
 
-The table definitions are built for the active dialect when the app starts, so on Workers `DATABASE_URL` (or `DATABASE_DRIVER` with a Hyperdrive binding) must be available as a variable or secret, not only at request time. Changing database means a new, empty database: use **Backups** to move data (below).
-
-## Migrations
-
-Migrations are plain SQL, one directory per dialect, applied by the same code everywhere (Admin → Settings, `/api/setup/prepare`, and automatically on start when self-hosted):
-
-| Dialect | Directory | Ledger table |
+| Dialect | `DATABASE_DRIVER` values | Services |
 | --- | --- | --- |
-| SQLite | `drizzle/migrations` | `d1_migrations` |
-| PostgreSQL | `drizzle/migrations-pg` | `mailflare_migrations` |
-| MySQL | `drizzle/migrations-mysql` | `mailflare_migrations` |
+| SQLite | `d1` (default), `libsql`, `better-sqlite3`, `bun-sqlite` | D1, Turso, local file |
+| PostgreSQL | `node-postgres`, `postgres-js`, `neon`, `pglite` | Supabase, Neon, Vercel Postgres, Prisma Postgres, RDS, Cloud SQL, self-hosted |
+| MySQL | `mysql2`, `planetscale` | MySQL 8, MariaDB 11, TiDB, PlanetScale, Aurora |
 
-PostgreSQL and MySQL start from a single baseline generated from the current schema (`0000_baseline.sql`), followed by `0001_triggers_and_seeds.sql` for what drizzle-kit cannot generate (seed rows and triggers). SQLite keeps its full history.
+Aliases such as `pg`, `postgres`, `supabase`, `vercel`, `turso`, `mysql`, `tidb` and `mariadb` work. SingleStore and other databases are not supported.
 
-Changing the schema (`src/db/schema/index.ts`) means generating a migration for each dialect:
+## Move to another database
 
-```bash
-npm run db:generate        # SQLite  -> drizzle/migrations
-npm run db:generate:pg     # PostgreSQL -> drizzle/migrations-pg
-npm run db:generate:mysql  # MySQL -> drizzle/migrations-mysql
-npm run db:bundle          # rebuild the bundles the Worker applies
-```
+1. In **Admin → Backups**, take a backup.
+2. Point `DATABASE_URL` at a new, empty database.
+3. Finish setup.
+4. Restore the backup.
 
-`tests/database-dialects.test.mjs` fails if the dialects drift apart (different tables or columns, a stale bundle, an unindexable MySQL column).
+Backups work across databases. Mail files stay in object storage.
 
-## What is the same everywhere
+### Recover a failed restore
 
-The application code is written once. `getDb(env)` and `env.DB` work as before: on other databases `env.DB` is an adapter with the D1 interface (`prepare`, `bind`, `batch`) over the configured driver, and the Drizzle instance is built for the right dialect. Stored values are identical across dialects: timestamps are whole seconds in a `bigint`, booleans are booleans (`tinyint(1)` on MySQL), so SQL fragments and **backups are portable**: a backup taken on D1 restores onto PostgreSQL or MySQL and back.
+Mailflare saves a safety copy in `backups/pre-restore/` before replacing data. If a restore fails and you can’t sign in:
 
-Also kept on every dialect: foreign keys and cascades, the JMAP change log and mailbox revisions (via triggers), automatic `trashed_at` tracking, and seed rows.
+1. Set `BACKUP_RECOVERY_SECRET` to a random secret of at least 32 characters.
+2. Open `/backup-recovery` and enter the secret to restore the saved copy.
+3. When recovery succeeds, remove the environment variable.
 
-## What differs
+The page only uses the safety copy recorded for the failed restore. If the process stopped before it could record the failure, the copy is still in object storage. Inspect it and use your database provider’s recovery tools.
+
+## Differences between databases
+
+Foreign keys, the JMAP change log, mailbox revisions, the calendar and contacts (CalDAV/CardDAV) change log, trash dates and seed data work on all three.
+
+> **Warning:** TiDB and PlanetScale have no triggers, so both change logs and trash date tracking are unavailable. Calendar and contacts sync needs MySQL, MariaDB or PostgreSQL.
 
 | Area | SQLite / D1 | PostgreSQL | MySQL / MariaDB |
 | --- | --- | --- | --- |
-| Message search | FTS5 index, prefix and column matching | `ILIKE`-style substring scan of subject, addresses and body; accelerated by `pg_trgm` indexes when the extension can be created | Substring `LIKE` scan |
-| Search index page (Admin) | Rebuild available | Not applicable (always "indexed") | Not applicable |
-| `agent_send_approvals` duplicate-delivery guard | Partial unique index | Partial unique index | Plain index (MySQL has no partial indexes); the status claim still prevents double sends |
-| Wide covering indexes on `messages` | Full | Full | Trimmed to fit InnoDB's 3072-byte key limit; expression keys (`coalesce(thread_id, id)`) dropped. Conversation view is slower on very large mailboxes |
-| One agent job per mailbox | Atomic in the claim statement | Atomic | Checked just before the claim (small race window) |
-| `batch` atomicity | Atomic | Atomic | Atomic for DML; MySQL commits DDL implicitly, so a failed migration can leave earlier statements applied |
-| `neon` (HTTP) | n/a | Batches run as separate statements (the HTTP protocol has no interactive transaction); use `node-postgres` for atomic batches | n/a |
+| Search | Full-text index, prefix and field matching | Unindexed substring scan; faster with `pg_trgm` if it can be created | Unindexed substring scan |
+| Rebuild search index (Admin) | Yes | Not needed | Not needed |
+| Duplicate-send guard (`agent_send_approvals`) | Partial unique index | Partial unique index | Plain index; a status check still prevents double sends |
+| Large `messages` indexes | Full | Full | Trimmed to 3072 bytes; conversation view is slower on very large mailboxes |
+| One assistant job per mailbox | Atomic | Atomic | Small race window |
+| Batch atomicity | Atomic | Atomic | Data changes only; a failed migration can leave earlier statements applied |
+| Neon HTTP driver | – | Batches are not atomic; use `node-postgres` | – |
 
-Why search is the main difference: FTS5 is an SQLite extension, PostgreSQL's equivalent (`tsvector`) and MySQL's `FULLTEXT` have different grammars and ranking, and the search syntax (`from:`, `subject:`, quoted phrases, `-term`) is translated into plain predicates on those dialects instead. That is correct but unindexed, so searches scan the messages of the mailbox being searched. For large mailboxes, D1/SQLite, or PostgreSQL with `pg_trgm`, searches faster.
+Other notes:
 
-Other things to know:
+- **Neon HTTP driver:** batches are not transactional, so the preconditions of CalDAV/CardDAV writes (`If-Match`, `If-None-Match`, the stale-version guard) give no lock; use `node-postgres` when clients write concurrently.
+- **Search:** large mailboxes search faster on SQLite/D1, or PostgreSQL with `pg_trgm`.
+- **Connections:** self-hosted uses a pool. Workers open one connection per query, so use Hyperdrive, a pooler, or an HTTP driver (`neon`, `planetscale`, `libsql`).
+- **Letter case:** MySQL ignores case by default, so two accounts whose emails differ only by case conflict.
+- **Reserved words:** in your own MySQL migrations, quote `key`, `read`, `repeat`, `change` and similar.
 
-- **Moving between databases** is done with **Admin → Backups**: take a backup, point `DATABASE_URL` at the new empty database, finish setup, restore. Raw mail and attachments live in object storage and are unaffected.
-- **Connections.** Self-hosted (Node) uses a connection pool. On Workers a TCP connection cannot outlive a request, so each query opens its own connection; put Hyperdrive (or a pooler such as Supabase's, Neon's or PlanetScale's) in front, or pick an HTTP driver (`neon`, `planetscale`, `libsql`).
-- **Case sensitivity.** SQLite and PostgreSQL compare text case-sensitively; MySQL's default collations do not, so on MySQL two accounts whose emails differ only by case collide on the unique index.
-- **Reserved words.** All SQL is generated with quoted identifiers; hand-written SQL in your own migrations should quote `key`, `read`, `repeat`, `change` and friends for MySQL.
-- **Not covered:** SingleStore and other Drizzle dialects outside SQLite, PostgreSQL and MySQL.
+## Examples
 
-## Trying it locally
+### Docker Compose with PostgreSQL
+
+1. Add this under `services:` in your Compose file:
+
+   ```yaml
+     db:
+       image: postgres:17
+       restart: unless-stopped
+       environment:
+         POSTGRES_USER: mailflare
+         POSTGRES_PASSWORD: change-me
+         POSTGRES_DB: mailflare
+       volumes:
+         - mailflare-db:/var/lib/postgresql/data
+   ```
+
+2. Add `mailflare-db:` under the top-level `volumes:`.
+3. Set this in `.env.docker`:
+
+   ```bash
+   DATABASE_URL=postgres://mailflare:change-me@db:5432/mailflare
+   ```
+
+### Run from source
+
+```bash
+DATABASE_URL=postgres://postgres:pw@127.0.0.1:5432/mailflare npm run dev:node
+```
+
+## Test a database
+
+`db:smoke` applies the migrations and runs the queries the app needs. Set `MAILFLARE_DB_DIALECT` to match the URL.
 
 ```bash
 # PostgreSQL without a server
-npm run db:smoke -- pglite://memory
+MAILFLARE_DB_DIALECT=postgres npm run db:smoke -- pglite://memory
 
-# Against real servers
+# Real servers
 docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=mailflare postgres:17
 docker run -d -p 3306:3306 -e MYSQL_ROOT_PASSWORD=pw -e MYSQL_DATABASE=mailflare mysql:8.4
 MAILFLARE_DB_DIALECT=postgres npm run db:smoke -- postgres://postgres:pw@127.0.0.1:5432/mailflare
 MAILFLARE_DB_DIALECT=mysql npm run db:smoke -- mysql://root:pw@127.0.0.1:3306/mailflare
 ```
 
-`db:smoke` applies the migrations and exercises the query shapes the app relies on (inserts, upserts, `returning`, triggers, batches, search, backups, bookings). Set `MAILFLARE_DB_DIALECT` to match the URL when running it (the app derives it from `DATABASE_URL` by itself).
+## Migrations
 
-Self-hosted with Docker Compose and PostgreSQL (add next to the `mailflare` service, then set `DATABASE_URL=postgres://mailflare:change-me@db:5432/mailflare` in `.env.docker`):
+For contributors. Migrations are SQL files, applied from Admin → Settings, `/api/setup/prepare`, or at self-hosted startup.
 
-```yaml
-  db:
-    image: postgres:17
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: mailflare
-      POSTGRES_PASSWORD: change-me
-      POSTGRES_DB: mailflare
-    volumes:
-      - mailflare-db:/var/lib/postgresql/data
-```
+| Dialect | Directory | History table |
+| --- | --- | --- |
+| SQLite | `drizzle/migrations` | `d1_migrations` |
+| PostgreSQL | `drizzle/migrations-pg` | `mailflare_migrations` |
+| MySQL | `drizzle/migrations-mysql` | `mailflare_migrations` |
 
-Run the app itself against another database:
+PostgreSQL and MySQL start from `0000_baseline.sql` plus `0001_triggers_and_seeds.sql` (hand-written triggers and seed rows).
+
+After changing `src/db/schema/index.ts`, create all three:
 
 ```bash
-DATABASE_URL=postgres://postgres:pw@127.0.0.1:5432/mailflare npm run dev:node
+npm run db:generate        # SQLite
+npm run db:generate:pg     # PostgreSQL
+npm run db:generate:mysql  # MySQL
+npm run db:bundle          # bundles the app applies
 ```
+
+`tests/database-dialects.test.mjs` fails if the dialects differ or a bundle is stale.
+
+In code, `getDb(env)` and `env.DB` work on every database: `env.DB` is an adapter with the D1 interface. Timestamps are whole seconds in a `bigint`; booleans are `tinyint(1)` on MySQL.
+
+## Troubleshooting
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Workers uses the wrong database type | Variable set too late | Set `DATABASE_URL` as a variable or secret |
+| "Too many connections" on Workers | One connection per query | Use a pooler or HTTP driver |
+| Search is slow | No search index | Enable `pg_trgm`, or use SQLite/D1 |
+
+## Related
+
+- [Deployment](deployment.md)
+- [Self-hosting](deploy-docker.md)

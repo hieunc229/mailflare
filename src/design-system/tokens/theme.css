@@ -1,0 +1,75 @@
+/*
+ * Design tokens: the single source of truth for semantic colours.
+ * Light values point at the Tailwind palette, so the `.dark` palette remap in globals.css applies to them too.
+ * Only the tokens whose dark value is not a palette remap are redefined under `.dark`.
+ */
+:root {
+	--ds-canvas-hover: #f2f6fc;
+	--ds-accent-surface: #eaf1fb;
+	--ds-primary: var(--color-blue-600);
+	--ds-primary-hover: var(--color-blue-700);
+}
+
+.dark {
+	--ds-canvas-hover: #35363a;
+	--ds-accent-surface: #383a3e;
+	--ds-primary: oklch(54.6% 0.245 262.881);
+	--ds-primary-hover: oklch(48.8% 0.243 264.376);
+}
+
+@theme inline {
+	/* Theme previews: fixed, so the light picture stays light in dark mode and the other way round. */
+	--color-preview-light-frame: #ececec;
+	--color-preview-light: #fff;
+	--color-preview-light-side: #f6f6f6;
+	--color-preview-light-line: #dedede;
+	--color-preview-dark-frame: #262626;
+	--color-preview-dark: #0d0d0d;
+	--color-preview-dark-side: #3b3b3b;
+	--color-preview-dark-line: #555;
+	--color-preview-accent: #2f6bd0;
+
+	/* Surfaces */
+	--color-canvas: var(--background);
+	--color-canvas-hover: var(--ds-canvas-hover);
+	--color-accent-surface: var(--ds-accent-surface);
+	--color-surface: var(--color-white);
+	--color-surface-subtle: var(--color-neutral-50);
+	--color-surface-muted: var(--color-neutral-100);
+	--color-surface-strong: var(--color-neutral-200);
+
+	/* Text */
+	--color-fg: var(--color-neutral-900);
+	--color-fg-body: var(--color-neutral-700);
+	--color-fg-secondary: var(--color-neutral-600);
+	--color-fg-muted: var(--color-neutral-500);
+	--color-fg-subtle: var(--color-neutral-400);
+	--color-on-fill: #fff;
+
+	/* Lines */
+	--color-line: var(--color-neutral-200);
+	--color-line-subtle: var(--color-neutral-100);
+	--color-line-strong: var(--color-neutral-300);
+
+	/* Brand: `primary` is for fills (fixed in dark), `accent` for text and tints (inverted in dark). */
+	--color-primary: var(--ds-primary);
+	--color-primary-hover: var(--ds-primary-hover);
+	--color-accent: var(--color-blue-600);
+	--color-accent-strong: var(--color-blue-700);
+	--color-accent-tint: var(--color-blue-50);
+	--color-accent-selected: var(--color-blue-100);
+	--color-focus: var(--color-blue-600);
+
+	/* Status */
+	--color-danger: var(--color-red-600);
+	--color-danger-strong: var(--color-red-700);
+	--color-danger-tint: var(--color-red-50);
+	--color-danger-line: var(--color-red-100);
+	--color-warning: var(--color-amber-700);
+	--color-warning-tint: var(--color-amber-50);
+	--color-warning-line: var(--color-amber-100);
+	--color-success: var(--color-green-700);
+	--color-success-accent: var(--color-green-600);
+	--color-success-tint: var(--color-green-50);
+	--color-success-line: var(--color-green-100);
+}

@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
@@ -7,7 +7,9 @@ import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { scheduledMessageCondition } from "@/lib/email/scheduled";
 import { draftsVisibleTo } from "@/lib/email/draft-access";
-import { buildMessageCounts } from "./utils";
+import { countInboxLabels } from "@/lib/labels/service";
+import { activePromotionModes, applyPromotionCounts, buildMessageCounts } from "./utils";
+import { loadPromotionModes } from "@/lib/promotions/settings";
 import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@/lib/mailboxes/access";
 
 export async function GET(request: Request) {
@@ -21,6 +23,7 @@ export async function GET(request: Request) {
 	const mailboxId = url.searchParams.get("mailboxId");
 	const db = getDb(env);
 	const conditions: SQL[] = [];
+	let mailboxIds: string[] = [];
 
 	if (mailboxId) {
 		const access = await getMailboxAccessLevel(db, user, mailboxId);
@@ -28,8 +31,10 @@ export async function GET(request: Request) {
 			return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
 		}
 		conditions.push(eq(messages.mailboxId, mailboxId));
+		mailboxIds = [mailboxId];
 	} else {
 		const accessibleMailboxIds = await listAccessibleMailboxIds(db, user);
+		mailboxIds = accessibleMailboxIds;
 		if (accessibleMailboxIds.length > 0) {
 			conditions.push(inArray(messages.mailboxId, accessibleMailboxIds));
 		} else {
@@ -39,32 +44,62 @@ export async function GET(request: Request) {
 
 	conditions.push(draftsVisibleTo(user.id));
 
-	const rows = await db
-		.select({
-			mailboxId: messages.mailboxId,
-			folderId: messages.folderId,
-			direction: messages.direction,
-			status: messages.status,
-			read: messages.read,
-			starred: messages.starred,
-			snoozedUntil: messages.snoozedUntil,
-			total: count(),
-			scheduledTotal: sql<number>`sum(case when ${scheduledMessageCondition(db)} then 1 else 0 end)`,
-		})
-		.from(messages)
-		.where(and(...conditions))
-		.groupBy(
-			messages.mailboxId,
-			messages.folderId,
-			messages.direction,
-			messages.status,
-			messages.read,
-			messages.starred,
-			messages.snoozedUntil,
-		);
+	// None of these needs another's result, and each can be a network round trip.
+	const [rows, labelCounts, modes] = await Promise.all([
+		db
+			.select({
+				mailboxId: messages.mailboxId,
+				folderId: messages.folderId,
+				direction: messages.direction,
+				status: messages.status,
+				read: messages.read,
+				starred: messages.starred,
+				snoozedUntil: messages.snoozedUntil,
+				total: count(),
+				scheduledTotal: sql<number>`sum(case when ${scheduledMessageCondition(db)} then 1 else 0 end)`,
+			})
+			.from(messages)
+			.where(and(...conditions))
+			.groupBy(
+				messages.mailboxId,
+				messages.folderId,
+				messages.direction,
+				messages.status,
+				messages.read,
+				messages.starred,
+				messages.snoozedUntil,
+			),
+		countInboxLabels(db, and(...conditions)!),
+		loadPromotionModes(db, mailboxIds),
+	]);
 
 	const counts = buildMessageCounts(rows);
+	for (const [id, labelCount] of Object.entries(labelCounts)) {
+		const current = counts.customFolders[id] ?? { total: 0, unread: 0 };
+		current.total += labelCount.total;
+		current.unread += labelCount.unread;
+		counts.customFolders[id] = current;
+	}
 	counts.folders.scheduled.total = rows.reduce((total, row) => total + (Number(row.scheduledTotal) || 0), 0);
+
+	// Promotions get their own query, and only for mailboxes that opted in, so the grouped query above is unchanged.
+	counts.promotionModes = activePromotionModes(modes);
+	const activeIds = Object.keys(counts.promotionModes);
+	if (activeIds.length > 0) {
+		const promotionRows = await db
+			.select({ mailboxId: messages.mailboxId, read: messages.read, total: count() })
+			.from(messages)
+			.where(and(
+				inArray(messages.mailboxId, activeIds),
+				eq(messages.direction, "inbound"),
+				eq(messages.status, "received"),
+				isNull(messages.folderId),
+				eq(messages.category, "promotions"),
+				or(isNull(messages.snoozedUntil), lte(messages.snoozedUntil, new Date())),
+			))
+			.groupBy(messages.mailboxId, messages.read);
+		applyPromotionCounts(counts, promotionRows, new Set(activeIds.filter((id) => modes.get(id) === "separate")));
+	}
 
 	return NextResponse.json({ counts });
 }

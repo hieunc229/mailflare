@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { getDatabaseConfig, withDatabase } from "@/db/with-database";
 import { withStorage } from "@/lib/storage";
 import { openFileBucket } from "./file-bucket";
-import { openMailer, type Mailer, type MailerConfig } from "./mailer";
+import { mailerConfigFromEnv, openMailer, type Mailer } from "./mailer";
 import { openAssets, openRateLimiter } from "./misc";
 import { openQueue, type InProcessQueue } from "./queue";
 import { RealtimeHubRegistry } from "./realtime";
@@ -13,15 +13,6 @@ import type { NodeRuntime } from "./types";
 function optional(name: string): string | undefined {
 	const value = process.env[name]?.trim();
 	return value || undefined;
-}
-
-function mailerConfig(): MailerConfig {
-	const smtp = optional("SMTP_URL");
-	if (smtp) return { kind: "smtp", url: smtp };
-	const accountId = optional("CF_ACCOUNT_ID");
-	const token = optional("CF_TOKEN");
-	if (accountId && token) return { kind: "cloudflare", accountId, token };
-	return { kind: "none" };
 }
 
 /**
@@ -36,7 +27,7 @@ export function createNodeRuntime(): NodeRuntime {
 	// DATABASE_URL moves the data to PostgreSQL, MySQL or libSQL; otherwise it lives in a local SQLite file.
 	const database = getDatabaseConfig({}).driver === "d1" ? openSqliteDatabase(join(dataDir, "mailflare.sqlite")) : undefined;
 	const bucket = openFileBucket(join(dataDir, "blobs"));
-	const mailer = openMailer(mailerConfig());
+	const mailer = openMailer(mailerConfigFromEnv());
 	const inboundQueue = openQueue("mailflare-inbound");
 	const outboundQueue = openQueue("mailflare-outbound");
 	const agentQueue = openQueue("mailflare-agent");
@@ -53,12 +44,15 @@ export function createNodeRuntime(): NodeRuntime {
 		AI_MODEL: optional("AI_MODEL"),
 		AI_BASE_URL: optional("AI_BASE_URL"),
 		AI_API_KEY: optional("AI_API_KEY"),
+		MCP_ENCRYPTION_KEY: optional("MCP_ENCRYPTION_KEY"),
 		REALTIME: realtime.namespace(),
 		ASSETS: openAssets(publicDir),
 		IMAGES: undefined as unknown as CloudflareEnv["IMAGES"],
 		WORKER_SELF_REFERENCE: undefined as unknown as CloudflareEnv["WORKER_SELF_REFERENCE"],
 		LOGIN_RATE_LIMIT: openRateLimiter(20, 60),
 		DEVICE_LOGIN_RATE_LIMIT: openRateLimiter(10, 60),
+		DAV_RATE_LIMIT: openRateLimiter(600, 60),
+		DAV_WRITE_RATE_LIMIT: openRateLimiter(120, 60),
 		AGENT_RATE_LIMIT: openRateLimiter(120, 60),
 		B2_KEY_ID: optional("B2_KEY_ID"),
 		B2_APPLICATION_KEY: optional("B2_APPLICATION_KEY"),
@@ -82,6 +76,7 @@ export function createNodeRuntime(): NodeRuntime {
 		// Whether a reverse proxy sits in front: its x-forwarded-proto is then trusted (server/index.ts).
 		TRUST_PROXY: optional("TRUST_PROXY"),
 		INBOUND_WEBHOOK_SECRET: optional("INBOUND_WEBHOOK_SECRET"),
+		BACKUP_RECOVERY_SECRET: optional("BACKUP_RECOVERY_SECRET"),
 		// Resend provider settings (src/lib/email/outbound-provider.ts, resend-api.ts): the key fallback and a
 		// Resend-compatible API, read from env on Workers and passed through here for the Node runtime.
 		RESEND_BASE_URL: optional("RESEND_BASE_URL"),
@@ -90,7 +85,7 @@ export function createNodeRuntime(): NodeRuntime {
 		VAPID_PUBLIC_KEY: optional("VAPID_PUBLIC_KEY"),
 		VAPID_PRIVATE_KEY: optional("VAPID_PRIVATE_KEY"),
 		VAPID_SUBJECT: optional("VAPID_SUBJECT"),
-		// Documented in .env.docker.example / docs/self-hosting.md and read from env by the app. Without
+		// Documented in .env.docker.example / docs/deploy-docker.md and read from env by the app. Without
 		// them here they never reached the code (INBOUND_REQUIRE_SIGNED_HEADERS=1 stayed off).
 		INBOUND_REQUIRE_SIGNED_HEADERS: optional("INBOUND_REQUIRE_SIGNED_HEADERS"),
 		RESEND_API_KEY: optional("RESEND_API_KEY"),

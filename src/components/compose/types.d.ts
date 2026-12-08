@@ -16,6 +16,16 @@ export type ComposeDraft = {
 	agent?: { revision: number; origin: "chat" | "auto" | "mcp"; scheduledAt: string | null } | null;
 };
 
+/** A reply or forward the composer shows at once, while the draft is still being saved. */
+export type ComposePreparedDraft = {
+	key: string;
+	draft: ComposeDraft;
+	/** Resolves to the saved draft's id. */
+	created: Promise<string>;
+	/** A forward's files are copied by the server, so it cannot be sent without the saved draft. */
+	needsServerDraft: boolean;
+};
+
 export type ComposeStoredAttachment = {
 	id: string;
 	filename: string;

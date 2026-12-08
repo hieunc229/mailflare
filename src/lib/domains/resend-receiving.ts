@@ -29,7 +29,7 @@ function inboundMx(records: ResendDomainRecord[] | undefined) {
 	return (records ?? []).find((record) => record.type === "MX" && (record.record === "Receiving" || isResendInboundMx(record.value))) ?? null;
 }
 
-function isPublicHttps(origin: string): boolean {
+export function isPublicHttps(origin: string): boolean {
 	try {
 		const url = new URL(origin);
 		return url.protocol === "https:" && !/^(localhost|127\.|\[::1\]|.*\.localhost$|.*\.test$)/.test(url.hostname);
@@ -85,7 +85,7 @@ export async function getResendReceivingView(env: CloudflareEnv, domain: DomainR
 	try {
 		const resend = await findResendDomain(client, domain.hostname);
 		const enabled = resend?.capabilities?.receiving === "enabled";
-		steps.push({ key: "domain", label: "Receiving enabled for this domain", ok: enabled, detail: !resend ? "Domain is not in Resend yet" : undefined });
+		steps.push({ key: "domain", label: "Receiving enabled", ok: enabled, detail: !resend ? "Domain is not in Resend yet" : undefined });
 		const mx = inboundMx(resend?.records);
 		// A record Resend itself verified needs no second opinion. When Resend
 		// names no inbound MX, any published Resend inbound target proves the record.

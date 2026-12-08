@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { agentDraftMetadata, messages } from "@/db/schema";
 import { sendEmail } from "@/lib/email/send";
-import { loadMessageAttachmentContents } from "@/lib/email/attachments";
+import { SuppressedRecipientError, suppressedSubmissionError } from "@/lib/deliverability/suppression-utils";
+import { loadMessageAttachmentRefs } from "@/lib/email/attachments";
 import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
 import { decodeIdentityId, identityId } from "./ids";
 import { listJmapMailboxes, listSendableAddresses } from "./access";
@@ -84,7 +85,7 @@ export const emailSubmissionSet: JmapMethodHandler = async (ctx, args) => {
 			continue;
 		}
 		try {
-			const attachments = await loadMessageAttachmentContents(ctx.env, draft.id);
+			const attachments = await loadMessageAttachmentRefs(ctx.env, draft.id);
 			const result = await sendEmail(ctx.env, {
 				userId: ctx.auth.userId,
 				from: identity.address,
@@ -123,6 +124,10 @@ export const emailSubmissionSet: JmapMethodHandler = async (ctx, args) => {
 				mdnBlobIds: [],
 			};
 		} catch (error) {
+			if (error instanceof SuppressedRecipientError) {
+				notCreated[creationId] = suppressedSubmissionError(error, [draft.toAddr, draft.ccAddr, draft.bccAddr]);
+				continue;
+			}
 			notCreated[creationId] = { type: "forbidden", description: error instanceof Error ? error.message : "Send failed" };
 		}
 	}

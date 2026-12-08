@@ -1,5 +1,7 @@
 "use client";
 
+import { SettingRow } from "@/design-system";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useShowFullRecipientAddresses } from "@/components/messages/use-show-full-recipient-addresses";
 import { useLanguage } from "@/components/language-provider";
@@ -13,14 +15,8 @@ export function RecipientAddressSettings() {
 
 	return (
 		<div>
-			<label className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
-				<span className="flex-1">
-					<span className="block text-sm font-medium text-neutral-900">{t("settings.recipient.title")}</span>
-					<span className="mt-1 block text-sm text-neutral-500">
-						{t("settings.recipient.description")}
-					</span>
-				</span>
-				<Switch
+			<SettingRow label={t("settings.recipient.title")} description={t("settings.recipient.description")} info={t("settings.recipient.descriptionInfo")}>
+				{isLoading ? <div className="flex md:justify-end"><Skeleton className="h-6 w-11 rounded-full" /></div> : <Switch
 					checked={enabled}
 					disabled={isLoading || saving}
 					onCheckedChange={(next) => {
@@ -31,9 +27,9 @@ export function RecipientAddressSettings() {
 							.finally(() => setSaving(false));
 					}}
 					aria-label={t("settings.recipient.title")}
-				/>
-			</label>
-			{(saveError || error) && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{saveError || error}</p>}
+				/>}
+			</SettingRow>
+			{(saveError || error) && <p role="alert" className="mt-2 text-sm text-red-600">{saveError || error}</p>}
 		</div>
 	);
 }

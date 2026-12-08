@@ -33,7 +33,7 @@ export function useMessageNavigation(href: string, message: Message): MessageNav
 
 	function warmInvite(detail?: CachedMessageDetail) {
 		if (getCachedInviteCard(message.id) !== undefined) return;
-		if (detail?.attachments && !findInviteAttachment(detail.attachments)) return;
+		if (!detail?.attachments || !findInviteAttachment(detail.attachments)) return;
 		void fetchInviteCard(message.id).catch(() => {});
 	}
 
@@ -92,7 +92,8 @@ export function useMessageNavigation(href: string, message: Message): MessageNav
 		prefetchRoute();
 		primeMessageDetail({ ...message, read: markRead || message.read });
 		warmInvite(getCachedMessageDetail(message.id));
-		router.push(href);
+		// URL only: router.push would hold the old screen until the server answered.
+		window.history.pushState(null, "", href);
 	}
 
 	return { onNavigate, prefetch, prefetchNow, cancelPrefetch };

@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
 import { mobilePrimaryActionAboveNavClass } from "@/components/page-header-utils";
 import { confirmDestructive } from "@/components/ui/confirm-dialog";
 import { useEffect, useState } from "react";
@@ -12,22 +14,30 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { List, ListRow } from "@/components/ui/list";
+import { Switch, Table, TableAction } from "@/design-system";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
 import { formatUserDate } from "@/lib/time/utils";
 import { McpAgentInstructions } from "@/components/settings/mcp-agent-instructions";
 import type { ApiKeyScope } from "@/lib/api/scopes";
+import { ClientRequestError } from "@/lib/http/client-error";
 import type { ManagedApiKey, McpKeyScope } from "./api-keys-settings-types";
-import { createManagedApiKey, keyPermissions, loadManagedApiKeys, MCP_KEY_SCOPES, revokeManagedApiKey, STANDARD_KEY_SCOPES } from "./api-keys-settings-utils";
+import { useSecurityStatus } from "./security-status-store";
+import { StepUpDialog } from "./step-up-dialog";
+import { createManagedApiKey, keyPermissions, loadManagedApiKeys, MCP_KEY_SCOPES, revokeManagedApiKey, setMcpKeyOwnSendApproval, STANDARD_KEY_SCOPES } from "./api-keys-settings-utils";
 
 export function ApiKeysSettings() {
+	const headerClass = useSettingsHeaderClass();
 	const { t } = useLanguage();
 	const { mailboxes, selectedMailbox } = useSelectedMailbox();
+	const { status } = useSecurityStatus();
+	const [confirming, setConfirming] = useState(false);
 	const [keys, setKeys] = useState<ManagedApiKey[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [busy, setBusy] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
 	const [revokingId, setRevokingId] = useState<string | null>(null);
+	const [approvalSavingId, setApprovalSavingId] = useState<string | null>(null);
+	const [approvalKey, setApprovalKey] = useState<ManagedApiKey | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [name, setName] = useState("");
 	const [mcpAllowed, setMcpAllowed] = useState(false);
@@ -46,18 +56,29 @@ export function ApiKeysSettings() {
 		return () => { cancelled = true; window.removeEventListener("mailflare:api-keys-changed", refresh); };
 	}, [t]);
 
-	async function create(event: React.FormEvent) {
+	// A key that reaches mail needs a fresh confirmation first; a jmap key signs in like an app password.
+	const needsStepUp = mcpAllowed ? mcpScopes.some((scope) => !scope.startsWith("mcp:calendar-")) : standardScopes.some((scope) => !scope.startsWith("calendar:"));
+	const stepUpForAppPassword = !mcpAllowed && standardScopes.includes("jmap");
+
+	function submit(event: React.FormEvent) {
 		event.preventDefault();
+		if (needsStepUp) setConfirming(true);
+		else void create();
+	}
+
+	async function create(stepUpToken?: string) {
 		setBusy(true);
 		setError(null);
 		try {
-			const secret = await createManagedApiKey({ name: name.trim(), mcpAllowed, scopes: mcpAllowed ? mcpScopes : standardScopes, mailboxIds });
+			const secret = await createManagedApiKey({ name: name.trim(), mcpAllowed, scopes: mcpAllowed ? mcpScopes : standardScopes, mailboxIds }, stepUpToken);
 			setNewKey(secret);
 			setCreatedMcpAllowed(mcpAllowed);
 			setCopied(false);
 			setName("");
 			setKeys(await loadManagedApiKeys());
 		} catch (cause) {
+			// A refused confirmation is the dialog's to explain; anything else belongs on the form.
+			if (cause instanceof ClientRequestError && cause.code) throw cause;
 			setError(cause instanceof Error ? cause.message : t("apiKeys.createFailed"));
 		} finally { setBusy(false); }
 	}
@@ -74,14 +95,26 @@ export function ApiKeysSettings() {
 		} finally { setRevokingId(null); }
 	}
 
+	async function setOwnSendApproval(key: ManagedApiKey, canApproveOwnSends: boolean, stepUpToken?: string) {
+		setApprovalSavingId(key.id);
+		setError(null);
+		try {
+			await setMcpKeyOwnSendApproval(key.id, canApproveOwnSends, stepUpToken);
+			setKeys((current) => current.map((item) => item.id === key.id ? { ...item, canApproveOwnSends } : item));
+		} catch (cause) {
+			if (cause instanceof ClientRequestError && cause.code && stepUpToken) throw cause;
+			setError(cause instanceof Error ? cause.message : t("apiKeys.ownSendApproval.failed"));
+		} finally { setApprovalSavingId(null); }
+	}
+
 	return <div className="space-y-6">
-		<div className="flex items-center justify-between gap-4">
-			<h1 className="text-2xl md:text-3xl font-medium">{t("apiKeys.title")}</h1>
+		<div className={cn("flex items-center justify-between gap-4", headerClass)}>
+			<h2 className="text-xl font-semibold text-fg">{t("apiKeys.title")}</h2>
 		<Dialog open={createOpen} onOpenChange={(open) => { if (busy) return; setCreateOpen(open); setError(null); if (open && mailboxIds.length === 0) setMailboxIds([selectedMailbox?.id ?? mailboxes[0]?.id].filter((id): id is string => !!id)); if (!open) { setNewKey(null); setCopied(false); } }}>
 			<DialogTrigger asChild><Button type="button" className={mobilePrimaryActionAboveNavClass}><Plus className="h-4 w-4" />{t("apiKeys.new")}</Button></DialogTrigger>
 			<DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto">
 				<DialogHeader><DialogTitle>{newKey ? t("apiKeys.createdTitle") : t("apiKeys.createTitle")}</DialogTitle><DialogDescription>{newKey ? t("apiKeys.copyNow") : t("apiKeys.nameAndAccess")}</DialogDescription></DialogHeader>
-		{!newKey && <form onSubmit={(event) => void create(event)} className="space-y-4">
+		{!newKey && <form onSubmit={submit} className="space-y-4">
 			<div className="space-y-2"><Label htmlFor="managed-key-name">{t("apiKeys.keyName")}</Label><Input id="managed-key-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} placeholder={t("apiKeys.namePlaceholder")} /></div>
 			<label className="flex items-start gap-3 text-sm"><Checkbox checked={mcpAllowed} onChange={(event) => setMcpAllowed(event.target.checked)} /><span><strong>{t("apiKeys.allowMcp")}</strong><span className="mt-1 block text-neutral-500">{t("apiKeys.allowMcpHint")}</span></span></label>
 			<label className={`flex items-start gap-3 text-sm ${mcpAllowed ? "opacity-50" : ""}`}><Checkbox checked={!mcpAllowed && standardScopes.includes("jmap")} disabled={mcpAllowed} onChange={(event) => setStandardScopes((current) => event.target.checked ? [...current, "jmap"] : current.filter((scope) => scope !== "jmap"))} /><span><strong>{t("apiKeys.allowJmap")}</strong><span className="mt-1 block text-neutral-500">{mcpAllowed ? t("apiKeys.jmapNeedsStandard") : t("apiKeys.jmapHint")}</span></span></label>
@@ -93,24 +126,71 @@ export function ApiKeysSettings() {
 		{error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
 			</DialogContent>
 		</Dialog>
+		<StepUpDialog
+			open={confirming}
+			hasPassword={status?.passwordSet ?? false}
+			hasPasskey={(status?.passkeys.length ?? 0) > 0}
+			requireSecondFactor={status?.requireSecondFactor ?? false}
+			totpEnabled={status?.totpEnabled ?? false}
+			action={stepUpForAppPassword ? "app_password.create" : "api_key.create"}
+			title={stepUpForAppPassword ? t("appPasswords.stepUpTitle") : undefined}
+			description={stepUpForAppPassword ? t("appPasswords.stepUpDescription") : undefined}
+			onOpenChange={setConfirming}
+			onAuthorized={create}
+		/>
+		{approvalKey && <StepUpDialog
+			open
+			hasPassword={status?.passwordSet ?? false}
+			hasPasskey={(status?.passkeys.length ?? 0) > 0}
+			requireSecondFactor={status?.requireSecondFactor ?? false}
+			totpEnabled={status?.totpEnabled ?? false}
+			action="mcp_key.approve_own_sends"
+			title={t("apiKeys.ownSendApproval.label")}
+			description={t("apiKeys.ownSendApproval.description")}
+			onOpenChange={(open) => { if (!open) setApprovalKey(null); }}
+			onAuthorized={(token) => setOwnSendApproval(approvalKey, true, token)}
+		/>}
 		</div>
 		<p className="text-sm text-neutral-500">{t("apiKeys.description")}</p>
 		{error && !createOpen && <p role="alert" className="text-sm text-red-600">{error}</p>}
 		<section className="space-y-3">
 			{loading && <SectionRowSkeleton />}
-			{!loading && keys.length === 0 && <p className="rounded-2xl bg-white px-5 py-4 text-sm text-neutral-500">{t("apiKeys.none")}</p>}
-			<List>
-				{keys.map((key) => <ListRow key={key.id} className="px-5 py-4">
-					<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700"><KeyRound className="h-5 w-5" /></span>
-					<span className="min-w-0 flex-1 space-y-2">
-						<span className="flex min-w-0 flex-wrap items-center gap-2"><strong className="truncate text-sm font-semibold text-neutral-900">{key.name}</strong>{key.kind === "mcp" && <Badge variant="outline">MCP</Badge>}</span>
-						<span className="block truncate no-font-mono text-sm text-neutral-500">{key.prefix}… · {t("apiKeys.createdOn", { date: formatUserDate(key.createdAt, { dateStyle: "short" }) })} · {key.lastUsedAt ? t("apiKeys.lastUsed", { date: formatUserDate(key.lastUsedAt, { dateStyle: "short" }) }) : t("apiKeys.neverUsed")}</span>
-						<span className="flex flex-wrap gap-1">{keyPermissions(key).map((scope) => <Badge key={scope} variant="outline">{scope}</Badge>)}</span>
-						<span className="block text-xs text-neutral-500">{t("apiKeys.mailboxesLabel", { list: key.mailboxScopeEnabled || key.kind === "mcp" ? key.mailboxIds.map((id) => { const mailbox = mailboxes.find((item) => item.id === id); return mailbox ? `${mailbox.localPart}@${mailbox.hostname}` : id; }).join(", ") || t("common.none") : t("apiKeys.allAccessible") })}</span>
-					</span>
-					<Button type="button" size="sm" variant="outline" disabled={revokingId === key.id} onClick={() => void revoke(key)}><Trash2 className="h-4 w-4" />{revokingId === key.id ? t("common.revoking") : t("common.revoke")}</Button>
-				</ListRow>)}
-			</List>
+			{!loading && keys.length === 0 && <p className="text-sm text-fg-muted">{t("apiKeys.none")}</p>}
+			{keys.length > 0 && <Table>
+				<thead><tr><th>{t("common.name")}</th><th>{t("appPasswords.colAccess")}</th><th>{t("common.activity")}</th><th><span className="sr-only">{t("common.actions")}</span></th></tr></thead>
+				<tbody>
+					{keys.map((key) => <tr key={key.id}>
+						<td>
+							<span className="flex items-center gap-2"><strong className="font-semibold text-fg">{key.name}</strong>{key.kind === "mcp" && <Badge variant="outline">MCP</Badge>}</span>
+							<span className="mt-1 block whitespace-nowrap text-fg-muted">{key.prefix}…</span>
+						</td>
+						<td className="space-y-2">
+							<span className="flex flex-wrap gap-1">{keyPermissions(key).map((scope) => <Badge key={scope} variant="outline">{scope}</Badge>)}</span>
+							<span className="block text-xs text-fg-muted">{t("apiKeys.mailboxesLabel", { list: key.mailboxScopeEnabled || key.kind === "mcp" ? key.mailboxIds.map((id) => { const mailbox = mailboxes.find((item) => item.id === id); return mailbox ? `${mailbox.localPart}@${mailbox.hostname}` : id; }).join(", ") || t("common.none") : t("apiKeys.allAccessible") })}</span>
+							{key.kind === "mcp" && keyPermissions(key).includes("mcp:request-send") && <span className="flex items-start gap-3">
+								<span className="flex-1">
+									<span id={`own-send-label-${key.id}`} className="block text-sm font-medium text-fg">{t("apiKeys.ownSendApproval.label")}</span>
+									<span id={`own-send-description-${key.id}`} className="mt-1 block text-xs text-fg-muted">{t("apiKeys.ownSendApproval.description")}</span>
+								</span>
+								<Switch
+									aria-labelledby={`own-send-label-${key.id}`}
+									aria-describedby={`own-send-description-${key.id}`}
+									checked={key.canApproveOwnSends}
+									disabled={approvalSavingId !== null}
+									onCheckedChange={(next) => { if (next) setApprovalKey(key); else void setOwnSendApproval(key, false); }}
+								/>
+							</span>}
+						</td>
+						<td className="whitespace-nowrap text-fg-muted">
+							<span className="block">{t("apiKeys.createdOn", { date: formatUserDate(key.createdAt, { dateStyle: "short" }) })}</span>
+							<span className="block">{key.lastUsedAt ? t("apiKeys.lastUsed", { date: formatUserDate(key.lastUsedAt, { dateStyle: "short" }) }) : t("apiKeys.neverUsed")}</span>
+						</td>
+						<td className="text-right">
+							<TableAction label={t("common.revoke")} name={key.name} disabled={revokingId === key.id} onClick={() => void revoke(key)}><Trash2 className="h-4 w-4" /></TableAction>
+						</td>
+					</tr>)}
+				</tbody>
+			</Table>}
 		</section>
 	</div>;
 }

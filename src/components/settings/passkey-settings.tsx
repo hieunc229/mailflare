@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useRef, useState } from "react";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { AlertTriangle, CheckCircle2, KeyRound, Pencil, Plus, ShieldCheck, ShieldOff, Trash2 } from "@/components/icons";
@@ -150,7 +151,18 @@ export function PasskeySettings() {
 		}
 	}
 
-	if (!status) return <p role={loadFailed ? "alert" : undefined} className="text-sm text-neutral-500">{loadFailed ? t("passkey.loadFailed") : t("mfa.loading")}</p>;
+	if (!status) {
+		if (loadFailed) return <p role="alert" className="text-sm text-neutral-500">{t("passkey.loadFailed")}</p>;
+		return (
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<Skeleton className="h-5 w-40" />
+				<Button type="button" disabled>
+					<Plus className="h-4 w-4" />
+					{t("passkey.add")}
+				</Button>
+			</div>
+		);
+	}
 
 	// Password accounts can fall back to password sign-in; passkey-only accounts cannot.
 	const canRemove = status.passkeys.length > 1 || status.passwordSet;
@@ -182,7 +194,7 @@ export function PasskeySettings() {
 
 	return (
 		<div className="space-y-5">
-			<div className="rounded-2xl bg-neutral-50 p-4">
+			<div>
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<div className="flex min-w-0 items-start gap-3">
 						{status.passkeys.length > 0 ? (
@@ -218,11 +230,11 @@ export function PasskeySettings() {
 			{notice && <p role="status" className="text-sm text-neutral-500">{notice}</p>}
 
 			{status.passkeys.length > 0 && (
-				<ul className="divide-y divide-neutral-100 rounded-2xl border border-neutral-100">
+				<ul className="divide-y divide-line-subtle border-y border-line-subtle">
 					{status.passkeys.map((passkey) => (
 						<li
 							key={passkey.id}
-							className={`flex items-center justify-between gap-4 px-4 py-3 transition-colors ${checkedId === passkey.id ? "bg-green-50/70" : ""}`}
+							className={`flex items-center justify-between gap-4 py-3 transition-colors ${checkedId === passkey.id ? "bg-green-50/70" : ""}`}
 						>
 							<div className="flex min-w-0 items-start gap-3">
 								<KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400" />

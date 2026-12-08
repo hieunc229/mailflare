@@ -6,7 +6,7 @@ import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { SettingRow } from "@/design-system";
 import { updatePassword } from "./utils";
 import { authErrorText } from "@/lib/auth/error-messages";
 import { ClientRequestError } from "@/lib/http/client-error";
@@ -28,7 +28,7 @@ export function PasswordSettings() {
 	const [message, setMessage] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
-	const [pending, setPending] = useState<"set" | "remove" | null>(null);
+	const [pending, setPending] = useState<"set" | "remove" | "change" | null>(null);
 	const [confirmRemove, setConfirmRemove] = useState(false);
 	const [passwordProof, setPasswordProof] = useState<string | null>(null);
 
@@ -40,14 +40,13 @@ export function PasswordSettings() {
 			setError(t("settings.password.mismatch"));
 			return;
 		}
+		if (status?.requireSecondFactor) {
+			setPending("change");
+			return;
+		}
 		setBusy(true);
 		try {
-			await updatePassword(currentPassword, newPassword);
-			setCurrentPassword("");
-			setNewPassword("");
-			setConfirmPassword("");
-			setMessage(t("settings.password.changed"));
-			await refreshSecurityStatus(true);
+			await saveChange();
 		} catch (err) {
 			setError(authErrorText(err instanceof ClientRequestError ? err.code : undefined, t, "settings.password.failed"));
 		} finally {
@@ -55,10 +54,23 @@ export function PasswordSettings() {
 		}
 	}
 
+	async function saveChange(stepUpToken?: string) {
+		await updatePassword(currentPassword, newPassword, stepUpToken);
+		setCurrentPassword("");
+		setNewPassword("");
+		setConfirmPassword("");
+		setMessage(t("settings.password.changed"));
+		await refreshSecurityStatus(true);
+	}
+
 	async function authorized(token: string) {
 		setError(null);
 		if (pending === "set") {
 			setPasswordProof(token);
+			setPending(null);
+			return;
+		} else if (pending === "change") {
+			await saveChange(token);
 			setPending(null);
 			return;
 		} else {
@@ -94,37 +106,37 @@ export function PasswordSettings() {
 		}
 	}
 
-	if (!status) return <p role={loadFailed ? "alert" : undefined} className="text-sm text-neutral-500">{loadFailed ? t("settings.password.failed") : t("mfa.loading")}</p>;
+	if (!status && loadFailed) return <p role="alert" className="text-sm text-neutral-500">{t("settings.password.failed")}</p>;
+	// Most accounts have a password, so that form shows while the status loads; its buttons wait for it.
+	const passwordSet = status?.passwordSet ?? true;
+	const hasPasskeys = !status || status.passkeys.length > 0;
 
 	return (
 		<div className="space-y-4">
-			{status.passwordSet ? (
+			{passwordSet ? (
 				<form onSubmit={change} className="space-y-4">
-					<div className="space-y-2">
-						<Label htmlFor="currentPassword">{t("settings.password.current")}</Label>
+					<SettingRow label={t("settings.password.current")} htmlFor="currentPassword">
 						<Input id="currentPassword" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="newPassword">{t("settings.password.new")}</Label>
+					</SettingRow>
+					<SettingRow label={t("settings.password.new")} htmlFor="newPassword">
 						<Input id="newPassword" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="confirmPassword">{t("settings.password.confirm")}</Label>
+					</SettingRow>
+					<SettingRow label={t("settings.password.confirm")} htmlFor="confirmPassword">
 						<Input id="confirmPassword" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
-					</div>
+					</SettingRow>
 					<div className="flex flex-wrap items-center gap-3">
-						<Button type="submit" disabled={busy}>{busy ? t("settings.password.changing") : t("settings.password.change")}</Button>
+						<Button type="submit" disabled={!status || busy}>{busy ? t("settings.password.changing") : t("settings.password.change")}</Button>
 						<Button
 							type="button"
 							variant="outline"
 							onClick={() => setConfirmRemove(true)}
-							disabled={busy || status.passkeys.length === 0}
-							title={status.passkeys.length === 0 ? t("passkey.addBeforeRemovingPassword") : undefined}
+							disabled={!status || busy || status.passkeys.length === 0}
+							title={!hasPasskeys ? t("passkey.addBeforeRemovingPassword") : undefined}
 						>
 							{t("passkey.removePassword")}
 						</Button>
 					</div>
-					{status.passkeys.length === 0 ? (
+					{!status ? null : !hasPasskeys ? (
 						<p className="text-xs leading-5 text-neutral-500">{t("passkey.addBeforeRemovingPassword")}</p>
 					) : (
 						// Without a second step the password is the weakest factor, so the
@@ -148,14 +160,12 @@ export function PasswordSettings() {
 					}}
 				>
 					<p className="text-sm text-neutral-500">{t("passkey.noPassword")}</p>
-					<div className="space-y-2">
-						<Label htmlFor="setPassword">{t("settings.password.new")}</Label>
+					<SettingRow label={t("settings.password.new")} htmlFor="setPassword">
 						<Input id="setPassword" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="setPasswordConfirm">{t("settings.password.confirm")}</Label>
+					</SettingRow>
+					<SettingRow label={t("settings.password.confirm")} htmlFor="setPasswordConfirm">
 						<Input id="setPasswordConfirm" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
-					</div>
+					</SettingRow>
 					<Button type="submit" disabled={busy}>
 						<KeyRound className="h-4 w-4" />
 						{t("passkey.setPassword")}
@@ -191,13 +201,13 @@ export function PasswordSettings() {
 				</DialogContent>
 			</Dialog>
 
-			<StepUpDialog
+			{status && <><StepUpDialog
 				open={!!pending}
 				hasPassword={status.passwordSet}
 				hasPasskey={status.passkeys.length > 0}
 				requireSecondFactor={status.requireSecondFactor}
 				totpEnabled={status.totpEnabled}
-				action={pending === "set" ? "password.set" : "password.remove"}
+				action={pending === "set" ? "password.set" : pending === "change" ? "password.change" : "password.remove"}
 				onOpenChange={(open) => !open && setPending(null)}
 				onAuthorized={authorized}
 			/>
@@ -208,7 +218,7 @@ export function PasswordSettings() {
 				busy={busy}
 				onOpenChange={() => {}}
 				onChoose={(choice) => void choosePasswordPolicy(choice)}
-			/>
+			/></>}
 		</div>
 	);
 }

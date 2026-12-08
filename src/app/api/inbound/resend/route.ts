@@ -51,6 +51,6 @@ export async function POST(request: Request) {
 	if (!rawResponse.ok) return NextResponse.json({ error: "Could not download the raw message" }, { status: 502 });
 
 	const recipients = [...(email.to ?? []), ...(email.cc ?? []), ...(email.bcc ?? [])].flatMap((value) => getEmailAddressList(value));
-	const result = await intakeProviderMail(env, { from: getEmailAddress(email.from), recipients, raw: await rawResponse.arrayBuffer() });
+	const result = await intakeProviderMail(env, { provider: "resend", from: getEmailAddress(email.from), recipients, raw: await rawResponse.arrayBuffer() });
 	return NextResponse.json(result);
 }

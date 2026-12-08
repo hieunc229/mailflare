@@ -1,5 +1,37 @@
 import type { OxlintConfig } from "vite-plus/lint";
 
+// Screens already on the design system. Violations in them fail the lint; elsewhere they only warn.
+const designSystemMigrated = [
+  "src/app/**/settings/inbox/page.tsx",
+  "src/app/**/activity/page.tsx",
+  "src/components/messages/message-source-dialog.tsx",
+  "src/components/message-actions/message-actions.tsx",
+  "src/components/message-actions/message-reply-bar.tsx",
+  "src/components/messages/bulk-message-toolbar.tsx",
+  "src/design-system/patterns/**"
+];
+
+function designSystemRules(level: "off" | "warn" | "error") {
+  return {
+    "design-system/no-raw-element": level,
+    "design-system/no-hardcoded-color": level,
+    "design-system/no-palette-color": level,
+    "design-system/no-arbitrary-value": level,
+    "no-restricted-imports": level === "off" ? "off" as const : [level, {
+      "patterns": [
+        {
+          "group": ["@radix-ui/*", "@phosphor-icons/*"],
+          "message": "Use components from `@/design-system` (icons: `@/components/icons`). See src/design-system/DESIGN_SYSTEM.md."
+        },
+        {
+          "group": ["@/components/ui/*", "@/design-system/primitives/*", "@/design-system/patterns/*"],
+          "message": "Import from `@/design-system`, the only public entry point."
+        }
+      ]
+    }] as ["warn" | "error", { patterns: { group: string[]; message: string }[] }]
+  };
+}
+
 const lintConfig = {
   "plugins": [
     "eslint",
@@ -18,6 +50,7 @@ const lintConfig = {
   },
   // These JS plugins preserve coverage missing from native Oxlint.
   "jsPlugins": [
+    "./src/design-system/lint/plugin.mjs",
     {
       "name": "nextjs-js",
       "specifier": "@next/eslint-plugin-next"
@@ -145,7 +178,8 @@ const lintConfig = {
     "typescript/no-wrapper-object-types": "error",
     "typescript/prefer-as-const": "error",
     "typescript/prefer-namespace-keyword": "error",
-    "typescript/triple-slash-reference": "error"
+    "typescript/triple-slash-reference": "error",
+    ...designSystemRules("warn")
   },
   "ignorePatterns": [
     ".next/**",
@@ -162,6 +196,37 @@ const lintConfig = {
     "next-env.d.ts"
   ],
   "overrides": [
+    {
+      "files": designSystemMigrated,
+      "rules": designSystemRules("error")
+    },
+    {
+      // The design system owns the raw elements, libraries and example class strings.
+      "files": [
+        "src/design-system/primitives/**",
+        "src/design-system/lint/**",
+        "src/components/ui/**",
+        "src/components/icons.tsx",
+        "src/components/icons-types.d.ts",
+        "src/components/icons-utils.ts"
+      ],
+      "rules": designSystemRules("off")
+    },
+    {
+      // The scale and layer definitions are where the allowed arbitrary values live.
+      "files": ["src/design-system/tokens/**"],
+      "rules": {
+        "design-system/no-arbitrary-value": "off"
+      }
+    },
+    {
+      "files": ["src/design-system/patterns/**", "src/design-system/gallery/**"],
+      "rules": {
+        "design-system/no-raw-element": "off",
+        "design-system/no-arbitrary-value": "off",
+        "no-restricted-imports": "off"
+      }
+    },
     {
       "files": [
         "**/*.d.ts"

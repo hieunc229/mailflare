@@ -8,6 +8,9 @@ import { dispatchUpdateWorkflow, getUpdateStatus } from "@/app/api/admin/update/
 
 const SETTINGS_ID = "default";
 
+/** Databases this isolate has already found (or brought) up to date with its bundled migrations. */
+const migrationsSettled = new WeakSet<object>();
+
 /** False until migration 0089 adds the column, so the cron does nothing on an older schema. */
 export async function getAutoUpdateSettings(env: CloudflareEnv): Promise<{ enabled: boolean; channel: UpdateChannel }> {
 	try {
@@ -35,12 +38,18 @@ export async function runAutoUpdate(env: CloudflareEnv) {
 	const settings = await getAutoUpdateSettings(env);
 	if (!settings.enabled) return;
 
-	try {
-		const migrations = await getMigrationStatus(env.DB);
-		if (migrations.pending.length && !migrations.unknown.length) await applyPendingMigrations(env.DB);
-	} catch (error) {
-		console.error("Auto-update migration failed", error);
-		return;
+	// The bundled migrations are fixed for the life of this isolate, and a deploy that brings new ones starts a new
+	// isolate. Once this code has seen the database up to date, asking again every five minutes only re-reads the
+	// schema catalogue and the whole ledger (billed per row on D1).
+	if (!migrationsSettled.has(env.DB_PRIMARY ?? env.DB)) {
+		try {
+			let migrations = await getMigrationStatus(env.DB);
+			if (migrations.pending.length && !migrations.unknown.length) migrations = await applyPendingMigrations(env.DB);
+			if (migrations.ready) migrationsSettled.add(env.DB_PRIMARY ?? env.DB);
+		} catch (error) {
+			console.error("Auto-update migration failed", error);
+			return;
+		}
 	}
 
 	try {
@@ -49,7 +58,7 @@ export async function runAutoUpdate(env: CloudflareEnv) {
 		if (!status.available || !target) return;
 		const [row] = await getDb(env).select({ version: appSettings.autoUpdateDispatchedVersion }).from(appSettings).where(eq(appSettings.id, SETTINGS_ID)).limit(1);
 		if (row?.version === target) return;
-		await dispatchUpdateWorkflow();
+		await dispatchUpdateWorkflow(status.targetCommit ?? status.targetTag);
 		await getDb(env).update(appSettings).set({ autoUpdateDispatchedVersion: target }).where(eq(appSettings.id, SETTINGS_ID));
 	} catch (error) {
 		console.error("Auto-update dispatch failed", error);

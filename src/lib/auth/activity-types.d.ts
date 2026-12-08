@@ -10,11 +10,15 @@ export type AuthActivityAction =
 	| "auth.passkey_removed"
 	| "auth.passkey_renamed"
 	| "auth.password_set"
+	| "auth.password_changed"
+	| "auth.login_email_changed"
 	| "auth.password_removed"
 	| "auth.recovery_started"
 	| "auth.recovery_completed"
 	| "auth.admin_recovery_created"
-	| "auth.admin_password_reset";
+	| "auth.admin_password_reset"
+	| "auth.app_password_created"
+	| "auth.app_password_revoked";
 
 export type AuthActivityMetadata = {
 	ipAddress: string;

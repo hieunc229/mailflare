@@ -4,7 +4,7 @@ import { DomainRouting } from "@/components/settings/domain-routing/domain-routi
 
 export default function SettingsRulesPage() {
 	return (
-		<div className="space-y-8">
+		<div className="space-y-12">
 			<PageHeading labelKey="settings.nav.rules" />
 			{/* <div>
 				<h1 className="text-2xl md:text-3xl font-medium text-neutral-900">Rules</h1>
@@ -12,10 +12,10 @@ export default function SettingsRulesPage() {
 					Rules for the selected inbox.
 				</p>
 			</div> */}
-			<div>
+			<div data-setting-section="" className="pb-6 empty:hidden">
 				<DomainRouting />
 			</div>
-			<div className="py-6">
+			<div data-setting-section="" className="py-6 [div:empty+&]:pt-0">
 				<InboxRules />
 			</div>
 		</div>

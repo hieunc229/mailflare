@@ -1,5 +1,7 @@
 "use client";
 
+import { InfoHint } from "@/design-system";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { Copy, KeyRound, Smartphone } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
@@ -61,9 +63,23 @@ export function TwoStepSettings() {
 			<div className="space-y-5">
 				<div>
 					<h2 className="text-lg font-semibold text-neutral-900">{t("twoStep.title")}</h2>
-					<p className="mt-1 text-sm text-neutral-500">{t("twoStep.description")}</p>
+					<p className="mt-1 text-sm text-neutral-500">{t("twoStep.description")} <InfoHint text={t("twoStep.descriptionInfo")} /></p>
 				</div>
-				<p role={loadFailed ? "alert" : undefined} className="text-sm text-neutral-500">{loadFailed ? t("mfa.loadFailed") : t("mfa.loading")}</p>
+				{loadFailed ? (
+					<p role="alert" className="text-sm text-neutral-500">{t("mfa.loadFailed")}</p>
+				) : (
+					<div className="divide-y divide-line-subtle border-y border-line-subtle">
+						{([["twoStep.passkeyTitle", KeyRound], ["twoStep.authenticatorTitle", Smartphone]] as const).map(([key, Icon]) => (
+							<div key={key} className="flex items-start gap-3 py-4">
+								<Icon className="mt-0.5 h-5 w-5 shrink-0 text-neutral-400" />
+								<div className="space-y-2">
+									<h3 className="text-sm font-semibold text-neutral-900">{t(key)}</h3>
+									<Skeleton className="h-4 w-48" />
+								</div>
+							</div>
+						))}
+					</div>
+				)}
 			</div>
 		);
 	}
@@ -126,7 +142,7 @@ export function TwoStepSettings() {
 						/>
 					)}
 				</div>
-				<p className="mt-1 text-sm text-neutral-500">{status.passwordSet ? t("twoStep.description") : t("twoStep.passwordlessDescription")}</p>
+				<p className="mt-1 text-sm text-neutral-500">{status.passwordSet ? t("twoStep.description") : t("twoStep.passwordlessDescription")}{status.passwordSet && <> <InfoHint text={t("twoStep.descriptionInfo")} /></>}</p>
 			</div>
 
 			{status.passwordSet && !hasAnyFactor && (
@@ -135,9 +151,9 @@ export function TwoStepSettings() {
 
 			{/* An enabled authenticator stays visible on a passwordless account so it can be turned off. */}
 			{(status.passwordSet || status.totpEnabled) && (
-				<div className="divide-y divide-neutral-100 rounded-2xl border border-neutral-100">
+				<div className="divide-y divide-line-subtle border-y border-line-subtle">
 					{status.passwordSet && (
-						<div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+						<div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
 							<div className="flex items-start gap-3">
 								<KeyRound className={`mt-0.5 h-5 w-5 shrink-0 ${status.passkeys.length > 0 ? "text-green-600" : "text-neutral-400"}`} />
 								<div>
@@ -152,7 +168,7 @@ export function TwoStepSettings() {
 							</Button>
 						</div>
 					)}
-					<div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+					<div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
 						<div className="flex items-start gap-3">
 							<Smartphone className={`mt-0.5 h-5 w-5 shrink-0 ${status.totpEnabled ? "text-green-600" : "text-neutral-400"}`} />
 							<div>

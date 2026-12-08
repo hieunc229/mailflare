@@ -235,7 +235,7 @@ test("POST rejects normalized duplicates that only differ by dots or +tags", asy
 	const dotted = await aliasesRoute.POST(apiRequest("POST", { domainId: "d1", localPart: "a.lice" }), context("m1"));
 	assert.equal(dotted.status, 409);
 	const tagged = await aliasesRoute.POST(apiRequest("POST", { domainId: "d1", localPart: "sh.op+extra" }), context("m1"));
-	assert.equal(tagged.status, 409);
+	assert.equal(tagged.status, 400, "+ is reserved for tags, so it is not a valid name");
 });
 
 test("routing cleanup still sees disabled aliases while sender lookups do not", async () => {

@@ -31,6 +31,7 @@ await build({
 			import { createRoot } from "react-dom/client";
 			import { act } from "react";
 			import { LanguageProvider } from "./src/components/language-provider";
+			import en from "./src/lib/i18n/en.json";
 			import Panel from "./src/app/(admin)/domains/AwsCredentialsPanel";
 			import { ApiError, requestJson } from "./src/app/(admin)/domains/api";
 			export { ApiError, requestJson };
@@ -44,21 +45,23 @@ await build({
 				await act(async () => {
 					root.render(createElement(LanguageProvider, { initialLocale: "en" }, createElement(Panel, { need: "sending" })));
 				});
-				return async function fillAndSave() {
-					const inputs = container.querySelectorAll("input");
-					const setValue = (input, value) => {
-						const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set;
-						setter.call(input, value);
-						input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-					};
-					await act(async () => {
-						setValue(inputs[0], "AKIAIOSFODNN7EXAMPLE");
-						setValue(inputs[1], "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
-						setValue(inputs[2], "us-east-1");
-					});
-					await act(async () => {
-						container.querySelector("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
-					});
+				// Each credential has its own save button; nothing is sent until all three were saved once.
+				const click = (element) => element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+				const values = { "aws.accessKeyId": "AKIAIOSFODNN7EXAMPLE", "aws.secretKey": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "aws.region": "us-east-1" };
+				return async function fillAndSave(keys = Object.keys(values)) {
+					for (const key of keys) {
+						const label = en[key];
+						const named = (name) => container.querySelector('[aria-label="' + en[name].replace("{label}", label) + '"]');
+						// A value already saved reads as text until clicked.
+						const edit = named("domains.editCredential");
+						if (edit) await act(async () => { click(edit); });
+						const input = container.querySelector('input[aria-label="' + label + '"]');
+						await act(async () => {
+							Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set.call(input, values[key]);
+							input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+						});
+						await act(async () => { click(named("domains.saveCredential")); });
+					}
 				};
 			}
 		`,
@@ -140,7 +143,7 @@ test("a refusal body that carries no report leaves the panel as it was", async (
 	const save = await renderPanel();
 	await save();
 
-	assert.equal(document.querySelector("body details"), null);
+	assert.ok(document.querySelector("body details") === null);
 	assert.match(document.querySelector("body [role=alert]").textContent, /AWS rejected these credentials/);
 });
 
@@ -154,10 +157,11 @@ test("a successful save keeps the credentials row and drops the refusal block", 
 	const save = await renderPanel();
 	await save();
 	assert.ok(document.querySelector("body details"));
-	await save();
+	// The refused region keeps its save button, which sends the three again once the IAM policy is attached.
+	await save(["aws.region"]);
 
-	assert.equal(document.querySelector("body details"), null, "the refused report is cleared once the credentials save");
-	assert.equal(document.querySelector("body [role=alert]"), null);
+	assert.ok(document.querySelector("body details") === null, "the refused report is cleared once the credentials save");
+	assert.ok(document.querySelector("body [role=alert]") === null);
 });
 
 test("the admin API answers a refused save with the policy it tells the admin to attach", async () => {
