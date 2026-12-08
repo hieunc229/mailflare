@@ -693,6 +693,14 @@
         "ALTER TABLE \"dav_collections\" ADD COLUMN \"seed_started_at\" bigint;",
         "ALTER TABLE \"dav_collections\" ADD COLUMN \"seed_cursor\" text;"
       ]
+    },
+    {
+      "name": "0043_starred_and_thread_indexes.sql",
+      "statements": [
+        "CREATE INDEX \"messages_starred_idx\" ON \"messages\" USING btree (\"mailbox_id\",\"starred\",\"created_at\" desc,\"id\" desc);",
+        "DROP INDEX IF EXISTS \"messages_thread_idx\";",
+        "CREATE INDEX \"messages_thread_idx\" ON \"messages\" USING btree (\"mailbox_id\",\"thread_id\",\"id\");"
+      ]
     }
   ]
 }

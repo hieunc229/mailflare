@@ -651,6 +651,12 @@
         "ALTER TABLE `dav_collections` ADD `seed_started_at` bigint;",
         "ALTER TABLE `dav_collections` ADD `seed_cursor` text;"
       ]
+    },
+    {
+      "name": "0043_starred_and_thread_indexes.sql",
+      "statements": [
+        "CREATE INDEX `messages_starred_idx` ON `messages` (`mailbox_id`,`starred`,`created_at`,`id`);"
+      ]
     }
   ]
 }

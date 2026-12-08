@@ -465,7 +465,9 @@ export const messages = sqliteTable(
 		index("messages_user_created_idx").on(t.userId, t.createdAt),
 		index("messages_mailbox_idx").on(t.mailboxId),
 		index("messages_folder_idx").on(t.folderId),
-		index("messages_thread_idx").on(t.mailboxId, t.threadId),
+		// `id` makes it cover thread lookups; without it SQLite picks a wider index and walks the whole mailbox.
+		index("messages_thread_idx").on(t.mailboxId, t.threadId, t.id),
+		index("messages_starred_idx").on(t.mailboxId, t.starred, desc(t.createdAt), desc(t.id)),
 		index("messages_provider_message_idx").on(t.mailboxId, t.providerMessageId),
 		index("messages_raw_r2_key_idx").on(t.rawR2Key),
 		index("messages_trashed_at_idx").on(t.trashedAt),

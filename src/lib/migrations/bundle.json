@@ -1120,6 +1120,14 @@
         "ALTER TABLE `dav_collections` ADD `seed_started_at` integer;",
         "ALTER TABLE `dav_collections` ADD `seed_cursor` text;"
       ]
+    },
+    {
+      "name": "0119_starred_and_thread_indexes.sql",
+      "statements": [
+        "CREATE INDEX `messages_starred_idx` ON `messages` (`mailbox_id`,`starred`,`created_at` DESC,`id` DESC);",
+        "DROP INDEX IF EXISTS `messages_thread_idx`;",
+        "CREATE INDEX `messages_thread_idx` ON `messages` (`mailbox_id`,`thread_id`,`id`);"
+      ]
     }
   ]
 }
