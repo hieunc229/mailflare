@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { matchesPageSearch } from "@/components/admin-search-utils";
 import { Bot, Download, Inbox, KeyRound, LockKeyhole, Mail, Palette, Route, Search, ShieldCheck, Upload, UserRound } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
@@ -23,7 +24,7 @@ const ICONS: Record<string, typeof Search> = {
 	"/settings/export": Download,
 };
 
-export function SettingsNav({ section: activeSection, getHref, query, onQueryChange }: { section: string; getHref: (section: string) => string; query: string; onQueryChange: (query: string) => void }) {
+export function SettingsNav({ section: activeSection, getHref, query, onQueryChange, mobileAccount }: { section: string; getHref: (section: string) => string; query: string; onQueryChange: (query: string) => void; mobileAccount?: ReactNode }) {
 	const { t } = useLanguage();
 	const user = useCurrentUser();
 	const canManageMailboxes = user?.canManageMailboxes === true;
@@ -38,7 +39,8 @@ export function SettingsNav({ section: activeSection, getHref, query, onQueryCha
 				<Search aria-hidden="true" className="pointer-events-none absolute left-7 md:left-10 top-1/2 mt-1.5 h-4 w-4 -translate-y-1/2 text-fg-muted md:mt-0" />
 				<Input type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} aria-label={t("admin.search")} placeholder={t("common.search")} className="pl-9" />
 			</div>
-			<div className="flex min-h-0 gap-4 overflow-x-auto py-3 pl-4 pr-14 md:flex-col md:gap-7 md:overflow-y-auto md:px-4 md:pb-6 md:pt-6">
+			<div className="flex min-h-0 items-center md:flex-col md:items-stretch">
+			<div className="flex min-h-0 min-w-0 flex-1 gap-4 overflow-x-auto py-3 pl-4 pr-2 md:flex-col md:gap-7 md:overflow-y-auto md:px-4 md:pb-6 md:pt-6">
 				{sections.map((section) => (
 					<div key={section.labelKey} className="shrink-0 md:space-y-3">
 						<h2 className="hidden px-3 text-sm font-semibold text-fg-muted md:block">
@@ -68,6 +70,9 @@ export function SettingsNav({ section: activeSection, getHref, query, onQueryCha
 						</nav>
 					</div>
 				))}
+			</div>
+			{/* Stays put while the menu beside it scrolls. */}
+			<div className="relative mr-3 h-10 w-10 shrink-0 md:hidden">{mobileAccount}</div>
 			</div>
 		</div>
 	);

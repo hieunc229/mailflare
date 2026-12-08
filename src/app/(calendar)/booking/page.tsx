@@ -7,7 +7,8 @@ import Link from "next/link";
 import { headerButtonClass, mobilePrimaryActionClass } from "@/components/page-header-utils";
 import clsx from "clsx";
 import { CalendarDays, Check, Clock3, Copy, ExternalLink, MapPin, MoreHorizontal, Plus } from "@/components/icons";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
+import { AppToaster } from "@/components/app-toaster";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/design-system";
 import { RouteLoadingBarPortal } from "@/components/route-loading-bar-portal";
@@ -120,7 +121,7 @@ export default function BookingsPage() {
 	}
 
 	return <div className={clsx("flex h-full min-h-0 flex-col bg-[#f6f8fc] pl-3 max-md:pl-0 transition-[gap] duration-200 ease-in-out motion-reduce:transition-none lg:flex-row", minimal ? "gap-0" : "gap-3")}>
-		<Toaster position="bottom-left" />
+		<AppToaster />
 		{loading && <RouteLoadingBarPortal />}
 		{headerTarget && createPortal(
 			<div className="flex min-w-0 flex-1 items-center justify-between gap-3">

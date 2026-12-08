@@ -531,6 +531,16 @@ button {
 	}
 }
 
+/* iOS Safari zooms the page when a focused field's text is under 16px and keeps that zoom after blur, which clips every screen. Unlayered so it beats text-sm; pinch zoom stays available. */
+@media (pointer: coarse) {
+	input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]),
+	select,
+	textarea,
+	[contenteditable="true"] {
+		font-size: 16px;
+	}
+}
+
 /* Keeps a full-screen app shell clear of the notch, home indicator and landscape cut-outs in standalone iOS (viewport-fit=cover). */
 @utility safe-area {
 	padding-top: env(safe-area-inset-top);
@@ -562,6 +572,32 @@ button {
 
 [data-settings-content] [data-setting-row]:has(+ [data-setting-row]) {
 	margin-block-end: 0;
+}
+
+/* Settings modal on phones: switches and picture dropdowns sit beside their label; other fields are full width and taller. */
+@media (max-width: 767px) {
+	[data-settings-content] [data-setting-row]:has(> div > [role="switch"], > div > [data-choice-trigger]) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	[data-settings-content] [data-setting-row] > div > :not([role="switch"]) {
+		max-width: none;
+	}
+
+	[data-settings-content] input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"], [aria-hidden="true"]) {
+		height: 3rem;
+		padding-inline: 1rem;
+	}
+
+	[data-settings-content] span:has(> [role="combobox"]) {
+		display: flex;
+		width: 100%;
+		padding-inline: 1rem;
+	}
+
+	[data-settings-content] span > [role="combobox"] {
+		min-height: 3rem;
+	}
 }
 
 /* No divider or gap between a page heading and the first setting under it. */

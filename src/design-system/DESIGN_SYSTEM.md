@@ -305,7 +305,7 @@ Info circle with extra detail. Descriptions are one sentence of at most 12 words
 ```
 
 ### ChoicePicker, Preview
-Pick one of a few options by its picture (theme, layout). `Preview` draws a tiny app window: `tone` `auto|light|dark|system`, `layout` `message|columns|rows`.
+Pick one of a few options by its picture (theme, layout). `Preview` draws a tiny app window: `tone` `auto|light|dark|system`, `layout` `message|columns|rows`. Below `md` it is a dropdown showing each option's picture and label.
 ```tsx
 <ChoicePicker label="Theme" value={theme} onChange={setTheme} options={[{ value: "light", label: "Light", preview: <Preview tone="light" /> }]} />
 ```

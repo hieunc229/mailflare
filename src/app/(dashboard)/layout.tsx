@@ -27,7 +27,7 @@ import { useAssistantAvailability } from "./use-assistant-availability";
 import { RouteTitle } from "@/components/route-title";
 import { useAppBadge } from "@/hooks/use-app-badge";
 import { UndoToasts } from "@/components/messages/undo-toasts";
-import { Toaster } from "react-hot-toast";
+import { AppToaster } from "@/components/app-toaster";
 import { PromotionToast } from "@/components/messages/promotion-toast";
 import { SettingsModal } from "@/components/settings/settings-modal";
 
@@ -98,9 +98,9 @@ export default function DashboardLayout({
                       </aside>
                     </div>
                   </div>
-                  <FloatingComposer showButton />
+                  <FloatingComposer showButton={!assistantVisible} />
                   <UndoToasts />
-                  <Toaster position="bottom-left" containerClassName="text-sm" />
+                  <AppToaster />
                   <PromotionToast />
                 </div>
               </ShortcutsProvider>
