@@ -323,8 +323,8 @@ export function UndoToasts() {
 					}}
 					className={cn(
 						"pointer-events-none fixed z-30 flex max-h-[calc(100dvh-6rem)] w-[calc(100vw-3rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/60",
-						"inset-x-6 bottom-[max(5rem,calc(env(safe-area-inset-bottom,0px)+4.5rem))]",
-						"md:bottom-6 md:w-[min(24rem,calc(100vw-3rem))] md:[inset-inline-end:auto] md:[inset-inline-start:1.5rem]",
+						"inset-x-6 top-[max(0.75rem,env(safe-area-inset-top,0px))] max-md:z-[500]",
+						"md:top-auto md:bottom-6 md:w-[min(24rem,calc(100vw-3rem))] md:[inset-inline-end:auto] md:[inset-inline-start:1.5rem]",
 					)}
 				>
 					{toasts.map((entry) => {
@@ -355,7 +355,7 @@ export function UndoToasts() {
 								className={cn(
 									"flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white shadow-lg ring-1 ring-black/10 backdrop-blur-sm",
 									"pointer-events-auto focus-within:ring-2 focus-within:ring-white/80",
-									failed ? "bg-red-700" : partial ? "bg-amber-800" : "bg-neutral-900/95",
+									failed ? "bg-red-700" : partial ? "bg-amber-800 dark:bg-amber-200" : "bg-neutral-900/95 dark:bg-neutral-200/95",
 									interactionHeld && "pointer-events-none",
 								)}
 							>

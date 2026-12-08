@@ -1,8 +1,11 @@
 "use client";
 
 import { useId } from "react";
+import { Check, ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { Button } from "../primitives/button";
 import { Radio } from "../primitives/radio";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
 import type { ChoicePickerProps, PreviewProps } from "./types";
 
 const TONES = {
@@ -79,15 +82,34 @@ export function Preview({ tone = "auto", layout = "message" }: PreviewProps) {
 }
 
 /**
- * Pick one of a few options by its picture. Native radios, so arrow keys work.
+ * Pick one of a few options by its picture. Native radios, so arrow keys work. Phones get a dropdown of previews and labels instead.
  *
  * @example
  * <ChoicePicker label="Theme" value={theme} onChange={setTheme} options={[{ value: "light", label: "Light", preview: <Preview tone="light" /> }]} />
  */
 export function ChoicePicker<Value extends string>({ label, value, options, onChange }: ChoicePickerProps<Value>) {
 	const name = useId();
+	const selected = options.find((option) => option.value === value);
 	return (
-		<div role="radiogroup" aria-label={label} className="flex justify-end gap-3">
+		<>
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<Button type="button" variant="ghost" data-choice-trigger="" aria-label={`${label}: ${selected?.label ?? ""}`} className="h-auto gap-2 p-0 md:hidden">
+					<ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-fg-muted" />
+					<span aria-hidden="true" className="block h-16 w-24 overflow-hidden rounded-lg">{selected?.preview}</span>
+				</Button>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent variant="raised">
+				{options.map((option) => (
+					<DropdownMenuItem key={option.value} onSelect={() => onChange(option.value)} aria-current={option.value === value} className="gap-3">
+						<span aria-hidden="true" className="block h-12 w-18 shrink-0 overflow-hidden rounded-lg">{option.preview}</span>
+						<span className="flex-1">{option.label}</span>
+						{option.value === value && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-accent-strong" />}
+					</DropdownMenuItem>
+				))}
+			</DropdownMenuContent>
+		</DropdownMenu>
+		<div role="radiogroup" aria-label={label} className="flex justify-end gap-3 max-md:hidden">
 			{options.map((option) => (
 				<label
 					key={option.value}
@@ -102,5 +124,6 @@ export function ChoicePicker<Value extends string>({ label, value, options, onCh
 				</label>
 			))}
 		</div>
+		</>
 	);
 }

@@ -74,12 +74,12 @@ export function SettingsModal() {
 		<>
 			<ToolbarButton label={label} icon={<Settings className="h-5 w-5" />} className={headerButtonClass} onClick={() => router.push(getSettingsHref(pathname, search, "appearance"), { scroll: false })} aria-haspopup="dialog" aria-expanded={open} />
 			<Dialog open={open} onOpenChange={(next) => { if (next) return; setQuery(""); router.replace(getSettingsHref(pathname, search, null), { scroll: false }); }}>
-				<DialogContent aria-describedby={undefined} className="flex h-5/6 w-11/12 max-w-5xl flex-col overflow-hidden bg-surface p-0">
+				<DialogContent aria-describedby={undefined} className="flex h-5/6 w-11/12 max-w-5xl flex-col overflow-hidden bg-surface p-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]" closeClassName="max-md:top-[calc(env(safe-area-inset-top)+1rem)]">
 					<DialogTitle className="sr-only">{label}</DialogTitle>
 					<div className="flex min-h-0 flex-1 flex-col md:flex-row">
-						<SettingsNav section={section} getHref={(next) => getSettingsHref(pathname, search, next)} query={query} onQueryChange={setQuery} />
+						<SettingsNav section={section} getHref={(next) => getSettingsHref(pathname, search, next)} query={query} onQueryChange={setQuery} mobileAccount={<InboxSwitcher />} />
 						<div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-							<div className="absolute right-4 top-4 z-20 h-10 w-10 md:right-14">
+							<div className="absolute right-14 top-4 z-20 h-10 w-10 max-md:hidden">
 								<InboxSwitcher />
 							</div>
 							<div key={`${value}:${selectedMailbox?.id}`} ref={setContent} data-settings-content="" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 md:pl-6 md:pr-14">

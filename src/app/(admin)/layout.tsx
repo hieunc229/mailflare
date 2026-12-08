@@ -2,7 +2,7 @@
 
 import { SkipToContent } from "@/components/skip-to-content";
 import { Suspense, useState } from "react";
-import { Toaster } from "react-hot-toast";
+import { AppToaster } from "@/components/app-toaster";
 import { useSettingsFilter } from "@/components/use-settings-filter";
 import { HeaderSearch } from "@/components/header-search";
 import { X } from "@/components/icons";
@@ -114,7 +114,7 @@ export default function DashboardLayout({
               </div>
             </div>
             <FloatingComposer />
-            <Toaster position="bottom-left" containerClassName="text-sm" />
+            <AppToaster />
           </div>
           </ShortcutsProvider>
           </MailSearchProvider>

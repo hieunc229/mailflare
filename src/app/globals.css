@@ -574,6 +574,32 @@ button {
 	margin-block-end: 0;
 }
 
+/* Settings modal on phones: switches and picture dropdowns sit beside their label; other fields are full width and taller. */
+@media (max-width: 767px) {
+	[data-settings-content] [data-setting-row]:has(> div > [role="switch"], > div > [data-choice-trigger]) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	[data-settings-content] [data-setting-row] > div > :not([role="switch"]) {
+		max-width: none;
+	}
+
+	[data-settings-content] input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"], [aria-hidden="true"]) {
+		height: 3rem;
+		padding-inline: 1rem;
+	}
+
+	[data-settings-content] span:has(> [role="combobox"]) {
+		display: flex;
+		width: 100%;
+		padding-inline: 1rem;
+	}
+
+	[data-settings-content] span > [role="combobox"] {
+		min-height: 3rem;
+	}
+}
+
 /* No divider or gap between a page heading and the first setting under it. */
 [data-settings-content] .settings-heading + * > [data-setting-row]:first-child,
 [data-settings-content] .settings-heading + * > :first-child > [data-setting-row]:first-child {
