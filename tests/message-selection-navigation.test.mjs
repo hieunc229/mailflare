@@ -54,6 +54,13 @@ export function useRouter() {
 }
 export function useParams() { return {}; }
 `],
+	["@/app/(dashboard)/inbox/[messageId]/page", `
+import React from "react";
+import { usePathname } from "next/navigation";
+export default function MessageDetailPage() {
+  return React.createElement("div", { "data-testid": "message-detail", "data-message-id": usePathname().split("/").pop() }, "Message detail");
+}
+`],
 	["next/link", `
 import React from "react";
 export default function Link({ href, children, ...props }) {
@@ -126,21 +133,11 @@ await build({
 	stdin: {
 		contents: `
 			import React from "react";
-			import { usePathname } from "next/navigation";
 			import { MessageSplitLayout } from "./src/components/messages/message-split-layout.tsx";
 			import { inboxFolderConfig } from "./src/components/messages/message-folder-configs.ts";
 
 			export function Harness() {
-				const pathname = usePathname();
-				const detailPrefix = "/inbox/";
-				const detailId = pathname.startsWith(detailPrefix) ? pathname.slice(detailPrefix.length) : null;
-				return React.createElement(
-					MessageSplitLayout,
-					{ config: inboxFolderConfig },
-					detailId
-						? React.createElement("div", { "data-testid": "message-detail", "data-message-id": detailId }, "Message detail")
-						: null,
-				);
+				return React.createElement(MessageSplitLayout, { config: inboxFolderConfig });
 			}
 		`,
 		resolveDir: root,

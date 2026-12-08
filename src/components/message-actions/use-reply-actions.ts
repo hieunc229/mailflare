@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useCompose } from "@/components/compose/compose-context";
 import { useLanguage } from "@/components/language-provider";
 import type { ReplyActionsInput, ReplyMode } from "./types";
-import { createForwardDraft, createReplyDraft, getReplyRecipients, getReplyThreading, hasAdditionalRecipients } from "./utils";
+import { prepareForwardDraft, prepareReplyDraft, getReplyRecipients, getReplyThreading, hasAdditionalRecipients } from "./utils";
 
 /** Reply, reply all and forward for the open message. */
 export function useReplyActions({
@@ -20,7 +20,7 @@ export function useReplyActions({
 	messageMeta,
 }: ReplyActionsInput) {
 	const { t } = useLanguage();
-	const { openDraftComposer } = useCompose();
+	const { openPreparedDraft } = useCompose();
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -38,11 +38,10 @@ export function useReplyActions({
 	const canForward = !!message && !!messageMeta;
 
 	const sentAt = messageMeta?.createdAt;
-	const handleReply = useCallback(async (mode: ReplyMode) => {
-		setPending(true);
+	const handleReply = useCallback((mode: ReplyMode) => {
 		setError(null);
 		try {
-			const draftId = await createReplyDraft({
+			const prepared = prepareReplyDraft({
 				mailboxId,
 				senderAddress,
 				ownAddress,
@@ -53,31 +52,31 @@ export function useReplyActions({
 				recipients: getReplyRecipients(replyable, ownAddresses, mode),
 				threading: getReplyThreading(replyable),
 			});
-			openDraftComposer(draftId);
+			// Buttons stay off until the save ends, so a double click makes one draft.
+			setPending(true);
+			void prepared.created.catch(() => {}).finally(() => setPending(false));
+			openPreparedDraft(prepared);
 		} catch (replyError) {
 			setError(replyError instanceof Error ? replyError.message : t("message.error.reply"));
-		} finally {
-			setPending(false);
 		}
-	}, [mailboxId, senderAddress, ownAddress, subject, bodyText, bodyHtml, sentAt, replyable, ownAddresses, openDraftComposer, t]);
+	}, [mailboxId, senderAddress, ownAddress, subject, bodyText, bodyHtml, sentAt, replyable, ownAddresses, openPreparedDraft, t]);
 
-	async function handleForward() {
+	function handleForward() {
 		if (!message || !messageMeta) return;
-		setPending(true);
 		setError(null);
 		try {
-			const draftId = await createForwardDraft({
+			const prepared = prepareForwardDraft({
 				mailboxId,
 				ownAddress,
 				message: { ...message, ...messageMeta },
 				bodyText,
 				bodyHtml,
 			});
-			openDraftComposer(draftId);
+			setPending(true);
+			void prepared.created.catch(() => {}).finally(() => setPending(false));
+			openPreparedDraft(prepared);
 		} catch (forwardError) {
 			setError(forwardError instanceof Error ? forwardError.message : t("message.error.forward"));
-		} finally {
-			setPending(false);
 		}
 	}
 

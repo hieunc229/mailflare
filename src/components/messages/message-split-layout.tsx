@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import MessageDetailPage from "@/app/(dashboard)/inbox/[messageId]/page";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { useSidebar } from "@/components/sidebar-state";
@@ -24,7 +25,6 @@ const TWO_COLUMN_MIN_WIDTH = 700;
 const READER_MIN_WIDTH = 400;
 
 export function MessageSplitLayout({
-	children,
 	config,
 }: MessageSplitLayoutProps) {
 	const pathname = usePathname();
@@ -156,7 +156,8 @@ export function MessageSplitLayout({
 										onClearSelection={() => setSelectedMessages([])}
 									/>
 								)}
-								{selectedMessageId ? children : <EmptyMessagePane folder={config.folder} />}
+								{/* Drawn from the URL instead of the route's page, so a click never waits for the server. */}
+								{selectedMessageId ? <MessageDetailPage /> : <EmptyMessagePane folder={config.folder} />}
 							</section>
 						</MessageDetailNavigationProvider>
 					</MessageListVisibilityContext.Provider>

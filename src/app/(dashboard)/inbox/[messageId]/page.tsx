@@ -2,7 +2,7 @@
 import { confirmDestructive } from "@/components/ui/confirm-dialog";
 
 import { authFetch } from "@/lib/auth/client";
-import { useParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, Cloud, ExternalLink } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
@@ -68,8 +68,9 @@ import { useMailingListBanner } from "@/components/messages/use-mailing-list-ban
 const EMPTY_ATTACHMENTS: MessageAttachment[] = [];
 
 export default function MessageDetailPage() {
-  const params = useParams<{ messageId: string }>();
-  return <MessageDetailContent key={params.messageId} messageId={params.messageId} />;
+  // From the URL, not route params: opening a message changes only the URL.
+  const messageId = usePathname().split("/").filter(Boolean).pop() ?? "";
+  return <MessageDetailContent key={messageId} messageId={messageId} />;
 }
 
 function MessageDetailContent({ messageId }: { messageId: string }) {

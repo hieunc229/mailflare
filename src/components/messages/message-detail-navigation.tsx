@@ -199,7 +199,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 					onTouchStart={() => prefetchMessage(previousId, true)}
 					onClick={() => {
 						prefetchMessage(previousId, true);
-						if (previousId) router.push(`${hrefPrefix}/${previousId}`);
+						if (previousId) window.history.pushState(null, "", `${hrefPrefix}/${previousId}`);
 					}}
 				>
 					<ChevronLeft size={14} strokeWidth={4} />
@@ -218,7 +218,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 					onTouchStart={() => prefetchMessage(nextId, true)}
 					onClick={() => {
 						prefetchMessage(nextId, true);
-						if (nextId) router.push(`${hrefPrefix}/${nextId}`);
+						if (nextId) window.history.pushState(null, "", `${hrefPrefix}/${nextId}`);
 					}}
 				>
 					<ChevronRight size={14} strokeWidth={4} />

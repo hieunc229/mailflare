@@ -93,3 +93,18 @@ export type MoveMessageActionItem = {
 	labelKey: TranslationKey;
 	icon: IconNode
 };
+
+/** Body of `POST /api/drafts` for a reply or forward. */
+export type NewDraftPayload = {
+	mailboxId?: string | null;
+	from: string;
+	to: string;
+	cc?: string;
+	subject: string;
+	html: string;
+	text: string;
+	inReplyTo?: string | null;
+	references?: string | null;
+	threadId?: string | null;
+	forwardOfMessageId?: string;
+};

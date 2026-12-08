@@ -45,7 +45,7 @@ import {
 	textToHtml,
 } from "./rich-text-utils";
 import { headerToRecipients, isValidRecipient, mergeRecipients, recipientsToHeader } from "./recipient-utils";
-import type { ComposeAttachment, ComposeStoredAttachment, ComposeThreading } from "./types";
+import type { ComposeAttachment, ComposeStoredAttachment, ComposeThreading, ComposeDraft, ComposePreparedDraft } from "./types";
 import type { ComposeAttachmentPolicy } from "./attachment-policy-types";
 
 type Toast = { type: "success" | "error"; message: string } | null;
@@ -53,11 +53,14 @@ type Toast = { type: "success" | "error"; message: string } | null;
 export function ComposeForm({
 	mode = "page",
 	draftIdToLoad,
+	prepared,
 	initialTo,
 	onClose,
 }: {
 	mode?: "page" | "popup";
 	draftIdToLoad?: string | null;
+	/** A reply or forward whose draft is still being saved. */
+	prepared?: ComposePreparedDraft | null;
 	/** Recipients a fresh composer starts with, e.g. from the Contacts page. */
 	initialTo?: string[] | null;
 	onClose?: () => void;
@@ -204,6 +207,37 @@ export function ComposeForm({
 		return () => clearTimeout(timer);
 	}, [toast]);
 
+	/** Fills the form from a draft, saved or about to be. */
+	function applyDraft(draft: ComposeDraft) {
+		setAgentRevision(draft.agent?.revision ?? null);
+		setScheduledAt(draft.agent?.scheduledAt ? new Date(draft.agent.scheduledAt) : null);
+		setTo(headerToRecipients(draft.toAddr));
+		const draftCc = headerToRecipients(draft.ccAddr);
+		const draftBcc = headerToRecipients(draft.bccAddr);
+		setCc(draftCc);
+		setBcc(draftBcc);
+		setShowCc(draftCc.length > 0);
+		setShowBcc(draftBcc.length > 0);
+		setThreading(
+			draft.inReplyTo || draft.threadId
+				? {
+					inReplyTo: draft.inReplyTo ?? null,
+					references: draft.references ?? null,
+					threadId: draft.threadId ?? null,
+				}
+				: null,
+		);
+		setSubject(draft.subject ?? "");
+		setTitleKind(draft.inReplyTo ? "reply" : /^fwd?:/i.test(draft.subject ?? "") ? "forward" : null);
+		setEditingSubject(false);
+		const stored = splitQuotedHtml(draft.htmlBody || textToHtml(draft.textBody));
+		setHtml(stored.body);
+		setQuotedHtml(stored.quoted);
+		setStoredAttachments(draft.attachments?.filter((item) => item.disposition === "attachment") ?? []);
+		setLoadedDraftMailboxId(draft.mailboxId);
+		setLoadedDraftFrom(getEmailAddress(draft.fromAddr).toLowerCase());
+	}
+
 	useEffect(() => {
 		if (!draftIdToLoad) return;
 
@@ -216,33 +250,7 @@ export function ComposeForm({
 
 				draftIdRef.current = draft.id;
 				setDraftId(draft.id);
-				setAgentRevision(draft.agent?.revision ?? null);
-				setScheduledAt(draft.agent?.scheduledAt ? new Date(draft.agent.scheduledAt) : null);
-				setTo(headerToRecipients(draft.toAddr));
-				const draftCc = headerToRecipients(draft.ccAddr);
-				const draftBcc = headerToRecipients(draft.bccAddr);
-				setCc(draftCc);
-				setBcc(draftBcc);
-				setShowCc(draftCc.length > 0);
-				setShowBcc(draftBcc.length > 0);
-				setThreading(
-					draft.inReplyTo || draft.threadId
-						? {
-							inReplyTo: draft.inReplyTo ?? null,
-							references: draft.references ?? null,
-							threadId: draft.threadId ?? null,
-						}
-						: null,
-				);
-				setSubject(draft.subject ?? "");
-				setTitleKind(draft.inReplyTo ? "reply" : /^fwd?:/i.test(draft.subject ?? "") ? "forward" : null);
-				setEditingSubject(false);
-				const stored = splitQuotedHtml(draft.htmlBody || textToHtml(draft.textBody));
-				setHtml(stored.body);
-				setQuotedHtml(stored.quoted);
-				setStoredAttachments(draft.attachments?.filter((item) => item.disposition === "attachment") ?? []);
-				setLoadedDraftMailboxId(draft.mailboxId);
-				setLoadedDraftFrom(getEmailAddress(draft.fromAddr).toLowerCase());
+				applyDraft(draft);
 			})
 			.catch((err) => {
 				if (cancelled) return;
@@ -257,6 +265,31 @@ export function ComposeForm({
 			cancelled = true;
 		};
 	}, [draftIdToLoad]);
+
+	useEffect(() => {
+		if (!prepared) return;
+		let cancelled = false;
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- the same fill a loaded draft gets, without the wait.
+		applyDraft(prepared.draft);
+		prepared.created
+			.then(async (id) => {
+				// Set even after unmount: the last save on close must update this draft, not make another.
+				draftIdRef.current = id;
+				if (cancelled) return;
+				setDraftId(id);
+				if (!prepared.needsServerDraft) return;
+				const saved = await fetchDraft(id);
+				if (cancelled) return;
+				const copied = saved.attachments?.filter((item) => item.disposition === "attachment") ?? [];
+				setStoredAttachments((current) => [...copied, ...current.filter((item) => !copied.some((other) => other.id === item.id))]);
+			})
+			.catch((err) => {
+				if (!cancelled) setToast({ type: "error", message: err instanceof Error ? err.message : t("compose.error.loadDraft") });
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [prepared]);
 
 	useEffect(() => {
 		if (!loadedDraftMailboxId) return;
@@ -316,6 +349,8 @@ export function ComposeForm({
 					references: threading?.references ?? null,
 					threadId: threading?.threadId ?? null,
 				};
+				// A save made before the prepared draft exists would create a second one.
+				await prepared?.created.catch(() => {});
 				const existingId = draftIdRef.current;
 				const res = await authFetch(existingId ? `/api/drafts/${existingId}` : "/api/drafts", {
 					method: existingId ? "PATCH" : "POST",
@@ -354,9 +389,9 @@ export function ComposeForm({
 	}, [attachments, bcc, cc, fromAddr, html, loadingDraft, quotedHtml, selectedMailbox?.id, selectedMailbox?.signature, subject, threading, to]);
 
 	useEffect(() => {
-		if (!draftIdToLoad || loadingDraft) return;
+		if ((!draftIdToLoad && !prepared) || loadingDraft) return;
 		formRef.current?.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
-	}, [draftIdToLoad, loadingDraft]);
+	}, [draftIdToLoad, prepared, loadingDraft]);
 
 	async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -384,6 +419,17 @@ export function ComposeForm({
 		if (saveTimer.current) clearTimeout(saveTimer.current);
 		pendingSave.current = null;
 		setLoading(true);
+		if (prepared) {
+			try {
+				await prepared.created;
+			} catch (error) {
+				if (prepared.needsServerDraft) {
+					setLoading(false);
+					setToast({ type: "error", message: error instanceof Error ? error.message : t("compose.error.sendFailed") });
+					return;
+				}
+			}
+		}
 		await saveQueue.current;
 		// A debounced save still waiting on its timer would leave this send's files behind.
 		if (flush && !reviewInProgressRef.current) await flush();
@@ -643,6 +689,7 @@ export function ComposeForm({
 		pendingSave.current = null;
 		draftGeneration.current += 1;
 		setDeletingDraft(true);
+		await prepared?.created.catch(() => {});
 		await saveQueue.current;
 
 		if (draftIdRef.current) {
@@ -949,7 +996,7 @@ export function ComposeForm({
 					placeholder={t("compose.toPlaceholder")}
 					mailboxId={selectedMailbox?.id}
 					required
-					autoFocus={!draftIdToLoad}
+					autoFocus={!draftIdToLoad && !prepared}
 					disabled={loadingDraft}
 					trailing={
 						<>

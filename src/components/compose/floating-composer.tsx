@@ -121,7 +121,7 @@ function ComposeNoticeToast({ notice }: { notice: ComposeNotice }) {
 
 /** `showButton` adds the phone Compose button; only the dashboard pages (mail) pass it. */
 export function FloatingComposer({ showButton = false }: { showButton?: boolean }) {
-	const { open, draftId, initialTo, openComposer, closeComposer, notice } = useCompose();
+	const { open, draftId, prepared, initialTo, openComposer, closeComposer, notice } = useCompose();
 	const pathname = usePathname();
 	const router = useRouter();
 	const { t } = useLanguage();
@@ -140,7 +140,7 @@ export function FloatingComposer({ showButton = false }: { showButton?: boolean 
 				</button>
 			)}
 			{notice && <ComposeNoticeToast key={notice.id} notice={notice} />}
-			{open && <ComposeForm key={draftId ?? "new"} mode="popup" draftIdToLoad={draftId} initialTo={initialTo} onClose={() => {
+			{open && <ComposeForm key={draftId ?? prepared?.key ?? "new"} mode="popup" draftIdToLoad={draftId} prepared={prepared} initialTo={initialTo} onClose={() => {
 				closeComposer();
 				if (/^\/drafts\/[^/]+\/?$/.test(pathname)) router.replace("/drafts");
 			}} />}
