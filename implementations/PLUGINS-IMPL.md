@@ -2,15 +2,15 @@
 
 Progress log for [PLUGINS.md](PLUGINS.md). Update it at the end of every session and in every PR.
 
-Last updated: 2026-12-10 (session 2). Branch: `plugin-impl`. Committed locally; not pushed, not merged, not deployed.
+Last updated: 2026-12-10 (session 4). Branch: `plugin-impl`, last commit `fa31a591`. Committed locally; not pushed, not merged, not deployed.
 
 ## Start here
 
 1. Read PLUGINS.md, `CLAUDE.md`, `AGENTS.md`, then this file.
-2. Phases 0 to 4 are built. **Next:** the owner's review of the [open questions](#open-questions), then push and PR.
+2. Phases 0 to 4 and apps as plugins are built. **Next:** [Plan to finish](APP-PLUGINS.md#plan-to-finish) in APP-PLUGINS.md: Stage A (ship this branch), Stage B (backup and restore), Stage C (plugins released on their own), each with work, tests and what finished means. Read its [Goals](APP-PLUGINS.md#goals) first.
 3. Merging to `main` deploys. Confirm with the owner first.
 4. Schema changes go in all three dialects. UI uses `@/design-system` (plugins: `@mailflare/plugin-sdk/ui`).
-5. Apps as plugins (Email, Calendar, Booking, Drive, Contacts, Video Calls) is a separate workstream, planned in [APP-PLUGINS.md](APP-PLUGINS.md). Layers, registers, system mail, the check page and versions are decided there (2026-12-10). Built in session 2 as manifests, gates and adapters; see [Apps as plugins](#apps-as-plugins-session-2).
+5. Apps as plugins (Email, Calendar, Booking, Drive, Contacts, Video Calls) is a separate workstream, planned in [APP-PLUGINS.md](APP-PLUGINS.md). Layers, registers, system mail, the check page and versions are decided there (2026-12-10). Built in sessions 2 to 4; see [Apps as plugins](#apps-as-plugins-session-2) and [App tables](#app-tables-session-4).
 
 ## Status
 
@@ -24,17 +24,19 @@ Last updated: 2026-12-10 (session 2). Branch: `plugin-impl`. Committed locally; 
 | Phase 4: database connectors (7) | Done | `7feb6792` |
 | Phase 4: Resend connector | Done | `1428dd69` |
 | Phase 4: Amazon SES connector | Done | `1b4be25a`, test `6f052cdf` |
-| Phase 4: Cloudflare platform connectors (email, R2, D1) | Done, uncommitted; see [Platform connectors](#platform-connectors) | |
+| Phase 4: Cloudflare platform connectors (email, R2, D1) | Done; see [Platform connectors](#platform-connectors) | `fa31a591` |
 | Phase 5: sandbox | Deferred by the owner | |
-| Apps as plugins (APP-PLUGINS.md) | Built as gates and adapters, uncommitted; see below | |
+| Apps as plugins (APP-PLUGINS.md): packages, registers, protocols, tools | Done; see below | `fa31a591` |
+| App tables: own migrations, Remove data | Done; see below | `fa31a591` |
+| Landing app, Email off, Booking without Calendar | To do; see [Plan to finish](APP-PLUGINS.md#plan-to-finish) | |
 
 ## Owner approvals
 
 - Tracking, mail providers and database drivers may move to plugins; mail and database defaults stay Cloudflare.
 - Local builds, type check, lint, tests and dev server may run without asking; commit each finished step on `plugin-impl`. No deploys, pushes or merges.
-- `.github/workflows/deploy-update.yml` must **not** change (keeping the list file there was not approved).
+- ~~`.github/workflows/deploy-update.yml` must **not** change~~. **Override past decision** (owner, 2026-12-11): it may change so `mailflare.plugins.json` survives a self-update (APP-PLUGINS.md, Stage C).
 - One list file, two keys. Existing installs keep a plugin only if the feature is used, applied automatically.
-- Stop after Phase 4.
+- Stop after Phase 4. (Later approved: apps as plugins, and Stages A to C in APP-PLUGINS.md, all finished before one pull request to `main`.)
 
 ## Mail connectors
 
@@ -99,7 +101,7 @@ Last updated: 2026-12-10 (session 2). Branch: `plugin-impl`. Committed locally; 
 
 ## Self-update and the list file
 
-The unchanged update workflow replaces the tracked tree, so an update removes `mailflare.plugins.json`, including the admin's `include` list. That build uses `legacy` (every former core feature), then the app writes the file again: one extra build per update. Installations without `GITHUB_UPDATE_TOKEN` stay on `legacy`.
+The unchanged update workflow replaces the tracked tree, so an update removes `mailflare.plugins.json`, including the admin's `include` list. That build uses `full` (changed from `legacy`, approved by the owner on 2026-12-10; see APP-PLUGINS.md), and the runtime check shows only what the admin turned on; then the app writes the file again: one extra build per update. Installations without `GITHUB_UPDATE_TOKEN` keep building `full`.
 
 ## Verification
 
@@ -120,7 +122,7 @@ The reader "Opened" panel appears only on conversation cards, not on the current
 
 ## Apps as plugins (session 2)
 
-Built, uncommitted:
+Built (`fa31a591`):
 
 - **Resolver:** kind `app`, `required`, `defaultEnabled`, `legacy`; version ranges (`^`, `~`, maps for `requires`/`uses`); a missing or unreadable list file builds `full`; an app may only require apps; duplicate page/route claims and system routes are refused; storage connector forced unless the runtime or B2/S3 supplies it.
 - **Packages:** `plugin-app-email`, `-calendar`, `-booking`, `-drive`, `-contacts` (all `legacy`), `-video-calls` (new, off by default) and `plugin-video-jitsi` (provider). Each app package holds a manifest (`mailflare.app`: href, label, icon, order, routes, pages).
@@ -157,7 +159,7 @@ Not verified: browser run of `/system`, `/video-calls`, the calendar toggle and 
 
 ## App tables (session 4)
 
-Built, uncommitted. Each app owns its tables, its migrations and its clean-up.
+Built (`fa31a591`). Each app owns its tables, its migrations and its clean-up.
 
 **Decisions (owner):** every app has its own migrations; they run when the app is installed or switched on; when an app goes the admin either removes its data ("Remove data", before removing the app) or leaves it so a reinstall finds it; the mail store belongs to Email; with Email off, mail handling is out of scope (`SYSTEM_EMAIL_FROM` is the only system sender).
 
@@ -181,8 +183,7 @@ Built, uncommitted. Each app owns its tables, its migrations and its clean-up.
 
 ## Open questions
 
-1. Before merging: try send, receive and bounce events once with a real Resend and AWS account.
-2. Should the self-update keep `mailflare.plugins.json` after all? Today each update costs one extra build and drops `include`.
+Kept in one place: [APP-PLUGINS.md, Open questions](APP-PLUGINS.md#open-questions). Also, before merging: try send, receive and bounce events once with a real Resend and AWS account (listed in [Plan to finish](APP-PLUGINS.md#plan-to-finish)).
 
 ## Key files
 
