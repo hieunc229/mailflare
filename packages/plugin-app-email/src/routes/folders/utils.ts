@@ -1,8 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
-import type { getDb } from "@/db";
-import { folders } from "@/db/schema";
-import type { SessionUser } from "@/lib/auth/types";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import type { getDb } from "@mailflare/plugin-sdk/host/db";
+import { folders } from "@mailflare/plugin-sdk/host/db/schema";
+import type { SessionUser } from "@mailflare/plugin-sdk/host/lib/auth/types";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
 
 type Db = ReturnType<typeof getDb>;
 

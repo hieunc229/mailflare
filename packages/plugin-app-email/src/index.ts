@@ -15,17 +15,17 @@ export default definePlugin({
 	registers: {
 		tools: async () => (await import("./tools")).emailTools,
 		"app.jobs": [
-			{ id: "trash-retention", name: "Trash retention", schedule: "frequent", run: async ({ env, now }) => (await import("@/lib/email/trash-retention")).runTrashRetention(env as CloudflareEnv, now) },
-			{ id: "follow-up-reminders", name: "Follow-up reminders", schedule: "frequent", run: async ({ env, now }) => (await import("@/lib/follow-ups/service")).runFollowUpReminders(env as CloudflareEnv, now) },
-			{ id: "undo-claim-prune", name: "Undo claim prune", schedule: "frequent", run: async ({ env, now }) => (await import("@/lib/messages/actions/claims")).pruneExpiredMessageActionUndoClaims(env as CloudflareEnv, now) },
+			{ id: "trash-retention", name: "Trash retention", schedule: "frequent", run: async ({ env, now }) => (await import("@mailflare/plugin-sdk/host/lib/email/trash-retention")).runTrashRetention(env as CloudflareEnv, now) },
+			{ id: "follow-up-reminders", name: "Follow-up reminders", schedule: "frequent", run: async ({ env, now }) => (await import("@mailflare/plugin-sdk/host/lib/follow-ups/service")).runFollowUpReminders(env as CloudflareEnv, now) },
+			{ id: "undo-claim-prune", name: "Undo claim prune", schedule: "frequent", run: async ({ env, now }) => (await import("@mailflare/plugin-sdk/host/lib/messages/actions/claims")).pruneExpiredMessageActionUndoClaims(env as CloudflareEnv, now) },
 			// Its daily row budget assumes one run per five minutes.
-			{ id: "promotions-backfill", name: "Promotions backfill", schedule: "spaced", run: async ({ env, now }) => (await import("@/lib/promotions/backfill")).runPromotionsBackfill(env as CloudflareEnv, now) },
+			{ id: "promotions-backfill", name: "Promotions backfill", schedule: "spaced", run: async ({ env, now }) => (await import("@mailflare/plugin-sdk/host/lib/promotions/backfill")).runPromotionsBackfill(env as CloudflareEnv, now) },
 			{ id: "jmap-change-retention", name: "JMAP change retention", schedule: "daily", run: async ({ env, now }) => (await import("./jmap/changes")).runJmapChangeRetention(env as CloudflareEnv, now) },
-			{ id: "raw-mail-sweep", name: "Raw mail sweep", schedule: "daily", run: async ({ env, now }) => (await import("@/lib/email/raw-sweeper")).sweepOrphanedRawMail(env as CloudflareEnv, now) },
+			{ id: "raw-mail-sweep", name: "Raw mail sweep", schedule: "daily", run: async ({ env, now }) => (await import("@mailflare/plugin-sdk/host/lib/email/raw-sweeper")).sweepOrphanedRawMail(env as CloudflareEnv, now) },
 			{ id: "jmap-query-cache-prune", name: "JMAP query cache prune", schedule: "daily", run: async ({ env, now }) => (await import("./jmap/query-cache-store")).pruneJmapQueryCache(env as CloudflareEnv, now) },
 		],
 		"account.events": [
-			{ id: "mail-data", event: "user.deleted", handler: async ({ env, userId }) => (await import("@/lib/accounts/app-cleanup")).cleanupEmailData(env as CloudflareEnv, userId) },
+			{ id: "mail-data", event: "user.deleted", handler: async ({ env, userId }) => (await import("@mailflare/plugin-sdk/host/lib/accounts/app-cleanup")).cleanupEmailData(env as CloudflareEnv, userId) },
 		],
 	},
 });

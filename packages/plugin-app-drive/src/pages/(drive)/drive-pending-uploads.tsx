@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useLanguage } from "@/components/language-provider";
-import { Button, List, ListRow } from "@/design-system";
-import { authFetch } from "@/lib/auth/client";
-import { formatDriveSize } from "@/lib/drive/utils";
-import type { DrivePendingUpload } from "@/lib/drive/types";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { Button, List, ListRow } from "@mailflare/plugin-sdk/host/design-system";
+import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
+import { formatDriveSize } from "@mailflare/plugin-sdk/host/lib/drive/utils";
+import type { DrivePendingUpload } from "@mailflare/plugin-sdk/host/lib/drive/types";
 import { DRIVE_STORAGE_EVENT } from "./drive-events";
 
 /**

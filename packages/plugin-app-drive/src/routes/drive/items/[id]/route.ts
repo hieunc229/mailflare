@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { driveItems } from "@/db/schema";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { deleteDriveItems, getDriveItem, getDriveRole, toDriveItemDtos } from "@/lib/drive/access";
-import { canEditDrive, normalizeDriveName } from "@/lib/drive/utils";
+import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { deleteDriveItems, getDriveItem, getDriveRole, toDriveItemDtos } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { canEditDrive, normalizeDriveName } from "@mailflare/plugin-sdk/host/lib/drive/utils";
 import type { DriveItemParams } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** Rename, move to trash or restore. */
 async function patchHandler(request: Request, { params }: DriveItemParams) {

@@ -1,4 +1,4 @@
-import type { ContactSource } from "@/lib/email/address-types";
+import type { ContactSource } from "@mailflare/plugin-sdk/host/lib/email/address-types";
 
 export type ContactListItem = {
 	id: string;

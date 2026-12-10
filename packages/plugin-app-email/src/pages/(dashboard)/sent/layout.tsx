@@ -1,7 +1,7 @@
 "use client";
 
-import { sentFolderConfig } from "@/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
+import { sentFolderConfig } from "@mailflare/plugin-sdk/host/components/messages/message-folder-configs";
+import { MessageSplitLayout } from "@mailflare/plugin-sdk/host/components/messages/message-split-layout";
 
 export default function SentLayout({
 	children,

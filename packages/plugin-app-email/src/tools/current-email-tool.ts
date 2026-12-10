@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { runEmailTool } from "@/lib/agent/tools";
-import type { AgentToolContext } from "@/lib/agent/types";
+import { runEmailTool } from "@mailflare/plugin-sdk/host/lib/agent/tools";
+import type { AgentToolContext } from "@mailflare/plugin-sdk/host/lib/agent/types";
 
 /** Chat only: what is open belongs to the browser session, so the MCP surface does not offer it. */
 export function currentEmailTool(context: AgentToolContext, openEmailId: string | null) {

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import {
 	MessageActionError,
 	applyMessageActionForUser,
 	undoMessageActionForUser,
-} from "@/lib/messages/actions/service";
-import type { MessageActionInput } from "@/lib/messages/actions/types";
-import { appGate } from "@/lib/apps/gate";
+} from "@mailflare/plugin-sdk/host/lib/messages/actions/service";
+import type { MessageActionInput } from "@mailflare/plugin-sdk/host/lib/messages/actions/types";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type ActionRequest = (Partial<MessageActionInput> & { op?: "apply" | "undo"; token?: string }) | null;
 

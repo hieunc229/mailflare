@@ -1,1 +1,1 @@
-export { contactAvatarKeyFor } from "@/lib/contacts/avatar";
+export { contactAvatarKeyFor } from "@mailflare/plugin-sdk/host/lib/contacts/avatar";

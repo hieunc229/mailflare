@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { sendScheduledMessageNow } from "@/lib/email/send";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { sendScheduledMessageNow } from "@mailflare/plugin-sdk/host/lib/email/send";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /**
  * Sends a queued message now instead of waiting for its undo window or scheduled time.

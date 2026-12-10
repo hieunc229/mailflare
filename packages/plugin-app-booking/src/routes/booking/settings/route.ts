@@ -1,15 +1,15 @@
 import { eq } from "drizzle-orm";
-import { isUniqueConstraintError } from "@/lib/database-errors";
+import { isUniqueConstraintError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { users } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { normalizeBookingUsername } from "@/lib/booking/utils";
-import { getEnv } from "@/lib/cloudflare";
-import { calendarAccessError } from "@/lib/calendar/api-auth";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { users } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { normalizeBookingUsername } from "@mailflare/plugin-sdk/host/lib/booking/utils";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
 import type { BookingSettingsInput } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function patchHandler(request: Request) {
 	const env = getEnv();

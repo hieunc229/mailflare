@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { folders, mailboxes } from "@/db/schema";
-import { listAccessibleMailboxes } from "@/lib/mailboxes/access";
-import { getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
+import { folders, mailboxes } from "@mailflare/plugin-sdk/host/db/schema";
+import { listAccessibleMailboxes } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { getMailboxDomainAddresses } from "@mailflare/plugin-sdk/host/lib/mailboxes/domain-addresses";
 import type { AccessibleMailbox, JmapContext } from "./types";
 
 /** Every Mailflare mailbox the key's user can read, in a JMAP-shaped record. */

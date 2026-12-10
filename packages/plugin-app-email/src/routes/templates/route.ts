@@ -1,14 +1,14 @@
 import { and, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { requireSessionUser } from "@/lib/api/auth";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { getEnv } from "@/lib/cloudflare";
-import { newId } from "@/lib/ids";
-import { buildSnippet } from "@/lib/email/parse";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireSessionUser } from "@mailflare/plugin-sdk/host/lib/api/auth";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { buildSnippet } from "@mailflare/plugin-sdk/host/lib/email/parse";
 import { getDraftSender } from "../drafts/utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 // Templates are outbound messages with status "template": they look like drafts
 // in the database but no draft, folder or count query ever selects them.

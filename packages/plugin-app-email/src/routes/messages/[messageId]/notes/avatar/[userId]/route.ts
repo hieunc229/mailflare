@@ -1,8 +1,8 @@
-import { getEnv } from "@/lib/cloudflare";
-import { getAvatarImageResponse } from "@/lib/avatar-images";
-import { noteAuthorAvatarKey } from "@/lib/notes/service";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getAvatarImageResponse } from "@mailflare/plugin-sdk/host/lib/avatar-images";
+import { noteAuthorAvatarKey } from "@mailflare/plugin-sdk/host/lib/notes/service";
 import { loadNoteConversation } from "../../utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type RouteContext = { params: Promise<{ messageId: string; userId: string }> };
 

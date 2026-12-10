@@ -1,8 +1,8 @@
-import { addZonedDays, parseIcsDate, parseIcsDuration, unescapeText } from "@/lib/calendar/invite";
-import { legacyRepeatFor, parseRrule } from "@/lib/calendar/rrule";
-import { normalizeTimeZone } from "@/lib/time/utils";
-import { isDavAddress } from "@/lib/dav/address";
-import { firstProp, readComponent, type Component, type ContentLine } from "@/lib/dav/content-lines";
+import { addZonedDays, parseIcsDate, parseIcsDuration, unescapeText } from "@mailflare/plugin-sdk/host/lib/calendar/invite";
+import { legacyRepeatFor, parseRrule } from "@mailflare/plugin-sdk/host/lib/calendar/rrule";
+import { normalizeTimeZone } from "@mailflare/plugin-sdk/host/lib/time/utils";
+import { isDavAddress } from "@mailflare/plugin-sdk/host/lib/dav/address";
+import { firstProp, readComponent, type Component, type ContentLine } from "@mailflare/plugin-sdk/host/lib/dav/content-lines";
 
 /** What one PUT may carry. Each override row is a statement of 3 rows (27 columns), and a request stays under 40 statements. */
 export const MAX_VEVENTS = 40;

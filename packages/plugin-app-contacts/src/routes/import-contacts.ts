@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { requireSessionUser } from "@/lib/api/auth";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { getEnv } from "@/lib/cloudflare";
-import { ContactDetailsUnavailableError, importContacts } from "@/lib/contacts/import-store";
-import { readContactImportBody } from "@/lib/contacts/import-store-utils";
-import { RequestBodyTooLargeError } from "@/lib/http/errors";
-import { readJsonBody } from "@/lib/http/request";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { requireSessionUser } from "@mailflare/plugin-sdk/host/lib/api/auth";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { ContactDetailsUnavailableError, importContacts } from "@mailflare/plugin-sdk/host/lib/contacts/import-store";
+import { readContactImportBody } from "@mailflare/plugin-sdk/host/lib/contacts/import-store-utils";
+import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";
+import { readJsonBody } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 

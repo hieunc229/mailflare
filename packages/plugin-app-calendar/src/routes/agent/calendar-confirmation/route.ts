@@ -1,13 +1,13 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { getDb } from "@/db";
-import { calendarEvents } from "@/db/schema";
-import { getEnv } from "@/lib/cloudflare";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { calendarAccessError } from "@/lib/calendar/api-auth";
-import { readCalendarConfirmation } from "@/lib/calendar/confirmation";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { calendarEvents } from "@mailflare/plugin-sdk/host/db/schema";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
+import { readCalendarConfirmation } from "@mailflare/plugin-sdk/host/lib/calendar/confirmation";
 import { runCalendarTool } from "../../../tools/calendar-tools";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function describe(env: CloudflareEnv, userId: string, name: string, input: unknown) {
 	if (name === "create_event") {

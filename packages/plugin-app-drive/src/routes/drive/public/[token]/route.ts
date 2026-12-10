@@ -1,12 +1,12 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { driveItems } from "@/db/schema";
-import { getEnv } from "@/lib/cloudflare";
-import { getDriveChain, getPublicDriveItem } from "@/lib/drive/access";
-import { streamDriveFile } from "@/lib/drive/content";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getDriveChain, getPublicDriveItem } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { streamDriveFile } from "@mailflare/plugin-sdk/host/lib/drive/content";
 import type { DriveTokenParams } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const publicItem = (row: typeof driveItems.$inferSelect) => ({ id: row.id, kind: row.kind, name: row.name, size: row.size, contentType: row.contentType, updatedAt: row.updatedAt.toISOString() });
 

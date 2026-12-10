@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { availableBookingSlots } from "@/lib/booking/availability";
-import { getEnv } from "@/lib/cloudflare";
-import { calendarService } from "@/lib/booking/calendar-service";
-import { sendBookingConfirmation, sendBookingHostNotices } from "@/lib/booking/confirmation";
-import { claimReservation, releaseReservation, reservationsAvailable } from "@/lib/booking/reservations";
-import { allowBookingAttempt } from "@/lib/auth/rate-limit";
-import { pickGuestLocale } from "@/lib/booking/confirmation-utils";
+import { availableBookingSlots } from "@mailflare/plugin-sdk/host/lib/booking/availability";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { calendarService } from "@mailflare/plugin-sdk/host/lib/booking/calendar-service";
+import { sendBookingConfirmation, sendBookingHostNotices } from "@mailflare/plugin-sdk/host/lib/booking/confirmation";
+import { claimReservation, releaseReservation, reservationsAvailable } from "@mailflare/plugin-sdk/host/lib/booking/reservations";
+import { allowBookingAttempt } from "@mailflare/plugin-sdk/host/lib/auth/rate-limit";
+import { pickGuestLocale } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-utils";
 import type { PublicBookingRouteContext, PublicBookingSubmission } from "./types";
 import { loadPublicBookingEvent, parseBookingGuestEmails } from "./utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request, { params }: PublicBookingRouteContext) {
 	const { eventId } = await params;

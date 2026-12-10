@@ -1,15 +1,15 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { isOthersDraft } from "@/lib/email/draft-access";
-import { parseFollowUpDays } from "@/lib/follow-ups/follow-up-utils";
-import { isMissingTableError } from "@/lib/database-errors";
-import { getMessageFollowUp, setFollowUp, updateFollowUp } from "@/lib/follow-ups/service";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { parseFollowUpDays } from "@mailflare/plugin-sdk/host/lib/follow-ups/follow-up-utils";
+import { isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
+import { getMessageFollowUp, setFollowUp, updateFollowUp } from "@mailflare/plugin-sdk/host/lib/follow-ups/service";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type RouteContext = { params: Promise<{ messageId: string }> };
 

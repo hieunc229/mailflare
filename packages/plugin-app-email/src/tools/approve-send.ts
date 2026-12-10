@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { dialectOf } from "@/db/introspect";
-import { agentDraftMetadata, agentSendApprovals, messages } from "@/db/schema";
-import { confirmAgentSend } from "@/lib/agent/approvals/utils";
-import { createAuditLog } from "@/lib/mailboxes/audit";
-import type { McpPrincipal } from "@/lib/mcp/types";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { dialectOf } from "@mailflare/plugin-sdk/host/db/introspect";
+import { agentDraftMetadata, agentSendApprovals, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { confirmAgentSend } from "@mailflare/plugin-sdk/host/lib/agent/approvals/utils";
+import { createAuditLog } from "@mailflare/plugin-sdk/host/lib/mailboxes/audit";
+import type { McpPrincipal } from "@mailflare/plugin-sdk/host/lib/mcp/types";
 
 /** Why an approval was refused. `permission_denied` and `not_found` say "you may not do this"; `expired` says the request is gone; `unsupported_dialect` says this deployment cannot promise a single send. */
 export type ApproveSendRefusal = "permission_denied" | "not_found" | "expired" | "refused" | "unsupported_dialect";

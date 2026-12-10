@@ -1,16 +1,16 @@
 import { and, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { driveItems, driveShares } from "@/db/schema";
-import { newId } from "@/lib/ids";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { getDriveChain, getDriveItem, getDriveRole, toDriveItemDtos, withoutTrashedAncestors } from "@/lib/drive/access";
-import { canEditDrive, normalizeDriveName, toDriveCrumbs } from "@/lib/drive/utils";
-import { driveTypesCondition, parseDriveCategories } from "@/lib/drive/categories";
-import { listDriveAttachments } from "@/lib/drive/attachments";
-import { getDriveStorageLimit, getDriveStorageUsed } from "@/lib/drive/storage";
-import type { DriveRole } from "@/lib/drive/types";
-import { containsLike } from "@/db/sql";
-import { appGate } from "@/lib/apps/gate";
+import { driveItems, driveShares } from "@mailflare/plugin-sdk/host/db/schema";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { getDriveChain, getDriveItem, getDriveRole, toDriveItemDtos, withoutTrashedAncestors } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { canEditDrive, normalizeDriveName, toDriveCrumbs } from "@mailflare/plugin-sdk/host/lib/drive/utils";
+import { driveTypesCondition, parseDriveCategories } from "@mailflare/plugin-sdk/host/lib/drive/categories";
+import { listDriveAttachments } from "@mailflare/plugin-sdk/host/lib/drive/attachments";
+import { getDriveStorageLimit, getDriveStorageUsed } from "@mailflare/plugin-sdk/host/lib/drive/storage";
+import type { DriveRole } from "@mailflare/plugin-sdk/host/lib/drive/types";
+import { containsLike } from "@mailflare/plugin-sdk/host/db/sql";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {
 	const auth = await authorizeDrive(request);

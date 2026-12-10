@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { getEnv } from "@/lib/cloudflare";
-import { createAuditLog } from "@/lib/mailboxes/audit";
-import { previewSenderTrash, trashSenderMessages } from "@/lib/promotions/subscriptions";
-import { parseTrashBody } from "@/lib/promotions/subscriptions-utils";
-import { authorizeMutation, checkManagedMailbox, isMissingSchema, MIGRATION_REQUIRED } from "@/lib/promotions/route-guards";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { createAuditLog } from "@mailflare/plugin-sdk/host/lib/mailboxes/audit";
+import { previewSenderTrash, trashSenderMessages } from "@mailflare/plugin-sdk/host/lib/promotions/subscriptions";
+import { parseTrashBody } from "@mailflare/plugin-sdk/host/lib/promotions/subscriptions-utils";
+import { authorizeMutation, checkManagedMailbox, isMissingSchema, MIGRATION_REQUIRED } from "@mailflare/plugin-sdk/host/lib/promotions/route-guards";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /**
  * Subscriptions "Trash all". Bounded: at most 500 of the sender's newest rows from the last 90 days per request

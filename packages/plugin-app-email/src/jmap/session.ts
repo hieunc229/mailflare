@@ -1,8 +1,8 @@
-import { jmapOrigin } from "@/lib/email/jmap-shared";
+import { jmapOrigin } from "@mailflare/plugin-sdk/host/lib/email/jmap-shared";
 import { CAPABILITY_CORE, CAPABILITY_MAIL, CAPABILITY_SUBMISSION, LIMITS } from "./constants";
 import type { JmapContext } from "./types";
 
-export { jmapOrigin, jmapSessionUrl } from "@/lib/email/jmap-shared";
+export { jmapOrigin, jmapSessionUrl } from "@mailflare/plugin-sdk/host/lib/email/jmap-shared";
 
 /** The Session object (RFC 8620 §2). One account per API key: the key's user. */
 export function buildSession(ctx: JmapContext, sessionState: string) {

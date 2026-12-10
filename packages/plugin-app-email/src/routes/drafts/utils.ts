@@ -1,4 +1,4 @@
-import { getAuthorizedSenderAddress } from "@/lib/email/sender";
+import { getAuthorizedSenderAddress } from "@mailflare/plugin-sdk/host/lib/email/sender";
 import type { DraftPayload } from "./types";
 
 export async function getDraftSender(

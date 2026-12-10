@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { SidebarHeader } from "@/components/sidebar-header";
-import { useSidebar } from "@/components/sidebar-state";
+import { SidebarHeader } from "@mailflare/plugin-sdk/host/components/sidebar-header";
+import { useSidebar } from "@mailflare/plugin-sdk/host/components/sidebar-state";
 import { UpcomingSidebar } from "./upcoming-sidebar";
 
 // Phone menu for the calendar section: the upcoming events list, as the desktop left column shows.

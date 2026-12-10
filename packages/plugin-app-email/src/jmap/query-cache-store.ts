@@ -1,7 +1,7 @@
 import { and, eq, lt } from "drizzle-orm";
-import { getDb, type AppDatabase } from "@/db";
-import { jmapQueryCache } from "@/db/schema";
-import { isMissingTableError, isUniqueConstraintError } from "@/lib/database-errors";
+import { getDb, type AppDatabase } from "@mailflare/plugin-sdk/host/db";
+import { jmapQueryCache } from "@mailflare/plugin-sdk/host/db/schema";
+import { isMissingTableError, isUniqueConstraintError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 
 /**
  * The stored half of the JMAP state cache (state-cache.ts): one row per question and account state in

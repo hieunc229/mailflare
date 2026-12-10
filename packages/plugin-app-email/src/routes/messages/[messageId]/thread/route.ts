@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getMessageThreadForUser } from "@/lib/email/thread-view";
-import { appGate } from "@/lib/apps/gate";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getMessageThreadForUser } from "@mailflare/plugin-sdk/host/lib/email/thread-view";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type MessageRouteParams = {
 	params: Promise<{ messageId: string }>;

@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { isOthersDraft } from "@/lib/email/draft-access";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
 import type { MessageOriginalRouteParams } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request, { params }: MessageOriginalRouteParams) {
 	const env = getEnv();

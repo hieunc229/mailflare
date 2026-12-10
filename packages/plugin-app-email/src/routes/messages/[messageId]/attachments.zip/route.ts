@@ -1,16 +1,16 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { getDb } from "@/db";
-import { messageAttachments, messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { isOthersDraft } from "@/lib/email/draft-access";
-import { createZipStream } from "@/lib/zip";
-import { assessStoredAttachment } from "@/lib/email/attachments";
-import { getAttachmentContentDisposition } from "@/app/api/messages/[messageId]/attachments/[attachmentId]/utils";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messageAttachments, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { createZipStream } from "@mailflare/plugin-sdk/host/lib/zip";
+import { assessStoredAttachment } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { getAttachmentContentDisposition } from "@mailflare/plugin-sdk/host/app/api/messages/[messageId]/attachments/[attachmentId]/utils";
 import { attachmentsZipName } from "./utils";
 import type { AttachmentsZipRouteParams } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** Streams every attachment of a message as one ZIP; objects are fetched one at a time. */
 async function getHandler(request: Request, { params }: AttachmentsZipRouteParams) {

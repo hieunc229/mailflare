@@ -1,9 +1,9 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { driveItems } from "@/db/schema";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { withoutTrashedAncestors } from "@/lib/drive/access";
-import { appGate } from "@/lib/apps/gate";
+import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { withoutTrashedAncestors } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** Every folder the user owns (not trashed), flat; the client builds the tree for the "Move to folder" menu. */
 async function getHandler(request: Request) {

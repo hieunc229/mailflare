@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useLanguage } from "@/components/language-provider";
-import { ProgressiveAvatarImage } from "@/components/progressive-avatar-image";
-import { getAvatarColorStyle } from "@/lib/avatar-colors";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { ProgressiveAvatarImage } from "@mailflare/plugin-sdk/host/components/progressive-avatar-image";
+import { getAvatarColorStyle } from "@mailflare/plugin-sdk/host/lib/avatar-colors";
 import type { BookingHostAvatarProps } from "./types";
 
 export function BookingHostAvatar({ host, currentUserId, size = "medium" }: BookingHostAvatarProps) {

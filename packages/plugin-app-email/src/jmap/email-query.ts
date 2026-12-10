@@ -1,10 +1,10 @@
 import { aliasedTable, and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { mailboxPromotionSettings, messageAttachments, messages } from "@/db/schema";
-import { concatText, containsLike, escapeLike, insensitiveLike as like, matchEverything, matchNothing } from "@/db/sql";
+import { mailboxPromotionSettings, messageAttachments, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { concatText, containsLike, escapeLike, insensitiveLike as like, matchEverything, matchNothing } from "@mailflare/plugin-sdk/host/db/sql";
 import { KEYWORD_DRAFT, KEYWORD_FLAGGED, KEYWORD_PROMOTION, KEYWORD_SEEN } from "./constants";
 import { invalidArguments, unsupportedFilter } from "./errors";
-import { normalizeMessageId } from "@/lib/email/threading";
+import { normalizeMessageId } from "@mailflare/plugin-sdk/host/lib/email/threading";
 import { decodeMailboxRef, roleToStatus } from "./ids";
 import type { Comparator, Filter, FilterCondition, MailboxRef } from "./types";
 

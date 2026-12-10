@@ -1,14 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
 import type { SnoozeMessagePayload } from "./types";
 import { getSnoozedUntil } from "./utils";
-import { readJsonObject } from "@/lib/http/request";
-import { appGate } from "@/lib/apps/gate";
+import { readJsonObject } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function postHandler(
 	request: Request,

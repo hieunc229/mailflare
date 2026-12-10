@@ -1,7 +1,7 @@
-import type { AttachmentContent } from "@/lib/email/attachment-types";
-import { readFormDataBody, readJsonBody } from "@/lib/http/request";
+import type { AttachmentContent } from "@mailflare/plugin-sdk/host/lib/email/attachment-types";
+import { readFormDataBody, readJsonBody } from "@mailflare/plugin-sdk/host/lib/http/request";
 import type { SendRequestPayload } from "./types";
-import { parseFollowUpDays } from "@/lib/follow-ups/follow-up-utils";
+import { parseFollowUpDays } from "@mailflare/plugin-sdk/host/lib/follow-ups/follow-up-utils";
 
 function getOptionalFormValue(form: FormData, key: string): string | undefined {
 	const value = form.get(key);

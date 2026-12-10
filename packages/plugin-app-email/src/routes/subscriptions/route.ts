@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { parseLimit, parseOffset } from "@/lib/api/query-params";
-import { getEnv } from "@/lib/cloudflare";
-import { isMissingTableError } from "@/lib/database-errors";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { loadPromotionModes } from "@/lib/promotions/settings";
-import { listSubscriptions } from "@/lib/promotions/subscriptions";
-import { SUBSCRIPTIONS_PAGE_SIZE } from "@/lib/promotions/subscriptions-utils";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { parseLimit, parseOffset } from "@mailflare/plugin-sdk/host/lib/api/query-params";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { loadPromotionModes } from "@mailflare/plugin-sdk/host/lib/promotions/settings";
+import { listSubscriptions } from "@mailflare/plugin-sdk/host/lib/promotions/subscriptions";
+import { SUBSCRIPTIONS_PAGE_SIZE } from "@mailflare/plugin-sdk/host/lib/promotions/subscriptions-utils";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const EMPTY = { senders: [], total: 0 };
 

@@ -1,6 +1,6 @@
-import { getDb } from "@/db";
-import { authenticateApiRequest, hasScope } from "@/lib/api/key-auth";
-import { allowAppPasswordGuess, basicPassword } from "@/lib/auth/app-passwords";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { authenticateApiRequest, hasScope } from "@mailflare/plugin-sdk/host/lib/api/key-auth";
+import { allowAppPasswordGuess, basicPassword } from "@mailflare/plugin-sdk/host/lib/auth/app-passwords";
 import { LIMITS } from "./constants";
 import { corsHeaders, JmapError, problemResponse } from "./errors";
 import { readBlob, storeUpload } from "./blobs";

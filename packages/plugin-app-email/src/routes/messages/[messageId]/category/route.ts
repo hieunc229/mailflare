@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getEnv } from "@/lib/cloudflare";
-import { refileSenderMessages, setSenderOverride } from "@/lib/promotions/refile";
-import { parseCategoryMoveBody, targetOf } from "@/lib/promotions/refile-utils";
-import { authorizeMutation, checkManagedMailbox, isMissingSchema, MIGRATION_REQUIRED } from "@/lib/promotions/route-guards";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { refileSenderMessages, setSenderOverride } from "@mailflare/plugin-sdk/host/lib/promotions/refile";
+import { parseCategoryMoveBody, targetOf } from "@mailflare/plugin-sdk/host/lib/promotions/refile-utils";
+import { authorizeMutation, checkManagedMailbox, isMissingSchema, MIGRATION_REQUIRED } from "@mailflare/plugin-sdk/host/lib/promotions/route-guards";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /**
  * Moves one message to Promotions or back to Inbox (stored as the explicit `primary`, which the backfill leaves alone).

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import type { KeyboardEvent, PointerEvent } from "react";
-import { useLanguage } from "@/components/language-provider";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
 
 export type DriveColumn = "owner" | "updatedAt" | "size";
 

@@ -1,12 +1,12 @@
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { driveItems, driveShares, users } from "@/db/schema";
-import { getEnv } from "@/lib/cloudflare";
-import { requireSessionUser } from "@/lib/api/auth";
-import { getAvatarImageResponse } from "@/lib/avatar-images";
-import { driveAccessError } from "@/lib/drive/auth";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { driveItems, driveShares, users } from "@mailflare/plugin-sdk/host/db/schema";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { requireSessionUser } from "@mailflare/plugin-sdk/host/lib/api/auth";
+import { getAvatarImageResponse } from "@mailflare/plugin-sdk/host/lib/avatar-images";
+import { driveAccessError } from "@mailflare/plugin-sdk/host/lib/drive/auth";
 import type { DriveItemParams } from "../../../items/[id]/types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** Avatar of a Drive owner. Only yourself, or someone who shared something with you, is visible. */
 async function getHandler(request: Request, { params }: DriveItemParams) {

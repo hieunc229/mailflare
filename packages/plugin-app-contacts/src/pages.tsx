@@ -1,7 +1,7 @@
 "use client";
 
 import { ContactsPage } from "./components/contacts-page";
-import { AppPageGate } from "@/plugins/app-page-gate";
+import { AppPageGate } from "@mailflare/plugin-sdk/host/plugins/app-page-gate";
 
 function ContactsRoutePage() {
 	return (

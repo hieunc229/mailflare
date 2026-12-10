@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { eq, sql } from "drizzle-orm";
-import { getEnv } from "@/lib/cloudflare";
-import { getDb } from "@/db";
-import { agentDraftMetadata, messages } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { deleteMessageAttachment } from "@/lib/email/attachments";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { agentDraftMetadata, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { deleteMessageAttachment } from "@mailflare/plugin-sdk/host/lib/email/attachments";
 import { userOwnsDraft } from "../../../utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type DraftAttachmentRouteParams = {
 	params: Promise<{ id: string; attachmentId: string }>;

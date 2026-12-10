@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { eq, sql } from "drizzle-orm";
-import { getEnv } from "@/lib/cloudflare";
-import { getDb } from "@/db";
-import { agentDraftMetadata, messageAttachments, messages } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { MAX_ATTACHMENT_COUNT, listMessageAttachments } from "@/lib/email/attachments";
-import { outgoingSizeError } from "@/lib/email/attachment-limits";
-import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
-import { deleteAttachmentUpload, loadAttachmentUpload, saveAttachmentUpload, uploadedAttachment } from "@/lib/email/attachment-uploads";
-import { resolveUploadedRequest } from "@/lib/uploads/direct";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { agentDraftMetadata, messageAttachments, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { MAX_ATTACHMENT_COUNT, listMessageAttachments } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { outgoingSizeError } from "@mailflare/plugin-sdk/host/lib/email/attachment-limits";
+import { getOutboundAttachmentMaxMb } from "@mailflare/plugin-sdk/host/lib/email/attachment-policy";
+import { deleteAttachmentUpload, loadAttachmentUpload, saveAttachmentUpload, uploadedAttachment } from "@mailflare/plugin-sdk/host/lib/email/attachment-uploads";
+import { resolveUploadedRequest } from "@mailflare/plugin-sdk/host/lib/uploads/direct";
 import { userOwnsDraft } from "../../../../utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type AttachmentUploadParams = { params: Promise<{ id: string; uploadId: string }> };
 

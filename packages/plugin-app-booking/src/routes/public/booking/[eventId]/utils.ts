@@ -1,10 +1,10 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { getDb } from "@/db";
-import { bookingEvents, users } from "@/db/schema";
-import { parseBookingTimeRanges, parseBookingWeekdays } from "@/lib/booking/utils";
-import type { BookingEventRecord } from "@/lib/booking/types";
-import { getEnv } from "@/lib/cloudflare";
-import { parseBookingHostIds } from "@/lib/booking/hosts";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { bookingEvents, users } from "@mailflare/plugin-sdk/host/db/schema";
+import { parseBookingTimeRanges, parseBookingWeekdays } from "@mailflare/plugin-sdk/host/lib/booking/utils";
+import type { BookingEventRecord } from "@mailflare/plugin-sdk/host/lib/booking/types";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { parseBookingHostIds } from "@mailflare/plugin-sdk/host/lib/booking/hosts";
 
 export function parseBookingGuestEmails(value: unknown, bookerEmail: string): string[] | null {
 	if (value === undefined || value === "") return [];

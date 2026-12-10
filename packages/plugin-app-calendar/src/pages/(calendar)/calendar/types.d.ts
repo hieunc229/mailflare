@@ -1,4 +1,4 @@
-import type { CalendarRepeat } from "@/lib/calendar/types";
+import type { CalendarRepeat } from "@mailflare/plugin-sdk/host/lib/calendar/types";
 
 export type CalendarEvent = {
   id: string;

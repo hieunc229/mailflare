@@ -1,12 +1,12 @@
 import { eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messageAttachments, messages } from "@/db/schema";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { getMailboxAccessLevel, hasMailboxPermission } from "@/lib/mailboxes/access";
-import { deleteUnreferencedObjects } from "@/lib/drive/shared-objects";
-import { isOthersDraft } from "@/lib/email/draft-access";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messageAttachments, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { getMailboxAccessLevel, hasMailboxPermission } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { deleteUnreferencedObjects } from "@mailflare/plugin-sdk/host/lib/drive/shared-objects";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const MAX_BULK = 200;
 

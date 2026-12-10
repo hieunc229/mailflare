@@ -1,20 +1,20 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { mailboxes, users } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getMailboxSettingsAccess } from "@/lib/mailboxes/settings-access";
-import { getProtectedMailboxId, PRIMARY_MAILBOX_DELETE_ERROR } from "@/lib/mailboxes/primary-mailbox";
-import { ensureMailboxDomainRouting, removeMailboxDomainRouting } from "@/lib/mailboxes/domain-addresses";
-import { isPrimaryMailbox, tracksAccountIdentity } from "@/lib/profile/identity-utils";
-import { syncPersonalIdentity } from "@/lib/profile/sync";
-import { updateMailboxSchema } from "@/lib/validators";
-import type { MailboxRouteParams } from "@/app/api/mailboxes/[id]/types";
-import { getMailboxUpdateValues, selectMailboxById } from "@/app/api/mailboxes/[id]/utils";
-import { canManageUserAccount } from "@/lib/auth/admin";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { mailboxes, users } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getMailboxSettingsAccess } from "@mailflare/plugin-sdk/host/lib/mailboxes/settings-access";
+import { getProtectedMailboxId, PRIMARY_MAILBOX_DELETE_ERROR } from "@mailflare/plugin-sdk/host/lib/mailboxes/primary-mailbox";
+import { ensureMailboxDomainRouting, removeMailboxDomainRouting } from "@mailflare/plugin-sdk/host/lib/mailboxes/domain-addresses";
+import { isPrimaryMailbox, tracksAccountIdentity } from "@mailflare/plugin-sdk/host/lib/profile/identity-utils";
+import { syncPersonalIdentity } from "@mailflare/plugin-sdk/host/lib/profile/sync";
+import { updateMailboxSchema } from "@mailflare/plugin-sdk/host/lib/validators";
+import type { MailboxRouteParams } from "@mailflare/plugin-sdk/host/app/api/mailboxes/[id]/types";
+import { getMailboxUpdateValues, selectMailboxById } from "@mailflare/plugin-sdk/host/app/api/mailboxes/[id]/utils";
+import { canManageUserAccount } from "@mailflare/plugin-sdk/host/lib/auth/admin";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request, { params }: MailboxRouteParams) {
 	const { id } = await params;

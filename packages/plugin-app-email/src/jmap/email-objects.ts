@@ -1,8 +1,8 @@
 import { and, inArray, isNull } from "drizzle-orm";
-import { messageAttachments, messages } from "@/db/schema";
-import { parseEmailAddressParts, splitEmailAddressList } from "@/lib/email/address";
-import { htmlToReadableText } from "@/lib/email/reply-content-utils";
-import type { PromotionMode } from "@/lib/promotions/settings";
+import { messageAttachments, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { parseEmailAddressParts, splitEmailAddressList } from "@mailflare/plugin-sdk/host/lib/email/address";
+import { htmlToReadableText } from "@mailflare/plugin-sdk/host/lib/email/reply-content-utils";
+import type { PromotionMode } from "@mailflare/plugin-sdk/host/lib/promotions/settings";
 import { KEYWORD_DRAFT, KEYWORD_FLAGGED, KEYWORD_PROMOTION, KEYWORD_SEEN } from "./constants";
 import { attachmentBlobId, encodeMailboxRef, messageBlobId, statusToRole } from "./ids";
 import type { EmailAddressObject, EmailBodyPart, JmapContext } from "./types";

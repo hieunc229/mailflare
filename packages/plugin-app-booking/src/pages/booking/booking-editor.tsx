@@ -1,22 +1,22 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CalendarDays, ChevronDown, Clock3, Mail, MapPin, MoreHorizontal, Plus, Trash2, UserRound } from "@/components/icons";
-import { BOOKING_TEMPLATE_PLACEHOLDERS, CONFIRMATION_BODY_MAX, CONFIRMATION_SUBJECT_MAX, DEFAULT_CONFIRMATION_BODY, DEFAULT_CONFIRMATION_SUBJECT } from "@/lib/booking/confirmation-utils";
+import { CalendarDays, ChevronDown, Clock3, Mail, MapPin, MoreHorizontal, Plus, Trash2, UserRound } from "@mailflare/plugin-sdk/host/components/icons";
+import { BOOKING_TEMPLATE_PLACEHOLDERS, CONFIRMATION_BODY_MAX, CONFIRMATION_SUBJECT_MAX, DEFAULT_CONFIRMATION_BODY, DEFAULT_CONFIRMATION_SUBJECT } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-utils";
 import clsx from "clsx";
-import { useLanguage } from "@/components/language-provider";
-import { folderColorKeys } from "@/lib/folders/color-keys";
-import type { TranslationKey } from "@/lib/i18n/types";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { FOLDER_COLOR_OPTIONS } from "@/lib/folders/colors";
-import { slugifyBookingName } from "@/lib/booking/utils";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { folderColorKeys } from "@mailflare/plugin-sdk/host/lib/folders/color-keys";
+import type { TranslationKey } from "@mailflare/plugin-sdk/host/lib/i18n/types";
+import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
+import { Input } from "@mailflare/plugin-sdk/host/components/ui/input";
+import { Textarea } from "@mailflare/plugin-sdk/host/components/ui/textarea";
+import { FOLDER_COLOR_OPTIONS } from "@mailflare/plugin-sdk/host/lib/folders/colors";
+import { slugifyBookingName } from "@mailflare/plugin-sdk/host/lib/booking/utils";
 import type { BookingEditorProps } from "./editor-types";
 import type { BookingEditorSection } from "./types";
 import { bookingFormWithName, durationLabel, formAvailabilityLabel, matchBookingHost, nextBookingTimeRange, WEEKDAYS } from "./utils";
 import { BookingHostAvatar } from "./booking-host-avatar";
-import { Select } from "@/components/ui/select";
+import { Select } from "@mailflare/plugin-sdk/host/components/ui/select";
 
 export function BookingEditor({ form, open, editingId, username, hosts, canManageHosts, currentUserId, saving, onChange, onClose, onSave, onDelete, onToggleEnabled, onClosed }: BookingEditorProps) {
 	const { t } = useLanguage();

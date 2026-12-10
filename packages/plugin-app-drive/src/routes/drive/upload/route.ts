@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
-import { driveItems, driveUploadParts } from "@/db/schema";
-import { newId } from "@/lib/ids";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { getDriveItem, getDriveRole, toDriveItemDtos } from "@/lib/drive/access";
-import { getDriveStorageLimit, getDriveStorageUsed } from "@/lib/drive/storage";
-import { isVercelRuntime } from "@/lib/runtime";
-import { canEditDrive, DRIVE_MAX_FILE_BYTES, DRIVE_MAX_PARTS, DRIVE_PART_BYTES, DRIVE_UPLOAD_RESUME_MS, DRIVE_VERCEL_PART_BYTES, driveObjectKey, normalizeDriveName } from "@/lib/drive/utils";
-import { appGate } from "@/lib/apps/gate";
+import { driveItems, driveUploadParts } from "@mailflare/plugin-sdk/host/db/schema";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { getDriveItem, getDriveRole, toDriveItemDtos } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { getDriveStorageLimit, getDriveStorageUsed } from "@mailflare/plugin-sdk/host/lib/drive/storage";
+import { isVercelRuntime } from "@mailflare/plugin-sdk/host/lib/runtime";
+import { canEditDrive, DRIVE_MAX_FILE_BYTES, DRIVE_MAX_PARTS, DRIVE_PART_BYTES, DRIVE_UPLOAD_RESUME_MS, DRIVE_VERCEL_PART_BYTES, driveObjectKey, normalizeDriveName } from "@mailflare/plugin-sdk/host/lib/drive/utils";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** Unfinished uploads that count against the signed-in user's storage, whoever started them. */
 async function getHandler(request: Request) {

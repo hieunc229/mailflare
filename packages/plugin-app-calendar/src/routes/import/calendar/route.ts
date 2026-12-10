@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { authorizeCalendarRequest } from "@/lib/calendar/api-auth";
-import { normalizeCalendarColor } from "@/lib/calendar/colors";
-import { importCalendarGroups, listOwnAddresses } from "@/lib/calendar/import-store";
-import { readCalendarImportBody } from "@/lib/calendar/import-store-utils";
-import { recipientInviteTimeZone } from "@/lib/calendar/invite-store";
-import { getEnv } from "@/lib/cloudflare";
-import { RequestBodyTooLargeError } from "@/lib/http/errors";
-import { readJsonBody } from "@/lib/http/request";
-import { getRequestTimeZone } from "@/lib/time/utils";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { authorizeCalendarRequest } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
+import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
+import { importCalendarGroups, listOwnAddresses } from "@mailflare/plugin-sdk/host/lib/calendar/import-store";
+import { readCalendarImportBody } from "@mailflare/plugin-sdk/host/lib/calendar/import-store-utils";
+import { recipientInviteTimeZone } from "@mailflare/plugin-sdk/host/lib/calendar/invite-store";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";
+import { readJsonBody } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { getRequestTimeZone } from "@mailflare/plugin-sdk/host/lib/time/utils";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** The Takeout importer batches by 256 Ki characters (not bytes) per request; the hard limit is 1 MiB of bytes. */
 const MAX_BODY_BYTES = 1024 * 1024;

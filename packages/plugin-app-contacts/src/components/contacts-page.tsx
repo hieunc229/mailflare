@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, UsersRound } from "@/components/icons";
-import { useLanguage } from "@/components/language-provider";
-import { useCompose } from "@/components/compose/compose-context";
-import { useSelectedMailbox } from "@/components/mailbox-provider";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { List } from "@/components/ui/list";
-import { SectionRowSkeleton } from "@/components/page-skeletons";
-import { mobilePrimaryActionClass } from "@/components/page-header-utils";
-import { formatEmailAddress } from "@/lib/email/address";
+import { Plus, Search, UsersRound } from "@mailflare/plugin-sdk/host/components/icons";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { useCompose } from "@mailflare/plugin-sdk/host/components/compose/compose-context";
+import { useSelectedMailbox } from "@mailflare/plugin-sdk/host/components/mailbox-provider";
+import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
+import { Input } from "@mailflare/plugin-sdk/host/components/ui/input";
+import { List } from "@mailflare/plugin-sdk/host/components/ui/list";
+import { SectionRowSkeleton } from "@mailflare/plugin-sdk/host/components/page-skeletons";
+import { mobilePrimaryActionClass } from "@mailflare/plugin-sdk/host/components/page-header-utils";
+import { formatEmailAddress } from "@mailflare/plugin-sdk/host/lib/email/address";
 import { ContactDeleteDialog } from "./contact-delete-dialog";
 import { ContactEditDialog } from "./contact-edit-dialog";
 import { ContactRow } from "./contact-row";

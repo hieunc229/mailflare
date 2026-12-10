@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import type { getDb } from "@/db";
-import { mailboxes } from "@/db/schema";
+import type { getDb } from "@mailflare/plugin-sdk/host/db";
+import { mailboxes } from "@mailflare/plugin-sdk/host/db/schema";
 
 type Db = ReturnType<typeof getDb>;
 

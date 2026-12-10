@@ -1,4 +1,4 @@
-import { isDavAddress } from "@/lib/dav/address";
+import { isDavAddress } from "@mailflare/plugin-sdk/host/lib/dav/address";
 
 /**
  * Edits of a stored vCard made on the Mailflare side (spec 8.4): a new card, a new name, one address less. Every other

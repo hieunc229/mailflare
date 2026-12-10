@@ -1,4 +1,4 @@
-import type { BookingTimeRange } from "@/lib/booking/types";
+import type { BookingTimeRange } from "@mailflare/plugin-sdk/host/lib/booking/types";
 
 export type BookingEvent = {
 	id: string;

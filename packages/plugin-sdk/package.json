@@ -9,6 +9,7 @@
 		"./mail": "./src/mail.ts",
 		"./platform": "./src/platform.ts",
 		"./aws": "./src/aws.ts",
-		"./video": "./src/video.ts"
+		"./video": "./src/video.ts",
+		"./host/*": "./src/host/*.ts"
 	}
 }

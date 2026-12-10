@@ -1,8 +1,8 @@
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { mailboxChangesSince } from "./changes";
-import { folders, messages } from "@/db/schema";
-import { draftsVisibleTo } from "@/lib/email/draft-access";
-import { newId } from "@/lib/ids";
+import { folders, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { draftsVisibleTo } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
 import { JmapError } from "./errors";
 import { decodeMailboxRef, encodeMailboxRef, roleToStatus, SYSTEM_ROLES } from "./ids";
 import { getMailboxState } from "./state";

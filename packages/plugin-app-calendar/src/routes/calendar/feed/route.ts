@@ -1,13 +1,13 @@
 import { eq, inArray } from "drizzle-orm";
-import { getDb } from "@/db";
-import { calendarEventOverrides, calendarEvents } from "@/db/schema";
-import { getEnv } from "@/lib/cloudflare";
-import { authenticateApiKeyValue } from "@/lib/api/key-auth";
-import { calendarAccessError } from "@/lib/calendar/api-auth";
-import { buildCalendarFeed, type FeedOccurrenceOverride } from "@/lib/calendar/feed";
-import { chunkIds } from "@/lib/calendar/chunks";
-import { isOffCalendarResponse } from "@/lib/calendar/response-status";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { calendarEventOverrides, calendarEvents } from "@mailflare/plugin-sdk/host/db/schema";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { authenticateApiKeyValue } from "@mailflare/plugin-sdk/host/lib/api/key-auth";
+import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
+import { buildCalendarFeed, type FeedOccurrenceOverride } from "@mailflare/plugin-sdk/host/lib/calendar/feed";
+import { chunkIds } from "@mailflare/plugin-sdk/host/lib/calendar/chunks";
+import { isOffCalendarResponse } from "@mailflare/plugin-sdk/host/lib/calendar/response-status";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /**
  * Read-only iCalendar subscription. Google Calendar, Outlook and Apple Calendar fetch a URL without

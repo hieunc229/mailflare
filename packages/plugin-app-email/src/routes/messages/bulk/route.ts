@@ -1,16 +1,16 @@
 import { eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import type { AppDatabase } from "@/db";
-import { getDb } from "@/db";
-import { folders, messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { isOthersDraft } from "@/lib/email/draft-access";
-import { createAuditLogs } from "@/lib/mailboxes/audit";
-import { permanentlyDeleteMessages } from "@/lib/email/permanent-delete";
-import { applySpamFeedback } from "@/lib/spam/feedback";
-import type { BulkMessagePayload } from "@/app/api/messages/bulk/types";
+import type { AppDatabase } from "@mailflare/plugin-sdk/host/db";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { folders, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { createAuditLogs } from "@mailflare/plugin-sdk/host/lib/mailboxes/audit";
+import { permanentlyDeleteMessages } from "@mailflare/plugin-sdk/host/lib/email/permanent-delete";
+import { applySpamFeedback } from "@mailflare/plugin-sdk/host/lib/spam/feedback";
+import type { BulkMessagePayload } from "@mailflare/plugin-sdk/host/app/api/messages/bulk/types";
 import {
 	getReadValueForBulkAction,
 	getStatusForBulkAction,
@@ -18,8 +18,8 @@ import {
 	isAllowedBulkMessageAction,
 	isPermanentlyDeletableStatus,
 } from "./utils";
-import { readJsonObject } from "@/lib/http/request";
-import { appGate } from "@/lib/apps/gate";
+import { readJsonObject } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const MAX_BULK_MESSAGES = 5000;
 const MESSAGE_ID_CHUNK = 90;

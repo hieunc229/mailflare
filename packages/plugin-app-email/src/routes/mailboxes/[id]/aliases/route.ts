@@ -1,18 +1,18 @@
 import { and, eq, ne } from "drizzle-orm";
-import { isReportAddressReserved } from "@/lib/deliverability/report-address";
+import { isReportAddressReserved } from "@mailflare/plugin-sdk/host/lib/deliverability/report-address";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { domains, mailboxAliases, mailboxes } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { deleteEmailRoutingRuleForAddress, ensureEmailRoutingRuleToWorker } from "@/lib/cloudflare-api";
-import { newId } from "@/lib/ids";
-import { findAllDomainsMailboxFor } from "@/lib/mailboxes/domain-addresses";
-import { getMailboxSettingsAccess } from "@/lib/mailboxes/settings-access";
-import { normalizeRecipientLocalPart } from "@/lib/email/recipient-address";
-import { mailboxAliasBodySchema, updateMailboxAliasSchema } from "@/lib/validators";
-import type { MailboxRouteParams } from "@/app/api/mailboxes/[id]/types";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { domains, mailboxAliases, mailboxes } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { deleteEmailRoutingRuleForAddress, ensureEmailRoutingRuleToWorker } from "@mailflare/plugin-sdk/host/lib/cloudflare-api";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { findAllDomainsMailboxFor } from "@mailflare/plugin-sdk/host/lib/mailboxes/domain-addresses";
+import { getMailboxSettingsAccess } from "@mailflare/plugin-sdk/host/lib/mailboxes/settings-access";
+import { normalizeRecipientLocalPart } from "@mailflare/plugin-sdk/host/lib/email/recipient-address";
+import { mailboxAliasBodySchema, updateMailboxAliasSchema } from "@mailflare/plugin-sdk/host/lib/validators";
+import type { MailboxRouteParams } from "@mailflare/plugin-sdk/host/app/api/mailboxes/[id]/types";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getManagedMailbox(
 	env: CloudflareEnv,

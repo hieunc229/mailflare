@@ -1,14 +1,14 @@
 import { and, eq, isNull, or } from "drizzle-orm";
-import { getDb } from "@/db";
-import { contacts, davCards, davCollections } from "@/db/schema";
-import { isDavAddress } from "@/lib/dav/address";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { contacts, davCards, davCollections } from "@mailflare/plugin-sdk/host/db/schema";
+import { isDavAddress } from "@mailflare/plugin-sdk/host/lib/dav/address";
 import { buildCard, isBareCard, removeCardEmail, renameCard } from "./card-edit";
 import { parseCard } from "./card-parse";
 import { cardUsage, MAX_CARDS } from "./card-store";
-import { addressBookCollectionId, etagSeqs } from "@/lib/dav/changes";
+import { addressBookCollectionId, etagSeqs } from "@mailflare/plugin-sdk/host/lib/dav/changes";
 import { mirrorCardStatements, ownAddresses, unlinkCardStatement } from "./contact-mirror";
-import { MAX_CARD_BYTES, MAX_PUT_BODY, staleGuard } from "@/lib/dav/writes";
-import { isMissingColumnError, isMissingTableError, isUniqueConstraintError } from "@/lib/database-errors";
+import { MAX_CARD_BYTES, MAX_PUT_BODY, staleGuard } from "@mailflare/plugin-sdk/host/lib/dav/writes";
+import { isMissingColumnError, isMissingTableError, isUniqueConstraintError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 
 /**
  * Mailflare-side contact edits reach the address book (spec 8.4): the Contacts API calls these after it saved or before

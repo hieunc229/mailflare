@@ -1,18 +1,18 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { contacts } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { deleteAvatarImages, getAvatarImageResponse, getOptimizedAvatarFiles, storeAvatarImages } from "@/lib/avatar-images";
-import { getContactId } from "@/lib/contacts/utils";
-import { normalizeEmailAddress } from "@/lib/email/address";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { avatarKeyFor } from "@/app/api/profile/avatar/utils";
-import { getPersonalIdentityForAddress, syncPersonalIdentity } from "@/lib/profile/sync";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { contacts } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { deleteAvatarImages, getAvatarImageResponse, getOptimizedAvatarFiles, storeAvatarImages } from "@mailflare/plugin-sdk/host/lib/avatar-images";
+import { getContactId } from "@mailflare/plugin-sdk/host/lib/contacts/utils";
+import { normalizeEmailAddress } from "@mailflare/plugin-sdk/host/lib/email/address";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { avatarKeyFor } from "@mailflare/plugin-sdk/host/app/api/profile/avatar/utils";
+import { getPersonalIdentityForAddress, syncPersonalIdentity } from "@mailflare/plugin-sdk/host/lib/profile/sync";
 import { contactAvatarKeyFor } from "./utils";
 import { addressesSeenInMailbox } from "../utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {
 	const env = getEnv();

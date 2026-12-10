@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { isMissingTableError } from "@/lib/database-errors";
-import { addConversationNote, listConversationNotes } from "@/lib/notes/service";
+import { isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
+import { addConversationNote, listConversationNotes } from "@mailflare/plugin-sdk/host/lib/notes/service";
 import { loadNoteConversation, migrationRequired, readNoteHtml } from "./utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type RouteContext = { params: Promise<{ messageId: string }> };
 

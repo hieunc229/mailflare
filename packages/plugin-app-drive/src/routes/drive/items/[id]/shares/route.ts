@@ -1,11 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { driveShares, users } from "@/db/schema";
-import { newId } from "@/lib/ids";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { getDriveItem } from "@/lib/drive/access";
+import { driveShares, users } from "@mailflare/plugin-sdk/host/db/schema";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { getDriveItem } from "@mailflare/plugin-sdk/host/lib/drive/access";
 import type { DriveItemParams } from "../types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function loadOwnedItem(request: Request, params: DriveItemParams["params"], mutation: boolean) {
 	const { id } = await params;

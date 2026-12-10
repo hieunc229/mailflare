@@ -1,10 +1,10 @@
 import { and, eq, gt, isNull, ne } from "drizzle-orm";
-import { getDb } from "@/db";
-import { mailboxes, messageAttachments, messages, sharedAttachmentLinks } from "@/db/schema";
-import { getEnv } from "@/lib/cloudflare";
-import { getAttachmentContentDisposition } from "@/app/api/messages/[messageId]/attachments/[attachmentId]/utils";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { mailboxes, messageAttachments, messages, sharedAttachmentLinks } from "@mailflare/plugin-sdk/host/db/schema";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getAttachmentContentDisposition } from "@mailflare/plugin-sdk/host/app/api/messages/[messageId]/attachments/[attachmentId]/utils";
 import type { SharedFileParams } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(_request: Request, { params }: SharedFileParams) {
 	const { id } = await params;

@@ -1,4 +1,4 @@
-import type { AttachmentContent } from "@/lib/email/attachment-types";
+import type { AttachmentContent } from "@mailflare/plugin-sdk/host/lib/email/attachment-types";
 
 export interface SendRequestPayload {
 	attachments?: AttachmentContent[];

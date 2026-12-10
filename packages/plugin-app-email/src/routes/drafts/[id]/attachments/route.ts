@@ -1,18 +1,18 @@
 import { eq, sql } from "drizzle-orm";
-import { getEnv } from "@/lib/cloudflare";
-import { getDb } from "@/db";
-import { agentDraftMetadata, messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { MAX_ATTACHMENT_COUNT, listMessageAttachments, storeMessageAttachments } from "@/lib/email/attachments";
-import { outgoingSizeError, requestBodyLimit } from "@/lib/email/attachment-limits";
-import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
-import { readFormDataBody } from "@/lib/http/request";
-import { RequestBodyTooLargeError } from "@/lib/http/errors";
-import { resolveUploadedRequest } from "@/lib/uploads/direct";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { agentDraftMetadata, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { MAX_ATTACHMENT_COUNT, listMessageAttachments, storeMessageAttachments } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { outgoingSizeError, requestBodyLimit } from "@mailflare/plugin-sdk/host/lib/email/attachment-limits";
+import { getOutboundAttachmentMaxMb } from "@mailflare/plugin-sdk/host/lib/email/attachment-policy";
+import { readFormDataBody } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";
+import { resolveUploadedRequest } from "@mailflare/plugin-sdk/host/lib/uploads/direct";
 import { userOwnsDraft } from "../../utils";
 import type { DraftAttachmentUploadParams } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function postHandler(request: Request, { params }: DraftAttachmentUploadParams) {
 	const { id } = await params;

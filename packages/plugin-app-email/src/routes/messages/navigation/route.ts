@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { AppDatabase } from "@/db";
-import { scheduledMessageCondition } from "@/lib/email/scheduled";
-import { draftsVisibleTo } from "@/lib/email/draft-access";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { categoryScopeCondition } from "@/lib/promotions/settings";
-import { hasLabelId } from "@/lib/labels/conditions";
-import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@/lib/mailboxes/access";
-import type { MessageFolder } from "@/hooks/types";
-import type { MessageNavigationEntry } from "@/app/api/messages/navigation/types";
-import { appGate } from "@/lib/apps/gate";
+import type { AppDatabase } from "@mailflare/plugin-sdk/host/db";
+import { scheduledMessageCondition } from "@mailflare/plugin-sdk/host/lib/email/scheduled";
+import { draftsVisibleTo } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { categoryScopeCondition } from "@mailflare/plugin-sdk/host/lib/promotions/settings";
+import { hasLabelId } from "@mailflare/plugin-sdk/host/lib/labels/conditions";
+import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import type { MessageFolder } from "@mailflare/plugin-sdk/host/hooks/types";
+import type { MessageNavigationEntry } from "@mailflare/plugin-sdk/host/app/api/messages/navigation/types";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const folders: MessageFolder[] = ["inbox", "promotions", "starred", "snoozed", "sent", "scheduled", "archived", "spam", "trash"];
 

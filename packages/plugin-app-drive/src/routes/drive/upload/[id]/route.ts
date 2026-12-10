@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { driveItems, driveUploadParts } from "@/db/schema";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { getDriveItem, getDriveRole, toDriveItemDtos } from "@/lib/drive/access";
-import { canEditDrive, DRIVE_MAX_PARTS, DRIVE_PART_BYTES, driveObjectKey } from "@/lib/drive/utils";
-import { resolveUploadedRequest } from "@/lib/uploads/direct";
+import { driveItems, driveUploadParts } from "@mailflare/plugin-sdk/host/db/schema";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { getDriveItem, getDriveRole, toDriveItemDtos } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { canEditDrive, DRIVE_MAX_PARTS, DRIVE_PART_BYTES, driveObjectKey } from "@mailflare/plugin-sdk/host/lib/drive/utils";
+import { resolveUploadedRequest } from "@mailflare/plugin-sdk/host/lib/uploads/direct";
 import type { DriveItemParams } from "../../items/[id]/types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function loadPending(request: Request, params: DriveItemParams["params"]) {
 	const { id } = await params;

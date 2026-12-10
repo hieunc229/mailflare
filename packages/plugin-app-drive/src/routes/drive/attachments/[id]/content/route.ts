@@ -1,15 +1,15 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { messageAttachments } from "@/db/schema";
-import { getEnv } from "@/lib/cloudflare";
-import { requireSessionUser } from "@/lib/api/auth";
-import { assessStoredAttachment, getAttachmentForUser } from "@/lib/email/attachments";
-import { driveAccessError } from "@/lib/drive/auth";
-import { streamDriveFile } from "@/lib/drive/content";
-import { getInlineContentType } from "@/lib/http/content-type";
-import type { DriveRow } from "@/lib/drive/types";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messageAttachments } from "@mailflare/plugin-sdk/host/db/schema";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { requireSessionUser } from "@mailflare/plugin-sdk/host/lib/api/auth";
+import { assessStoredAttachment, getAttachmentForUser } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { driveAccessError } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { streamDriveFile } from "@mailflare/plugin-sdk/host/lib/drive/content";
+import { getInlineContentType } from "@mailflare/plugin-sdk/host/lib/http/content-type";
+import type { DriveRow } from "@mailflare/plugin-sdk/host/lib/drive/types";
 import type { DriveItemParams } from "../../../items/[id]/types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** Streams an email attachment for the Drive preview, with range support and a CSP that lets PDFs render. */
 async function getHandler(request: Request, { params }: DriveItemParams) {

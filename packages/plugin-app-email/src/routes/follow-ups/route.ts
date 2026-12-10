@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { listDueFollowUps } from "@/lib/follow-ups/service";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { listDueFollowUps } from "@mailflare/plugin-sdk/host/lib/follow-ups/service";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** Reminders of the signed-in user that came due without a reply. */
 async function getHandler(request: Request) {

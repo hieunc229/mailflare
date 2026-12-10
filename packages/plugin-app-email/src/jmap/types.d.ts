@@ -1,5 +1,5 @@
-import type { ApiAuthResult } from "@/lib/api/key-auth-types";
-import type { AppDatabase } from "@/db";
+import type { ApiAuthResult } from "@mailflare/plugin-sdk/host/lib/api/key-auth-types";
+import type { AppDatabase } from "@mailflare/plugin-sdk/host/db";
 import type { ChangeScope } from "./changes";
 
 export type JmapId = string;

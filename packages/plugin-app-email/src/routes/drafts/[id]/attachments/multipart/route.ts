@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { getEnv } from "@/lib/cloudflare";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { newId } from "@/lib/ids";
-import { DRIVE_MAX_PARTS } from "@/lib/drive/utils";
-import { MAX_ATTACHMENT_COUNT, listMessageAttachments, sanitizeFilename } from "@/lib/email/attachments";
-import { ATTACHMENT_PART_BYTES, outgoingSizeError } from "@/lib/email/attachment-limits";
-import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
-import { newAttachmentUpload, saveAttachmentUpload } from "@/lib/email/attachment-uploads";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { DRIVE_MAX_PARTS } from "@mailflare/plugin-sdk/host/lib/drive/utils";
+import { MAX_ATTACHMENT_COUNT, listMessageAttachments, sanitizeFilename } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { ATTACHMENT_PART_BYTES, outgoingSizeError } from "@mailflare/plugin-sdk/host/lib/email/attachment-limits";
+import { getOutboundAttachmentMaxMb } from "@mailflare/plugin-sdk/host/lib/email/attachment-policy";
+import { newAttachmentUpload, saveAttachmentUpload } from "@mailflare/plugin-sdk/host/lib/email/attachment-uploads";
 import { userOwnsDraft } from "../../../utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type DraftRouteParams = { params: Promise<{ id: string }> };
 

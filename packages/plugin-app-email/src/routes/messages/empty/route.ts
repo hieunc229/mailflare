@@ -1,15 +1,15 @@
 import { and, count, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { permanentlyDeleteMessages } from "@/lib/email/permanent-delete";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { permanentlyDeleteMessages } from "@mailflare/plugin-sdk/host/lib/email/permanent-delete";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
 import { isPermanentDeleteFolder } from "../bulk/utils";
-import type { EmptyFolderPayload } from "@/app/api/messages/empty/types";
+import type { EmptyFolderPayload } from "@mailflare/plugin-sdk/host/app/api/messages/empty/types";
 import { EMPTY_FOLDER_BATCH_SIZE } from "./utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /**
  * Permanently delete everything in a mailbox's Trash or Spam. Work is done in

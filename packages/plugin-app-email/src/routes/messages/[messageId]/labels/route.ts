@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { isMissingTableError } from "@/lib/database-errors";
-import { listConversationLabels, setConversationLabel } from "@/lib/labels/service";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { conversationForUser } from "@/lib/notes/service";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
+import { listConversationLabels, setConversationLabel } from "@mailflare/plugin-sdk/host/lib/labels/service";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { conversationForUser } from "@mailflare/plugin-sdk/host/lib/notes/service";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type RouteContext = { params: Promise<{ messageId: string }> };
 

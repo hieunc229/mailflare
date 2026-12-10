@@ -1,13 +1,13 @@
 import { and, asc, eq, or, sql } from "drizzle-orm";
-import { draftsVisibleTo } from "@/lib/email/draft-access";
-import { addressListIncludes } from "@/lib/email/address";
-import type { getDb } from "@/db";
-import { contactDetails, contacts, messages } from "@/db/schema";
-import { escapeLike, insensitiveLike } from "@/db/sql";
-import { parseStoredDetails } from "@/lib/contacts/details-utils";
-import type { ContactDetailsData } from "@/lib/contacts/details-types";
-import { getContactId } from "@/lib/contacts/utils";
-import { isMissingTableError } from "@/lib/database-errors";
+import { draftsVisibleTo } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { addressListIncludes } from "@mailflare/plugin-sdk/host/lib/email/address";
+import type { getDb } from "@mailflare/plugin-sdk/host/db";
+import { contactDetails, contacts, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { escapeLike, insensitiveLike } from "@mailflare/plugin-sdk/host/db/sql";
+import { parseStoredDetails } from "@mailflare/plugin-sdk/host/lib/contacts/details-utils";
+import type { ContactDetailsData } from "@mailflare/plugin-sdk/host/lib/contacts/details-types";
+import { getContactId } from "@mailflare/plugin-sdk/host/lib/contacts/utils";
+import { isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 
 type Db = ReturnType<typeof getDb>;
 

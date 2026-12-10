@@ -1,9 +1,9 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { ChevronRight, Download } from "@/components/icons";
-import { useLanguage } from "@/components/language-provider";
-import { formatDriveSize } from "@/lib/drive/utils";
+import { ChevronRight, Download } from "@mailflare/plugin-sdk/host/components/icons";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { formatDriveSize } from "@mailflare/plugin-sdk/host/lib/drive/utils";
 import { DrivePreviewBody } from "../../(drive)/drive-preview";
 import { driveIconFor, publicContentUrl, sortDriveItems } from "../../(drive)/drive-utils";
 import type { PublicDriveItem, PublicDriveListing } from "./types";

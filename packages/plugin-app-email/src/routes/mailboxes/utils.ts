@@ -1,12 +1,12 @@
 import { and, eq } from "drizzle-orm";
-import type { AppDatabase } from "@/db";
-import { domains, mailboxes } from "@/db/schema";
-import { ensureEmailRoutingRuleToWorker } from "@/lib/cloudflare-api";
-import { ensureMailboxDomainRouting } from "@/lib/mailboxes/domain-addresses";
-import { newId } from "@/lib/ids";
-import { listAccessibleMailboxes } from "@/lib/mailboxes/access";
-import { isReportAddressReserved } from "@/lib/deliverability/report-address";
-import type { SessionUser } from "@/lib/auth/types";
+import type { AppDatabase } from "@mailflare/plugin-sdk/host/db";
+import { domains, mailboxes } from "@mailflare/plugin-sdk/host/db/schema";
+import { ensureEmailRoutingRuleToWorker } from "@mailflare/plugin-sdk/host/lib/cloudflare-api";
+import { ensureMailboxDomainRouting } from "@mailflare/plugin-sdk/host/lib/mailboxes/domain-addresses";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { listAccessibleMailboxes } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { isReportAddressReserved } from "@mailflare/plugin-sdk/host/lib/deliverability/report-address";
+import type { SessionUser } from "@mailflare/plugin-sdk/host/lib/auth/types";
 
 export async function ensurePersonalMailbox(env: CloudflareEnv, db: AppDatabase, user: SessionUser) {
 	const current = await listAccessibleMailboxes(db, user);

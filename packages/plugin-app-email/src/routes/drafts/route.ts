@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
-import { getEnv } from "@/lib/cloudflare";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { newId } from "@/lib/ids";
-import { buildSnippet } from "@/lib/email/parse";
-import { readJsonBody } from "@/lib/http/request";
-import { copyMessageAttachments } from "@/lib/email/attachments";
-import { isOthersDraft } from "@/lib/email/draft-access";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { RequestBodyTooLargeError } from "@/lib/http/errors";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { buildSnippet } from "@mailflare/plugin-sdk/host/lib/email/parse";
+import { readJsonBody } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { copyMessageAttachments } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";
 import type { DraftPayload } from "./types";
 import { getDraftSender } from "./utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {
 	const env = getEnv();

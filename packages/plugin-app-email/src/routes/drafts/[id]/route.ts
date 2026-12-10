@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
 import { eq, sql } from "drizzle-orm";
-import { getEnv } from "@/lib/cloudflare";
-import { getDb } from "@/db";
-import { agentDraftMetadata, messages } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { buildSnippet } from "@/lib/email/parse";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { agentDraftMetadata, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { buildSnippet } from "@mailflare/plugin-sdk/host/lib/email/parse";
 import type { DraftPayload, DraftRouteParams } from "./types";
 import { selectDraftWithBody } from "./utils";
-import { readJsonBody } from "@/lib/http/request";
-import { RequestBodyTooLargeError } from "@/lib/http/errors";
+import { readJsonBody } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";
 import { getDraftSender, userOwnsDraft } from "../utils";
-import { listMessageAttachments } from "@/lib/email/attachments";
-import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
-import { parseAgentScheduledAt } from "@/lib/agent/schedule";
-import { appGate } from "@/lib/apps/gate";
+import { listMessageAttachments } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { deleteMessageWithObjects } from "@mailflare/plugin-sdk/host/lib/email/message-cleanup";
+import { parseAgentScheduledAt } from "@mailflare/plugin-sdk/host/lib/agent/schedule";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request, { params }: DraftRouteParams) {
 	const { id } = await params;

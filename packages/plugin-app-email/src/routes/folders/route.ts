@@ -1,15 +1,15 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { folders } from "@/db/schema";
-import { requireSessionUser } from "@/lib/api/auth";
-import { requireUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { newId } from "@/lib/ids";
-import { folderSchema, folderUpdateSchema } from "@/lib/validators";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { folders } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireSessionUser } from "@mailflare/plugin-sdk/host/lib/api/auth";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { folderSchema, folderUpdateSchema } from "@mailflare/plugin-sdk/host/lib/validators";
 import { getFolderForMailbox, getMailboxFolderAccess, listFoldersForMailbox } from "./utils";
-import { readJsonObject } from "@/lib/http/request";
-import { appGate } from "@/lib/apps/gate";
+import { readJsonObject } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {
 	const env = getEnv();

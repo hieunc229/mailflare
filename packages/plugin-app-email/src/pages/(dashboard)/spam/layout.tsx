@@ -1,7 +1,7 @@
 "use client";
 
-import { spamFolderConfig } from "@/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
+import { spamFolderConfig } from "@mailflare/plugin-sdk/host/components/messages/message-folder-configs";
+import { MessageSplitLayout } from "@mailflare/plugin-sdk/host/components/messages/message-split-layout";
 
 export default function SpamLayout({
 	children,

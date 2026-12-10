@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useLanguage } from "@/components/language-provider";
-import { Button } from "@/components/ui/button";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "@/components/ui/dialog";
+} from "@mailflare/plugin-sdk/host/components/ui/dialog";
 import type { ContactDeleteDialogProps, ContactListItem } from "./contacts-page-types";
 import { deleteContact } from "./contacts-page-utils";
 

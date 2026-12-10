@@ -1,20 +1,20 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { contacts } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { deleteAvatarImages } from "@/lib/avatar-images";
-import { getEnv } from "@/lib/cloudflare";
-import { normalizeEmailAddress } from "@/lib/email/address";
-import { importGravatarAvatar } from "@/lib/contacts/gravatar";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { contacts } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { deleteAvatarImages } from "@mailflare/plugin-sdk/host/lib/avatar-images";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { normalizeEmailAddress } from "@mailflare/plugin-sdk/host/lib/email/address";
+import { importGravatarAvatar } from "@mailflare/plugin-sdk/host/lib/contacts/gravatar";
 import { mirrorContactDeleted, mirrorContactSaved } from "../dav/contact-hooks";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { getPersonalIdentityForAddress, syncPersonalIdentity } from "@/lib/profile/sync";
-import { parseAddress } from "@/lib/utils";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { getPersonalIdentityForAddress, syncPersonalIdentity } from "@mailflare/plugin-sdk/host/lib/profile/sync";
+import { parseAddress } from "@mailflare/plugin-sdk/host/lib/utils";
 import type { ContactRequestInput } from "./types";
 import { addressesSeenInMailbox, CONTACTS_LIST_MAX_LIMIT, getContactByEmail, getContactDetailsData, listContacts, parseContactsLimit, saveManualContact, toContactDetails } from "./utils";
-import { readJsonObject } from "@/lib/http/request";
-import { appGate } from "@/lib/apps/gate";
+import { readJsonObject } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {
 	const env = getEnv();

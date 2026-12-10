@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { getEnv } from "@/lib/cloudflare";
-import { refileSenderMessages, setSenderOverride } from "@/lib/promotions/refile";
-import { parsePreferenceBody, targetOf } from "@/lib/promotions/refile-utils";
-import { authorizeMutation, checkManagedMailbox, isMissingSchema, MIGRATION_REQUIRED } from "@/lib/promotions/route-guards";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { refileSenderMessages, setSenderOverride } from "@mailflare/plugin-sdk/host/lib/promotions/refile";
+import { parsePreferenceBody, targetOf } from "@mailflare/plugin-sdk/host/lib/promotions/refile-utils";
+import { authorizeMutation, checkManagedMailbox, isMissingSchema, MIGRATION_REQUIRED } from "@mailflare/plugin-sdk/host/lib/promotions/route-guards";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /**
  * Sets (or with `category: null` clears) the sender's "always Inbox" / "always Promotions" override, then re-files

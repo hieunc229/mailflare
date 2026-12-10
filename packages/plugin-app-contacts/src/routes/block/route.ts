@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { requireUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { normalizeEmailAddress } from "@/lib/email/address";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { normalizeEmailAddress } from "@mailflare/plugin-sdk/host/lib/email/address";
 import { addressesSeenInMailbox } from "../utils";
-import { BlockDomainError, blockContact, blockSenderDomain } from "@/lib/contacts/service";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import { BlockDomainError, blockContact, blockSenderDomain } from "@mailflare/plugin-sdk/host/lib/contacts/service";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
 import type { BlockContactRequest } from "./types";
-import { readJsonObject } from "@/lib/http/request";
-import { appGate } from "@/lib/apps/gate";
+import { readJsonObject } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function postHandler(request: Request) {
 	const env = getEnv();

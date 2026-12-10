@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Copy } from "@/components/icons";
-import { useLanguage } from "@/components/language-provider";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { authFetch } from "@/lib/auth/client";
+import { Copy } from "@mailflare/plugin-sdk/host/components/icons";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@mailflare/plugin-sdk/host/components/ui/dialog";
+import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
 
 export function CalendarSubscribeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
 	const { t } = useLanguage();

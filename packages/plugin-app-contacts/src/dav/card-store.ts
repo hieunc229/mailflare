@@ -1,8 +1,8 @@
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import { davCards } from "@/db/schema";
-import { addressBookCollectionId, etagFromSeq, newestSeqOf } from "@/lib/dav/changes";
-import type { ListedRow } from "@/lib/dav/common";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { davCards } from "@mailflare/plugin-sdk/host/db/schema";
+import { addressBookCollectionId, etagFromSeq, newestSeqOf } from "@mailflare/plugin-sdk/host/lib/dav/changes";
+import type { ListedRow } from "@mailflare/plugin-sdk/host/lib/dav/common";
 
 type Env = Pick<CloudflareEnv, "DB">;
 

@@ -1,20 +1,20 @@
 import { and, eq } from "drizzle-orm";
-import { isUniqueConstraintError } from "@/lib/database-errors";
+import { isUniqueConstraintError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { bookingEvents, users } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { parseBookingEventInput } from "@/lib/booking/utils";
-import { getEnv } from "@/lib/cloudflare";
-import { newId } from "@/lib/ids";
-import { ensureBookingUsername } from "@/lib/booking/username";
-import { validBookingHostIds } from "@/lib/booking/hosts";
-import { getLicenseEntitlements } from "@/lib/licenses/service";
-import { calendarAccessError } from "@/lib/calendar/api-auth";
-import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "@/lib/booking/confirmation-templates";
-import { parseConfirmationTemplateInput } from "@/lib/booking/confirmation-utils";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { bookingEvents, users } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { parseBookingEventInput } from "@mailflare/plugin-sdk/host/lib/booking/utils";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { ensureBookingUsername } from "@mailflare/plugin-sdk/host/lib/booking/username";
+import { validBookingHostIds } from "@mailflare/plugin-sdk/host/lib/booking/hosts";
+import { getLicenseEntitlements } from "@mailflare/plugin-sdk/host/lib/licenses/service";
+import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
+import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-templates";
+import { parseConfirmationTemplateInput } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-utils";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {
 	const env = getEnv();

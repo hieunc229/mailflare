@@ -1,8 +1,8 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
-import { useCustomFolderConfig } from "@/components/messages/use-custom-folder-config";
+import { MessageSplitLayout } from "@mailflare/plugin-sdk/host/components/messages/message-split-layout";
+import { useCustomFolderConfig } from "@mailflare/plugin-sdk/host/components/messages/use-custom-folder-config";
 
 export default function LabelLayout({
 	children,

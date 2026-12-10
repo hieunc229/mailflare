@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { useLanguage } from "@/components/language-provider";
-import { SidebarResizeBoundary } from "@/components/sidebar-resize-boundary";
-import { useSidebar } from "@/components/sidebar-state";
-import { authFetch } from "@/lib/auth/client";
-import { normalizeCalendarColor } from "@/lib/calendar/colors";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { SidebarResizeBoundary } from "@mailflare/plugin-sdk/host/components/sidebar-resize-boundary";
+import { useSidebar } from "@mailflare/plugin-sdk/host/components/sidebar-state";
+import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
+import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
 import type { CalendarEvent } from "./calendar/types";
 import { addDays, expandCalendarEvents, formatEventRange, groupUpcomingEvents, startOfDay, takeUpcomingGroups, toCalendarOverrides, UPCOMING_BATCH_SIZE, type CalendarOverridesInput } from "./calendar/utils";
 import type { UpcomingSidebarProps } from "./upcoming-sidebar-types";

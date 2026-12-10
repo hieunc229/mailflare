@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getEnv } from "@/lib/cloudflare";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { updateMessageStatusForUser } from "@/lib/user";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { updateMessageStatusForUser } from "@mailflare/plugin-sdk/host/lib/user";
 import type { MessageStatusPayload } from "./types";
 import { isAllowedMessageStatus } from "./utils";
-import { readJsonObject } from "@/lib/http/request";
-import { appGate } from "@/lib/apps/gate";
+import { readJsonObject } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function postHandler(
 	request: Request,

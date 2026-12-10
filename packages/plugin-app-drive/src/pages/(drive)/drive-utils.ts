@@ -1,5 +1,5 @@
-import { File as FileIcon, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation } from "@/components/icons";
-import type { DriveItemDto } from "@/lib/drive/types";
+import { File as FileIcon, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation } from "@mailflare/plugin-sdk/host/components/icons";
+import type { DriveItemDto } from "@mailflare/plugin-sdk/host/lib/drive/types";
 
 const extensionOf = (name: string) => name.slice(name.lastIndexOf(".") + 1).toLowerCase();
 const SPREADSHEET = /spreadsheet|ms-excel|csv/;

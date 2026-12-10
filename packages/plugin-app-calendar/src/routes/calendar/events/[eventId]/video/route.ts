@@ -1,16 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { calendarEvents, meetingLinks } from "@/db/schema";
-import { appGate } from "@/lib/apps/gate";
-import { authorizeCalendarRequest, calendarKeyCanSendInvitations } from "@/lib/calendar/api-auth";
-import { sendToAttendees } from "@/lib/calendar/invite-delivery";
-import { createCalendarInvitation } from "@/lib/calendar/utils";
-import { getEnv } from "@/lib/cloudflare";
-import { sendEmail } from "@/lib/email/send";
-import { ensureMeetingLink, holdMeetingInvites } from "@/lib/meetings/service";
-import { MeetingError, withJoinLine } from "@/lib/meetings/utils";
-import { readJsonObject } from "@/lib/http/request";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { calendarEvents, meetingLinks } from "@mailflare/plugin-sdk/host/db/schema";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
+import { authorizeCalendarRequest, calendarKeyCanSendInvitations } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
+import { sendToAttendees } from "@mailflare/plugin-sdk/host/lib/calendar/invite-delivery";
+import { createCalendarInvitation } from "@mailflare/plugin-sdk/host/lib/calendar/utils";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { sendEmail } from "@mailflare/plugin-sdk/host/lib/email/send";
+import { ensureMeetingLink, holdMeetingInvites } from "@mailflare/plugin-sdk/host/lib/meetings/service";
+import { MeetingError, withJoinLine } from "@mailflare/plugin-sdk/host/lib/meetings/utils";
+import { readJsonObject } from "@mailflare/plugin-sdk/host/lib/http/request";
 import type { CalendarEventRouteParams } from "../types";
 
 /**

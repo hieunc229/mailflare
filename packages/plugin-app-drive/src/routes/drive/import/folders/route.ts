@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { ensureImportFolders, findEditableFolders } from "@/lib/drive/import-store";
-import { folderPrefixes, MAX_IMPORT_FOLDERS } from "@/lib/drive/import-utils";
-import { DRIVE_MAX_DEPTH } from "@/lib/drive/utils";
-import { RequestBodyTooLargeError } from "@/lib/http/errors";
-import { readJsonBody } from "@/lib/http/request";
-import { appGate } from "@/lib/apps/gate";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { ensureImportFolders, findEditableFolders } from "@mailflare/plugin-sdk/host/lib/drive/import-store";
+import { folderPrefixes, MAX_IMPORT_FOLDERS } from "@mailflare/plugin-sdk/host/lib/drive/import-utils";
+import { DRIVE_MAX_DEPTH } from "@mailflare/plugin-sdk/host/lib/drive/utils";
+import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";
+import { readJsonBody } from "@mailflare/plugin-sdk/host/lib/http/request";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_PATHS = 100;

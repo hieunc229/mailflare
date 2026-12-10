@@ -1,15 +1,15 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { getScheduledTime, rescheduleScheduledSend } from "@/lib/email/scheduled";
-import { enqueueOutboundJob } from "@/lib/email/send";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { getScheduledTime, rescheduleScheduledSend } from "@mailflare/plugin-sdk/host/lib/email/scheduled";
+import { enqueueOutboundJob } from "@mailflare/plugin-sdk/host/lib/email/send";
 import type { RescheduleMessagePayload } from "./types";
 import { getRescheduledAt } from "./utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /**
  * Moves a scheduled send to a new time. The job row is what the queue consumer

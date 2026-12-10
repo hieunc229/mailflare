@@ -1,6 +1,6 @@
 "use client";
 
-import { useLanguage } from "@/components/language-provider";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
 
 export function BookingDetailSkeleton() {
 	const { t } = useLanguage();

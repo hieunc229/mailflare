@@ -1,8 +1,8 @@
-import { authorizeDrive } from "@/lib/drive/auth";
-import { getDriveItem, getDriveRole } from "@/lib/drive/access";
-import { streamDriveFile } from "@/lib/drive/content";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { getDriveItem, getDriveRole } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { streamDriveFile } from "@mailflare/plugin-sdk/host/lib/drive/content";
 import type { DriveItemParams } from "../types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request, { params }: DriveItemParams) {
 	const { id } = await params;

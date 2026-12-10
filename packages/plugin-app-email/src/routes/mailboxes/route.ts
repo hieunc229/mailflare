@@ -1,20 +1,20 @@
-import { isDomainPendingDeletion } from "@/lib/domains/deletion";
+import { isDomainPendingDeletion } from "@mailflare/plugin-sdk/host/lib/domains/deletion";
 import { NextResponse } from "next/server";
-import { isReportAddressReserved } from "@/lib/deliverability/report-address";
+import { isReportAddressReserved } from "@mailflare/plugin-sdk/host/lib/deliverability/report-address";
 import { and, eq } from "drizzle-orm";
-import { getEnv } from "@/lib/cloudflare";
-import { getDb } from "@/db";
-import { domains, mailboxAliases, mailboxes, users } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { canManageUserAccount } from "@/lib/auth/admin";
-import { newId } from "@/lib/ids";
-import { getLicenseEntitlements } from "@/lib/licenses/service";
-import { mailboxSchema } from "@/lib/validators";
-import { ensureMailboxDomainRouting, getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
-import { normalizeRecipientLocalPart } from "@/lib/email/recipient-address";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { domains, mailboxAliases, mailboxes, users } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { canManageUserAccount } from "@mailflare/plugin-sdk/host/lib/auth/admin";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { getLicenseEntitlements } from "@mailflare/plugin-sdk/host/lib/licenses/service";
+import { mailboxSchema } from "@mailflare/plugin-sdk/host/lib/validators";
+import { ensureMailboxDomainRouting, getMailboxDomainAddresses } from "@mailflare/plugin-sdk/host/lib/mailboxes/domain-addresses";
+import { normalizeRecipientLocalPart } from "@mailflare/plugin-sdk/host/lib/email/recipient-address";
 import { ensurePersonalMailbox } from "./utils";
-import { tracksAccountIdentity } from "@/lib/profile/identity-utils";
-import { appGate } from "@/lib/apps/gate";
+import { tracksAccountIdentity } from "@mailflare/plugin-sdk/host/lib/profile/identity-utils";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {
 	const env = getEnv();

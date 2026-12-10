@@ -1,25 +1,25 @@
 "use client";
 
-import { SkipToContent } from "@/components/skip-to-content";
+import { SkipToContent } from "@mailflare/plugin-sdk/host/components/skip-to-content";
 import { Suspense } from "react";
-import { AuthGuard } from "@/components/auth/auth-guard";
-import { ComposeProvider } from "@/components/compose/compose-context";
-import { FloatingComposer } from "@/components/compose/floating-composer";
-import { useAssistantPanel } from "@/components/agent/use-assistant-panel";
-import { AssistantOpenContext } from "@/components/agent/assistant-open-state";
-import { SettingsModal } from "@/components/settings/settings-modal";
-import { LicenseIndicator } from "@/components/license-indicator";
-import { MailSearchProvider } from "@/components/mail-search/mail-search-context";
-import { MailboxProvider } from "@/components/mailbox-provider";
-import { MailboxSelector } from "@/components/mailbox-selector";
-import { SidebarAside, MobileMenuButton } from "@/components/sidebar-aside";
-import { SidebarHeader } from "@/components/sidebar-header";
-import { SidebarResizeBoundary } from "@/components/sidebar-resize-boundary";
-import { SidebarProvider, useSidebar } from "@/components/sidebar-state";
-import { ShortcutsProvider } from "@/components/shortcuts";
+import { AuthGuard } from "@mailflare/plugin-sdk/host/components/auth/auth-guard";
+import { ComposeProvider } from "@mailflare/plugin-sdk/host/components/compose/compose-context";
+import { FloatingComposer } from "@mailflare/plugin-sdk/host/components/compose/floating-composer";
+import { useAssistantPanel } from "@mailflare/plugin-sdk/host/components/agent/use-assistant-panel";
+import { AssistantOpenContext } from "@mailflare/plugin-sdk/host/components/agent/assistant-open-state";
+import { SettingsModal } from "@mailflare/plugin-sdk/host/components/settings/settings-modal";
+import { LicenseIndicator } from "@mailflare/plugin-sdk/host/components/license-indicator";
+import { MailSearchProvider } from "@mailflare/plugin-sdk/host/components/mail-search/mail-search-context";
+import { MailboxProvider } from "@mailflare/plugin-sdk/host/components/mailbox-provider";
+import { MailboxSelector } from "@mailflare/plugin-sdk/host/components/mailbox-selector";
+import { SidebarAside, MobileMenuButton } from "@mailflare/plugin-sdk/host/components/sidebar-aside";
+import { SidebarHeader } from "@mailflare/plugin-sdk/host/components/sidebar-header";
+import { SidebarResizeBoundary } from "@mailflare/plugin-sdk/host/components/sidebar-resize-boundary";
+import { SidebarProvider, useSidebar } from "@mailflare/plugin-sdk/host/components/sidebar-state";
+import { ShortcutsProvider } from "@mailflare/plugin-sdk/host/components/shortcuts";
 import { DriveNav } from "./drive-nav";
-import { RouteTitle } from "@/components/route-title";
-import { AppPageGate } from "@/plugins/app-page-gate";
+import { RouteTitle } from "@mailflare/plugin-sdk/host/components/route-title";
+import { AppPageGate } from "@mailflare/plugin-sdk/host/plugins/app-page-gate";
 
 function DriveFrame({ children }: { children: React.ReactNode }) {
 	const { mobile, toggle } = useSidebar();

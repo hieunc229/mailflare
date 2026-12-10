@@ -1,7 +1,7 @@
 "use client";
 
-import { promotionsFolderConfig } from "@/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
+import { promotionsFolderConfig } from "@mailflare/plugin-sdk/host/components/messages/message-folder-configs";
+import { MessageSplitLayout } from "@mailflare/plugin-sdk/host/components/messages/message-split-layout";
 
 export default function PromotionsLayout({
 	children,

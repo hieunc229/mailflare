@@ -1,5 +1,5 @@
 import { count, countDistinct, desc, eq, getTableColumns, sql } from "drizzle-orm";
-import { messages } from "@/db/schema";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
 import type { ConversationPage, ConversationPageInput, ConversationTotals, MessageListColumns } from "./types";
 
 export function getMessageListColumns(): MessageListColumns {

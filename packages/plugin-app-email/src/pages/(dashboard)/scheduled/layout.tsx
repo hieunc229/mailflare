@@ -1,7 +1,7 @@
 "use client";
 
-import { scheduledFolderConfig } from "@/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
+import { scheduledFolderConfig } from "@mailflare/plugin-sdk/host/components/messages/message-folder-configs";
+import { MessageSplitLayout } from "@mailflare/plugin-sdk/host/components/messages/message-split-layout";
 
 export default function ScheduledLayout({
 	children,

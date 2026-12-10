@@ -1,5 +1,5 @@
-import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
-import type { DriveCrumb, DriveItemDto, DriveRole } from "@/lib/drive/types";
+import { AUTH_SESSION_CHANGED_EVENT } from "@mailflare/plugin-sdk/host/lib/auth/client";
+import type { DriveCrumb, DriveItemDto, DriveRole } from "@mailflare/plugin-sdk/host/lib/drive/types";
 
 export type DriveListing = { items: DriveItemDto[]; path: DriveCrumb[]; role: DriveRole; storageUsed: number; storageLimit: number | null };
 

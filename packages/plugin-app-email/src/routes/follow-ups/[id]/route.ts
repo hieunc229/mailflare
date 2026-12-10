@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { parseFollowUpDays } from "@/lib/follow-ups/follow-up-utils";
-import { updateFollowUp } from "@/lib/follow-ups/service";
-import { appGate } from "@/lib/apps/gate";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { parseFollowUpDays } from "@mailflare/plugin-sdk/host/lib/follow-ups/follow-up-utils";
+import { updateFollowUp } from "@mailflare/plugin-sdk/host/lib/follow-ups/service";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** `{ action: "dismiss" }` closes a reminder; `{ action: "snooze", days }` brings it back later. */
 async function patchHandler(request: Request, { params }: { params: Promise<{ id: string }> }) {

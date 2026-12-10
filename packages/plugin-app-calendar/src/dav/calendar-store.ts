@@ -1,11 +1,11 @@
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import { calendarEvents, davCalendarObjects } from "@/db/schema";
-import { OFF_CALENDAR_RESPONSES } from "@/lib/calendar/response-status";
-import { expandEvent, rruleEndedBefore } from "@/lib/calendar/rrule";
-import { etagFromSeq, newestSeqOf } from "@/lib/dav/changes";
-import type { ListedRow } from "@/lib/dav/common";
-import { LIST_PAGE, MAX_LISTED } from "@/lib/dav/common";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { calendarEvents, davCalendarObjects } from "@mailflare/plugin-sdk/host/db/schema";
+import { OFF_CALENDAR_RESPONSES } from "@mailflare/plugin-sdk/host/lib/calendar/response-status";
+import { expandEvent, rruleEndedBefore } from "@mailflare/plugin-sdk/host/lib/calendar/rrule";
+import { etagFromSeq, newestSeqOf } from "@mailflare/plugin-sdk/host/lib/dav/changes";
+import type { ListedRow } from "@mailflare/plugin-sdk/host/lib/dav/common";
+import { LIST_PAGE, MAX_LISTED } from "@mailflare/plugin-sdk/host/lib/dav/common";
 export { LIST_PAGE, MAX_LISTED };
 import { rowsHash } from "./calendar-merge";
 import { nativeResourceName, nativeUid, type CalendarResource, type EventRow } from "./calendar-render";

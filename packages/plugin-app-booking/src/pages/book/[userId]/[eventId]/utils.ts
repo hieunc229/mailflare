@@ -1,7 +1,7 @@
-import { getDisplayLocale } from "@/lib/time/utils";
-import { defaultTranslator } from "@/lib/i18n/utils";
+import { getDisplayLocale } from "@mailflare/plugin-sdk/host/lib/time/utils";
+import { defaultTranslator } from "@mailflare/plugin-sdk/host/lib/i18n/utils";
 import type { BookingSlot } from "../types";
-import { isValidTimeZone } from "@/lib/time/utils";
+import { isValidTimeZone } from "@mailflare/plugin-sdk/host/lib/time/utils";
 import type { BookingPageSelection } from "./types";
 
 export function readBookingPageSelection(search: string): BookingPageSelection {

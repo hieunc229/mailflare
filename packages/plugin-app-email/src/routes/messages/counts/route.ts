@@ -1,17 +1,17 @@
 import { and, count, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { scheduledMessageCondition } from "@/lib/email/scheduled";
-import { draftsVisibleTo } from "@/lib/email/draft-access";
-import { countInboxLabels } from "@/lib/labels/service";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { scheduledMessageCondition } from "@mailflare/plugin-sdk/host/lib/email/scheduled";
+import { draftsVisibleTo } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { countInboxLabels } from "@mailflare/plugin-sdk/host/lib/labels/service";
 import { activePromotionModes, applyPromotionCounts, buildMessageCounts } from "./utils";
-import { loadPromotionModes } from "@/lib/promotions/settings";
-import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@/lib/mailboxes/access";
-import { appGate } from "@/lib/apps/gate";
+import { loadPromotionModes } from "@mailflare/plugin-sdk/host/lib/promotions/settings";
+import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {
 	const env = getEnv();

@@ -1,30 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { confirmDestructive } from "@/design-system";
+import { confirmDestructive } from "@mailflare/plugin-sdk/host/design-system";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
-import { AppToaster } from "@/components/app-toaster";
-import { AlignLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, MapPin, Palette, Bell, Plus, Trash2, UsersRound, X } from "@/components/icons";
+import { AppToaster } from "@mailflare/plugin-sdk/host/components/app-toaster";
+import { AlignLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, MapPin, Palette, Bell, Plus, Trash2, UsersRound, X } from "@mailflare/plugin-sdk/host/components/icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Button, Checkbox, Input, Radio, Select, Textarea } from "@/design-system";
-import { RouteLoadingBarPortal } from "@/components/route-loading-bar-portal";
-import { authFetch } from "@/lib/auth/client";
-import { formatUserDate, getUserTimeZone, parseUserDateTimeLocal } from "@/lib/time/utils";
-import { normalizeCalendarColor } from "@/lib/calendar/colors";
-import { REMINDER_MINUTE_OPTIONS } from "@/lib/calendar/reminder-utils";
-import { DEFAULT_REPEAT_DAYS, parseCalendarRepeatDays } from "@/lib/calendar/recurrence";
-import { sameZonedDay } from "@/lib/calendar/repeat-fields";
-import { DEFAULT_FOLDER_COLOR, FOLDER_COLOR_OPTIONS } from "@/lib/folders/colors";
-import type { TranslationKey } from "@/lib/i18n/types";
-import type { CalendarRepeat } from "@/lib/calendar/types";
-import { useLanguage } from "@/components/language-provider";
-import { folderColorKeys } from "@/lib/folders/color-keys";
-import { useSelectedMailbox } from "@/components/mailbox-provider";
-import { useVisibleApps } from "@/plugins/use-visible-apps";
-import { useSidebar } from "@/components/sidebar-state";
+import { Button, Checkbox, Input, Radio, Select, Textarea } from "@mailflare/plugin-sdk/host/design-system";
+import { RouteLoadingBarPortal } from "@mailflare/plugin-sdk/host/components/route-loading-bar-portal";
+import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
+import { formatUserDate, getUserTimeZone, parseUserDateTimeLocal } from "@mailflare/plugin-sdk/host/lib/time/utils";
+import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
+import { REMINDER_MINUTE_OPTIONS } from "@mailflare/plugin-sdk/host/lib/calendar/reminder-utils";
+import { DEFAULT_REPEAT_DAYS, parseCalendarRepeatDays } from "@mailflare/plugin-sdk/host/lib/calendar/recurrence";
+import { sameZonedDay } from "@mailflare/plugin-sdk/host/lib/calendar/repeat-fields";
+import { DEFAULT_FOLDER_COLOR, FOLDER_COLOR_OPTIONS } from "@mailflare/plugin-sdk/host/lib/folders/colors";
+import type { TranslationKey } from "@mailflare/plugin-sdk/host/lib/i18n/types";
+import type { CalendarRepeat } from "@mailflare/plugin-sdk/host/lib/calendar/types";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { folderColorKeys } from "@mailflare/plugin-sdk/host/lib/folders/color-keys";
+import { useSelectedMailbox } from "@mailflare/plugin-sdk/host/components/mailbox-provider";
+import { useVisibleApps } from "@mailflare/plugin-sdk/host/plugins/use-visible-apps";
+import { useSidebar } from "@mailflare/plugin-sdk/host/components/sidebar-state";
 import { UpcomingSidebar } from "../upcoming-sidebar";
 import { DayEvents } from "./day-events";
 import { MonthGrid } from "./month-grid";
@@ -40,7 +40,7 @@ import {
   type CalendarOccurrenceOverride, type CalendarOccurrenceResponse, type CalendarOverridesInput,
 } from "./utils";
 import clsx from "clsx";
-import { DialogFrame } from "@/components/dialog-frame";
+import { DialogFrame } from "@mailflare/plugin-sdk/host/components/dialog-frame";
 
 const eventBoxClass = "h-10 rounded-lg border border-transparent bg-surface-muted px-3 text-sm shadow-none hover:bg-surface-strong focus:border-blue-600 focus:bg-surface";
 const eventFieldClass = "h-9 border-transparent bg-transparent px-2 shadow-none hover:bg-white/60 focus:border-blue-600 focus:bg-white focus:shadow-sm";

@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Badge, Button, confirmDestructive, EmptyState, List, ListRow, SectionHeading, Skeleton } from "@/design-system";
-import { useLanguage } from "@/components/language-provider";
-import { authFetch } from "@/lib/auth/client";
-import { getUserTimeZone } from "@/lib/time/utils";
+import { Badge, Button, confirmDestructive, EmptyState, List, ListRow, SectionHeading, Skeleton } from "@mailflare/plugin-sdk/host/design-system";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
+import { getUserTimeZone } from "@mailflare/plugin-sdk/host/lib/time/utils";
 
 type Booking = {
 	id: string;

@@ -1,5 +1,5 @@
-import type { MessageCounts, MessageFolder } from "@/hooks/types";
-import type { messages } from "@/db/schema";
+import type { MessageCounts, MessageFolder } from "@mailflare/plugin-sdk/host/hooks/types";
+import type { messages } from "@mailflare/plugin-sdk/host/db/schema";
 
 export type MessageCountRow = Pick<
 	typeof messages.$inferSelect,

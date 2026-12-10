@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { mailboxPromotionSettings } from "@/db/schema";
-import { requireSessionUser } from "@/lib/api/auth";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { getEnv } from "@/lib/cloudflare";
-import { isMissingColumnError, isMissingTableError } from "@/lib/database-errors";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { backfillPatchForModeChange, describeBackfill, parseModeBody } from "@/lib/promotions/mode-utils";
-import { appGate } from "@/lib/apps/gate";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { mailboxPromotionSettings } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireSessionUser } from "@mailflare/plugin-sdk/host/lib/api/auth";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { isMissingColumnError, isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { backfillPatchForModeChange, describeBackfill, parseModeBody } from "@mailflare/plugin-sdk/host/lib/promotions/mode-utils";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 type Params = { params: Promise<{ id: string }> };
 

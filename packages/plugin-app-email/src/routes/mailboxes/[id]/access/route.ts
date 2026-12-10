@@ -1,13 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { mailboxAccess, users } from "@/db/schema";
-import { requireTeamSharingAdmin } from "@/app/api/accounts/utils";
-import { newId } from "@/lib/ids";
-import { mailboxAccessSchema } from "@/lib/validators";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { mailboxAccess, users } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireTeamSharingAdmin } from "@mailflare/plugin-sdk/host/app/api/accounts/utils";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { mailboxAccessSchema } from "@mailflare/plugin-sdk/host/lib/validators";
 import type { MailboxAccessRouteParams } from "./types";
 import { getSharedMailboxForAdmin } from "./utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request, { params }: MailboxAccessRouteParams) {
 	const access = await requireTeamSharingAdmin(request);

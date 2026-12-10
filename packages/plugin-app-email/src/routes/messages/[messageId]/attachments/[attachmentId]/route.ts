@@ -1,10 +1,10 @@
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { assessStoredAttachment, getAttachmentForUser } from "@/lib/email/attachments";
-import { getInlineContentType } from "@/lib/http/content-type";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { assessStoredAttachment, getAttachmentForUser } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { getInlineContentType } from "@mailflare/plugin-sdk/host/lib/http/content-type";
 import type { AttachmentRouteParams } from "./types";
-import { getAttachmentContentDisposition } from "@/app/api/messages/[messageId]/attachments/[attachmentId]/utils";
-import { appGate } from "@/lib/apps/gate";
+import { getAttachmentContentDisposition } from "@mailflare/plugin-sdk/host/app/api/messages/[messageId]/attachments/[attachmentId]/utils";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request, { params }: AttachmentRouteParams) {
 	const env = getEnv();

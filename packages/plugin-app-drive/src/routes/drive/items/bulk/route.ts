@@ -1,11 +1,11 @@
 import { inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { driveItems } from "@/db/schema";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { deleteDriveItems, getDriveChain, getDriveItem, getDriveRole } from "@/lib/drive/access";
-import { canEditDrive } from "@/lib/drive/utils";
-import type { DriveRow } from "@/lib/drive/types";
-import { appGate } from "@/lib/apps/gate";
+import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { deleteDriveItems, getDriveChain, getDriveItem, getDriveRole } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { canEditDrive } from "@mailflare/plugin-sdk/host/lib/drive/utils";
+import type { DriveRow } from "@mailflare/plugin-sdk/host/lib/drive/types";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const MAX_BULK_ITEMS = 200;
 

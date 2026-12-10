@@ -1,9 +1,9 @@
 import { and, asc, eq, gt, inArray, not, sql } from "drizzle-orm";
-import { getDb, type AppDatabase } from "@/db";
-import { jmapChangeFloor, jmapChanges, mailboxPromotionSettings, messages } from "@/db/schema";
-import { greatest } from "@/db/sql";
-import { DRAFT_FILTER_PARAMS, draftsVisibleTo } from "@/lib/email/draft-access";
-import { isMissingTableError } from "@/lib/database-errors";
+import { getDb, type AppDatabase } from "@mailflare/plugin-sdk/host/db";
+import { jmapChangeFloor, jmapChanges, mailboxPromotionSettings, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { greatest } from "@mailflare/plugin-sdk/host/db/sql";
+import { DRAFT_FILTER_PARAMS, draftsVisibleTo } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 import { listFoldersByMailbox, listJmapMailboxes } from "./access";
 import { encodeMailboxRef, SYSTEM_ROLES } from "./ids";
 import type { AccessibleMailbox, JmapContext } from "./types";

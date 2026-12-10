@@ -1,20 +1,20 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { domains, mailboxes, messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { isOthersDraft } from "@/lib/email/draft-access";
-import { getEmailAddress } from "@/lib/email/address";
-import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
-import { extractUnsubscribeLinkFromBody, getUnsubscribeUrlFromRawR2Key, parseMailtoUnsubscribe } from "@/lib/email/unsubscribe";
-import { recordUnsubscribed } from "@/lib/promotions/subscriptions";
-import { toSenderAddress } from "@/lib/promotions/classify-utils";
-import { createAuditLog } from "@/lib/mailboxes/audit";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import type { MailtoUnsubscribeTarget, UnsubscribePayload, UnsubscribeRouteParams } from "@/app/api/messages/[messageId]/unsubscribe/types";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { domains, mailboxes, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { getEmailAddress } from "@mailflare/plugin-sdk/host/lib/email/address";
+import { getOutboundProviderConfig, sendThroughProvider } from "@mailflare/plugin-sdk/host/lib/email/outbound-provider";
+import { extractUnsubscribeLinkFromBody, getUnsubscribeUrlFromRawR2Key, parseMailtoUnsubscribe } from "@mailflare/plugin-sdk/host/lib/email/unsubscribe";
+import { recordUnsubscribed } from "@mailflare/plugin-sdk/host/lib/promotions/subscriptions";
+import { toSenderAddress } from "@mailflare/plugin-sdk/host/lib/promotions/classify-utils";
+import { createAuditLog } from "@mailflare/plugin-sdk/host/lib/mailboxes/audit";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import type { MailtoUnsubscribeTarget, UnsubscribePayload, UnsubscribeRouteParams } from "@mailflare/plugin-sdk/host/app/api/messages/[messageId]/unsubscribe/types";
 import { allowUnsubscribeRequest, postOneClickUnsubscribe, senderTrashCondition } from "./utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 const TRASH_SWEEP_LIMIT = 5_000;
 /** Ids per UPDATE, under D1's 100 bound parameters per statement. */

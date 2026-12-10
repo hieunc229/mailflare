@@ -1,8 +1,8 @@
 "use client";
 
 import clsx from "clsx";
-import { AlertCircle, CheckCircle2, X } from "@/components/icons";
-import { useLanguage } from "@/components/language-provider";
+import { AlertCircle, CheckCircle2, X } from "@mailflare/plugin-sdk/host/components/icons";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
 import type { DriveUploadEntry } from "./drive-upload-types";
 
 // Every upload of the session stacked in one card: a row per file with its bar and percentage.

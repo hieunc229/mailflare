@@ -1,4 +1,4 @@
-import { DEFAULT_FOLDER_COLOR } from "@/lib/folders/colors";
+import { DEFAULT_FOLDER_COLOR } from "@mailflare/plugin-sdk/host/lib/folders/colors";
 import type { BookingEvent } from "./types";
 
 const DEFAULT_EVENTS = [

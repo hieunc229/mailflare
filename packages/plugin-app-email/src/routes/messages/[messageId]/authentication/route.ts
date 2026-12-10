@@ -1,17 +1,17 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { domains, mailboxes, messages } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getEmailAddress } from "@/lib/email/address";
-import { isOthersDraft } from "@/lib/email/draft-access";
-import { readCloudflareAuthentication, readSesAuthentication } from "@/lib/email/provider-trace";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { isOffWorkers } from "@/lib/runtime";
-import type { MessageAuthenticationResponse } from "@/lib/email/authentication-types";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { domains, mailboxes, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getEmailAddress } from "@mailflare/plugin-sdk/host/lib/email/address";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { readCloudflareAuthentication, readSesAuthentication } from "@mailflare/plugin-sdk/host/lib/email/provider-trace";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { isOffWorkers } from "@mailflare/plugin-sdk/host/lib/runtime";
+import type { MessageAuthenticationResponse } from "@mailflare/plugin-sdk/host/lib/email/authentication-types";
 import type { MessageAuthenticationRouteParams } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** Authentication headers are in the leading header block, so a partial read is enough. */
 const HEADER_SCAN_BYTES = 64 * 1024;

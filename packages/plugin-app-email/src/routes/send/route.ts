@@ -1,22 +1,22 @@
 import { NextResponse } from "next/server";
-import { getEnv } from "@/lib/cloudflare";
-import { requireUser } from "@/lib/auth/cookies";
-import { sendEmailSchema } from "@/lib/validators";
-import { sendEmail } from "@/lib/email/send";
-import { SuppressedRecipientError, suppressedRecipientBody } from "@/lib/deliverability/suppression-utils";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { sendEmailSchema } from "@mailflare/plugin-sdk/host/lib/validators";
+import { sendEmail } from "@mailflare/plugin-sdk/host/lib/email/send";
+import { SuppressedRecipientError, suppressedRecipientBody } from "@mailflare/plugin-sdk/host/lib/deliverability/suppression-utils";
 import { isPastSchedule, parseSendRequest } from "./utils";
-import { RequestBodyTooLargeError } from "@/lib/http/errors";
-import { requestBodyLimit } from "@/lib/email/attachment-limits";
-import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
-import { getSendErrorStatus } from "@/app/api/send/error-utils";
-import { getDb } from "@/db";
-import { agentDraftMetadata, messages } from "@/db/schema";
+import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";
+import { requestBodyLimit } from "@mailflare/plugin-sdk/host/lib/email/attachment-limits";
+import { getOutboundAttachmentMaxMb } from "@mailflare/plugin-sdk/host/lib/email/attachment-policy";
+import { getSendErrorStatus } from "@mailflare/plugin-sdk/host/app/api/send/error-utils";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { agentDraftMetadata, messages } from "@mailflare/plugin-sdk/host/db/schema";
 import { eq } from "drizzle-orm";
-import { loadMessageAttachmentRefs } from "@/lib/email/attachments";
+import { loadMessageAttachmentRefs } from "@mailflare/plugin-sdk/host/lib/email/attachments";
 import { userOwnsDraft } from "../drafts/utils";
-import { getRequestLocale } from "@/lib/i18n/server";
-import { resolveUploadedRequest } from "@/lib/uploads/direct";
-import { appGate } from "@/lib/apps/gate";
+import { getRequestLocale } from "@mailflare/plugin-sdk/host/lib/i18n/server";
+import { resolveUploadedRequest } from "@mailflare/plugin-sdk/host/lib/uploads/direct";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function postHandler(request: Request) {
 	const env = getEnv();

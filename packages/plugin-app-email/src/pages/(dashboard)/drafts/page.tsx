@@ -1,8 +1,8 @@
 "use client";
 
-import { FileText } from "@/components/icons";
-import { MessageFolderPage } from "@/components/messages/message-folder-page";
-import type { MessageFolderConfig } from "@/components/messages/types";
+import { FileText } from "@mailflare/plugin-sdk/host/components/icons";
+import { MessageFolderPage } from "@mailflare/plugin-sdk/host/components/messages/message-folder-page";
+import type { MessageFolderConfig } from "@mailflare/plugin-sdk/host/components/messages/types";
 
 const draftsFolderConfig: MessageFolderConfig = {
 	folder: "drafts",

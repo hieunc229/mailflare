@@ -3,8 +3,8 @@
 import { Fragment, memo, useMemo } from "react";
 import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import clsx from "clsx";
-import { useLanguage } from "@/components/language-provider";
-import { normalizeCalendarColor } from "@/lib/calendar/colors";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
 import { addDays, dateKey, EVENT_COLOR_CLASSES, eventPosition, formatEventRange, isPendingInvite, PAST_EVENT_COLOR_CLASSES, PENDING_EVENT_CLASSES } from "./utils";
 import type { CalendarEvent, EventResizeEdge } from "./types";
 import type { DayEventsProps } from "./day-events-types";

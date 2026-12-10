@@ -1,10 +1,10 @@
 import type { ToolEntry } from "@mailflare/plugin-sdk";
 import { and, asc, eq, or } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { contacts } from "@/db/schema";
-import { containsLike } from "@/db/sql";
-import type { ToolRunContext } from "@/lib/tools/types";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { contacts } from "@mailflare/plugin-sdk/host/db/schema";
+import { containsLike } from "@mailflare/plugin-sdk/host/db/sql";
+import type { ToolRunContext } from "@mailflare/plugin-sdk/host/lib/tools/types";
 
 /** What Contacts gives the Assistant: finding an address by name. Not offered over MCP. */
 export const contactTools: ToolEntry[] = [

@@ -1,15 +1,15 @@
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
-import { docxXmlToText } from "@/components/agent/chat-files-utils";
-import { getDb } from "@/db";
-import { folders, followUps, messages } from "@/db/schema";
-import { isMissingTableError } from "@/lib/database-errors";
-import { getAttachmentForUser } from "@/lib/email/attachments";
-import { hasReply } from "@/lib/follow-ups/service";
-import { listZipEntries, readZipEntryBytes } from "@/lib/import/zip-utils";
-import { readChatFile } from "@/lib/agent/file-utils";
-import { ownMessage, requireAccess } from "@/lib/agent/tools";
-import type { AgentToolContext } from "@/lib/agent/types";
+import { docxXmlToText } from "@mailflare/plugin-sdk/host/components/agent/chat-files-utils";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { folders, followUps, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
+import { getAttachmentForUser } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { hasReply } from "@mailflare/plugin-sdk/host/lib/follow-ups/service";
+import { listZipEntries, readZipEntryBytes } from "@mailflare/plugin-sdk/host/lib/import/zip-utils";
+import { readChatFile } from "@mailflare/plugin-sdk/host/lib/agent/file-utils";
+import { ownMessage, requireAccess } from "@mailflare/plugin-sdk/host/lib/agent/tools";
+import type { AgentToolContext } from "@mailflare/plugin-sdk/host/lib/agent/types";
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const TEXT_EXTENSIONS = ["csv", "tsv", "txt", "md", "markdown", "json", "xml", "log", "yaml", "yml", "html", "htm", "eml", "ics", "vcf"];

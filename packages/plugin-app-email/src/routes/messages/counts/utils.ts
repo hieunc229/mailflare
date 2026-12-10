@@ -1,5 +1,5 @@
-import type { MessageCounts, MessageFolder } from "@/hooks/types";
-import type { PromotionMode } from "@/lib/promotions/settings";
+import type { MessageCounts, MessageFolder } from "@mailflare/plugin-sdk/host/hooks/types";
+import type { PromotionMode } from "@mailflare/plugin-sdk/host/lib/promotions/settings";
 import type { CountableFolder, MessageCountRow } from "./types";
 
 export function getMessageFolder(row: MessageCountRow): CountableFolder {

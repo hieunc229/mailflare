@@ -1,6 +1,6 @@
-import { unescapeText } from "@/lib/calendar/invite";
-import { isDavAddress } from "@/lib/dav/address";
-import { readComponent, type Component } from "@/lib/dav/content-lines";
+import { unescapeText } from "@mailflare/plugin-sdk/host/lib/calendar/invite";
+import { isDavAddress } from "@mailflare/plugin-sdk/host/lib/dav/address";
+import { readComponent, type Component } from "@mailflare/plugin-sdk/host/lib/dav/content-lines";
 
 export const MAX_CARD_UID = 191;
 /** Addresses mirrored from one card (spec 8.2). */

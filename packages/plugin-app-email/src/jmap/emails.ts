@@ -1,15 +1,15 @@
 import { and, asc, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { emailChangesSince, threadChangesSince } from "./changes";
-import { folders, messages } from "@/db/schema";
-import { DRAFT_FILTER_PARAMS, draftsVisibleTo, isOthersDraft, logMessageHidden, privateDraftForStatus } from "@/lib/email/draft-access";
-import { newId } from "@/lib/ids";
-import { buildSnippet, parseRawMime } from "@/lib/email/parse";
-import { getAuthorizedSenderAddress } from "@/lib/email/sender";
-import { formatEmailAddress, joinEmailAddressList } from "@/lib/email/address";
-import { resolveThreadId } from "@/lib/email/threading";
-import { MAX_ATTACHMENT_COUNT, storeMessageAttachments } from "@/lib/email/attachments";
-import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
-import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
+import { folders, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { DRAFT_FILTER_PARAMS, draftsVisibleTo, isOthersDraft, logMessageHidden, privateDraftForStatus } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { buildSnippet, parseRawMime } from "@mailflare/plugin-sdk/host/lib/email/parse";
+import { getAuthorizedSenderAddress } from "@mailflare/plugin-sdk/host/lib/email/sender";
+import { formatEmailAddress, joinEmailAddressList } from "@mailflare/plugin-sdk/host/lib/email/address";
+import { resolveThreadId } from "@mailflare/plugin-sdk/host/lib/email/threading";
+import { MAX_ATTACHMENT_COUNT, storeMessageAttachments } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { getOutboundAttachmentMaxMb } from "@mailflare/plugin-sdk/host/lib/email/attachment-policy";
+import { deleteMessageWithObjects } from "@mailflare/plugin-sdk/host/lib/email/message-cleanup";
 import { LIMITS, KEYWORD_FLAGGED, KEYWORD_SEEN } from "./constants";
 import { JmapError, invalidArguments } from "./errors";
 import { decodeBlobId, decodeMailboxRef, roleToStatus } from "./ids";
@@ -18,11 +18,11 @@ import { importFlags, parseReceivedAt, resolveDraftsMailbox } from "./email-impo
 import { filterToSql, mailboxRefCondition, sortToSql, tieBreakToSql } from "./email-query";
 import { getEmailState } from "./state";
 import { cachedForState } from "./state-cache";
-import { loadPromotionModes } from "@/lib/promotions/settings";
+import { loadPromotionModes } from "@mailflare/plugin-sdk/host/lib/promotions/settings";
 import { listAccessibleMailboxIdSet, listJmapMailboxes } from "./access";
 import { deleteUpload, openUpload, readUpload, storeRawDraftMime } from "./blobs";
 import type { Comparator, EmailAddressObject, Filter, JmapContext, JmapMethodHandler, JmapSetError, MailboxRef } from "./types";
-import type { AttachmentContent } from "@/lib/email/attachment-types";
+import type { AttachmentContent } from "@mailflare/plugin-sdk/host/lib/email/attachment-types";
 
 type MessageRow = typeof messages.$inferSelect;
 

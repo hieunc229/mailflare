@@ -1,13 +1,13 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { messageAttachments, messages } from "@/db/schema";
-import { isOthersDraft } from "@/lib/email/draft-access";
-import { newId } from "@/lib/ids";
+import { messageAttachments, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
 import { LIMITS } from "./constants";
 import { decodeBlobId, uploadBlobId } from "./ids";
 import { listAccessibleMailboxIdSet } from "./access";
 import type { JmapContext } from "./types";
 
-import { UPLOAD_PREFIX } from "@/lib/email/jmap-shared";
+import { UPLOAD_PREFIX } from "@mailflare/plugin-sdk/host/lib/email/jmap-shared";
 export { UPLOAD_PREFIX };
 /** Ids `storeUpload` hands out (`newId("upl")`). Anything else, such as `../` segments, could reach keys outside the user's prefix. */
 const UPLOAD_ID = /^upl_[\w-]+$/;

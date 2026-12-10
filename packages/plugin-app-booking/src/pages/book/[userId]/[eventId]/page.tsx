@@ -3,19 +3,19 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Globe2, MapPin, Users } from "@/components/icons";
-import { useLanguage } from "@/components/language-provider";
-import { LanguageSelector } from "@/components/language-selector";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { useBranding } from "@/components/branding-provider";
-import { RouteLoadingBar } from "@/components/route-loading-bar";
-import { formatUserDate, getUserTimeZone } from "@/lib/time/utils";
+import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Globe2, MapPin, Users } from "@mailflare/plugin-sdk/host/components/icons";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { LanguageSelector } from "@mailflare/plugin-sdk/host/components/language-selector";
+import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
+import { Input } from "@mailflare/plugin-sdk/host/components/ui/input";
+import { Textarea } from "@mailflare/plugin-sdk/host/components/ui/textarea";
+import { useBranding } from "@mailflare/plugin-sdk/host/components/branding-provider";
+import { RouteLoadingBar } from "@mailflare/plugin-sdk/host/components/route-loading-bar";
+import { formatUserDate, getUserTimeZone } from "@mailflare/plugin-sdk/host/lib/time/utils";
 import type { BookingSlot, PublicBookingEvent } from "../types";
 import { bookingTimeZones, calendarDays, formatCalendarDate, localDateForSlot, moveMonth, readBookingPageSelection, submitPublicBooking, writeBookingPageSelection } from "./utils";
 import { BookingDetailSkeleton } from "./booking-detail-skeleton";
-import { Select } from "@/components/ui/select";
+import { Select } from "@mailflare/plugin-sdk/host/components/ui/select";
 
 export default function PublicBookingEventPage() {
 	const { t } = useLanguage();

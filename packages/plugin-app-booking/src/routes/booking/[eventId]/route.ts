@@ -1,19 +1,19 @@
 import { and, eq } from "drizzle-orm";
-import { isUniqueConstraintError } from "@/lib/database-errors";
+import { isUniqueConstraintError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { bookingEvents } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { parseBookingEventInput } from "@/lib/booking/utils";
-import { getEnv } from "@/lib/cloudflare";
-import { calendarAccessError } from "@/lib/calendar/api-auth";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { bookingEvents } from "@mailflare/plugin-sdk/host/db/schema";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { parseBookingEventInput } from "@mailflare/plugin-sdk/host/lib/booking/utils";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
 import type { BookingEventRouteContext } from "./types";
-import { validBookingHostIds } from "@/lib/booking/hosts";
-import { getLicenseEntitlements } from "@/lib/licenses/service";
-import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "@/lib/booking/confirmation-templates";
-import { parseConfirmationTemplateInput } from "@/lib/booking/confirmation-utils";
-import { appGate } from "@/lib/apps/gate";
+import { validBookingHostIds } from "@mailflare/plugin-sdk/host/lib/booking/hosts";
+import { getLicenseEntitlements } from "@mailflare/plugin-sdk/host/lib/licenses/service";
+import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-templates";
+import { parseConfirmationTemplateInput } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-utils";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function patchHandler(request: Request, { params }: BookingEventRouteContext) {
 	const env = getEnv();

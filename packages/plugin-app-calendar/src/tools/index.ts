@@ -1,5 +1,5 @@
 import type { ToolEntry } from "@mailflare/plugin-sdk";
-import type { ToolRunContext } from "@/lib/tools/types";
+import type { ToolRunContext } from "@mailflare/plugin-sdk/host/lib/tools/types";
 import { CALENDAR_TOOL_NAMES, calendarToolDescriptions, calendarToolSchemas, calendarToolScope, runCalendarTool } from "./calendar-tools";
 
 /** What Calendar gives the Assistant and MCP. An account with Calendar switched off sees none of it. */

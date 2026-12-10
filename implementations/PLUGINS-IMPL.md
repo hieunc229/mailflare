@@ -30,7 +30,7 @@ Last updated: 2026-12-10 (session 4). Branch: `plugin-impl`, last commit `fa31a5
 | App tables: own migrations, Remove data | Done; see below | `fa31a591` |
 | Stage A: landing app, Email off, Booking without Calendar, Remove data clears DAV rows, docs | Built on `plugin-impl`; see [Stage A](#stage-a-session-5). Existing-install test and real-account checks wait for the owner | see below |
 | Stage B: backup and restore per app | Built on `plugin-impl`; see [Stage B](#stage-b-session-5). By-hand screen checks wait for the owner | see below |
-| Stage C: plugins released on their own | Partly built on `plugin-impl`: pins, fetch, releases, upgrade and downgrade, self-update fix, import rule. NOT done: moving the five apps' logic out of core, Email's data removable. See [Stage C](#stage-c-session-5) | see below |
+| Stage C: plugins released on their own | Partly built on `plugin-impl`: SDK host surface and every app isolated, pins, fetch, releases, upgrade and downgrade, self-update fix, import rule. NOT done: moving the five apps' logic out of core, Email's data removable. See [Stage C](#stage-c-session-5) | see below |
 
 ## Owner approvals
 
@@ -226,11 +226,14 @@ Built:
 - Docs: `docs/releasing-a-plugin.md`, `CLAUDE.md`.
 - Fix found on the way: `table-groups.ts` (a client component imports it) pulled the server database code into the browser bundle through `owned-tables.ts`, which broke `build:node`; the pure part is now `owned-tables-utils.ts`.
 
-Not built (needs the owner's decision on scope, and is large):
-- **Moving app logic out of core (2).** None of Booking, Contacts, Drive, Calendar or Email was moved. Each imports 46 to 154 core modules (database and schema, auth, i18n, UI components, mail services, and its own logic that still lives in `src/lib/<app>`); making an app import only the SDK means designing SDK services for each of those groups first. Until then no plugin shipped in `packages/` can live in its own repository, so `repository` is set on no plugin, and Admin → System shows no releases yet.
-- **Soft links test (4).** The existing builds without each app (Stage A) pass; a test that runs the others with each app removed at runtime was not added.
-- **Email's data removable (8).** `cleanupBlocked` stays: core still reads Email's tables.
-- Upgrade and downgrade were tested with pure functions and a mocked GitHub; not on a dev installation with a real published plugin, because none exists yet.
+Added after the owner asked to go all the way:
+- **SDK host surface.** `packages/plugin-sdk/host-surface.json` lists the 268 core modules apps may use; `scripts/generate-sdk-host.mjs` writes a one-line facade for each in `packages/plugin-sdk/src/host/` (`@mailflare/plugin-sdk/host/<path>`). All 212 app files that imported `@/…` now import the facade. Every app is `isolated`; the audit shows 0 direct core imports for all six, and `tests/sdk-host-surface.test.mjs` keeps it so. The facades re-export core, so the SDK version now covers a listed surface rather than a hand-written API.
+- **Each app removable (4).** `scripts/check-without-each-app.mjs --build` builds without each app (and what requires it, e.g. tracking without Email): all six pass (resolver, type check, Worker build).
+
+Not done:
+- **Moving the code itself out of core (2).** The apps no longer import core directly, but the logic still lives in `src/lib`. Only 151 of 1061 core modules are used by one app alone (Email 120, Calendar 13, Booking 8, Drive 8, Contacts 2); the rest is shared with core. Moving those 151 would also break the ~96 tests that read `src/lib/<app>` files by path, so it was not done. A plugin in its own repository therefore cannot yet carry its logic; no plugin has `repository` set and Admin → System shows no releases yet.
+- **Email's data removable (8).** `cleanupBlocked` stays: core reads Email's tables in hundreds of places.
+- Upgrade and downgrade were tested with pure functions and a mocked GitHub only.
 
 Checks run are in [Stage C checks](#stage-c-checks).
 

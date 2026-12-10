@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useCompose } from "@/components/compose/compose-context";
+import { useCompose } from "@mailflare/plugin-sdk/host/components/compose/compose-context";
 import type { OpenDraftOnRouteProps } from "./types";
 
 export function OpenDraftOnRoute({ draftId }: OpenDraftOnRouteProps) {

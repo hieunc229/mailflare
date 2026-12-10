@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowRight, Clock3, MapPin } from "@/components/icons";
-import { useLanguage } from "@/components/language-provider";
-import { LanguageSelector } from "@/components/language-selector";
-import { useBranding } from "@/components/branding-provider";
-import { RouteLoadingBar } from "@/components/route-loading-bar";
+import { ArrowRight, Clock3, MapPin } from "@mailflare/plugin-sdk/host/components/icons";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { LanguageSelector } from "@mailflare/plugin-sdk/host/components/language-selector";
+import { useBranding } from "@mailflare/plugin-sdk/host/components/branding-provider";
+import { RouteLoadingBar } from "@mailflare/plugin-sdk/host/components/route-loading-bar";
 import type { PublicBookingEvent } from "./types";
 import { BookingListSkeleton } from "./booking-list-skeleton";
 

@@ -1,13 +1,13 @@
-import type { TranslationKey } from "@/lib/i18n/types";
-import { defaultTranslator, type Translator } from "@/lib/i18n/utils";
+import type { TranslationKey } from "@mailflare/plugin-sdk/host/lib/i18n/types";
+import { defaultTranslator, type Translator } from "@mailflare/plugin-sdk/host/lib/i18n/utils";
 import type { BookingEvent, BookingForm, BookingHost, BookingHostMatch } from "./types";
-import { parseBookingTimeRanges } from "@/lib/booking/utils";
-import { timeToMinutes } from "@/lib/booking/utils";
-import type { BookingTimeRange } from "@/lib/booking/types";
-import { DEFAULT_FOLDER_COLOR } from "@/lib/folders/colors";
-import { normalizeCalendarColor } from "@/lib/calendar/colors";
-import { slugifyBookingName } from "@/lib/booking/utils";
-import { parseBookingHostIds } from "@/lib/booking/hosts";
+import { parseBookingTimeRanges } from "@mailflare/plugin-sdk/host/lib/booking/utils";
+import { timeToMinutes } from "@mailflare/plugin-sdk/host/lib/booking/utils";
+import type { BookingTimeRange } from "@mailflare/plugin-sdk/host/lib/booking/types";
+import { DEFAULT_FOLDER_COLOR } from "@mailflare/plugin-sdk/host/lib/folders/colors";
+import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
+import { slugifyBookingName } from "@mailflare/plugin-sdk/host/lib/booking/utils";
+import { parseBookingHostIds } from "@mailflare/plugin-sdk/host/lib/booking/hosts";
 
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 

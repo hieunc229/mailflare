@@ -1,17 +1,17 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { domains, mailboxes, users } from "@/db/schema";
-import { requireUser } from "@/lib/auth/cookies";
-import { getEnv } from "@/lib/cloudflare";
-import { getAvatarImageResponse, getOptimizedAvatarFiles, storeAvatarImages } from "@/lib/avatar-images";
-import { getMailboxSettingsAccess } from "@/lib/mailboxes/settings-access";
-import { avatarKeyFor } from "@/app/api/profile/avatar/utils";
-import { tracksAccountIdentity } from "@/lib/profile/identity-utils";
-import { syncPersonalIdentity } from "@/lib/profile/sync";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { domains, mailboxes, users } from "@mailflare/plugin-sdk/host/db/schema";
+import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getAvatarImageResponse, getOptimizedAvatarFiles, storeAvatarImages } from "@mailflare/plugin-sdk/host/lib/avatar-images";
+import { getMailboxSettingsAccess } from "@mailflare/plugin-sdk/host/lib/mailboxes/settings-access";
+import { avatarKeyFor } from "@mailflare/plugin-sdk/host/app/api/profile/avatar/utils";
+import { tracksAccountIdentity } from "@mailflare/plugin-sdk/host/lib/profile/identity-utils";
+import { syncPersonalIdentity } from "@mailflare/plugin-sdk/host/lib/profile/sync";
 import type { MailboxAvatarRouteParams } from "./types";
 import { mailboxAvatarKeyFor } from "./utils";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request, { params }: MailboxAvatarRouteParams) {
 	const { id } = await params;

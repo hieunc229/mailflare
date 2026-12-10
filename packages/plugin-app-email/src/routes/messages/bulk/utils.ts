@@ -1,4 +1,4 @@
-import type { BulkMessageAction, PermanentDeleteFolder } from "@/app/api/messages/bulk/types";
+import type { BulkMessageAction, PermanentDeleteFolder } from "@mailflare/plugin-sdk/host/app/api/messages/bulk/types";
 
 const allowedBulkActions = new Set<BulkMessageAction>([
 	"archive",

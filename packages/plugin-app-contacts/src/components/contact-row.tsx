@@ -1,12 +1,12 @@
 "use client";
 
-import { Ban, Edit04, MailSend01, Trash2 } from "@/components/icons";
-import { useLanguage } from "@/components/language-provider";
-import { Button } from "@/components/ui/button";
-import { ListRow } from "@/components/ui/list";
-import { Tooltip } from "@/components/ui/tooltip";
-import { formatUserDate } from "@/lib/time/utils";
-import { ContactAvatar } from "@/components/contacts/contact-avatar";
+import { Ban, Edit04, MailSend01, Trash2 } from "@mailflare/plugin-sdk/host/components/icons";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
+import { ListRow } from "@mailflare/plugin-sdk/host/components/ui/list";
+import { Tooltip } from "@mailflare/plugin-sdk/host/components/ui/tooltip";
+import { formatUserDate } from "@mailflare/plugin-sdk/host/lib/time/utils";
+import { ContactAvatar } from "@mailflare/plugin-sdk/host/components/contacts/contact-avatar";
 import type { ContactRowProps } from "./contacts-page-types";
 import { CONTACT_COLUMNS } from "./contacts-page-utils";
 

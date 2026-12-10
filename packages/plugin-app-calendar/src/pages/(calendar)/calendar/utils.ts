@@ -1,11 +1,11 @@
-import { defaultTranslator, type Translator } from "@/lib/i18n/utils";
+import { defaultTranslator, type Translator } from "@mailflare/plugin-sdk/host/lib/i18n/utils";
 import type { CalendarEvent, CalendarEventTimes, EventGroup, EventResizeEdge } from "./types";
-import type { FolderColor } from "@/lib/folders/types";
-import type { CalendarRepeat } from "@/lib/calendar/types";
-import { parseCalendarRepeatDays, parseExcludedOccurrences } from "@/lib/calendar/recurrence";
-import { expandEventOccurrences, expandEventStarts } from "@/lib/calendar/rrule";
-import { isInactiveCalendarResponse } from "@/lib/calendar/response-status";
-import { dateFromZonedFields, formatUserDate, getDisplayLocale, formatUserDateTimeLocal, getUserTimeZone, parseUserDateTimeLocal, zonedDateFields } from "@/lib/time/utils";
+import type { FolderColor } from "@mailflare/plugin-sdk/host/lib/folders/types";
+import type { CalendarRepeat } from "@mailflare/plugin-sdk/host/lib/calendar/types";
+import { parseCalendarRepeatDays, parseExcludedOccurrences } from "@mailflare/plugin-sdk/host/lib/calendar/recurrence";
+import { expandEventOccurrences, expandEventStarts } from "@mailflare/plugin-sdk/host/lib/calendar/rrule";
+import { isInactiveCalendarResponse } from "@mailflare/plugin-sdk/host/lib/calendar/response-status";
+import { dateFromZonedFields, formatUserDate, getDisplayLocale, formatUserDateTimeLocal, getUserTimeZone, parseUserDateTimeLocal, zonedDateFields } from "@mailflare/plugin-sdk/host/lib/time/utils";
 
 export const CALENDAR_START_HOUR = 0;
 export const CALENDAR_END_HOUR = 24;

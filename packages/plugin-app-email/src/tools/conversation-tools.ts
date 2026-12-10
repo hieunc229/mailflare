@@ -1,14 +1,14 @@
 import type { ToolEntry } from "@mailflare/plugin-sdk";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { folders, messages } from "@/db/schema";
-import { cancelScheduledSend, getScheduledTime } from "@/lib/email/scheduled";
-import { listConversationLabels, setConversationLabel } from "@/lib/labels/service";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { addConversationNote, conversationForUser, CONVERSATION_NOTE_MAX_LENGTH, deleteConversationNote, listConversationNotes, updateConversationNote } from "@/lib/notes/service";
-import { ToolFailure } from "@/lib/tools/errors";
-import type { ToolRunContext } from "@/lib/tools/types";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { folders, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { cancelScheduledSend, getScheduledTime } from "@mailflare/plugin-sdk/host/lib/email/scheduled";
+import { listConversationLabels, setConversationLabel } from "@mailflare/plugin-sdk/host/lib/labels/service";
+import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
+import { addConversationNote, conversationForUser, CONVERSATION_NOTE_MAX_LENGTH, deleteConversationNote, listConversationNotes, updateConversationNote } from "@mailflare/plugin-sdk/host/lib/notes/service";
+import { ToolFailure } from "@mailflare/plugin-sdk/host/lib/tools/errors";
+import type { ToolRunContext } from "@mailflare/plugin-sdk/host/lib/tools/types";
 
 /** MCP-only tools on a conversation: scheduled sends, notes and labels. */
 

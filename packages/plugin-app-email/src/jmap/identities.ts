@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { agentDraftMetadata, messages } from "@/db/schema";
-import { sendEmail } from "@/lib/email/send";
-import { SuppressedRecipientError, suppressedSubmissionError } from "@/lib/deliverability/suppression-utils";
-import { loadMessageAttachmentRefs } from "@/lib/email/attachments";
-import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
+import { agentDraftMetadata, messages } from "@mailflare/plugin-sdk/host/db/schema";
+import { sendEmail } from "@mailflare/plugin-sdk/host/lib/email/send";
+import { SuppressedRecipientError, suppressedSubmissionError } from "@mailflare/plugin-sdk/host/lib/deliverability/suppression-utils";
+import { loadMessageAttachmentRefs } from "@mailflare/plugin-sdk/host/lib/email/attachments";
+import { deleteMessageWithObjects } from "@mailflare/plugin-sdk/host/lib/email/message-cleanup";
 import { decodeIdentityId, identityId } from "./ids";
 import { listJmapMailboxes, listSendableAddresses } from "./access";
 import { getEmailState } from "./state";

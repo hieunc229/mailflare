@@ -1,20 +1,20 @@
 import { and, eq, ne, or, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import { calendarEvents, davCalendarObjects, davChanges } from "@/db/schema";
-import { normalizeCalendarColor } from "@/lib/calendar/colors";
-import { isConsistentRepeat } from "@/lib/calendar/repeat-fields";
-import { OFF_CALENDAR_RESPONSES } from "@/lib/calendar/response-status";
-import { isUniqueConstraintError } from "@/lib/database-errors";
-import { newId } from "@/lib/ids";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { calendarEvents, davCalendarObjects, davChanges } from "@mailflare/plugin-sdk/host/db/schema";
+import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
+import { isConsistentRepeat } from "@mailflare/plugin-sdk/host/lib/calendar/repeat-fields";
+import { OFF_CALENDAR_RESPONSES } from "@mailflare/plugin-sdk/host/lib/calendar/response-status";
+import { isUniqueConstraintError } from "@mailflare/plugin-sdk/host/lib/database-errors";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
 import { rowsHash } from "./calendar-merge";
 import { parseCalendarObject, type EventFields } from "./calendar-parse";
 import { calendarBytes, findCalendarByName, findUidConflict } from "./calendar-store";
 import type { EventRow } from "./calendar-render";
-import { calendarCollectionId, etagFromSeq, etagSeqs } from "@/lib/dav/changes";
-import { BASE_HEADERS, precondition, text, XML_HEADERS } from "@/lib/dav/common";
-import { collectionPath, type DavContext } from "@/lib/dav/collections";
-import { escapeXml } from "@/lib/dav/xml-writer";
-import { created, failedPrecondition, insufficientStorage, MAX_CALENDAR_BYTES, readPutBody, replaced, staleGuard } from "@/lib/dav/writes";
+import { calendarCollectionId, etagFromSeq, etagSeqs } from "@mailflare/plugin-sdk/host/lib/dav/changes";
+import { BASE_HEADERS, precondition, text, XML_HEADERS } from "@mailflare/plugin-sdk/host/lib/dav/common";
+import { collectionPath, type DavContext } from "@mailflare/plugin-sdk/host/lib/dav/collections";
+import { escapeXml } from "@mailflare/plugin-sdk/host/lib/dav/xml-writer";
+import { created, failedPrecondition, insufficientStorage, MAX_CALENDAR_BYTES, readPutBody, replaced, staleGuard } from "@mailflare/plugin-sdk/host/lib/dav/writes";
 
 /** Rows per insert: 25 bound values each, so three stay under D1's 100 bound parameters. */
 const ROWS_PER_INSERT = 3;

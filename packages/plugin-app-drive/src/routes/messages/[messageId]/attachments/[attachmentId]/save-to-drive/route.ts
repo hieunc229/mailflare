@@ -1,14 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { driveItems } from "@/db/schema";
-import { newId } from "@/lib/ids";
-import { authorizeDrive } from "@/lib/drive/auth";
-import { toDriveItemDtos } from "@/lib/drive/access";
-import { getDriveStorageLimit, getDriveStorageUsed } from "@/lib/drive/storage";
-import { DRIVE_MAX_FILE_BYTES, normalizeDriveName } from "@/lib/drive/utils";
-import { getAttachmentForUser } from "@/lib/email/attachments";
+import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
+import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { toDriveItemDtos } from "@mailflare/plugin-sdk/host/lib/drive/access";
+import { getDriveStorageLimit, getDriveStorageUsed } from "@mailflare/plugin-sdk/host/lib/drive/storage";
+import { DRIVE_MAX_FILE_BYTES, normalizeDriveName } from "@mailflare/plugin-sdk/host/lib/drive/utils";
+import { getAttachmentForUser } from "@mailflare/plugin-sdk/host/lib/email/attachments";
 import type { SaveToDriveRouteParams } from "./types";
-import { appGate } from "@/lib/apps/gate";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /** The user's Drive item that already points at this attachment's object, if any. */
 async function findSavedItem(db: Parameters<typeof toDriveItemDtos>[0], ownerId: string, r2Key: string) {

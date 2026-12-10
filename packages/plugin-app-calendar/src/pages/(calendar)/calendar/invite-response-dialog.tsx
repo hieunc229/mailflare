@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { useLanguage } from "@/components/language-provider";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { authFetch } from "@/lib/auth/client";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@mailflare/plugin-sdk/host/components/ui/dialog";
+import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
 import { formatEventRange } from "./utils";
 import type { CalendarEvent } from "./types";
 

@@ -14,12 +14,12 @@ export default definePlugin({
 	capabilities: [],
 	registers: {
 		"app.jobs": [
-			{ id: "drive-trash-retention", name: "Drive trash retention", schedule: "daily", run: async ({ env, now }) => (await import("@/lib/drive/retention")).runDriveTrashRetention(env as CloudflareEnv, now) },
+			{ id: "drive-trash-retention", name: "Drive trash retention", schedule: "daily", run: async ({ env, now }) => (await import("@mailflare/plugin-sdk/host/lib/drive/retention")).runDriveTrashRetention(env as CloudflareEnv, now) },
 		],
-		"data.cleanup": [{ id: "drive-objects", run: async ({ env }) => (await import("@/lib/accounts/app-cleanup")).cleanupAllDriveData(env as CloudflareEnv) }],
+		"data.cleanup": [{ id: "drive-objects", run: async ({ env }) => (await import("@mailflare/plugin-sdk/host/lib/accounts/app-cleanup")).cleanupAllDriveData(env as CloudflareEnv) }],
 		"account.events": [
-			{ id: "drive-files", event: "user.deleted", handler: async ({ env, userId }) => (await import("@/lib/accounts/app-cleanup")).cleanupDriveData(env as CloudflareEnv, userId) },
-			{ id: "drive-transfer", event: "user.transferred", handler: async ({ env, userId, fromName, toUserId }) => (await import("@/lib/accounts/app-cleanup")).transferDriveData(env as CloudflareEnv, userId, fromName ?? "", toUserId!) },
+			{ id: "drive-files", event: "user.deleted", handler: async ({ env, userId }) => (await import("@mailflare/plugin-sdk/host/lib/accounts/app-cleanup")).cleanupDriveData(env as CloudflareEnv, userId) },
+			{ id: "drive-transfer", event: "user.transferred", handler: async ({ env, userId, fromName, toUserId }) => (await import("@mailflare/plugin-sdk/host/lib/accounts/app-cleanup")).transferDriveData(env as CloudflareEnv, userId, fromName ?? "", toUserId!) },
 		],
 	},
 });

@@ -2,9 +2,9 @@
 
 import type { DragEvent } from "react";
 import toast from "react-hot-toast";
-import type { Translator } from "@/lib/i18n/utils";
-import type { DriveItemDto } from "@/lib/drive/types";
-import { canEditDrive } from "@/lib/drive/utils";
+import type { Translator } from "@mailflare/plugin-sdk/host/lib/i18n/utils";
+import type { DriveItemDto } from "@mailflare/plugin-sdk/host/lib/drive/types";
+import { canEditDrive } from "@mailflare/plugin-sdk/host/lib/drive/utils";
 import { attachmentAction, bulk } from "./drive-bulk-actions";
 import { DRIVE_REFRESH_EVENT } from "./drive-events";
 

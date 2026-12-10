@@ -1,16 +1,16 @@
 import { and, eq, ne, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import { davCards, davChanges } from "@/db/schema";
-import { newId } from "@/lib/ids";
+import { getDb } from "@mailflare/plugin-sdk/host/db";
+import { davCards, davChanges } from "@mailflare/plugin-sdk/host/db/schema";
+import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
 import { parseCard } from "./card-parse";
 import { mirrorCardStatements, ownAddresses, unlinkCardStatement } from "./contact-mirror";
 import { cardUsage, loadCardMetaByNames, MAX_CARDS } from "./card-store";
-import { addressBookCollectionId, etagFromSeq, etagSeqs } from "@/lib/dav/changes";
-import { BASE_HEADERS, precondition, text, XML_HEADERS } from "@/lib/dav/common";
-import { collectionPath, type DavContext } from "@/lib/dav/collections";
-import { created, failedPrecondition, insufficientStorage, MAX_CARD_BYTES, readPutBody, replaced, staleGuard } from "@/lib/dav/writes";
-import { escapeXml } from "@/lib/dav/xml-writer";
-import { isUniqueConstraintError } from "@/lib/database-errors";
+import { addressBookCollectionId, etagFromSeq, etagSeqs } from "@mailflare/plugin-sdk/host/lib/dav/changes";
+import { BASE_HEADERS, precondition, text, XML_HEADERS } from "@mailflare/plugin-sdk/host/lib/dav/common";
+import { collectionPath, type DavContext } from "@mailflare/plugin-sdk/host/lib/dav/collections";
+import { created, failedPrecondition, insufficientStorage, MAX_CARD_BYTES, readPutBody, replaced, staleGuard } from "@mailflare/plugin-sdk/host/lib/dav/writes";
+import { escapeXml } from "@mailflare/plugin-sdk/host/lib/dav/xml-writer";
+import { isUniqueConstraintError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 
 /** RFC 6352 6.3.2.1: the UID is taken by another card, whose href goes in the error. */
 const conflict = (href: string) =>

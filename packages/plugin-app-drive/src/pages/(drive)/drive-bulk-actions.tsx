@@ -1,15 +1,15 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { confirmDestructive } from "@/components/ui/confirm-dialog";
+import { confirmDestructive } from "@mailflare/plugin-sdk/host/components/ui/confirm-dialog";
 import toast from "react-hot-toast";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import clsx from "clsx";
-import { Folder, FolderInput, FolderPlus, HardDrive, RotateCcw, Trash2, X } from "@/components/icons";
-import { useLanguage } from "@/components/language-provider";
-import { Button } from "@/components/ui/button";
-import { authFetch } from "@/lib/auth/client";
-import type { DriveItemDto } from "@/lib/drive/types";
+import { Folder, FolderInput, FolderPlus, HardDrive, RotateCcw, Trash2, X } from "@mailflare/plugin-sdk/host/components/icons";
+import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
+import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
+import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
+import type { DriveItemDto } from "@mailflare/plugin-sdk/host/lib/drive/types";
 
 type FolderNode = { id: string; name: string; parentId: string | null };
 type FolderRow = FolderNode & { depth: number; disabled: boolean };

@@ -1,6 +1,6 @@
 import type { getTableColumns, SQL } from "drizzle-orm";
-import type { AppDatabase } from "@/db";
-import type { messages } from "@/db/schema";
+import type { AppDatabase } from "@mailflare/plugin-sdk/host/db";
+import type { messages } from "@mailflare/plugin-sdk/host/db/schema";
 
 export type ListMessage = Omit<typeof messages.$inferSelect, "textBody" | "htmlBody">;
 

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { appGate } from "@/lib/apps/gate";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { calendarService } from "@/lib/booking/calendar-service";
-import { cancelReservation, listReservations } from "@/lib/booking/reservations";
-import { calendarAccessError } from "@/lib/calendar/api-auth";
-import { getEnv } from "@/lib/cloudflare";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
+import { calendarService } from "@mailflare/plugin-sdk/host/lib/booking/calendar-service";
+import { cancelReservation, listReservations } from "@mailflare/plugin-sdk/host/lib/booking/reservations";
+import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 
 /** The host's own bookings: who booked, when, and the status. */
 async function getHandler(request: Request) {

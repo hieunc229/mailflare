@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { getEnv } from "@/lib/cloudflare";
-import { getCurrentUser } from "@/lib/auth/cookies";
-import { markMessageAsReadForUser } from "@/lib/user";
-import { appGate } from "@/lib/apps/gate";
+import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
+import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
+import { markMessageAsReadForUser } from "@mailflare/plugin-sdk/host/lib/user";
+import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function postHandler(
 	request: Request,
