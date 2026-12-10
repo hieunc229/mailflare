@@ -28,7 +28,9 @@ Last updated: 2026-12-10 (session 4). Branch: `plugin-impl`, last commit `fa31a5
 | Phase 5: sandbox | Deferred by the owner | |
 | Apps as plugins (APP-PLUGINS.md): packages, registers, protocols, tools | Done; see below | `fa31a591` |
 | App tables: own migrations, Remove data | Done; see below | `fa31a591` |
-| Landing app, Email off, Booking without Calendar | To do; see [Plan to finish](APP-PLUGINS.md#plan-to-finish) | |
+| Stage A: landing app, Email off, Booking without Calendar, Remove data clears DAV rows, docs | Built on `plugin-impl`; see [Stage A](#stage-a-session-5). Existing-install test and real-account checks wait for the owner | see below |
+| Stage B: backup and restore per app | To do | |
+| Stage C: plugins released on their own | To do | |
 
 ## Owner approvals
 
@@ -181,6 +183,19 @@ Built (`fa31a591`). Each app owns its tables, its migrations and its clean-up.
 
 **Checks (2026-12-10):** `tests/plugin-migrations.test.mjs` (10 tests: ownership, baselines up to date, record-only, off apps wait, refusals, drop and reinstall, later file, repair, PostgreSQL schema equality for all six apps on PGlite); `db:smoke` SQLite and PGlite (97 checks each, includes drop and reinstall of four apps).
 
+## Stage A (session 5)
+
+Built on `plugin-impl`, not pushed or merged (details of the design are in CLAUDE.md and `docs/apps-and-plugins.md`):
+
+- **Landing app:** `landingPath` rule (`src/lib/apps/landing-utils.ts`), `/welcome` system page, `AuthGuard`, `/`, setup pages, logout and account switch go through it, PWA `start_url` is `/`.
+- **Email off:** signup makes no mailbox; the Worker `email` handler and `intakeIncomingMail` reject once, `intakeProviderMail` and the queue consumer drop, mail polling stops (`isEmailAppOn`, `src/lib/apps/mail-app.ts`); no sender guess without Email, System page shows `SYSTEM_EMAIL_FROM` as missing; domain card shows only the domain; Calendar invitations (`sendToAttendees(env, ...)`), Booking confirmation and host notice send nothing; calendar guest field hidden. Mail tools, assistant and MCP tools and JMAP were already gated by the app's own registers and `appGate`.
+- **Booking without Calendar:** new table `bookings` (schema, `migrations/{sqlite,pg,mysql}/0001_bookings.sql`, `mailflare.tables`, backup lists and group), `claimReservation` conditional insert, `/api/booking/bookings` (list, cancel), bookings list on the Booking page, host notice email, `cancelBookedEvents` on `calendar.v1`. The old Calendar-only path is kept for a database whose migration has not run. Calendar refusing after a claim gives the claim back.
+- **Remove data** clears `dav_changes`, `dav_sync_state` and `dav_collections` rows of Calendar (`cal:`) and Contacts (`card:`) (`src/lib/plugins/shared-sync.ts`).
+- **Migration tooling changes needed for a table added after the baseline:** the baseline generator and the backup coverage tests read tables created by an app's numbered files; the baseline only counts the tables it creates (`createdTables`).
+- Docs: `docs/apps-and-plugins.md` (new), `docs/usage/booking.md`, `CLAUDE.md`, this log. `scripts/.tmp-own.mjs` deleted.
+
+Checks and results are in [Stage A checks](#stage-a-checks).
+
 ## Open questions
 
 Kept in one place: [APP-PLUGINS.md, Open questions](APP-PLUGINS.md#open-questions). Also, before merging: try send, receive and bounce events once with a real Resend and AWS account (listed in [Plan to finish](APP-PLUGINS.md#plan-to-finish)).
@@ -197,3 +212,22 @@ Kept in one place: [APP-PLUGINS.md, Open questions](APP-PLUGINS.md#open-question
 | Database connectors | `packages/plugin-db-*/`, `src/db/drivers/load.ts` |
 | Mail connectors | `packages/plugin-email-resend/`, `packages/plugin-email-ses/`, `packages/plugin-sdk/src/{mail.ts,mail-types.d.ts,aws.ts}`, `src/lib/mail-connectors/` |
 | Tests | `tests/plugin-list.test.mjs`, `tests/plugin-tracking.test.mjs`, `tests/mail-connectors-missing.test.mjs` |
+
+## Stage A checks
+
+Run on `plugin-impl`, session 5.
+
+Passed
+- `npx tsc --noEmit`: clean (also for 8 plugin-list variants).
+- `node --test tests/*.test.mjs`: 2651 pass, 5 fail. The 5 are the known baseline failures (backup-streaming query count, i18n catalog parity, message-split-hover-actions, planner statistics, "stack anchors at bottom left"). Matched by name; not re-run on a clean `main`.
+- `node scripts/generate-app-baselines.mjs --check`: passes.
+- `npm run db:smoke`: SQLite 103/103, PGlite 103/103.
+- `npm run lint`: no new errors (9 old errors in untouched files).
+- Builds: `build`, `build:node`, `build:vercel`; full, and without each of Email, Calendar, Booking, Drive, Contacts, Video Calls, and Email only. Left-out app code is absent from the output. Workers upload gzip 2813.76 KiB (limit 3 MiB).
+- Live on the Node server: login, apps list, booking claim/double-booking refusal/simultaneous posts (one wins), cancel frees the time, booking with Calendar off, Email off (`/` lands on the first app, `/jmap/session` and `/api/messages` answer 404).
+
+Not checked
+- MySQL `db:smoke` (no MySQL or Docker available).
+- Screens by hand in a browser (Admin → Plugins remove/reinstall, apps menu, Email send/receive/reply/forward, Calendar invite/RSVP/reminder, Drive, CalDAV/CardDAV/JMAP clients).
+- Existing-install test on Workers, Node and Vercel with a copy of real `main` data, rollback, and `main` ↔ branch backup restore.
+- Resend and Amazon SES (need the owner's real accounts).
