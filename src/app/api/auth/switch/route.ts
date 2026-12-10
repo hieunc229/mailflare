@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 	const target = accounts.find((account) => account.userId === userId);
 	if (!target) return NextResponse.json({ error: "Sign in again to use this account" }, { status: 401 });
 
-	const response = NextResponse.json({ ok: true, token: target.token, redirect: "/inbox" });
+	const response = NextResponse.json({ ok: true, token: target.token, redirect: "/" });
 	response.headers.set("Cache-Control", "no-store");
 	response.cookies.set(SESSION_COOKIE, target.token, cookieOptions());
 	// Prune dead entries while we are here.

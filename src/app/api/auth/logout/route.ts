@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 		parseAccountTokens(jar.get(ACCOUNTS_COOKIE)?.value).filter((entry) => entry !== token),
 	);
 	const next = remaining[remaining.length - 1];
-	const response = NextResponse.json({ ok: true, ...(next ? { token: next.token, redirect: "/inbox" } : {}) });
+	const response = NextResponse.json({ ok: true, ...(next ? { token: next.token, redirect: "/" } : {}) });
 	response.headers.set("Cache-Control", "no-store");
 	response.cookies.set(SESSION_COOKIE, next?.token ?? "", cookieOptions(next ? undefined : 0));
 	response.cookies.set(
