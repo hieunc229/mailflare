@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Badge, Button, EmptyState, List, ListRow, SectionHeading, Skeleton } from "@/design-system";
-import { confirmDestructive } from "@/components/ui/confirm-dialog";
+import { Badge, Button, confirmDestructive, EmptyState, List, ListRow, SectionHeading, Skeleton } from "@/design-system";
 import { useLanguage } from "@/components/language-provider";
 import { authFetch } from "@/lib/auth/client";
 import { getUserTimeZone } from "@/lib/time/utils";
@@ -26,18 +25,21 @@ export function BookingsList() {
 	const [bookings, setBookings] = useState<Booking[] | null>(null);
 	const [busyId, setBusyId] = useState<string | null>(null);
 
-	const load = useCallback(async () => {
-		try {
-			const response = await authFetch("/api/booking/bookings");
+	const load = useCallback(() => authFetch("/api/booking/bookings")
+		.then(async (response) => {
 			if (!response.ok) throw new Error();
-			setBookings(((await response.json()) as { bookings: Booking[] }).bookings);
-		} catch {
+			return ((await response.json()) as { bookings: Booking[] }).bookings;
+		})
+		.then(setBookings)
+		.catch(() => {
 			toast.error(t("booking.bookingsLoadFailed"));
 			setBookings([]);
-		}
-	}, [t]);
+		}), [t]);
 
-	useEffect(() => { void load(); }, [load]);
+	useEffect(() => {
+		// The first read happens after the render, so nothing is set while the effect runs.
+		void load();
+	}, [load]);
 
 	async function cancel(booking: Booking) {
 		if (!await confirmDestructive(t("booking.cancelBookingConfirm", { name: booking.guestName }))) return;
