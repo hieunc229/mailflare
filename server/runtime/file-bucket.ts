@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -21,6 +21,23 @@ type StoredMeta = {
 /** `join` resolves `.` and `..`, which would let a key built from user input reach another key under the root. */
 function assertPlainKey(key: string) {
 	if (key.split("/").some((part) => part === "." || part === "..")) throw new Error("Object key has a . or .. segment");
+}
+
+/** Reads only the requested bytes; fewer come back when the file ends first. */
+async function readRange(path: string, offset: number, length: number): Promise<Buffer> {
+	const file = await open(path);
+	try {
+		const buffer = Buffer.alloc(Math.max(length, 0));
+		let filled = 0;
+		while (filled < buffer.length) {
+			const { bytesRead } = await file.read(buffer, filled, buffer.length - filled, offset + filled);
+			if (!bytesRead) break;
+			filled += bytesRead;
+		}
+		return buffer.subarray(0, filled);
+	} finally {
+		await file.close();
+	}
 }
 
 function assertInside(root: string, path: string) {
@@ -66,8 +83,7 @@ class FileObject {
 		return false;
 	}
 	async arrayBuffer(): Promise<ArrayBuffer> {
-		const buffer = await readFile(this.path);
-		const slice = this.range ? buffer.subarray(this.range.offset, this.range.offset + this.range.length) : buffer;
+		const slice = this.range ? await readRange(this.path, this.range.offset, this.range.length) : await readFile(this.path);
 		return slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength) as ArrayBuffer;
 	}
 	async text(): Promise<string> {
@@ -135,13 +151,26 @@ export class FileBucket {
 	) {
 		const path = this.pathFor(key);
 		await mkdir(dirname(path), { recursive: true });
-		let buffer: Buffer;
+		let buffer: Buffer | null = null;
+		let staged: string | null = null;
 		if (value === null) buffer = Buffer.alloc(0);
 		else if (typeof value === "string") buffer = Buffer.from(value);
 		else if (value instanceof ArrayBuffer) buffer = Buffer.from(value);
 		else if (ArrayBuffer.isView(value)) buffer = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
 		else if (value instanceof Blob) buffer = Buffer.from(await value.arrayBuffer());
-		else buffer = Buffer.from(await new Response(value).arrayBuffer());
+		else {
+			// Streamed to a side file first, so a stream that fails midway leaves the old object as it was.
+			const directory = join(this.root, ".multipart");
+			await mkdir(directory, { recursive: true });
+			staged = join(directory, `put-${randomUUID()}`);
+			try {
+				await pipeline(Readable.fromWeb(value as never), createWriteStream(staged));
+			} catch (error) {
+				await rm(staged, { force: true });
+				throw error;
+			}
+		}
+		const size = buffer ? buffer.byteLength : (await stat(staged!)).size;
 		const httpMetadata =
 			options?.httpMetadata instanceof Headers
 				? { contentType: options.httpMetadata.get("content-type") ?? undefined }
@@ -149,11 +178,12 @@ export class FileBucket {
 		const meta: StoredMeta = {
 			httpMetadata,
 			customMetadata: options?.customMetadata,
-			size: buffer.byteLength,
+			size,
 			uploaded: new Date().toISOString(),
-			etag: `${Date.now().toString(16)}-${buffer.byteLength.toString(16)}`,
+			etag: `${Date.now().toString(16)}-${size.toString(16)}`,
 		};
-		await writeFile(path, buffer);
+		if (staged) await rename(staged, path);
+		else await writeFile(path, buffer!);
 		await writeFile(`${path}.meta.json`, JSON.stringify(meta));
 		return new FileObject(key, path, meta);
 	}
@@ -224,11 +254,19 @@ export class FileBucket {
 			}
 			for (const entry of entries) {
 				const key = relative ? `${relative}/${entry.name}` : entry.name;
-				if (entry.isDirectory()) await walk(join(directory, entry.name), key);
+				if (entry.isDirectory()) {
+					// A folder whose keys all sort before the cursor was returned by an earlier page.
+					const folder = `${key}/`;
+					if (options.cursor && options.cursor > folder && !options.cursor.startsWith(folder)) continue;
+					await walk(join(directory, entry.name), key);
+				}
 				else if (!entry.name.endsWith(".meta.json") && key.startsWith(prefix)) keys.push(key);
 			}
 		};
-		await walk(this.root, "");
+		// Every match lives under the folder part of the prefix, so start there. Unusual prefixes walk from the root.
+		const folders = prefix.split("/").slice(0, -1);
+		const base = folders.every((part) => part && part !== "." && part !== "..") ? folders.join("/") : "";
+		await walk(join(this.root, base), base);
 		keys.sort();
 		const after = options.cursor ? keys.filter((key) => key > options.cursor!) : keys;
 		const page = after.slice(0, limit);

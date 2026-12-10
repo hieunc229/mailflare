@@ -2,7 +2,6 @@
 
 import { SkipToContent } from "@/components/skip-to-content";
 import { Suspense, useEffect } from "react";
-import {  Sparkles } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { ComposeProvider } from "@/components/compose/compose-context";
@@ -12,8 +11,8 @@ import { MailSearchProvider } from "@/components/mail-search/mail-search-context
 import { MailboxProvider } from "@/components/mailbox-provider";
 import { MailboxSelector } from "@/components/mailbox-selector";
 import { AgentPanel } from "@/components/agent/agent-panel";
+import { AssistantButton } from "@/components/agent/use-assistant-panel";
 import { AssistantOpenContext } from "@/components/agent/assistant-open-state";
-import { Button } from "@/components/ui/button";
 import { DnsSkippedBanner } from "@/components/dns-skipped-banner";
 import { LicenseIndicator } from "@/components/license-indicator";
 import { DashboardNav } from "@/components/dashboard-nav";
@@ -28,7 +27,7 @@ import { useAssistantAvailability } from "./use-assistant-availability";
 import { RouteTitle } from "@/components/route-title";
 import { useAppBadge } from "@/hooks/use-app-badge";
 import { UndoToasts } from "@/components/messages/undo-toasts";
-import { Toaster } from "react-hot-toast";
+import { AppToaster } from "@/components/app-toaster";
 import { PromotionToast } from "@/components/messages/promotion-toast";
 import { SettingsModal } from "@/components/settings/settings-modal";
 
@@ -81,9 +80,11 @@ export default function DashboardLayout({
                         <HelpCircle className="h-5 w-5" />
                       </Link> */}
                       <LicenseIndicator />
-                      <Suspense fallback={null}><SettingsModal /></Suspense>
-                      {assistantEnabled && <Button type="button" variant="ghost" size="sm" className={assistantOpen ? "bg-blue-50 text-blue-700" : "text-neutral-600"} onClick={() => { setAssistantOpen((current) => !current); setAssistantFullSize(false); }} aria-label={assistantOpen ? t("agent.assistant.close") : t("agent.assistant.open")} aria-expanded={assistantOpen} aria-controls="email-assistant-panel"><Sparkles className="h-5 w-5" /></Button>}
-                      <MailboxSelector />
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Suspense fallback={null}><SettingsModal /></Suspense>
+                        {assistantEnabled && <AssistantButton open={assistantOpen} onToggle={() => { setAssistantOpen((current) => !current); setAssistantFullSize(false); }} />}
+                        <MailboxSelector />
+                      </div>
                     </header>
                     <DnsSkippedBanner />
                     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -97,9 +98,9 @@ export default function DashboardLayout({
                       </aside>
                     </div>
                   </div>
-                  <FloatingComposer showButton />
+                  <FloatingComposer showButton={!assistantVisible} />
                   <UndoToasts />
-                  <Toaster position="bottom-left" containerClassName="text-sm" />
+                  <AppToaster />
                   <PromotionToast />
                 </div>
               </ShortcutsProvider>

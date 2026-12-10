@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, Fragment, useLayoutEffect, useRef, useState } from "react";
-import { MoreVertical } from "@/components/icons";
+import { MoreVerticalOutline } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "../primitives/button";
 import { Tooltip } from "../primitives/tooltip";
@@ -90,7 +90,7 @@ export function ToolbarOverflow({ actions, moreLabel, children, disabled = false
 	const overflow = actions.slice(visibleCount);
 
 	return (
-		<div ref={ref} className={cn("flex min-w-0 flex-1 items-center gap-2 overflow-hidden", className)}>
+		<div ref={ref} className={cn("flex min-w-0 flex-1 items-center gap-3 overflow-hidden", className)}>
 			{actions.slice(0, visibleCount).map(({ id, group, onSelect, disabled: actionDisabled, ...action }, index) => (
 				<Fragment key={id}>
 					{index > 0 && group !== actions[index - 1].group && <ToolbarDivider />}
@@ -100,9 +100,9 @@ export function ToolbarOverflow({ actions, moreLabel, children, disabled = false
 			{(overflow.length > 0 || children) && (
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
-						<ToolbarButton label={moreLabel} icon={<MoreVertical className="h-4 w-4" />} disabled={disabled} />
+						<ToolbarButton label={moreLabel} icon={<MoreVerticalOutline size={14} weight="fill" />} disabled={disabled} />
 					</DropdownMenuTrigger>
-					<DropdownMenuContent variant="raised">
+					<DropdownMenuContent variant="raised" className="text-fg">
 						{overflow.map((action) => (
 							<DropdownMenuItem
 								key={action.id}

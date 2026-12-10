@@ -1,106 +1,123 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import toast from "react-hot-toast";
 import { useLanguage } from "@/components/language-provider";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { PageHeader, Section, SectionGroup, SettingRow } from "@/design-system";
+import { DEFAULT_SHARED_LINK_DAYS } from "@/lib/email/shared-file-notice";
+import { UnitInput } from "./unit-input";
 import { loadGeneralSettings, saveGeneralSettings } from "./utils";
+
+/** Many mail servers refuse messages above this size, so a higher direct-attach limit gets a warning. */
+const SAFE_DIRECT_ATTACH_MB = 20;
 
 export default function GeneralSettingsPage() {
 	const { t } = useLanguage();
-	const [maxMb, setMaxMb] = useState(25);
-	const [ceilingMb, setCeilingMb] = useState(25);
-	const [loaded, setLoaded] = useState(false);
-	const [saving, setSaving] = useState(false);
-	const [status, setStatus] = useState("");
+	const [maxText, setMaxText] = useState("100");
+	const [ceilingMb, setCeilingMb] = useState(100);
+	const [directText, setDirectText] = useState("20");
+	const [linkDaysText, setLinkDaysText] = useState(String(DEFAULT_SHARED_LINK_DAYS));
+	const [neverExpire, setNeverExpire] = useState(false);
 	const [unlimited, setUnlimited] = useState(true);
-	const [limitGb, setLimitGb] = useState(10);
-	const [driveSaving, setDriveSaving] = useState(false);
-	const [driveStatus, setDriveStatus] = useState("");
+	const [limitText, setLimitText] = useState("10");
 	const [davEnabled, setDavEnabled] = useState(false);
-	const [davSaving, setDavSaving] = useState(false);
-	const [davStatus, setDavStatus] = useState("");
+	const [davContactsEnabled, setDavContactsEnabled] = useState(false);
+	const [loaded, setLoaded] = useState(false);
+	const savedKey = useRef("");
+	const saveChain = useRef<Promise<void>>(Promise.resolve());
+	const lastToast = useRef("");
 
 	useEffect(() => {
 		let active = true;
 		void loadGeneralSettings().then((settings) => {
-			if (active) { setMaxMb(settings.outboundAttachmentMaxMb); setCeilingMb(settings.outboundAttachmentCeilingMb); setUnlimited(settings.driveStorageLimitGb === null); if (settings.driveStorageLimitGb !== null) setLimitGb(settings.driveStorageLimitGb); setDavEnabled(settings.davEnabled); setLoaded(true); }
-		}).catch((error) => { if (active) setStatus(error instanceof Error ? error.message : t("general.loadFailed")); });
+			if (!active) return;
+			savedKey.current = JSON.stringify({
+				outboundAttachmentMaxMb: settings.outboundAttachmentMaxMb,
+				outboundDirectAttachMb: settings.outboundDirectAttachMb,
+				sharedFilesLinkDays: settings.sharedFilesLinkDays,
+				driveStorageLimitGb: settings.driveStorageLimitGb,
+				davEnabled: settings.davEnabled,
+				davContactsEnabled: settings.davContactsEnabled,
+			});
+			setMaxText(String(settings.outboundAttachmentMaxMb));
+			setCeilingMb(settings.outboundAttachmentCeilingMb);
+			setDirectText(String(settings.outboundDirectAttachMb));
+			setNeverExpire(settings.sharedFilesLinkDays === 0);
+			setLinkDaysText(String(settings.sharedFilesLinkDays || DEFAULT_SHARED_LINK_DAYS));
+			setUnlimited(settings.driveStorageLimitGb === null);
+			if (settings.driveStorageLimitGb !== null) setLimitText(String(settings.driveStorageLimitGb));
+			setDavEnabled(settings.davEnabled);
+			setDavContactsEnabled(settings.davContactsEnabled);
+			setLoaded(true);
+		}).catch((error) => { if (active) toast.error(error instanceof Error ? error.message : t("general.loadFailed")); });
 		return () => { active = false; };
 	}, [t]);
 
-	async function save(event: React.FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		setSaving(true);
-		setStatus("");
-		try {
-			const settings = await saveGeneralSettings({ outboundAttachmentMaxMb: maxMb });
-			setMaxMb(settings.outboundAttachmentMaxMb);
-			setStatus(t("general.saved"));
-		} catch (error) {
-			setStatus(error instanceof Error ? error.message : t("general.saveFailed"));
-		} finally { setSaving(false); }
+	// A switch saves as soon as it changes; a number box saves when it loses focus.
+	const toNumber = (text: string) => (text.trim() === "" ? Number.NaN : Number(text));
+	const maxMb = toNumber(maxText);
+	const directMb = toNumber(directText);
+	const limitGb = toNumber(limitText);
+	/** A box left empty becomes 0 when it loses focus, never while typing; returns the value to save. */
+	function fillEmpty(text: string, setText: (value: string) => void) {
+		if (text.trim() === "") setText("0");
+		return text.trim() === "" ? 0 : Number(text);
+	}
+	const linkDays = neverExpire ? 0 : linkDaysText.trim() === "" ? Number.NaN : Number(linkDaysText);
+	const current = {
+		outboundAttachmentMaxMb: maxMb,
+		outboundDirectAttachMb: directMb,
+		sharedFilesLinkDays: linkDays,
+		driveStorageLimitGb: unlimited ? null : limitGb,
+		davEnabled,
+		davContactsEnabled,
+	};
+
+	function persist(overrides: Partial<typeof current> = {}) {
+		const next = { ...current, ...overrides };
+		const valid = Number.isInteger(next.outboundAttachmentMaxMb) && next.outboundAttachmentMaxMb >= 1 && next.outboundAttachmentMaxMb <= ceilingMb
+			&& Number.isInteger(next.outboundDirectAttachMb) && next.outboundDirectAttachMb >= 1 && next.outboundDirectAttachMb <= 25
+			&& Number.isInteger(next.sharedFilesLinkDays) && next.sharedFilesLinkDays >= 0 && next.sharedFilesLinkDays <= 365
+			&& (next.driveStorageLimitGb === null || next.driveStorageLimitGb > 0);
+		const key = JSON.stringify(next);
+		if (!loaded || !valid || key === savedKey.current) return;
+		// `savedKey` is what the server will hold once every queued save lands, so flipping back at once still saves.
+		const previous = savedKey.current;
+		savedKey.current = key;
+		// Saves run one after another so an older response can never overwrite a newer change.
+		saveChain.current = saveChain.current.then(() => saveGeneralSettings(next)).then(() => {
+			toast.dismiss(lastToast.current);
+			lastToast.current = toast.success(t("general.saved"));
+		}).catch((error) => {
+			if (savedKey.current === key) savedKey.current = previous;
+			toast.dismiss(lastToast.current);
+			lastToast.current = toast.error(error instanceof Error ? error.message : t("general.saveFailed"));
+		});
 	}
 
-	async function saveDrive(event: React.FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		setDriveSaving(true);
-		setDriveStatus("");
-		try {
-			const settings = await saveGeneralSettings({ driveStorageLimitGb: unlimited ? null : limitGb });
-			setUnlimited(settings.driveStorageLimitGb === null);
-			if (settings.driveStorageLimitGb !== null) setLimitGb(settings.driveStorageLimitGb);
-			setDriveStatus(t("general.driveSaved"));
-		} catch (error) {
-			setDriveStatus(error instanceof Error ? error.message : t("general.saveFailed"));
-		} finally { setDriveSaving(false); }
-	}
-
-	async function saveDav(event: React.FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		setDavSaving(true);
-		setDavStatus("");
-		try {
-			const settings = await saveGeneralSettings({ davEnabled });
-			setDavEnabled(settings.davEnabled);
-			setDavStatus(t("general.davSaved"));
-		} catch (error) {
-			setDavStatus(error instanceof Error ? error.message : t("general.saveFailed"));
-		} finally { setDavSaving(false); }
-	}
-
-	return <div className="space-y-6">
-		<div><h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("general.title")}</h1><p className="mt-2 text-sm text-neutral-500">{t("general.description")}</p></div>
-		<Card className="rounded-3xl border-0 bg-white p-6">
-			<CardHeader className="py-0"><CardTitle>{t("general.attachments")}</CardTitle></CardHeader>
-			<CardContent className="pt-6"><form onSubmit={save} className="space-y-4">
-				<div className="space-y-2"><Label htmlFor="attachment-limit">{t("general.maxAttachments")}</Label><Input id="attachment-limit" type="number" min="1" max={ceilingMb} step="1" value={maxMb} onChange={(event) => setMaxMb(Number(event.target.value))} disabled={!loaded || saving} className="max-w-40" required /><p className="text-sm text-neutral-500">{t("general.appliesToMax", { max: ceilingMb })}</p></div>
-				<div className="space-y-2 rounded-xl bg-neutral-50 p-4 text-sm text-neutral-700"><p>{t("general.cloudflareLimit")}</p><p>{t("general.largeFiles")}</p><p>{t("general.largeFilesOthers")}</p></div>
-				{status && <p role="status" className="text-sm text-neutral-700">{status}</p>}
-				<Button type="submit" disabled={!loaded || saving || !Number.isInteger(maxMb) || maxMb < 1 || maxMb > ceilingMb}>{saving ? t("common.saving") : t("general.save")}</Button>
-			</form></CardContent>
-		</Card>
-		<Card className="rounded-3xl border-0 bg-white p-6">
-			<CardHeader className="py-0"><CardTitle>{t("general.drive")}</CardTitle></CardHeader>
-			<CardContent className="pt-6"><form onSubmit={saveDrive} className="space-y-4">
-				<div className="flex items-center gap-3"><Switch id="drive-unlimited" checked={unlimited} onCheckedChange={setUnlimited} disabled={!loaded || driveSaving} /><Label htmlFor="drive-unlimited">{t("general.driveUnlimited")}</Label></div>
-				{!unlimited && <div className="space-y-2"><Label htmlFor="drive-limit">{t("general.driveLimit")}</Label><Input id="drive-limit" type="number" min="0.01" max="1000000" step="any" value={limitGb} onChange={(event) => setLimitGb(Number(event.target.value))} disabled={!loaded || driveSaving} className="max-w-40" required /></div>}
-				<p className="text-sm text-neutral-500">{t("general.driveHint")}</p>
-				{driveStatus && <p role="status" className="text-sm text-neutral-700">{driveStatus}</p>}
-				<Button type="submit" disabled={!loaded || driveSaving || (!unlimited && !(limitGb > 0))}>{driveSaving ? t("common.saving") : t("general.save")}</Button>
-			</form></CardContent>
-		</Card>
-		<Card className="rounded-3xl border-0 bg-white p-6">
-			<CardHeader className="py-0"><CardTitle>{t("general.dav")}</CardTitle></CardHeader>
-			<CardContent className="pt-6"><form onSubmit={saveDav} className="space-y-4">
-				<div className="flex items-center gap-3"><Switch id="dav-enabled" checked={davEnabled} onCheckedChange={setDavEnabled} disabled={!loaded || davSaving} /><Label htmlFor="dav-enabled">{t("general.davEnabled")}</Label></div>
-				<p className="text-sm text-neutral-500">{t("general.davHint")}</p>
-				{davStatus && <p role="status" className="text-sm text-neutral-700">{davStatus}</p>}
-				<Button type="submit" disabled={!loaded || davSaving}>{davSaving ? t("common.saving") : t("general.save")}</Button>
-			</form></CardContent>
-		</Card>
+	return <div className="space-y-8">
+		<PageHeader title={t("general.title")} />
+		<SectionGroup>
+				<Section title={t("general.attachments")} description={t("general.attachmentsDescribe")}>
+					<div className="divide-y divide-line-subtle">
+						<SettingRow label={t("general.maxAttachments")} htmlFor="attachment-limit" description={t("general.appliesToMax")}><UnitInput id="attachment-limit" unit={t("general.unitMb")} min="1" max={ceilingMb} step="1" value={maxText} onChange={(event) => setMaxText(event.target.value)} onBlur={() => persist({ outboundAttachmentMaxMb: fillEmpty(maxText, setMaxText) })} disabled={!loaded} required /></SettingRow>
+						<SettingRow label={t("general.directAttach")} htmlFor="direct-attach-limit" description={t("general.directAttachHint")}><UnitInput id="direct-attach-limit" unit={t("general.unitMb")} warning={directMb > SAFE_DIRECT_ATTACH_MB ? t("general.directAttachWarning") : undefined} min="1" max="25" step="1" value={directText} onChange={(event) => setDirectText(event.target.value)} onBlur={() => persist({ outboundDirectAttachMb: fillEmpty(directText, setDirectText) })} disabled={!loaded} required /></SettingRow>
+						<SettingRow label={t("general.linksExpire")} htmlFor="shared-link-days" description={t("general.linksExpireHint")}>{neverExpire ? <Switch id="shared-link-days" checked={false} onCheckedChange={() => { setNeverExpire(false); setLinkDaysText(String(DEFAULT_SHARED_LINK_DAYS)); persist({ sharedFilesLinkDays: DEFAULT_SHARED_LINK_DAYS }); }} disabled={!loaded} /> : <UnitInput id="shared-link-days" unit={t("general.unitDays")} min="0" max="365" step="1" value={linkDaysText} onChange={(event) => setLinkDaysText(event.target.value)} onBlur={() => { const days = fillEmpty(linkDaysText, setLinkDaysText); if (days === 0) setNeverExpire(true); persist({ sharedFilesLinkDays: days }); }} disabled={!loaded} required />}</SettingRow>
+					</div>
+				</Section>
+				<Section title={t("general.drive")} description={t("general.driveHint")}>
+					<div className="divide-y divide-line-subtle">
+						<SettingRow label={t("general.driveUnlimited")} htmlFor="drive-unlimited"><Switch id="drive-unlimited" checked={unlimited} onCheckedChange={(checked) => { setUnlimited(checked); persist({ driveStorageLimitGb: checked ? null : limitGb }); }} disabled={!loaded} /></SettingRow>
+						{!unlimited && <SettingRow label={t("general.driveLimit")} htmlFor="drive-limit"><UnitInput id="drive-limit" unit={t("general.unitGb")} min="0.01" max="1000000" step="any" value={limitText} onChange={(event) => setLimitText(event.target.value)} onBlur={() => persist({ driveStorageLimitGb: fillEmpty(limitText, setLimitText) })} disabled={!loaded} required /></SettingRow>}
+					</div>
+				</Section>
+				<Section title={t("general.dav")} description={t("general.davHint")}>
+					<div className="divide-y divide-line-subtle">
+						<SettingRow label={t("general.davEnabled")} htmlFor="dav-enabled"><Switch id="dav-enabled" checked={davEnabled} onCheckedChange={(checked) => { setDavEnabled(checked); persist({ davEnabled: checked }); }} disabled={!loaded} /></SettingRow>
+						<SettingRow label={t("general.davContactsEnabled")} htmlFor="dav-contacts-enabled"><Switch id="dav-contacts-enabled" checked={davContactsEnabled} onCheckedChange={(checked) => { setDavContactsEnabled(checked); persist({ davContactsEnabled: checked }); }} disabled={!loaded} /></SettingRow>
+					</div>
+				</Section>
+		</SectionGroup>
 	</div>;
 }

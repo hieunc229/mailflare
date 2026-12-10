@@ -10,6 +10,7 @@ export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogHeader, Dialog
 export { Input } from "./primitives/input";
 export { Label } from "./primitives/label";
 export { List, type ListRowProps, ListRow } from "./primitives/list";
+export { Radio } from "./primitives/radio";
 export { ResizeHandle } from "./primitives/resize-handle";
 export { Select } from "./primitives/select";
 export { Skeleton, SkeletonRows } from "./primitives/skeleton";
@@ -21,10 +22,14 @@ export {
 	DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "./patterns/dropdown-menu";
 export { Alert, InfoRow, EmptyState, Spinner, ProgressBar } from "./patterns/feedback";
-export { Field } from "./patterns/field";
-export { PageHeader, SectionHeading, PanelSection } from "./patterns/heading";
+export { Field, SettingRow } from "./patterns/field";
+export { EditableRow } from "./patterns/editable-row";
+export { PageHeader, SectionHeading, PanelSection, Section, SectionGroup } from "./patterns/heading";
 export { IconButton } from "./patterns/icon-button";
 export { Panel } from "./patterns/panel";
+export { Table, TableAction } from "./patterns/table";
+export { ChoicePicker, Preview } from "./patterns/choice-picker";
+export { InfoHint } from "./patterns/info-hint";
 export { Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow } from "./patterns/toolbar";
 export type { SelectProps } from "./primitives/select-types";
 export type { TooltipProps } from "./primitives/tooltip-types";

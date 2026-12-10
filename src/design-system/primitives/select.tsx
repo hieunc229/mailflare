@@ -66,6 +66,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       defaultValue,
       onChange,
       placeholder,
+      valuePrefix,
       disabled,
       required,
       name,
@@ -110,6 +111,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             )}
           >
             <span className="min-w-0 flex-1 truncate">
+              {valuePrefix}
               <SelectPrimitive.Value placeholder={placeholder} />
             </span>
             <SelectPrimitive.Icon asChild>

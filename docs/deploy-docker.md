@@ -43,6 +43,7 @@ SMTP_URL=smtps://user:pass@smtp.example.com:465
 - Forward WebSocket upgrades for `/api/realtime`.
 - Set `TRUST_PROXY=1`, or all users share one login rate limit.
 - **Leave `TRUST_PROXY` unset if the container is exposed directly.**
+- Calendar and contacts sync (CalDAV and CardDAV) needs it too: app passwords are refused over plain HTTP. Let `PROPFIND`, `PROPPATCH`, `REPORT` and `OPTIONS` through. See [Calendar and contacts sync](caldav-carddav.md).
 
 ## Prebuilt image (no build)
 
@@ -155,6 +156,7 @@ Migrations run at startup. If one fails, the container exits; see the logs. To r
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
+| `HOST` | `0.0.0.0` | HTTP bind address. Use `127.0.0.1` when a reverse proxy on the same machine is the only entry point. |
 | `DATA_DIR` | `/data` | SQLite database, files and backups |
 | `APP_URL` | request origin | Public URL. Browser changes must come from this origin. **Required for password reset**; also for read receipts, unless the domain has a tracking host. |
 | `TRUST_PROXY` | unset | `1` trusts `X-Forwarded-For` and `X-Forwarded-Proto` from your proxy. Without `APP_URL`, the same-origin check uses `Host` plus that scheme. |
@@ -168,6 +170,11 @@ Migrations run at startup. If one fails, the container exits; see the logs. To r
 | --- | --- | --- |
 | `DATABASE_URL` | unset | PostgreSQL, MySQL or libSQL instead of SQLite ([databases](databases.md)) |
 | `DATABASE_DRIVER` | inferred | Override the driver |
+| `MIGRATIONS_DIR` | `./drizzle/migrations` | Directory of startup migrations for built-in SQLite. |
+| `SQLITE_CACHE_KB` | unset | SQLite page cache in KiB. |
+| `SQLITE_MMAP_BYTES` | unset | Size of SQLite’s memory-mapped window in bytes. |
+| `SQLITE_SYNCHRONOUS` | unset | SQLite sync mode, `NORMAL` or `OFF`. |
+| `SQLITE_TEMP_STORE` | unset | Set to `memory` to keep SQLite temporary data in memory. |
 | `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_ENDPOINT` | unset | Backblaze B2 for files (all four), instead of `/data/blobs` ([storage](deployment.md#object-storage-r2-backblaze-b2-or-aws-s3)) |
 | `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | unset | AWS S3 for files; keys fall back to `AWS_*`. B2 wins if both are set. |
 
@@ -176,6 +183,7 @@ Migrations run at startup. If one fails, the container exits; see the logs. To r
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SMTP_INBOUND_PORT` | `25` | Listener port; `0` disables |
+| `SMTP_INBOUND_HOST` | `0.0.0.0` | SMTP bind address. |
 | `MAIL_HOSTNAME` | `mail.<domain>` | MX host and SMTP banner |
 | `SMTP_MAX_SIZE` | 36 MiB | Largest raw incoming message (room for about 25 MB of attachments); larger mail is rejected |
 | `SMTP_TLS_KEY`, `SMTP_TLS_CERT` | unset | STARTTLS certificate |

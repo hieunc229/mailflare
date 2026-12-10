@@ -5,13 +5,15 @@ import { confirmDestructive, alertDialog } from "@/components/ui/confirm-dialog"
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent } from "react";
-import { Archive, Calendar04, ChevronLeft, ChevronRight, ListFilter, Mail, MailOpen, Trash2 } from "@/components/icons";
+import { Archive, Calendar04, ChevronLeft, ChevronRight, ListFilter, Mail, MailOpen, Star, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useMailSearch } from "@/components/mail-search/mail-search-context";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
+import { SELECTED_MAILBOX_STORAGE_KEY } from "@/components/mailbox-provider-utils";
+import { fetchMessageList, getMessageQueryParams } from "@/hooks/utils";
 import { usePageLoading } from "@/components/page-loading";
 import { formatScheduledSendTime } from "./scheduled-send-utils";
 import { useHasHover, useIsMobile } from "@/components/sidebar-mobile-utils";
@@ -35,6 +37,8 @@ import { rememberOpenedUnreadMessage } from "./message-detail-navigation-utils";
 import { useConversationView } from "./use-conversation-view";
 import { PluginListIndicators } from "@/plugins/list-indicators";
 import { MessageNotesPopover, NoteBadge } from "./message-notes-popover";
+import { LabelChips } from "@/components/labels/label-chips";
+import { setConversationLabel } from "@/lib/labels/client";
 import type { MessageFolderConfig, MessageFolderPageProps, MessageListRowProps, RowMessageAction } from "./types";
 import {
 	formatMessageListTimestamp,
@@ -125,7 +129,6 @@ function MessageListRowComponent({
 	canMovePromotions = false,
 }: MessageListRowProps) {
 	const { t } = useLanguage();
-	const Icon = config.icon;
 	const [read, setRead] = useState(message.read);
 	const [threadUnread, setThreadUnread] = useState(message.threadUnread);
 	const [starred, setStarred] = useState(message.starred);
@@ -252,6 +255,7 @@ function MessageListRowComponent({
 							{promotionChip}
 						</span>
 						<span className={clsx(unread ? "font-medium" : "text-neutral-500", "shrink-0 text-[11px]", "flex flex-row items-center gap-2")}>
+							{starred && <Star role="img" aria-label={t("list.starred")} weight="fill" className="h-3 w-3 text-amber-400" />}
 							<PluginListIndicators plugins={message.plugins} />
 							{message.hasInvite && <Calendar04 role="img" aria-label={t("list.hasInvite")} className="inline-block align-text-bottom" size={12} />}
 							{message.scheduledAt ? formatScheduledSendTime(message.scheduledAt, t) : formatMessageListTimestamp(message.createdAt, todayKey)}
@@ -261,7 +265,10 @@ function MessageListRowComponent({
 						className={`mt-1 block truncate text-sm ${unread ? "font-semibold text-neutral-900" : "text-neutral-700"
 							}`}
 					>
-						{message.subject ?? t("list.noSubject")}
+						<span className="inline-flex min-w-0 items-center gap-1">
+							<LabelChips labels={message.labels} />
+							<span className="truncate">{message.subject ?? t("list.noSubject")}</span>
+						</span>
 					</span>
 					<span className="mt-0.5 block truncate text-xs leading-5 text-neutral-500">
 						{preview}
@@ -304,30 +311,25 @@ function MessageListRowComponent({
 	}
 
 	const className =
-		`group relative grid min-h-12 w-full grid-cols-[24px_32px_minmax(160px,80px)_1fr_auto] items-center gap-3 px-6 text-left text-sm hover:z-10 hover:bg-[#f2f6fc] hover:shadow-sm has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-blue-600 ${active || selected || opening ? "bg-blue-50" : ""
+		`group relative grid min-h-10 w-full grid-cols-[24px_32px_minmax(160px,80px)_1fr_auto] items-center gap-3 px-6 text-left text-sm hover:z-10 hover:bg-[#f2f6fc] hover:shadow-sm has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-blue-600 ${active || selected || opening ? "bg-blue-50" : ""
 		} ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`;
 	const content = (
 		<>
-			{config.folder === "inbox" && message.direction === "inbound" && (
-				<Tooltip label={starred ? t("list.starred") : t("list.notStarred")}>
-					<Button
-						type="button"
-						variant="round"
-						size="round"
-						className="relative z-10"
-						onClick={() => {
-							void toggleMessageStar(message.id, !starred).then((result) => setStarred(result.starred)).catch(() => alertDialog(t("message.error.star")));
-						}}
-						aria-label={t("message.star")}
-						aria-pressed={starred}
-					>
-						<Icon className={`h-4 w-4 ${starred ? "fill-amber-400 text-amber-400" : "text-neutral-300"}`} />
-					</Button>
-				</Tooltip>
-			)}
-			{(config.folder !== "inbox" || message.direction !== "inbound") && (
-				<Icon className="h-4 w-4 text-neutral-300" />
-			)}
+			<Tooltip label={starred ? t("list.starred") : t("list.notStarred")}>
+				<Button
+					type="button"
+					variant="round"
+					size="round"
+					className="relative z-10"
+					onClick={() => {
+						void toggleMessageStar(message.id, !starred).then((result) => setStarred(result.starred)).catch(() => alertDialog(t("message.error.star")));
+					}}
+					aria-label={t("message.star")}
+					aria-pressed={starred}
+				>
+					<Star weight={starred ? "fill" : undefined} className={`h-4 w-4 ${starred ? "text-amber-400" : "text-neutral-300"}`} />
+				</Button>
+			</Tooltip>
 			<span className={clsx(unread && "font-semibold", getMessagePartyClassName(rowMessage, config.folder))}>
 				{unread && <span className="sr-only">{t("list.unread")} </span>}
 				{party}
@@ -339,7 +341,7 @@ function MessageListRowComponent({
 			<span className="flex min-w-0 items-center text-neutral-700">
 				{/* A fixed slot keeps every subject aligned, with or without notes. */}
 				<span className="w-11 shrink-0">
-					{message.noteCount ? <MessageNotesPopover messageId={message.id} count={message.noteCount} preview={message.notePreview} /> : null}
+					{message.noteCount ? <MessageNotesPopover messageId={message.id} conversationKey={JSON.stringify([message.mailboxId, message.threadId ?? message.id])} count={message.noteCount} preview={message.notePreview} /> : null}
 				</span>
 				<Link
 					href={href}
@@ -352,8 +354,9 @@ function MessageListRowComponent({
 					aria-current={active ? "true" : undefined}
 					className="min-w-0 truncate focus-visible:outline-none after:absolute after:inset-0"
 				>
-					<span className={unread ? "font-semibold text-neutral-900" : ""}>
-						{rowMessage.subject ?? t("list.noSubject")}
+					<span className={`inline-flex min-w-0 items-center gap-1 ${unread ? "font-semibold text-neutral-900" : ""}`}>
+						<LabelChips labels={rowMessage.labels} />
+						<span className="truncate">{rowMessage.subject ?? t("list.noSubject")}</span>
 					</span>
 					<span className="text-neutral-500"> - {getMessagePreview(rowMessage, config.folder, t)}</span>
 				</Link>
@@ -479,9 +482,24 @@ export function MessageFolderPage({
 		offset: lazy ? 0 : offset,
 		read: unreadOnly ? "unread" as const : "all" as const,
 		group: grouped ? "thread" as const : undefined,
+		labelId: config.labelId,
 	};
+	useEffect(() => {
+		if (!mailboxesLoading || config.folder !== "inbox" || config.folderId) return;
+		const rememberedMailbox = localStorage.getItem(SELECTED_MAILBOX_STORAGE_KEY);
+		if (!rememberedMailbox) return;
+		const params = getMessageQueryParams(config.folder, rememberedMailbox, {
+			query,
+			limit: pageSize,
+			offset: lazy ? 0 : offset,
+			read: unreadOnly ? "unread" : "all",
+			group: grouped ? "thread" : undefined,
+			labelId: config.labelId,
+		});
+		void fetchMessageList(params).catch(() => {});
+	}, [config.folder, config.folderId, config.labelId, grouped, lazy, mailboxesLoading, offset, query, unreadOnly]);
 	const { messages: firstPage, isLoading, total, messageTotal, limit, updateMessages: updateFirstPage } = useMessages(config.folder, selectedMailbox?.id, listFilters, !mailboxesLoading, config.folderId);
-	const viewKey = [query, selectedMailbox?.id ?? "", config.folder, config.folderId ?? "", grouped, unreadOnly].join("\u0000");
+	const viewKey = [query, selectedMailbox?.id ?? "", config.folder, config.folderId ?? "", config.labelId ?? "", grouped, unreadOnly].join("\u0000");
 	const [loadedPages, setLoadedPages] = useState<{ key: string; pages: Record<number, MessageListPageData> }>({ key: viewKey, pages: {} });
 	const pages = useMemo(() => lazy && loadedPages.key === viewKey ? loadedPages.pages : {}, [lazy, loadedPages, viewKey]);
 	const setPageData = useCallback((index: number, data: MessageListPageData | null) => {
@@ -521,8 +539,9 @@ export function MessageFolderPage({
 	usePageLoading(mailboxesLoading || isLoading, true);
 	const headerIcons = config.headerIcons ?? [];
 	const hasActiveFilters = !!query.trim();
-	const folderCount = config.folderId
-		? counts.customFolders[config.folderId]
+	const labelKey = config.labelId ?? config.folderId;
+	const folderCount = labelKey
+		? counts.customFolders[labelKey]
 		: counts.folders[config.folder];
 	const titleTotal = folderCount?.total ?? total;
 	const titleUnread = folderCount?.unread ?? 0;
@@ -674,6 +693,16 @@ export function MessageFolderPage({
 
 	async function runSelectedAction(action: BulkMessageAction, folderId?: string) {
 		if (selectedIds.length === 0) return;
+		if (action === "folder" && folderId) {
+			setPendingBulkAction(true);
+			try {
+				await Promise.all(expandSelectedIds(selectedIds).map((id) => setConversationLabel(id, folderId, true)));
+				setSelectedMessages([]);
+			} finally {
+				setPendingBulkAction(false);
+			}
+			return;
+		}
 		if (action === "delete") {
 			const ids = expandSelectedIds(selectedIds);
 			if (!await confirmDestructive(getPermanentDeleteConfirmText(ids.length, t))) return;
@@ -868,7 +897,7 @@ export function MessageFolderPage({
 			)}
 
 			<div ref={setScrollElement} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
-				{config.folder === "inbox" && !config.folderId && (lazy || offset === 0) && !mailboxesLoading && <DueFollowUps mailboxId={selectedMailbox?.id} />}
+				{config.folder === "inbox" && !config.folderId && !config.labelId && (lazy || offset === 0) && !mailboxesLoading && <DueFollowUps mailboxId={selectedMailbox?.id} />}
 				<div role="list" aria-label={title} className="divide-y divide-neutral-100">
 					{lazy ? (
 						<MessageListPages

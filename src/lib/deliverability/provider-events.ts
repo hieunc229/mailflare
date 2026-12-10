@@ -2,6 +2,8 @@ import { connectorQuery } from "@/lib/mail-connectors/registry";
 
 export type EventResult = { status: number; body: Record<string, unknown> };
 
+/** Replay markers for handled Resend events; the daily raw sweep removes old ones. */
+export const RESEND_EVENT_MARKER_PREFIX = "provider-events/resend/";
 const missing = (name: string): EventResult => ({ status: 404, body: { error: `The ${name} connector is not in this build` } });
 
 /** Resend events, handled by its connector. Without the connector the endpoint is unavailable. */

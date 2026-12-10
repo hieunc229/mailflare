@@ -11,7 +11,7 @@ after(() => rmSync(directory, { recursive: true, force: true }));
 await build({
 	stdin: {
 		contents: `
-			export { createReplyDraft, getReplyRecipients, getReplyThreading, hasAdditionalRecipients } from "./src/components/message-actions/utils.ts";
+			export { prepareReplyDraft, getReplyRecipients, getReplyThreading, hasAdditionalRecipients } from "./src/components/message-actions/utils.ts";
 			export { getOwnAddressForMessage } from "./src/app/(dashboard)/inbox/[messageId]/utils.ts";
 			export { parseRawMime } from "./src/lib/email/parse.ts";
 		`,
@@ -27,7 +27,7 @@ await build({
 	packages: "external",
 	logLevel: "silent",
 });
-const { createReplyDraft, getReplyRecipients, getReplyThreading, hasAdditionalRecipients, getOwnAddressForMessage, parseRawMime } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
+const { prepareReplyDraft, getReplyRecipients, getReplyThreading, hasAdditionalRecipients, getOwnAddressForMessage, parseRawMime } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
 const own = ["hello@example.com"];
 const inbound = (fields) => ({
@@ -112,7 +112,7 @@ test("a cross-alias reply creates a draft from the receiving alias with the orig
 		requests.push(JSON.parse(options.body));
 		return Response.json({ draft: { id: "reply-draft" } });
 	});
-	const draftId = await createReplyDraft({
+	const draftId = await prepareReplyDraft({
 		mailboxId: "mailbox-1",
 		senderAddress: aliasMessage.fromAddr,
 		ownAddress: getOwnAddressForMessage(aliasMessage, ownAliases),
@@ -121,7 +121,7 @@ test("a cross-alias reply creates a draft from the receiving alias with the orig
 		sentAt: "2026-10-14T12:00:00.000Z",
 		recipients: getReplyRecipients(aliasMessage, ownAliases, "reply"),
 		threading: getReplyThreading(aliasMessage),
-	});
+	}).created;
 	assert.equal(draftId, "reply-draft");
 	assert.equal(requests.length, 1);
 	assert.equal(requests[0].mailboxId, "mailbox-1");
@@ -135,9 +135,9 @@ test("a cross-alias reply creates a draft from the receiving alias with the orig
 	assert.match(requests[0].html, /Original message/);
 });
 
-test("a missing incoming sender still cannot create a reply draft", async () => {
+test("a missing incoming sender still cannot create a reply draft", () => {
 	const message = { ...aliasMessage, fromAddr: "" };
 	const recipients = getReplyRecipients(message, ownAliases, "reply");
 	assert.deepEqual(recipients, { to: [], cc: [] });
-	await assert.rejects(createReplyDraft({ mailboxId: "mailbox-1", senderAddress: "", recipients }), /Sender address is required/);
+	assert.throws(() => prepareReplyDraft({ mailboxId: "mailbox-1", senderAddress: "", recipients }), /Sender address is required/);
 });

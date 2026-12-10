@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { BellRing, ChevronUp, FileText, Forward, Maximize2, Minimize2, Minus, Paperclip, Reply, Trash2, X } from "@/components/icons";
+import { AlertCircle, BellRing, ChevronUp, FileText, Link2, Loader2, Maximize2, Minimize2, Minus, Paperclip, Pencil, Trash2, X } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
+import { useMailboxSenderOptions } from "@/components/use-mailbox-sender-options";
 import { authFetch, AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { formatEmailAddress, getEmailAddress } from "@/lib/email/address";
 import { clearMessageDetailCache } from "@/lib/messages/detail-cache";
@@ -26,6 +27,9 @@ import { FollowUpMenu } from "@/components/follow-ups/follow-up-menu";
 import { followUpOptionKey } from "@/components/follow-ups/follow-up-client-utils";
 import { formatScheduledSendTime } from "@/components/messages/scheduled-send-utils";
 import { buildSendFormData, fetchDraft, formatAttachmentSize } from "./utils";
+import { uploadDraftAttachmentFiles } from "./attachment-upload";
+import { sniffMimeType } from "./file-type-utils";
+import { planAttachmentDelivery } from "@/lib/email/attachment-limits";
 import { prepareUpload } from "@/lib/uploads/client";
 import { RecipientInput } from "./recipient-input";
 import { RichTextEditor } from "./rich-text-editor";
@@ -42,7 +46,7 @@ import {
 	textToHtml,
 } from "./rich-text-utils";
 import { headerToRecipients, isValidRecipient, mergeRecipients, recipientsToHeader } from "./recipient-utils";
-import type { ComposeAttachment, ComposeStoredAttachment, ComposeThreading } from "./types";
+import type { ComposeAttachment, ComposeStoredAttachment, ComposeThreading, ComposeDraft, ComposePreparedDraft } from "./types";
 import type { ComposeAttachmentPolicy } from "./attachment-policy-types";
 
 type Toast = { type: "success" | "error"; message: string } | null;
@@ -50,11 +54,14 @@ type Toast = { type: "success" | "error"; message: string } | null;
 export function ComposeForm({
 	mode = "page",
 	draftIdToLoad,
+	prepared,
 	initialTo,
 	onClose,
 }: {
 	mode?: "page" | "popup";
 	draftIdToLoad?: string | null;
+	/** A reply or forward whose draft is still being saved. */
+	prepared?: ComposePreparedDraft | null;
 	/** Recipients a fresh composer starts with, e.g. from the Contacts page. */
 	initialTo?: string[] | null;
 	onClose?: () => void;
@@ -62,7 +69,9 @@ export function ComposeForm({
 	const { t } = useLanguage();
 	const router = useRouter();
 	const { showNotice, openDraftComposer, isCurrentNotice } = useCompose();
-	const { selectedMailbox, setSelectedMailbox, mailboxes } = useSelectedMailbox();
+	const { selectedMailbox: activeMailbox, setSelectedMailbox, mailboxes: mailboxOptions } = useSelectedMailbox();
+	const mailboxes = useMailboxSenderOptions(mailboxOptions, mailboxOptions.length > 0);
+	const selectedMailbox = mailboxes.find((mailbox) => mailbox.id === activeMailbox?.id) ?? activeMailbox;
 	const [draftId, setDraftId] = useState<string | null>(null);
 	const [saveFailed, setSaveFailed] = useState(false);
 	const [agentRevision, setAgentRevision] = useState<number | null>(null);
@@ -75,13 +84,17 @@ export function ComposeForm({
 	const [showBcc, setShowBcc] = useState(false);
 	const [threading, setThreading] = useState<ComposeThreading | null>(null);
 	const [subject, setSubject] = useState("");
+	// A reply or forward shows its subject as the title, with the field hidden until asked for. Decided when the
+	// draft loads, so typing "Fwd:" into a new email never hides the field.
+	const [titleKind, setTitleKind] = useState<"reply" | "forward" | null>(null);
+	const [editingSubject, setEditingSubject] = useState(false);
 	// The body is HTML; quoted/forwarded content is kept aside and folded.
 	const [html, setHtml] = useState("");
 	const [quotedHtml, setQuotedHtml] = useState<string | null>(null);
 	const [attachments, setAttachments] = useState<ComposeAttachment[]>([]);
 	// Attachments the draft already holds server-side (a forwarded message's files).
 	const [storedAttachments, setStoredAttachments] = useState<ComposeStoredAttachment[]>([]);
-	const [attachmentPolicy, setAttachmentPolicy] = useState<ComposeAttachmentPolicy>({ maxMb: 25, cloudThresholdBytes: 3_000_000 });
+	const [attachmentPolicy, setAttachmentPolicy] = useState<ComposeAttachmentPolicy>({ maxMb: 100, multipartThresholdBytes: 1024 * 1024, mimeBudgetBytes: 14_936_000 });
 	const [draggingFiles, setDraggingFiles] = useState(false);
 	const [modalMode, setModalMode] = useState(false);
 	const [minimized, setMinimized] = useState(false);
@@ -136,6 +149,12 @@ export function ComposeForm({
 	const reviewInProgressRef = useRef(false);
 	const saveQueue = useRef<Promise<void>>(Promise.resolve());
 	const uploadedFiles = useRef(new WeakSet<File>());
+	/** Upload progress (0 to 100) by attachment id, present only while that file is uploading. */
+	/** Why an attachment did not upload, by attachment id. */
+	const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
+	/** What each pending file really is, read from its first bytes, by attachment id. */
+	const [detectedTypes, setDetectedTypes] = useState<Record<string, string>>({});
+	const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
 	const rejectedFiles = useRef(new WeakSet<File>());
 	const attachmentInput = useRef<HTMLInputElement | null>(null);
 	const fileDragDepth = useRef(0);
@@ -189,6 +208,37 @@ export function ComposeForm({
 		return () => clearTimeout(timer);
 	}, [toast]);
 
+	/** Fills the form from a draft, saved or about to be. */
+	function applyDraft(draft: ComposeDraft) {
+		setAgentRevision(draft.agent?.revision ?? null);
+		setScheduledAt(draft.agent?.scheduledAt ? new Date(draft.agent.scheduledAt) : null);
+		setTo(headerToRecipients(draft.toAddr));
+		const draftCc = headerToRecipients(draft.ccAddr);
+		const draftBcc = headerToRecipients(draft.bccAddr);
+		setCc(draftCc);
+		setBcc(draftBcc);
+		setShowCc(draftCc.length > 0);
+		setShowBcc(draftBcc.length > 0);
+		setThreading(
+			draft.inReplyTo || draft.threadId
+				? {
+					inReplyTo: draft.inReplyTo ?? null,
+					references: draft.references ?? null,
+					threadId: draft.threadId ?? null,
+				}
+				: null,
+		);
+		setSubject(draft.subject ?? "");
+		setTitleKind(draft.inReplyTo ? "reply" : /^fwd?:/i.test(draft.subject ?? "") ? "forward" : null);
+		setEditingSubject(false);
+		const stored = splitQuotedHtml(draft.htmlBody || textToHtml(draft.textBody));
+		setHtml(stored.body);
+		setQuotedHtml(stored.quoted);
+		setStoredAttachments(draft.attachments?.filter((item) => item.disposition === "attachment") ?? []);
+		setLoadedDraftMailboxId(draft.mailboxId);
+		setLoadedDraftFrom(getEmailAddress(draft.fromAddr).toLowerCase());
+	}
+
 	useEffect(() => {
 		if (!draftIdToLoad) return;
 
@@ -201,31 +251,7 @@ export function ComposeForm({
 
 				draftIdRef.current = draft.id;
 				setDraftId(draft.id);
-				setAgentRevision(draft.agent?.revision ?? null);
-				setScheduledAt(draft.agent?.scheduledAt ? new Date(draft.agent.scheduledAt) : null);
-				setTo(headerToRecipients(draft.toAddr));
-				const draftCc = headerToRecipients(draft.ccAddr);
-				const draftBcc = headerToRecipients(draft.bccAddr);
-				setCc(draftCc);
-				setBcc(draftBcc);
-				setShowCc(draftCc.length > 0);
-				setShowBcc(draftBcc.length > 0);
-				setThreading(
-					draft.inReplyTo || draft.threadId
-						? {
-							inReplyTo: draft.inReplyTo ?? null,
-							references: draft.references ?? null,
-							threadId: draft.threadId ?? null,
-						}
-						: null,
-				);
-				setSubject(draft.subject ?? "");
-				const stored = splitQuotedHtml(draft.htmlBody || textToHtml(draft.textBody));
-				setHtml(stored.body);
-				setQuotedHtml(stored.quoted);
-				setStoredAttachments(draft.attachments?.filter((item) => item.disposition === "attachment") ?? []);
-				setLoadedDraftMailboxId(draft.mailboxId);
-				setLoadedDraftFrom(getEmailAddress(draft.fromAddr).toLowerCase());
+				applyDraft(draft);
 			})
 			.catch((err) => {
 				if (cancelled) return;
@@ -240,6 +266,31 @@ export function ComposeForm({
 			cancelled = true;
 		};
 	}, [draftIdToLoad]);
+
+	useEffect(() => {
+		if (!prepared) return;
+		let cancelled = false;
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- the same fill a loaded draft gets, without the wait.
+		applyDraft(prepared.draft);
+		prepared.created
+			.then(async (id) => {
+				// Set even after unmount: the last save on close must update this draft, not make another.
+				draftIdRef.current = id;
+				if (cancelled) return;
+				setDraftId(id);
+				if (!prepared.needsServerDraft) return;
+				const saved = await fetchDraft(id);
+				if (cancelled) return;
+				const copied = saved.attachments?.filter((item) => item.disposition === "attachment") ?? [];
+				setStoredAttachments((current) => [...copied, ...current.filter((item) => !copied.some((other) => other.id === item.id))]);
+			})
+			.catch((err) => {
+				if (!cancelled) setToast({ type: "error", message: err instanceof Error ? err.message : t("compose.error.loadDraft") });
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [prepared]);
 
 	useEffect(() => {
 		if (!loadedDraftMailboxId) return;
@@ -299,6 +350,8 @@ export function ComposeForm({
 					references: threading?.references ?? null,
 					threadId: threading?.threadId ?? null,
 				};
+				// A save made before the prepared draft exists would create a second one.
+				await prepared?.created.catch(() => {});
 				const existingId = draftIdRef.current;
 				const res = await authFetch(existingId ? `/api/drafts/${existingId}` : "/api/drafts", {
 					method: existingId ? "PATCH" : "POST",
@@ -316,19 +369,11 @@ export function ComposeForm({
 				setDraftId(data.draft.id);
 				const pending = attachments.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
 				if (agentRevisionRef.current !== null || pending.length === 0) return;
-				const form = new FormData();
-				for (const attachment of pending) form.append("attachments", attachment.file);
-				const prepared = await prepareUpload(form);
-				const uploaded = await authFetch(`/api/drafts/${data.draft.id}/attachments`, { method: "POST", ...prepared });
-				const result = (await uploaded.json()) as { attachments?: ComposeStoredAttachment[]; error?: string };
-				if (!uploaded.ok) {
-					for (const attachment of pending) rejectedFiles.current.add(attachment.file);
-					setToast({ type: "error", message: result.error || t("compose.error.draftAttachments") });
-					return;
+				try {
+					await uploadAttachmentsToDraft(data.draft.id, pending);
+				} catch (error) {
+					setToast({ type: "error", message: error instanceof Error ? error.message : t("compose.error.draftAttachments") });
 				}
-				for (const attachment of pending) uploadedFiles.current.add(attachment.file);
-				setStoredAttachments((current) => [...current, ...(result.attachments ?? [])]);
-				setAttachments((current) => current.filter((attachment) => !uploadedFiles.current.has(attachment.file)));
 			}).catch(() => { setSaveFailed(true); });
 			saveQueue.current = run;
 			return run;
@@ -345,9 +390,9 @@ export function ComposeForm({
 	}, [attachments, bcc, cc, fromAddr, html, loadingDraft, quotedHtml, selectedMailbox?.id, selectedMailbox?.signature, subject, threading, to]);
 
 	useEffect(() => {
-		if (!draftIdToLoad || loadingDraft) return;
+		if ((!draftIdToLoad && !prepared) || loadingDraft) return;
 		formRef.current?.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
-	}, [draftIdToLoad, loadingDraft]);
+	}, [draftIdToLoad, prepared, loadingDraft]);
 
 	async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -371,26 +416,41 @@ export function ComposeForm({
 		// Freeze autosave for an AI draft before waiting for any queued save.
 		// Otherwise a debounced PATCH can invalidate the approval snapshot.
 		if (draftId && agentRevision !== null) reviewInProgressRef.current = true;
+		const flush = pendingSave.current;
 		if (saveTimer.current) clearTimeout(saveTimer.current);
 		pendingSave.current = null;
 		setLoading(true);
+		if (prepared) {
+			try {
+				await prepared.created;
+			} catch (error) {
+				if (prepared.needsServerDraft) {
+					setLoading(false);
+					setToast({ type: "error", message: error instanceof Error ? error.message : t("compose.error.sendFailed") });
+					return;
+				}
+			}
+		}
 		await saveQueue.current;
+		// A debounced save still waiting on its timer would leave this send's files behind.
+		if (flush && !reviewInProgressRef.current) await flush();
 		const currentDraftId = draftIdRef.current;
+		const remaining = attachments.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
+		if (remaining.length > 0) {
+			try {
+				if (!currentDraftId) throw new Error(t("compose.error.sendFailed"));
+				await uploadAttachmentsToDraft(currentDraftId, remaining);
+			} catch (error) {
+				setLoading(false);
+				setToast({ type: "error", message: error instanceof Error ? error.message : t("compose.error.sendFailed") });
+				return;
+			}
+		}
 		const unsentAttachments = attachments.filter((attachment) => !uploadedFiles.current.has(attachment.file));
 		const fullHtml = joinQuotedHtml(html, quotedHtml);
 		if (draftId && agentRevision !== null) {
 			try {
 				if (saveTimer.current) clearTimeout(saveTimer.current);
-				if (attachments.length > 0) {
-					const form = new FormData();
-					for (const attachment of attachments) form.append("attachments", attachment.file);
-					const prepared = await prepareUpload(form);
-					const uploaded = await authFetch(`/api/drafts/${draftId}/attachments`, { method: "POST", ...prepared });
-					const result = await uploaded.json() as { attachments?: ComposeStoredAttachment[]; error?: string };
-					if (!uploaded.ok) throw new Error(result.error || t("compose.error.draftAttachments"));
-					setStoredAttachments((current) => [...current, ...(result.attachments ?? [])]);
-					setAttachments([]);
-				}
 				const updated = await authFetch(`/api/drafts/${draftId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mailboxId: selectedMailbox?.id, from: fromAddr, to: recipientsToHeader(to), cc: recipientsToHeader(cc), bcc: recipientsToHeader(bcc), subject, html: fullHtml, text: htmlToPlainText(fullHtml), inReplyTo: threading?.inReplyTo ?? null, references: threading?.references ?? null, threadId: threading?.threadId ?? null, scheduledAt: scheduledAt?.toISOString() ?? null }) });
 				if (!updated.ok) throw new Error(t("compose.error.saveForReview"));
 				const current = await fetchDraft(draftId);
@@ -459,6 +519,8 @@ export function ComposeForm({
 		setThreading(null);
 		setStoredAttachments([]);
 		setSubject("");
+		setTitleKind(null);
+		setEditingSubject(false);
 		setHtml(applyMailboxSignatureHtml("", "", selectedMailbox?.signature));
 		setQuotedHtml(null);
 		setAttachments([]);
@@ -628,6 +690,7 @@ export function ComposeForm({
 		pendingSave.current = null;
 		draftGeneration.current += 1;
 		setDeletingDraft(true);
+		await prepared?.created.catch(() => {});
 		await saveQueue.current;
 
 		if (draftIdRef.current) {
@@ -655,6 +718,8 @@ export function ComposeForm({
 		setThreading(null);
 		setStoredAttachments([]);
 		setSubject("");
+		setTitleKind(null);
+		setEditingSubject(false);
 		setHtml(applyMailboxSignatureHtml("", "", selectedMailbox?.signature));
 		setQuotedHtml(null);
 		setAttachments([]);
@@ -678,6 +743,32 @@ export function ComposeForm({
 			return;
 		}
 		setStoredAttachments((current) => current.filter((item) => item.id !== attachmentId));
+	}
+
+	async function uploadAttachmentsToDraft(targetDraftId: string, files: ComposeAttachment[]) {
+		const pending = files.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
+		setUploadErrors((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !pending.some((attachment) => attachment.id === id))));
+		try {
+			for (const attachment of pending) {
+				setUploadProgress((current) => ({ ...current, [attachment.id]: 0 }));
+				// The stored type is what the file really is, not what its name claims.
+				const detected = detectedTypes[attachment.id] ?? await sniffMimeType(attachment.file);
+				const upload = detected === attachment.file.type ? attachment.file : new File([attachment.file], attachment.file.name, { type: detected });
+				const stored = await uploadDraftAttachmentFiles(targetDraftId, [upload], attachmentPolicy.multipartThresholdBytes, (_file, percent) => setUploadProgress((current) => ({ ...current, [attachment.id]: percent })));
+				uploadedFiles.current.add(attachment.file);
+				setStoredAttachments((current) => [...current, ...stored]);
+				setAttachments((current) => current.filter((item) => item.file !== attachment.file));
+				setUploadProgress(({ [attachment.id]: _done, ...rest }) => rest);
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : t("compose.error.draftAttachments");
+			setUploadErrors((current) => ({ ...current, ...Object.fromEntries(pending.filter((attachment) => !uploadedFiles.current.has(attachment.file)).map((attachment) => [attachment.id, message])) }));
+			setUploadProgress((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !pending.some((attachment) => attachment.id === id))));
+			for (const attachment of pending) {
+				if (!uploadedFiles.current.has(attachment.file)) rejectedFiles.current.add(attachment.file);
+			}
+			throw error;
+		}
 	}
 
 	function addAttachments(files: FileList | null) {
@@ -704,10 +795,9 @@ export function ComposeForm({
 			return;
 		}
 
-		setAttachments((current) => [
-			...current,
-			...nextFiles.map((file) => ({ id: crypto.randomUUID(), file })),
-		]);
+		const added = nextFiles.map((file) => ({ id: crypto.randomUUID(), file }));
+		setAttachments((current) => [...current, ...added]);
+		for (const { id, file } of added) void sniffMimeType(file).then((type) => setDetectedTypes((current) => ({ ...current, [id]: type })));
 		if (attachmentInput.current) attachmentInput.current.value = "";
 	}
 
@@ -744,59 +834,70 @@ export function ComposeForm({
 		if (selectedMailbox?.id !== option.mailbox.id) setSelectedMailbox(option.mailbox);
 	}
 
-	const attachmentContent = (attachments.length > 0 || storedAttachments.length > 0) && (
+	// Which files will go as download cards, using the same plan the send uses (the message text is not counted here).
+	const linkedAttachmentIds = (() => {
+		const items = [...storedAttachments.map((item) => ({ id: item.id, size: item.size })), ...attachments.map((item) => ({ id: item.id, size: item.file.size }))];
+		const plan = planAttachmentDelivery("cloudflare", items.map((item) => item.size), 8192, attachmentPolicy.directMb);
+		return new Set(items.filter((_, index) => plan[index]).map((item) => item.id));
+	})();
+
+	type AttachmentChipItem = { id: string; name: string; size: number; type: string; stored: boolean; onRemove: () => void };
+	const chipItems: AttachmentChipItem[] = [
+		...storedAttachments.map((item) => ({ id: item.id, name: item.filename, size: item.size, type: item.type, stored: true, onRemove: () => void removeStoredAttachment(item.id) })),
+		...attachments.map((item) => ({ id: item.id, name: item.file.name, size: item.file.size, type: detectedTypes[item.id] ?? item.file.type, stored: false, onRemove: () => setAttachments((current) => current.filter((other) => other.id !== item.id)) })),
+	];
+	const renderAttachmentChip = (item: AttachmentChipItem, linked: boolean) => {
+		const failed = item.id in uploadErrors;
+		const uploading = item.id in uploadProgress;
+		const chip = (
+			<div
+				key={linked ? undefined : item.id}
+				title={item.stored && !linked ? t("compose.carriedOver") : undefined}
+				className={cn(
+					"relative flex max-w-full shrink-0 items-center gap-2 overflow-hidden rounded-lg px-2 py-1 text-xs",
+					failed ? "bg-neutral-50 text-fg-muted ring-1 ring-inset ring-line" : "bg-neutral-100",
+				)}
+			>
+				{uploading && !failed && (
+					<span aria-hidden className="absolute inset-y-0 left-0 bg-accent-selected transition-[width] duration-300" style={{ width: `${uploadProgress[item.id]}%` }} />
+				)}
+				{failed ? (
+					<Tooltip label={uploadErrors[item.id]} className="relative shrink-0">
+						<AlertCircle aria-label={uploadErrors[item.id]} className="h-4 w-4 text-danger" />
+					</Tooltip>
+				) : uploading ? (
+					<Loader2 aria-hidden className="relative h-4 w-4 shrink-0 animate-spin text-neutral-500" />
+				) : linked ? (
+					<Link2 aria-hidden className="relative h-4 w-4 shrink-0 text-neutral-500" />
+				) : (
+					<FileText className="relative h-4 w-4 shrink-0 text-neutral-500" />
+				)}
+				<span className={cn("relative max-w-48 truncate font-medium", failed && "text-fg-muted")}>{item.name}</span>
+				<span className="relative text-xs text-neutral-500">{linked && item.type ? `${item.type} - ${formatAttachmentSize(item.size)}` : formatAttachmentSize(item.size)}</span>
+				<button type="button" onClick={item.onRemove} className="relative rounded-full p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-700">
+					<X className="h-3.5 w-3.5" />
+					<span className="sr-only">{t("compose.removeAttachment")}</span>
+				</button>
+			</div>
+		);
+		return linked ? <Tooltip key={item.id} label={t("compose.sentAsLink")} className="max-w-full shrink-0">{chip}</Tooltip> : chip;
+	};
+
+	const directChips = chipItems.filter((item) => !linkedAttachmentIds.has(item.id));
+	const linkedChips = chipItems.filter((item) => linkedAttachmentIds.has(item.id));
+	// Link files end up one under another at the end of the message, so they are drawn there, one per line.
+	const linkedContent = linkedChips.length > 0 && (
+		<div className="flex shrink-0 flex-col items-start gap-2 px-4 pb-3">{linkedChips.map((item) => renderAttachmentChip(item, true))}</div>
+	);
+	const attachmentContent = chipItems.length > 0 && (
 		<div>
-		<div className="flex min-w-0 flex-nowrap gap-2 overflow-x-auto overflow-y-hidden px-3 py-2">
-			{storedAttachments.map((attachment) => (
-				<div
-					key={attachment.id}
-					className="flex max-w-full shrink-0 items-center gap-2 rounded-lg bg-neutral-100 px-2 py-1 text-xs"
-					title={t("compose.carriedOver")}
-				>
-					<FileText className="h-4 w-4 shrink-0 text-neutral-500" />
-					<span className="max-w-48 truncate">{attachment.filename}</span>
-					<span className="text-xs text-neutral-500">{formatAttachmentSize(attachment.size)}</span>
-					<button
-						type="button"
-						onClick={() => void removeStoredAttachment(attachment.id)}
-						className="rounded-full p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-700"
-					>
-						<X className="h-3.5 w-3.5" />
-						<span className="sr-only">{t("compose.removeAttachment")}</span>
-					</button>
-				</div>
-			))}
-			{attachments.map((attachment) => (
-				<div
-					key={attachment.id}
-					className="flex max-w-full shrink-0 items-center gap-2 rounded-lg bg-neutral-100 px-2 py-1 text-xs"
-				>
-					<FileText className="h-4 w-4 shrink-0 text-neutral-500" />
-					<span className="max-w-48 truncate font-medium">{attachment.file.name}</span>
-					<span className="text-xs text-neutral-500">
-						{formatAttachmentSize(attachment.file.size)}
-					</span>
-					<button
-						type="button"
-						onClick={() =>
-							setAttachments((current) =>
-								current.filter((item) => item.id !== attachment.id),
-							)
-						}
-						className="rounded-full p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-700"
-					>
-						<X className="h-3.5 w-3.5" />
-						<span className="sr-only">{t("compose.removeAttachment")}</span>
-					</button>
-				</div>
-			))}
-		</div>
-		<p className="px-3 pb-2 text-xs text-amber-700">{[...attachments.map((item) => item.file.size), ...storedAttachments.map((item) => item.size)].some((size) => size > attachmentPolicy.cloudThresholdBytes) ? t("compose.cloudWarning.will") : t("compose.cloudWarning.may")}</p>
+			{directChips.length > 0 && <div className="flex min-w-0 flex-nowrap gap-2 overflow-x-auto overflow-y-hidden px-3 py-2">{directChips.map((item) => renderAttachmentChip(item, false))}</div>}
+			<p className="px-3 pb-2 text-xs text-amber-700">{chipItems.some((item) => item.size > attachmentPolicy.mimeBudgetBytes) ? t("compose.cloudWarning.will") : t("compose.cloudWarning.may")}</p>
 		</div>
 	);
 
 	// Below md the popup is a bottom sheet: full width, anchored to the visual viewport (so the keyboard never covers the toolbar) and padded by the bottom safe area.
-	const sheetClass = "compose-sheet max-md:inset-x-0 max-md:bottom-[var(--sheet-bottom,0px)] max-md:left-0 max-md:right-0 max-md:top-auto max-md:z-50 max-md:h-[var(--sheet-height,100dvh)] max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[var(--sheet-pad,max(env(safe-area-inset-bottom),1rem))]";
+	const sheetClass = "compose-sheet max-md:inset-x-0 max-md:bottom-[var(--sheet-bottom,0px)] max-md:left-0 max-md:right-0 max-md:top-auto max-md:z-50 max-md:h-[var(--sheet-height,100dvh)] max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 max-md:shadow-[0_100dvh_0_0_var(--color-white)] max-md:pt-[env(safe-area-inset-top)] max-md:pb-[var(--sheet-pad,max(env(safe-area-inset-bottom),1rem))]";
 	const frameClass =
 		mode === "popup"
 			? minimized
@@ -828,31 +929,44 @@ export function ComposeForm({
 						{t("compose.dropFiles")}
 					</div>
 				)}
-				<div {...sheetDrag} className="flex h-9 shrink-0 items-center justify-between max-md:h-12 max-md:touch-none bg-neutral-800 text-white dark:bg-neutral-100 px-4 text-sm font-medium">
-					<span className="flex min-w-0 items-center gap-2 truncate  dark:text-neutral-900">
-						{threading?.inReplyTo && <Reply className="h-3.5 w-3.5 text-neutral-300" />}
-						{!threading?.inReplyTo && /^fwd?:/i.test(subject) && <Forward className="h-3.5 w-3.5 text-neutral-300" />}
-						{loadingDraft
-							? t("compose.title.loading")
-							: threading?.inReplyTo
-								? t("compose.title.reply")
-								: /^fwd?:/i.test(subject)
-									? t("compose.title.forward")
+				{/* While minimized the whole bar restores; its buttons keep their own action, and the chevron serves the keyboard. */}
+				<div {...sheetDrag} onClick={minimized ? (event) => { if (!(event.target as HTMLElement).closest("button")) setMinimized(false); } : undefined} className={cn("flex h-9 shrink-0 items-center justify-between max-md:h-12 max-md:touch-none bg-neutral-800 text-white dark:bg-neutral-100 px-4 text-sm font-medium", minimized && "cursor-pointer")}>
+					<span className="group/title mr-3 flex min-w-0 flex-1 items-center gap-1">
+						<span className="min-w-0 truncate dark:text-neutral-900">
+							{loadingDraft
+								? t("compose.title.loading")
+								: titleKind
+									? subject || t(titleKind === "reply" ? "compose.title.reply" : "compose.title.forward")
 									: draftId && !saveFailed
 										? t("compose.title.saved")
 										: t("compose.title.new")}
+						</span>
+						{titleKind && !editingSubject && !loadingDraft && !minimized && (
+							// Touch screens have no hover, so the button stays visible there.
+							<Tooltip label={t("compose.editTitle")} className="shrink-0">
+								<Button type="button" variant="ghost" size="icon" onClick={() => setEditingSubject(true)} aria-label={t("compose.editTitle")} className="h-6 w-6 rounded p-1 text-neutral-300 hover:bg-neutral-700 hover:text-white focus-visible:opacity-100 dark:hover:bg-neutral-200 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/title:opacity-100">
+									<Pencil className="h-3.5 w-3.5" />
+								</Button>
+							</Tooltip>
+						)}
 					</span>
 					{mode === "popup" && (
 						<div className="flex shrink-0 items-center gap-3 text-neutral-300">
-							<button type="button" onClick={() => { setMinimized((current) => !current); setDraggingFiles(false); }} aria-label={minimized ? t("compose.restore") : t("compose.minimize")} title={minimized ? t("compose.restore") : t("compose.minimize")} className="max-md:hidden rounded p-1 hover:bg-neutral-700 dark:hover:bg-neutral-200 hover:text-white">
-								{minimized ? <ChevronUp className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
-							</button>
-							<button type="button" onClick={() => { if (minimized) setMinimized(false); setModalMode((current) => !current); }} aria-label={modalMode ? t("compose.restoreFloating") : t("compose.openModal")} title={modalMode ? t("compose.restoreFloating") : t("compose.openModal")} className="max-md:hidden rounded p-1 dark:hover:bg-neutral-200 hover:bg-neutral-700 hover:text-white">
-								{modalMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-							</button>
-							<button type="button" onClick={dismiss} aria-label={t("compose.close")} className="rounded p-1 max-md:-m-2 max-md:p-3 hover:bg-neutral-700 dark:hover:bg-neutral-200 hover:text-white">
-								<X className="h-4 w-4" />
-							</button>
+							<Tooltip label={minimized ? t("compose.restore") : t("compose.minimize")} className="max-md:hidden">
+								<Button type="button" variant="ghost" size="icon" onClick={() => { setMinimized((current) => !current); setDraggingFiles(false); }} aria-label={minimized ? t("compose.restore") : t("compose.minimize")} className="max-md:hidden rounded p-1 hover:bg-neutral-700 dark:hover:bg-neutral-200 hover:text-white">
+									{minimized ? <ChevronUp className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
+								</Button>
+							</Tooltip>
+							<Tooltip label={modalMode ? t("compose.restoreFloating") : t("compose.openModal")} className="max-md:hidden">
+								<Button type="button" variant="ghost" size="icon" onClick={() => { if (minimized) setMinimized(false); setModalMode((current) => !current); }} aria-label={modalMode ? t("compose.restoreFloating") : t("compose.openModal")} className="max-md:hidden rounded p-1 dark:hover:bg-neutral-200 hover:bg-neutral-700 hover:text-white">
+									{modalMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+								</Button>
+							</Tooltip>
+							<Tooltip label={t("compose.close")}>
+								<Button type="button" variant="ghost" size="icon" onClick={dismiss} aria-label={t("compose.close")} className="rounded p-1 max-md:-m-2 max-md:p-3 hover:bg-neutral-700 dark:hover:bg-neutral-200 hover:text-white">
+									<X className="h-4 w-4" />
+								</Button>
+							</Tooltip>
 						</div>
 					)}
 				</div>
@@ -883,7 +997,7 @@ export function ComposeForm({
 					placeholder={t("compose.toPlaceholder")}
 					mailboxId={selectedMailbox?.id}
 					required
-					autoFocus={!draftIdToLoad}
+					autoFocus={!draftIdToLoad && !prepared}
 					disabled={loadingDraft}
 					trailing={
 						<>
@@ -924,18 +1038,21 @@ export function ComposeForm({
 						autoFocus={!loadingDraft && bcc.length === 0}
 					/>
 				)}
-				<div className="border-b border-neutral-100 px-4 py-1">
-					<Label htmlFor={`${mode}-subject`} className="sr-only">{t("compose.subject")}</Label>
-					<Input
-						id={`${mode}-subject`}
-						value={subject}
-						onChange={(event) => setSubject(event.target.value)}
-						placeholder={t("compose.subject")}
-						required
-						disabled={loadingDraft}
-						className="h-8 border-0 px-0 py-1 shadow-none focus-visible:ring-0"
-					/>
-				</div>
+				{(!titleKind || editingSubject) && (
+					<div className="border-b border-neutral-100 px-4 py-1">
+						<Label htmlFor={`${mode}-subject`} className="sr-only">{t("compose.subject")}</Label>
+						<Input
+							id={`${mode}-subject`}
+							value={subject}
+							onChange={(event) => setSubject(event.target.value)}
+							placeholder={t("compose.subject")}
+							required
+							autoFocus={editingSubject}
+							disabled={loadingDraft}
+							className="h-8 border-0 px-0 py-1 shadow-none focus-visible:ring-0"
+						/>
+					</div>
+				)}
 				<Label htmlFor={`${mode}-text`} className="sr-only">{t("compose.body")}</Label>
 				<RichTextEditor
 					id={`${mode}-text`}
@@ -945,6 +1062,7 @@ export function ComposeForm({
 					disabled={loadingDraft}
 					placeholder={t("compose.bodyPlaceholder")}
 					footerContent={attachmentContent}
+					bodyEndContent={linkedContent}
 					toolbarStart={
 						<div className="flex items-center max-md:contents">
 							<Button type="button" variant="secondary" size="sm" onClick={dismiss} className="md:hidden max-md:h-10 max-md:px-3.5 max-md:text-[15px]">

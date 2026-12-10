@@ -45,9 +45,9 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
   if (!Icon) return null;
   const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
   const classes = cn(
-    "flex h-9 items-center gap-3 rounded-r-full text-sm text-neutral-700 transition-colors max-md:min-h-11 max-md:text-base",
+    "flex h-8 items-center gap-4 rounded-r-full text-[13.6px] text-neutral-700 transition-colors max-md:min-h-11 max-md:text-base",
     minimal && "relative mx-auto w-10 justify-center rounded-full px-0",
-    active ? cn("bg-blue-100 text-blue-900", boldActive && "font-semibold") : "hover:bg-neutral-200/60",
+    active ? cn("bg-blue-100", boldActive && "font-semibold") : "hover:bg-stone-200/60",
     onEdit && "group-hover/nav:bg-neutral-200/60",
     onEdit && active && "group-hover/nav:bg-blue-100",
     dragOver && "bg-blue-50 text-blue-900 ring-1 ring-blue-200",
@@ -55,7 +55,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
     "mb-3 h-12 w-fit rounded-2xl bg-blue-100 px-5 text-blue-950 shadow-sm hover:bg-blue-200",
     link.count && "font-semibold",
     link.primary && minimal && "h-11 w-11 rounded-2xl px-0",
-    wrap && !minimal && "h-auto min-h-9 items-start py-2",
+    wrap && !minimal && "h-8 items-start py-2",
   );
   const dropProps = link.onMessageDrop
     ? {
@@ -80,7 +80,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
       <button
         type="button"
         onClick={() => openComposer()}
-        className={cn(!minimal && "ml-3", classes)}
+        className={cn(!minimal && "ml-3", classes, "px-3.5 font-medium")}
         aria-label={minimal ? link.label : undefined}
         {...dropProps}
       >
@@ -92,7 +92,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
         />
         {!minimal && <span className={cn("flex-1", typeof link.count === "number" && link.count > 0 && "font-semibold")}>{link.label}</span>}
         {!minimal && typeof link.count === "number" && link.count > 0 && (
-          <span className="ml-auto mr-3 rounded-full px-2 py-0.5 text-sm font-semibold text-neutral-700">
+          <span className={"ml-auto mr-3 rounded-full px-2 py-0.5 text-sm font-semibold text-neutral-700"}>
             {link.count > 99 ? "99+" : link.count}
           </span>
         )}
@@ -119,23 +119,26 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
   const navLink = (
     <Link
       href={link.href}
+      // The whole page ahead of the click: by default only an empty frame is fetched and the click waits for the rest.
+      prefetch={true}
       onPointerEnter={prefetch}
       onFocus={prefetch}
       aria-current={active ? "page" : undefined}
       aria-label={minimal ? (typeof link.count === "number" && link.count > 0 ? `${link.label}, ${link.count}` : link.label) : undefined}
-      className={cn(!minimal && "pl-6", classes, onEdit && !minimal && !link.count && "[@media(hover:hover)]:pr-11")}
+      className={cn(!minimal && "pl-7 h-8", classes, onEdit && !minimal && !link.count && "[@media(hover:hover)]:pr-11")}
       {...dropProps}
     >
       <Icon
         // className={minimal ? "h-4 w-4" : "h-5 w-5"}
         style={{ color: link.iconColor }}
-        size={16}
+        size={18}
         strokeWidth={2}
-        className={cn("max-md:h-5 max-md:w-5", wrap && !minimal && "mt-0.5 shrink-0", iconClassName)}
+        weight={active ? "fill" : undefined}
+        className={cn("max-md:h-5 max-md:w-5", iconClassName)}
       />
-      {!minimal && <span className={cn("flex-1", wrap && "min-w-0 break-words leading-5 max-md:leading-6", labelClassName, typeof link.count === "number" && link.count > 0 && "font-semibold")}>{link.label}</span>}
+      {!minimal && <span className={cn("flex-1 text-[13.6px]", wrap && "min-w-0 wrap-break-words leading-4 max-md:leading-6", labelClassName, active ? "font-bold" : typeof link.count === "number" && link.count > 0 ? "font-bold" : "font-[450]")}>{link.label}</span>}
       {!minimal && typeof link.count === "number" && link.count > 0 && (
-        <span className={cn("ml-auto mr-3 rounded-full px-2 py-0.5 text-sm font-semibold text-neutral-700", wrap && "shrink-0 py-0 leading-5", onEdit && "[@media(hover:hover)]:group-focus-within/nav:invisible [@media(hover:hover)]:group-hover/nav:invisible")}>
+        <span className={cn("ml-auto mr-3 rounded-full px-2 py-0.5 text-xs font-semibold text-neutral-700", wrap && "shrink-0 py-0 leading-5", onEdit && "[@media(hover:hover)]:group-focus-within/nav:invisible [@media(hover:hover)]:group-hover/nav:invisible", active ? "font-semibold" : "font-normal")}>
           {link.count > 99 ? "99+" : link.count}
         </span>
       )}

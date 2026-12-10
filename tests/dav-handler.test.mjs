@@ -53,7 +53,7 @@ async function fixture(t, { enabled = true, calendarEnabled = true, limiter } = 
 	insertUser.run("u2", "u2@one.test", "User Two", 1);
 	database.db.prepare("INSERT INTO domains (id, user_id, zone_id, hostname, created_at) VALUES ('d1', 'u1', 'z', 'one.test', 1)").run();
 	database.db.prepare("INSERT INTO mailboxes (id, user_id, domain_id, local_part, created_at) VALUES ('m1', 'u1', 'd1', 'sales', 1)").run();
-	if (enabled) database.db.prepare("UPDATE app_settings SET dav_enabled = 1 WHERE id = 'default'").run();
+	if (enabled) database.db.prepare("UPDATE app_settings SET dav_enabled = 1, dav_contacts_enabled = 1 WHERE id = 'default'").run();
 	const env = { DB: database, DAV_RATE_LIMIT: limiter };
 	const key = await generateAppPassword();
 	database.db
@@ -97,7 +97,7 @@ test("a database without the column counts as off", async (t) => {
 test("the switch is cached briefly in the isolate and can be cleared", async (t) => {
 	const { env, database } = await fixture(t);
 	assert.equal(await isDavEnabled(env), true);
-	database.db.prepare("UPDATE app_settings SET dav_enabled = 0").run();
+	database.db.prepare("UPDATE app_settings SET dav_enabled = 0, dav_contacts_enabled = 0").run();
 	assert.equal(await isDavEnabled(env), true);
 	clearDavEnabledCache();
 	assert.equal(await isDavEnabled(env), false);
@@ -106,7 +106,7 @@ test("the switch is cached briefly in the isolate and can be cleared", async (t)
 test("dav is offered as an app password protocol only while enabled", async (t) => {
 	const { env, database } = await fixture(t);
 	assert.deepEqual(await availableAppPasswordProtocols(env), ["jmap", "dav"]);
-	database.db.prepare("UPDATE app_settings SET dav_enabled = 0").run();
+	database.db.prepare("UPDATE app_settings SET dav_enabled = 0, dav_contacts_enabled = 0").run();
 	clearDavEnabledCache();
 	assert.deepEqual(await availableAppPasswordProtocols(env), ["jmap"]);
 });
@@ -261,11 +261,11 @@ test("request bodies are checked before and while they are read", async (t) => {
 	assert.equal(streamed.status, 413);
 });
 
-test("everything this PR does not serve yet is refused cleanly", async (t) => {
+test("everything not served yet is refused cleanly", async (t) => {
 	const { env, key } = await fixture(t);
 	for (const method of ["GET", "PUT", "DELETE", "PROPPATCH", "REPORT", "LOCK", "UNLOCK", "POST"]) assert.equal((await dav(env, method, "/dav/principals/u1/", { key })).status, 405, method);
 	for (const method of ["MKCALENDAR", "MKCOL"]) assert.equal((await dav(env, method, "/dav/calendars/u1/new/", { key })).status, 403, method);
-	assert.equal((await propfind(env, "/dav/calendars/u1/default/", key, PROP("<A:displayname/>"))).status, 404);
+	assert.equal((await propfind(env, "/dav/calendars/u1/elsewhere/", key, PROP("<A:displayname/>"))).status, 404);
 	assert.equal((await propfind(env, "/dav/elsewhere/", key, PROP("<A:displayname/>"))).status, 404);
 	const allowed = (await dav(env, "GET", "/dav/", { key })).headers.get("Allow");
 	assert.match(allowed, /PROPFIND/);
@@ -287,4 +287,21 @@ test("DAV responses carry the baseline security headers, switch off or on", asyn
 		assert.equal(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
 		assert.equal(response.headers.get("Cache-Control"), "no-store");
 	}
+});
+
+test("calendar and contacts sync are switched separately", async (t) => {
+	const { env, database } = await fixture(t);
+	const switches = (calendar, contacts) => {
+		database.db.prepare("UPDATE app_settings SET dav_enabled = ?, dav_contacts_enabled = ?").run(calendar, contacts);
+		clearDavEnabledCache();
+	};
+	const status = async (path) => (await handleDavRequest(new Request(`https://mail.test${path}`, { method: "OPTIONS" }), env)).status;
+	switches(1, 0);
+	assert.equal(await status("/.well-known/caldav"), 200);
+	assert.equal(await status("/.well-known/carddav"), 404);
+	switches(0, 1);
+	assert.equal(await status("/.well-known/caldav"), 404);
+	assert.equal(await status("/.well-known/carddav"), 200);
+	switches(0, 0);
+	assert.equal(await status("/dav/"), 404);
 });

@@ -19,6 +19,8 @@ import { getMessageListColumns, loadConversationPage } from "./utils";
 import type { ListMessage } from "./types";
 import { decorateMessageList } from "@/lib/plugins/host";
 import { summarizeNotesForRows } from "@/lib/notes/service";
+import { hasLabelId } from "@/lib/labels/conditions";
+import { labelsForRows } from "@/lib/labels/service";
 import { isMissingTableError } from "@/lib/database-errors";
 import { parseLimit, parseOffset } from "@/lib/api/query-params";
 import { draftsVisibleTo } from "@/lib/email/draft-access";
@@ -35,6 +37,7 @@ export async function GET(request: Request) {
 	const direction = url.searchParams.get("direction");
 	const mailboxId = url.searchParams.get("mailboxId");
 	const folderId = url.searchParams.get("folderId");
+	const labelId = url.searchParams.get("labelId");
 	const status = url.searchParams.get("status");
 	const query = url.searchParams.get("q")?.trim();
 	const title = url.searchParams.get("title")?.trim();
@@ -81,6 +84,9 @@ export async function GET(request: Request) {
 	if (folderId) {
 		conditions.push(eq(messages.folderId, folderId));
 	}
+	if (labelId) {
+		conditions.push(hasLabelId(labelId));
+	}
 	if (status) {
 		conditions.push(eq(messages.status, status));
 	}
@@ -97,6 +103,8 @@ export async function GET(request: Request) {
 	}
 	if (starred === "true") {
 		conditions.push(eq(messages.starred, true));
+		// Starred spans folders, but not what was thrown out.
+		conditions.push(notInArray(messages.status, ["trash", "spam"]));
 	}
 	if (snoozed === "true") {
 		conditions.push(eq(messages.status, "received"));
@@ -125,6 +133,7 @@ export async function GET(request: Request) {
 	const messageListColumns = getMessageListColumns();
 
 	let total = 0;
+	const emptyPage = () => NextResponse.json({ messages: [], total: 0, messageTotal: 0, limit, offset, grouped: groupByThread });
 	// Messages behind those rows; differs from `total` when rows are conversations.
 	let messageTotal = 0;
 	let rows: ListMessage[];
@@ -134,30 +143,29 @@ export async function GET(request: Request) {
 	// Unread messages per conversation within this folder; the row's unread state
 	// has to match what marking it read will actually change.
 	const scopedThreadCounts = new Map<string, { total: number; unread: number }>();
+	try {
 	if (groupByThread) {
 		const page = await loadConversationPage({ db, where, offset, limit });
 		total = page.total;
 		messageTotal = page.messageTotal;
-		rows = page.ids.length
-			? await selectInBatches(page.ids, (batch) => db.select(messageListColumns).from(messages).where(and(where, inArray(messages.id, batch))))
-			: [];
-		const rowById = new Map(rows.map((row) => [row.id, row]));
-		rows = page.ids.map((id) => rowById.get(id)).filter((row): row is ListMessage => !!row);
-		const keys = rows.map((row) => row.threadId ?? row.id);
-		if (keys.length > 0) {
-			const members = await selectInBatches(keys, (batch) => db
+		// Members are found from the page's ids, so they do not wait for the rows.
+		const [pageRows, members] = await Promise.all([
+			selectInBatches(page.ids, (batch) => db.select(messageListColumns).from(messages).where(and(where, inArray(messages.id, batch)))),
+			selectInBatches(page.ids, (batch) => db
 				.select({ id: messages.id, key: threadKey, read: messages.read })
 				.from(messages)
-				.where(and(where, inArray(threadKey, batch))));
-			for (const member of members) {
-				const list = threadMessageIds.get(member.key) ?? [];
-				list.push(member.id);
-				threadMessageIds.set(member.key, list);
-				const counts = scopedThreadCounts.get(member.key) ?? { total: 0, unread: 0 };
-				counts.total += 1;
-				if (!member.read) counts.unread += 1;
-				scopedThreadCounts.set(member.key, counts);
-			}
+				.where(and(where, inArray(threadKey, db.select({ key: threadKey }).from(messages).where(inArray(messages.id, batch)))))),
+		]);
+		const rowById = new Map(pageRows.map((row) => [row.id, row]));
+		rows = page.ids.map((id) => rowById.get(id)).filter((row): row is ListMessage => !!row);
+		for (const member of members) {
+			const list = threadMessageIds.get(member.key) ?? [];
+			list.push(member.id);
+			threadMessageIds.set(member.key, list);
+			const counts = scopedThreadCounts.get(member.key) ?? { total: 0, unread: 0 };
+			counts.total += 1;
+			if (!member.read) counts.unread += 1;
+			scopedThreadCounts.set(member.key, counts);
 		}
 	} else {
 		const [totals, pageRows] = await Promise.all([
@@ -174,6 +182,10 @@ export async function GET(request: Request) {
 		messageTotal = total;
 		rows = pageRows;
 	}
+	} catch (error) {
+		if (labelId && isMissingTableError(error)) return emptyPage();
+		throw error;
+	}
 	// Conversation sizes for the rows on this page, so the list can show "(3)"
 	// next to a subject the way threaded clients do.
 	const threadIds = Array.from(new Set(rows.map((row) => row.threadId).filter((id): id is string => !!id)));
@@ -183,7 +195,7 @@ export async function GET(request: Request) {
 			? inArray(messages.mailboxId, accessibleMailboxIds)
 			: eq(messages.userId, user.id);
 	// These enrichments depend only on the selected page, not on each other.
-	const [countRows, jobs, decorations, noteSummaries, contactMaps, attachmentRows] = await Promise.all([
+	const [countRows, jobs, decorations, rowLabels, noteSummaries, contactMaps, attachmentRows] = await Promise.all([
 		threadIds.length > 0
 			? selectInBatches(threadIds, (batch) => db
 				.select({
@@ -202,6 +214,7 @@ export async function GET(request: Request) {
 				.where(and(inArray(outboundJobs.messageId, batch), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt))))
 			: [],
 		decorateMessageList(env, { userId: user.id, messages: rows.map((row) => ({ id: row.id, direction: row.direction })) }),
+		labelsForRows(db, rows),
 		// Optional: a database without the notes migration has no notes to show.
 		summarizeNotesForRows(db, rows).catch((error) => {
 			if (isMissingTableError(error)) return new Map<string, { count: number; preview: string }>();
@@ -259,6 +272,7 @@ export async function GET(request: Request) {
 			...((threadMessageIds.get(message.threadId ?? message.id) ?? [message.id]).some((id) => inviteMessageIds.has(id)) ? { hasInvite: true } : {}),
 			...(decorations.has(message.id) ? { plugins: decorations.get(message.id) } : {}),
 			...(noteSummaries.has(message.id) ? { noteCount: noteSummaries.get(message.id)!.count, notePreview: noteSummaries.get(message.id)!.preview } : {}),
+			...(rowLabels.has(message.id) ? { labels: rowLabels.get(message.id) } : {}),
 			fromContactName:
 				(message.direction === "outbound" ? accountName : null) ??
 				getPartyDisplayName(message.fromAddr, contactMap?.get(normalizeEmailAddress(message.fromAddr))),

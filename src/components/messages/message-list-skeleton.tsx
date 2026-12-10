@@ -35,7 +35,7 @@ export function MessageListSkeleton({ compact }: MessageListSkeletonProps) {
 					</div>
 				</div>
 			) : (
-				<div key={index} className="grid min-h-12 grid-cols-[24px_32px_minmax(160px,80px)_1fr_auto] items-center gap-3 px-6">
+				<div key={index} className="grid min-h-10 grid-cols-[24px_32px_minmax(160px,80px)_1fr_auto] items-center gap-3 px-6">
 					<Skeleton className="h-4 w-4" />
 					<Skeleton className="h-4 w-4" />
 					<Skeleton className={`h-3.5 ${row.sender}`} />

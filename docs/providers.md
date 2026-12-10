@@ -46,7 +46,7 @@ An unselected provider that still has configuration shows **Clean up**. Each pro
 | Area | Resend and SES |
 | --- | --- |
 | Routing rules | Reject rules drop the message; domain forward rules do nothing. Other rules, spam filtering and webhooks work. |
-| Large attachments | Sent directly within the admin's limit; over 20 MB they become download links. (Cloudflare switches to links to stay under 5 MiB.) The limit can reach 50 MB on Docker; 25 MB on Workers. |
+| Large attachments | Sent directly while the encoded message fits the admin's direct-attach limit (20 MB by default, at most 25 MB; Cloudflare itself allows 25 MiB); larger files become download cards. The admin's limit (100 MB by default) caps uploads. |
 | Incoming size | Over 25 MiB or the attachment limits: dropped |
 
 ## Related

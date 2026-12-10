@@ -27,6 +27,11 @@ export type MessageActionsProps = {
 	senderKey?: string | null;
 };
 
+export type ReplyActionsInput = Pick<
+	MessageActionsProps,
+	"mailboxId" | "senderAddress" | "direction" | "subject" | "bodyText" | "bodyHtml" | "ownAddress" | "ownAddresses" | "message" | "messageMeta"
+>;
+
 export type MessageSnoozeDialogProps = {
 	messageId: string;
 	open: boolean;
@@ -87,4 +92,19 @@ export type MoveMessageActionItem = {
 	action: BulkMessageAction;
 	labelKey: TranslationKey;
 	icon: IconNode
+};
+
+/** Body of `POST /api/drafts` for a reply or forward. */
+export type NewDraftPayload = {
+	mailboxId?: string | null;
+	from: string;
+	to: string;
+	cc?: string;
+	subject: string;
+	html: string;
+	text: string;
+	inReplyTo?: string | null;
+	references?: string | null;
+	threadId?: string | null;
+	forwardOfMessageId?: string;
 };

@@ -49,6 +49,7 @@ export function RichTextEditor({
 	toolbarStart,
 	toolbarEnd,
 	footerContent,
+	bodyEndContent,
 }: RichTextEditorProps) {
 	const { t } = useLanguage();
 	const editorRef = useRef<HTMLDivElement | null>(null);
@@ -235,6 +236,7 @@ export function RichTextEditor({
 						)}
 					</div>
 				)}
+				{bodyEndContent}
 			</div>
 			{footerContent}
 			<div

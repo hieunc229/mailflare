@@ -1,11 +1,10 @@
 "use client";
 
+import { ChoicePicker, Preview, SettingRow } from "@/design-system";
 import { useSyncExternalStore } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { TranslationKey } from "@/lib/i18n/types";
-import { Select } from "@/components/ui/select";
 import {
-	isThemePreference,
 	readThemePreference,
 	saveThemePreference,
 	THEME_CHANGED_EVENT,
@@ -30,29 +29,13 @@ export function AppearanceSettings() {
 	const preference = useSyncExternalStore(subscribeThemePreference, readThemePreference, serverThemePreference);
 
 	return (
-		<label className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
-			<span className="flex-1">
-				<span className="block text-sm font-medium text-neutral-900">{t("settings.theme.label")}</span>
-				<span className="mt-1 block text-sm text-neutral-500">
-					{t("settings.theme.description")}
-				</span>
-			</span>
-			<Select
+		<SettingRow label={t("settings.theme.label")} description={t("settings.theme.description")} info={t("settings.theme.descriptionInfo")} wide>
+			<ChoicePicker
+				label={t("settings.theme.label")}
 				value={preference}
-				aria-label={t("settings.theme.label")}
-				className="py-1.5 text-sm text-neutral-900"
-				onChange={(event) => {
-					const next = event.target.value;
-					if (!isThemePreference(next)) return;
-					saveThemePreference(next);
-				}}
-			>
-				{OPTIONS.map((option) => (
-					<option key={option.value} value={option.value}>
-						{t(option.labelKey)}
-					</option>
-				))}
-			</Select>
-		</label>
+				onChange={saveThemePreference}
+				options={OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey), preview: <Preview tone={option.value} /> }))}
+			/>
+		</SettingRow>
 	);
 }

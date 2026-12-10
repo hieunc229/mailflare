@@ -38,12 +38,35 @@ export async function getUserFromSession(
 	env: CloudflareEnv,
 	token: string | undefined,
 ): Promise<typeof users.$inferSelect | null> {
-	const session = await getSessionFromToken(env, token);
-	if (!session) return null;
-	// Same reason as below: `disabled` must be seen as soon as another admin writes it.
+	if (!token) return null;
+	// Read the session and current account together on the primary so revocation and
+	// account changes are visible immediately.
 	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
-	const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
-	return user ?? null;
+	const tokenHash = await hashSessionToken(token);
+	const [result] = await db.select({ user: users })
+		.from(sessions)
+		.innerJoin(users, eq(users.id, sessions.userId))
+		.where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+		.limit(1);
+	return result?.user ?? null;
+}
+
+/** The account and session id a realtime socket is opened with, in one read of the primary. */
+export async function getUserAndSessionId(
+	env: CloudflareEnv,
+	token: string | undefined,
+): Promise<{ user: typeof users.$inferSelect; sessionId: string } | null> {
+	if (!token) return null;
+	// Authentication always reads the primary: a read-replica session could still honor a
+	// session another device just revoked — no bookmark covers other clients' writes.
+	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
+	const tokenHash = await hashSessionToken(token);
+	const [result] = await db.select({ user: users, sessionId: sessions.id })
+		.from(sessions)
+		.innerJoin(users, eq(users.id, sessions.userId))
+		.where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+		.limit(1);
+	return result ?? null;
 }
 
 export async function getSessionFromToken(

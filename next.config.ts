@@ -32,6 +32,9 @@ const nextConfig: NextConfig = {
 				: {},
 	},
   allowedDevOrigins: ['mail.dev'],
+	// Page payloads hold no mail (pages fetch their own data), so one already fetched is reused and a click does not
+	// wait for the server again.
+	experimental: { serverActions: { bodySizeLimit: "100mb" }, staleTimes: { dynamic: 300, static: 300 } },
 	typescript: {
     // !! WARN !!
     // Dangerously allow production builds to successfully complete

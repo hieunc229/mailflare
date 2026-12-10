@@ -26,7 +26,8 @@ const mock = new Map([
   ["@/components/mailbox-provider", `export function useSelectedMailbox() { return globalThis.__signatureTestMailboxes; }`],
   ["@/components/compose/compose-context", `export function useCompose() { return { showNotice() {} }; }`],
   ["@/lib/auth/client", `export const AUTH_SESSION_CHANGED_EVENT = "auth-session-changed";
-export function authFetch(...args) { return globalThis.__signatureTestFetch(...args); }`],
+export function authFetch(...args) { return globalThis.__signatureTestFetch(...args); }
+export function getAuthHeaders(headers) { return new Headers(headers); }`],
   ["@/lib/messages/detail-cache", `export function clearMessageDetailCache() {}`],
   ["@/components/compose/utils", `
 export async function fetchDraft() { throw new Error("No draft to load in this test"); }
@@ -109,7 +110,7 @@ const requests = [];
 globalThis.__signatureTestFetch = async (url, options = {}) => {
   const method = options.method || "GET";
   requests.push({ url, method, payload: options.body ? JSON.parse(options.body) : null });
-  if (url === "/api/attachment-policy") return response({ maxMb: 25, cloudThresholdBytes: 3000000 });
+  if (url === "/api/attachment-policy") return response({ maxMb: 100, multipartThresholdBytes: 20 * 1024 * 1024, mimeBudgetBytes: 19000000 });
   if (url === "/api/drafts" && method === "POST") return response({ draft: { id: "draft-1" } });
   if (url === "/api/drafts/draft-1" && method === "PATCH") return response({ draft: { id: "draft-1" } });
   return response({ error: "Unexpected route" }, 500);

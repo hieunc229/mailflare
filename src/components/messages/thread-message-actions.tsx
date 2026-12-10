@@ -9,8 +9,8 @@ import { useLanguage } from "@/components/language-provider";
 import { confirmDestructive, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Toolbar, ToolbarButton } from "@/design-system";
 import {
 	blockMessageContact,
-	createForwardDraft,
-	createReplyDraft,
+	prepareForwardDraft,
+	prepareReplyDraft,
 	getMoveMessageActions,
 	getReplyRecipients,
 	canBlockSenderDomain,
@@ -33,7 +33,7 @@ export function ThreadMessageActions({
 	starOnly = false,
 }: ThreadMessageActionsProps) {
 	const { t } = useLanguage();
-	const { openDraftComposer } = useCompose();
+	const { openPreparedDraft } = useCompose();
 	const notes = useConversationNotes();
 	const noteCount = notes?.notes.filter((note) => note.messageId === message.id).length ?? 0;
 	const [starred, setStarred] = useState(message.starred);
@@ -64,11 +64,10 @@ export function ThreadMessageActions({
 		}
 	}
 
-	async function onReply(mode: ReplyMode) {
-		setPending(true);
+	function onReply(mode: ReplyMode) {
 		setError(null);
 		try {
-			const draftId = await createReplyDraft({
+			const prepared = prepareReplyDraft({
 				mailboxId,
 				senderAddress: message.fromAddr,
 				ownAddress: replyFromAddress,
@@ -79,30 +78,29 @@ export function ThreadMessageActions({
 				recipients: getReplyRecipients(message, ownAddresses, mode),
 				threading: getReplyThreading(message),
 			});
-			openDraftComposer(draftId);
+			setPending(true);
+			void prepared.created.catch(() => {}).finally(() => setPending(false));
+			openPreparedDraft(prepared);
 		} catch (nextError) {
 			setError(nextError instanceof Error ? nextError.message : t("message.error.reply"));
-		} finally {
-			setPending(false);
 		}
 	}
 
-	async function onForward() {
-		setPending(true);
+	function onForward() {
 		setError(null);
 		try {
-			const draftId = await createForwardDraft({
+			const prepared = prepareForwardDraft({
 				mailboxId,
 				ownAddress: replyFromAddress,
 				message,
 				bodyText: message.textBody,
 				bodyHtml: message.htmlBody,
 			});
-			openDraftComposer(draftId);
+			setPending(true);
+			void prepared.created.catch(() => {}).finally(() => setPending(false));
+			openPreparedDraft(prepared);
 		} catch (nextError) {
 			setError(nextError instanceof Error ? nextError.message : t("message.error.forward"));
-		} finally {
-			setPending(false);
 		}
 	}
 
@@ -164,7 +162,7 @@ export function ThreadMessageActions({
 				aria-pressed={starred}
 				disabled={pending}
 				onClick={() => void onToggleStar()}
-				icon={<Star className={starred ? "h-4 w-4 fill-amber-400 text-amber-400" : "h-4 w-4"} />}
+				icon={<Star weight={starred ? "fill" : undefined} className={starred ? "h-4 w-4 text-amber-400" : "h-4 w-4"} />}
 			/>
 			{!starOnly && (
 				<>

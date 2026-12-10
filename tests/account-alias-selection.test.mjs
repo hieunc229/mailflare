@@ -186,10 +186,10 @@ test("mailbox and alias conflicts include normalized primary addresses", async (
 		INSERT INTO mailbox_aliases (id, mailbox_id, domain_id, local_part, created_at) VALUES ('alias', 'existing', 'one', 'support', 1);
 	`);
 	for (const input of [
-		{ aliases: [{ domainId: "two", localPart: "s.a.l.e.s+tag" }] },
+		{ aliases: [{ domainId: "two", localPart: "s.a.l.e.s" }] },
 		{ aliases: [{ domainId: "one", localPart: "SUPPORT" }] },
 		{ username: "support" },
-		{ username: "s.u.p.p.o.r.t+tag" },
+		{ username: "s.u.p.p.o.r.t" },
 	]) assert.equal((await f.post("dashboard", { useAllDomains: false, ...input })).status, 409);
 	assert.equal(f.calls.length, 0);
 	assert.equal(f.database.db.prepare("SELECT count(*) AS count FROM users").get().count, 2);

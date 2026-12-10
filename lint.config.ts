@@ -6,6 +6,7 @@ const designSystemMigrated = [
   "src/app/**/activity/page.tsx",
   "src/components/messages/message-source-dialog.tsx",
   "src/components/message-actions/message-actions.tsx",
+  "src/components/message-actions/message-reply-bar.tsx",
   "src/components/messages/bulk-message-toolbar.tsx",
   "src/design-system/patterns/**",
   "src/app/**/plugins/page.tsx",
@@ -22,7 +23,7 @@ function designSystemRules(level: "off" | "warn" | "error") {
     "no-restricted-imports": level === "off" ? "off" as const : [level, {
       "patterns": [
         {
-          "group": ["@radix-ui/*", "@hugeicons/*"],
+          "group": ["@radix-ui/*", "@phosphor-icons/*"],
           "message": "Use components from `@/design-system` (icons: `@/components/icons`). See src/design-system/DESIGN_SYSTEM.md."
         },
         {
@@ -208,7 +209,9 @@ const lintConfig = {
         "src/design-system/primitives/**",
         "src/design-system/lint/**",
         "src/components/ui/**",
-        "src/components/icons.tsx"
+        "src/components/icons.tsx",
+        "src/components/icons-types.d.ts",
+        "src/components/icons-utils.ts"
       ],
       "rules": designSystemRules("off")
     },

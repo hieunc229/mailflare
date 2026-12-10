@@ -15,13 +15,15 @@ import { getEmailAddress } from "@/lib/email/address";
 import { sendMailboxAutoReply } from "@/lib/email/auto-reply";
 import { isOthersDraft } from "@/lib/email/draft-access";
 import { recordDsnBounces } from "@/lib/deliverability/suppression";
-import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import { getMailboxAccessLevel, getMessageWithAccess } from "@/lib/mailboxes/access";
 import { listMessageAttachments, storeMessageAttachments } from "@/lib/email/attachments";
+import { getMessageThreadForAnchor } from "@/lib/email/thread-view";
 import { registerInboundInvite } from "@/lib/calendar/invite-store";
 import { inboundAttachmentLimitReason } from "@/lib/email/inbound-attachments";
 import { inboundMessageId } from "@/lib/email/inbound-id";
 import { extractUnsubscribeLinkFromBody, extractUnsubscribeUrlFromRaw, getUnsubscribeUrlFromRawR2Key } from "@/lib/email/unsubscribe";
 import { resolveThreadId } from "@/lib/email/threading";
+import { applyFolderLabel } from "@/lib/labels/service";
 import { normalizeMessageId } from "@/lib/email/thread-lookup";
 import type { SessionUser } from "@/lib/auth/types";
 import { analyzeSpam } from "@/lib/spam/engine";
@@ -175,7 +177,9 @@ export async function processInboundMessage(
 	const status = destination.status === "received" && spamAnalysis?.verdict === "spam"
 		? "spam"
 		: destination.status;
-	const folderId = status === "spam" ? null : destination.folderId;
+	// A routing rule that names a folder applies that label. The message stays in the inbox.
+	const filedLabelId = status === "spam" || status === "trash" ? null : destination.folderId;
+	const folderId = null;
 	// A contact the database cannot hold (e.g. an over-long address) must not lose the mail.
 	const contact = await upsertContactFromAddress(env, {
 		userId: decision.mailbox.userId,
@@ -244,8 +248,8 @@ export async function processInboundMessage(
 			spamAnalyzedAt: spamAnalysis ? new Date() : null,
 			spamAnalysisError,
 		}).onConflictDoNothing().returning({ id: messages.id });
+		if (filedLabelId) await applyFolderLabel(db, decision.mailbox.mailboxId, threadId || messageId, filedLabelId);
 		if (!inserted.length) return;
-
 		await storeMessageAttachments(env, messageId, parsed.attachments);
 		if (status !== "spam" && status !== "trash") {
 			await registerInboundInvite(env, { userId: decision.mailbox.userId, mailboxId: decision.mailbox.mailboxId, messageId, senderAddress: fromAddr, attachments: parsed.attachments });
@@ -284,6 +288,7 @@ export async function processInboundMessage(
 				userId: decision.mailbox.userId,
 				deliveredAddress,
 				fromAddress: fromAddr,
+				envelopeFrom: payload.from,
 				incomingMessageId: parsed.messageId,
 				headers: payload.headers,
 			});
@@ -374,13 +379,15 @@ export async function getMessageWithBody(env: CloudflareEnv, userId: string, mes
 	};
 }
 
-export async function getMessageWithBodyForUser(env: CloudflareEnv, user: SessionUser, messageId: string) {
+export async function getMessageWithBodyForUser(env: CloudflareEnv, user: SessionUser, messageId: string, includeThread = false) {
 	const db = getDb(env);
-	const [message] = await db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
-	if (!message?.mailboxId || isOthersDraft(message, user.id)) return null;
-	const access = await getMailboxAccessLevel(db, user, message.mailboxId);
-	if (!access?.canRead) return null;
-	const [scheduledJob, contactNames, attachments, unsubscribe] = await Promise.all([
+	const found = await getMessageWithAccess(db, user, messageId);
+	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return null;
+	const message = { ...found.message, mailboxId: found.access.mailbox.id };
+	const threadRequest = includeThread && message.threadId
+		? getMessageThreadForAnchor(env, { ...message, viewerId: user.id }, true)
+		: null;
+	const [scheduledJob, contactNames, attachments, unsubscribe, thread] = await Promise.all([
 		message.direction === "outbound" && message.status === "queued"
 			? db
 				.select({ scheduledAt: outboundJobs.scheduledAt })
@@ -388,20 +395,32 @@ export async function getMessageWithBodyForUser(env: CloudflareEnv, user: Sessio
 				.where(and(eq(outboundJobs.messageId, messageId), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
 				.limit(1)
 			: Promise.resolve([]),
-		getMessageContactNames(env, message.userId, message.fromAddr, message.toAddr),
-		listMessageAttachments(env, messageId),
+		threadRequest ? null : getMessageContactNames(env, message.userId, message.fromAddr, message.toAddr),
+		threadRequest ? null : listMessageAttachments(env, messageId),
 		getUnsubscribeUrlFromRawR2Key(env, message.rawR2Key),
+		threadRequest,
 	]);
 	const { rawR2Key, textBody, htmlBody, ...header } = message;
 	void rawR2Key;
 	return {
-		message: { ...header, ...contactNames },
+		message: {
+			...header,
+			...(thread ? { fromContactName: thread.anchor.fromContactName, toContactName: thread.anchor.toContactName } : contactNames),
+		},
 		body: { textBody: textBody ?? null, htmlBody: htmlBody ?? null },
-		attachments,
+		attachments: thread?.anchor.attachments ?? attachments ?? [],
+		...(includeThread ? { thread: thread?.messages ?? [] } : {}),
 		unsubscribeUrl: unsubscribe?.url ?? null,
 		unsubscribeViaBody: unsubscribe ? null : extractUnsubscribeLinkFromBody(htmlBody, textBody),
 		scheduledAt: scheduledJob[0]?.scheduledAt?.toISOString() ?? null,
 	};
+}
+
+export async function getMessageBodyForUser(env: CloudflareEnv, user: SessionUser, messageId: string) {
+	const db = getDb(env);
+	const found = await getMessageWithAccess(db, user, messageId);
+	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return null;
+	return { body: { textBody: found.message.textBody, htmlBody: found.message.htmlBody } };
 }
 
 export async function getMessageMetadataForUser(env: CloudflareEnv, user: SessionUser, messageId: string) {

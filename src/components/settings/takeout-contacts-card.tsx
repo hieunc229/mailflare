@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoHint } from "@/design-system";
 import clsx from "clsx";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -121,7 +122,7 @@ export function TakeoutContactsCard({ sources }: TakeoutContactsCardProps) {
 					: mailbox
 					? <p className="text-xs leading-5 text-neutral-500">{t("importPage.takeoutDataContactsTo", { mailbox })}</p>
 					: <p role="status" className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">{t("importPage.selectMailboxFirst")}</p>}
-				<p className="text-xs leading-5 text-neutral-500">{t("importPage.takeoutDataContactsNote")}</p>
+				<p className="text-xs leading-5 text-neutral-500">{t("importPage.takeoutDataContactsNote")} <InfoHint text={t("importPage.takeoutDataContactsNoteInfo")} /></p>
 			</fieldset>
 			{hasVcard && (
 				<label className="flex items-center gap-2 text-sm text-neutral-700">

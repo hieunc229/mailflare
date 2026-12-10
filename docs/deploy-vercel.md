@@ -150,7 +150,7 @@ Add `INBOUND_WEBHOOK_SECRET`, `SMOKE_TO` and `SMOKE_API_KEY` to also test delive
 | --- | --- |
 | Live updates | None; lists refresh every 30 seconds. Web Push works with `VAPID_*`. |
 | API requests | 4.5 MB. The web app works around it; REST, MCP and JMAP clients cannot. JMAP uploads: 4 MB. |
-| Attachments | 25 MB per message |
+| Attachments | Up to the 100 MB admin cap, uploaded in parts; files too large for the message go as download cards |
 | IMAP import | Not available; import `.eml`, `.mbox` or Google Takeout files |
 | Rate limits | Counted per instance if the database or Redis is unreachable |
 | Vercel Blob | No custom metadata (an unnamed JMAP upload loses its name); abandoned Drive uploads expire on Vercel's schedule |

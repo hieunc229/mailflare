@@ -2,6 +2,8 @@
 
 Send mail and manage domains, accounts, mailboxes, calendars and bookings from your own code.
 
+The calendar also syncs both ways with phone and desktop calendar apps over CalDAV (and contacts over CardDAV) once an administrator turns it on; see [Calendar and contacts sync](caldav-carddav.md).
+
 ## Create API keys
 
 | Key | Create it in | Scopes |
@@ -72,12 +74,12 @@ Threaded reply:
 | --- | --- |
 | `/api/v1/send` JSON body | 40 MiB (about 30 MB of files) |
 | Composer attachments | 10 files |
-| Outgoing per file and total | Admin sets on **General**: 1 MB up to 25 MB (Workers) or 50 MB (Node/Docker); default 25 MB |
+| Outgoing per file and total | Admin sets on **General**: 1 MB up to 100 MB; default 100 MB. Files over 20 MB upload in 64 MiB parts straight to storage |
 | Incoming | 25 MB decoded attachments (and a count limit), else rejected. Cloudflare also caps the raw message at 25 MiB. |
 
-**Cloudflare sending** caps the whole message at 5 MiB (25 MiB to verified addresses), 50 recipients, 998-character subject and 16 KB headers. Files over 3 MB, or over the message budget, become download links valid 30 days. **Anyone with the link can download.** Admins can change the sentence above the links on **General** (`{days}` is the lifetime; empty removes the sentence, not the links). It defaults to the sender's language.
+**Cloudflare sending** allows a whole encoded message of up to 25 MiB (files stay attached up to the admin's direct-attach limit, 20 MB by default), 50 recipients, 998-character subject and 16 KB headers. Files past that limit become download cards valid 30 days. **Anyone with the link can download.** 
 
-Resend and SES attach files directly, and use links above 20 MB.
+Resend and SES follow the same direct-attach limit (never above Gmail's 25 MB), and use download cards beyond that. Admins set it on **General** from 1 to 25 MB.
 
 The web composer sends HTML with a plain-text copy. Quotes are wrapped in `<div class="mailflare-quote" data-mailflare-quote="1">`.
 
@@ -215,7 +217,7 @@ On a mailbox's settings page, **Generate masked address** creates a random alias
 | --- | --- |
 | `GET /api/calendar/events?start=&end=` | List an ISO 8601 range (default next 31 days); series appear once |
 | `POST /api/calendar/events` | `{ title, startsAt, endsAt, description?, location?, attendees?, color?, repeat?, repeatDays?, timeZone?, mailboxId?, from? }` |
-| `PATCH /api/calendar/events/[eventId]` | Update; use an occurrence ID or `effectiveFrom` to change from there on |
+| `PATCH /api/calendar/events/[eventId]` | Update an event or series. For a repeating event, pass an occurrence ID or `effectiveFrom` to change it from that occurrence onward. An event whose repeat was set in another app has `repeat: "custom"` and an `rrule`; it is edited as a whole series, and sending another `repeat` replaces the rule. Only its time of day may change; a `startsAt` on another day answers 409. Like `POST`, the response carries `inviteErrors` when some updated invitations could not be sent |
 | `DELETE /api/calendar/events/[eventId]` | Delete an event, or a series from an occurrence |
 
 Auth: session, or a key with `calendar:read` / `calendar:write`. Invitations also need `send` on the mailbox.
@@ -246,7 +248,7 @@ Open **Booking** to create an event type: name, link, duration, location, weekda
 **JMAP** is an open protocol for mail apps (RFC 8620, 8621).
 
 1. Create an app password under **Settings → App passwords** and pick mailboxes ([security](security.md#app-passwords)).
-2. Point the client to `/.well-known/jmap` (redirects to `/jmap/session`).
+2. Point the client to `/.well-known/jmap`. A GET without credentials redirects to `/jmap/session`; a GET with credentials returns the session there. The discovery URL also accepts JMAP POST requests and OPTIONS preflights. If the client asks for a full session URL, copy it from **Settings → App passwords**.
 3. Authenticate with Bearer, or HTTP Basic with the key as password (any username).
 
 **Use HTTPS.** Plain HTTP works but exposes the key.

@@ -205,7 +205,7 @@ test("live regions stay mounted while empty and applied actions announce politel
 	assert.ok(card.querySelector(`#${describedBy}`));
 });
 
-test("the stack anchors in the content column, clears the mobile compose button and is keyboard reachable", async (t) => {
+test("the stack anchors at the bottom left, clears the mobile compose button and is keyboard reachable", async (t) => {
 	const app = await mount(t);
 	await act(async () => show());
 	await ui.flush();
@@ -215,7 +215,7 @@ test("the stack anchors in the content column, clears the mobile compose button 
 	assert.equal(region.getAttribute("aria-label"), "Message action notifications");
 	const classes = region.className;
 	assert.match(classes, /z-30/);
-	assert.match(classes, /--sidebar-width/);
+	assert.match(classes, /md:\[inset-inline-start:1\.5rem\]/);
 	assert.match(classes, /bottom-\[max\(5rem/);
 	assert.match(classes, /env\(safe-area-inset-bottom/);
 

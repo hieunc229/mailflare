@@ -18,6 +18,10 @@ for (const key of ["window", "document", "HTMLElement", "Element", "Node", "Even
 	globalThis[key] = key === "window" ? dom.window : dom.window[key];
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.ResizeObserver = class {
+	observe() {}
+	disconnect() {}
+};
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
 
@@ -272,7 +276,8 @@ test("refresh keeps the current filters and page, and preserves the selection", 
 		],
 		counts: [() => jsonResponse(countsBody())],
 	});
-	const { container, cleanup } = await renderPage(true);
+	// Only the full-width list pages with buttons; the split view scrolls continuously.
+	const { container, cleanup } = await renderPage();
 	t.after(cleanup);
 
 	await act(async () => {

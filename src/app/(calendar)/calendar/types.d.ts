@@ -13,11 +13,15 @@ export type CalendarEvent = {
   repeatDays: string;
   repeatAnchorDay: number | null;
   repeatUntil: string | null;
+  /** A whole-day event: starts at midnight of its first day and ends at midnight after its last. */
+  allDay?: boolean;
   /** Step between recurrences: every N days/weeks/months/years. */
   repeatInterval?: number | null;
   /** Weekday (0-6) and week (1-5, -1 = last) of an nth-weekday monthly repeat. */
   repeatWeekday?: number | null;
   repeatWeek?: number | null;
+  /** RFC 5545 rule of a custom repeat (set in another app); present exactly when `repeat` is "custom". */
+  rrule?: string | null;
   excludedOccurrences: string;
   reminderMinutes?: number | null;
   timeZone?: string | null;

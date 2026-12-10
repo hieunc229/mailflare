@@ -53,6 +53,7 @@ export function createNodeRuntime(): NodeRuntime {
 		LOGIN_RATE_LIMIT: openRateLimiter(20, 60),
 		DEVICE_LOGIN_RATE_LIMIT: openRateLimiter(10, 60),
 		DAV_RATE_LIMIT: openRateLimiter(600, 60),
+		DAV_WRITE_RATE_LIMIT: openRateLimiter(120, 60),
 		AGENT_RATE_LIMIT: openRateLimiter(120, 60),
 		B2_KEY_ID: optional("B2_KEY_ID"),
 		B2_APPLICATION_KEY: optional("B2_APPLICATION_KEY"),
@@ -76,6 +77,7 @@ export function createNodeRuntime(): NodeRuntime {
 		// Whether a reverse proxy sits in front: its x-forwarded-proto is then trusted (server/index.ts).
 		TRUST_PROXY: optional("TRUST_PROXY"),
 		INBOUND_WEBHOOK_SECRET: optional("INBOUND_WEBHOOK_SECRET"),
+		BACKUP_RECOVERY_SECRET: optional("BACKUP_RECOVERY_SECRET"),
 		// Resend provider settings (src/lib/email/outbound-provider.ts, resend-api.ts): the key fallback and a
 		// Resend-compatible API, read from env on Workers and passed through here for the Node runtime.
 		RESEND_BASE_URL: optional("RESEND_BASE_URL"),

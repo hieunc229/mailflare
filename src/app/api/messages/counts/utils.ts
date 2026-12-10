@@ -37,7 +37,7 @@ export function buildMessageCounts(rows: MessageCountRow[]): MessageCounts {
 		const weight = row.total ?? 1;
 		const folder = getMessageFolder(row);
 		const unread = row.direction === "inbound" && !row.read;
-		if (row.starred) {
+		if (row.starred && row.status !== "trash" && row.status !== "spam") {
 			folders.starred.total += weight;
 			if (unread) folders.starred.unread += weight;
 		}

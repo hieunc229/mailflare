@@ -24,7 +24,7 @@ await build({
 	format: "esm",
 	target: "node22",
 	tsconfig: join(root, "tsconfig.json"),
-	external: ["better-sqlite3", "drizzle-orm", "drizzle-orm/*", "cloudflare:workers", "postal-mime", "mimetext"],
+	external: ["better-sqlite3", "drizzle-orm", "drizzle-orm/*", "cloudflare:workers", "postal-mime"],
 	logLevel: "silent",
 });
 

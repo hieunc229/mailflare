@@ -7,7 +7,7 @@ import {
 	confirmDestructive, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 	DialogTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, durationSteps,
 	EmptyState, Field, IconButton, InfoRow, Input, Label, List, ListRow, PageHeader, Panel, PanelSection,
-	ProgressBar, radiusSteps, ResizeHandle, SectionHeading, Select, shadowSteps, Skeleton, SkeletonRows,
+	ProgressBar, radiusSteps, ResizeHandle, Section, SectionGroup, SectionHeading, Select, shadowSteps, Skeleton, SkeletonRows,
 	spacingSteps, Spinner, Switch, Textarea, textSteps, Tooltip, weightSteps, zLayer, easeEmphasized,
 	DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
 	DropdownMenuSubContent, DropdownMenuSubTrigger, Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow,
@@ -136,6 +136,7 @@ export function Gallery() {
 						<Panel padding="none" className="border border-line">none</Panel>
 					</Demo>
 					<Demo title="Headings"><PageHeader title="Page header" description="Description" /><SectionHeading title="Level 2" description="Description" /><SectionHeading level={3} title="Level 3" description="Description" /></Demo>
+					<Demo title="SectionGroup and Section"><div className="w-full"><SectionGroup title="Group title" description="Related settings, one tile each."><Section title="First section" description="One setting.">Content</Section><Section title="Second section">Content</Section></SectionGroup></div></Demo>
 					<Demo title="Field"><Field label="Field" htmlFor="gallery-field" hint="Hint"><Input id="gallery-field" /></Field><Field label="Spacing md" htmlFor="gallery-field-md" spacing="md"><Input id="gallery-field-md" /></Field></Demo>
 					<Demo title="Alert">{tones.flatMap((tone) => (["inline", "banner"] as const).map((shape) => <Alert key={`${tone}-${shape}`} tone={tone} shape={shape}>{tone} {shape}</Alert>))}</Demo>
 					<Demo title="InfoRow and EmptyState"><InfoRow><Archive className="h-4 w-4" /><span className="text-sm text-fg">Information</span></InfoRow><EmptyState>Nothing here.</EmptyState></Demo>

@@ -108,7 +108,7 @@ Only verified reports add totals, sources and alerts. Others appear only as a co
 - **Routing:** `resolveIncomingMail` returns `{ action: "report" }`. A `processing` row is saved first; an interrupted run is marked `failed`.
 - **XML:** matched by local name; handles spaced closing tags, quoted `>`, numeric character references and CDATA.
 - **Writes:** batches of 50 statements, under 100 parameters each.
-- **Tables:** `domain_deliverability`, `deliverability_reports`, `dmarc_daily_stats`, `deliverability_alerts` (SQLite migration `0098`, PostgreSQL/MySQL `0022`). All are in backups; `dmarc_daily_stats` without its `id`. The record Mailflare created is kept in `domain_deliverability.dmarc_created_record`.
+- **Tables:** `domain_deliverability`, `deliverability_reports`, `dmarc_daily_stats`, `deliverability_alerts` (SQLite migration `0100`, PostgreSQL/MySQL `0024`). All are in backups; `dmarc_daily_stats` without its `id`. The record Mailflare created is kept in `domain_deliverability.dmarc_created_record`.
 - **Routes:** `/api/deliverability/[domainId]`, plus `/reports`, `/dmarc`, `/alerts/[alertId]`. Need a session and domain admin; changes need same origin.
 
 ## Troubleshooting

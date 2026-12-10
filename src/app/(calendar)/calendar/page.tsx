@@ -1,22 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { confirmDestructive } from "@/components/ui/confirm-dialog";
+import { confirmDestructive } from "@/design-system";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import toast, { Toaster } from "react-hot-toast";
-import { AlignLeft, CalendarPlus2, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, MapPin, Palette, Bell, Plus, Repeat2, Trash2, UsersRound, X } from "@/components/icons";
+import toast from "react-hot-toast";
+import { AppToaster } from "@/components/app-toaster";
+import { AlignLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, MapPin, Palette, Bell, Plus, Trash2, UsersRound, X } from "@/components/icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Button, Checkbox, Input, Radio, Select, Textarea } from "@/design-system";
 import { RouteLoadingBarPortal } from "@/components/route-loading-bar-portal";
 import { authFetch } from "@/lib/auth/client";
 import { formatUserDate, getUserTimeZone, parseUserDateTimeLocal } from "@/lib/time/utils";
 import { normalizeCalendarColor } from "@/lib/calendar/colors";
 import { REMINDER_MINUTE_OPTIONS } from "@/lib/calendar/reminder-utils";
 import { DEFAULT_REPEAT_DAYS, parseCalendarRepeatDays } from "@/lib/calendar/recurrence";
+import { sameZonedDay } from "@/lib/calendar/repeat-fields";
 import { DEFAULT_FOLDER_COLOR, FOLDER_COLOR_OPTIONS } from "@/lib/folders/colors";
 import type { TranslationKey } from "@/lib/i18n/types";
 import type { CalendarRepeat } from "@/lib/calendar/types";
@@ -39,8 +39,8 @@ import {
 } from "./utils";
 import clsx from "clsx";
 import { DialogFrame } from "@/components/dialog-frame";
-import { Select } from "@/components/ui/select";
 
+const eventBoxClass = "h-10 rounded-lg border border-transparent bg-surface-muted px-3 text-sm shadow-none hover:bg-surface-strong focus:border-blue-600 focus:bg-surface";
 const eventFieldClass = "h-9 border-transparent bg-transparent px-2 shadow-none hover:bg-white/60 focus:border-blue-600 focus:bg-white focus:shadow-sm";
 // The header slot is a node in the layout; it never changes once mounted, so there is nothing to subscribe to.
 const subscribeToHeaderSlot = () => () => {};
@@ -88,6 +88,13 @@ export default function CalendarPage() {
   const [repeatWeekday, setRepeatWeekday] = useState<number | null>(null);
   const [repeatWeek, setRepeatWeek] = useState<number | null>(null);
   const [monthlyMode, setMonthlyMode] = useState<"day" | "weekday">("day");
+  const [customRepeatOpen, setCustomRepeatOpen] = useState(false);
+  const [endsMode, setEndsMode] = useState<"never" | "on" | "after">("never");
+  const [endsOn, setEndsOn] = useState("");
+  const [endsAfter, setEndsAfter] = useState(12);
+  // Only a change made in the editor is sent; otherwise the stored end stays exactly as it was.
+  const [endsTouched, setEndsTouched] = useState(false);
+  const [customDraft, setCustomDraft] = useState<{ unit: "daily" | "weekly" | "monthly" | "yearly"; interval: number; mode: "day" | "weekday"; week: number; weekday: number; ends: "never" | "on" | "after"; endsOn: string; endsAfter: number }>({ unit: "weekly", interval: 1, mode: "day", week: 1, weekday: 1, ends: "never", endsOn: "", endsAfter: 12 });
   const [reminderMinutes, setReminderMinutes] = useState<number | null>(null);
   const [occurrenceResponses, setOccurrenceResponses] = useState<Record<string, CalendarOccurrenceResponse[]>>({});
   const overridesRef = useRef<Map<string, CalendarOccurrenceOverride[]> | undefined>(undefined);
@@ -98,6 +105,7 @@ export default function CalendarPage() {
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [durationOptionsOpen, setDurationOptionsOpen] = useState(false);
+  const [allDay, setAllDay] = useState(false);
   const [adding, setAdding] = useState(false);
   const [closingEventEditor, setClosingEventEditor] = useState(false);
   const [guests, setGuests] = useState("");
@@ -223,15 +231,95 @@ export default function CalendarPage() {
     setRepeatWeekday(null);
     setRepeatWeek(null);
     setMonthlyMode("day");
+    setEndsMode("never");
+    setEndsOn("");
+    setEndsAfter(12);
+    setEndsTouched(false);
     setReminderMinutes(null);
     setGuests("");
     setLocation("");
     setDescription("");
     setStartsAt(formatLocalDateTime(start));
     setEndsAt(formatLocalDateTime(new Date(start.getTime() + 60 * 60_000)));
+    setAllDay(false);
     setDurationOptionsOpen(false);
     setClosingEventEditor(false);
     setAdding(true);
+  }
+
+  const dayKey = (value: string) => value.slice(0, 10);
+  const shiftDay = (key: string, days: number) => new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)) + days)).toISOString().slice(0, 10);
+  const daysBetween = (from: string, to: string) => Math.round((Date.UTC(Number(to.slice(0, 4)), Number(to.slice(5, 7)) - 1, Number(to.slice(8, 10))) - Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1, Number(from.slice(8, 10)))) / 86_400_000);
+  /** The last day of an all-day event: its end is stored as midnight after it. */
+  const allDayLastDay = endsAt ? shiftDay(dayKey(endsAt), -1) : "";
+  function chooseAllDay(on: boolean) {
+    setAllDay(on);
+    const first = dayKey(startsAt);
+    if (on) {
+      const endKey = dayKey(endsAt);
+      const last = endsAt.slice(11, 16) === "00:00" && endKey > first ? shiftDay(endKey, -1) : endKey < first ? first : endKey;
+      setStartsAt(`${first}T00:00`);
+      setEndsAt(`${shiftDay(last, 1)}T00:00`);
+    } else {
+      setStartsAt(`${first}T09:00`);
+      setEndsAt(`${first}T10:00`);
+    }
+  }
+  function chooseStartDate(value: string) {
+    if (!value) return;
+    if (allDay) {
+      const last = allDayLastDay < value ? value : allDayLastDay;
+      setStartsAt(`${value}T00:00`);
+      setEndsAt(`${shiftDay(last, 1)}T00:00`);
+      return;
+    }
+    // The end keeps its distance in days from the start, so moving the date moves the whole event.
+    const offset = daysBetween(dayKey(startsAt), dayKey(endsAt));
+    setStartsAt(`${value}T${startsAt.slice(11, 16)}`);
+    setEndsAt(`${shiftDay(value, offset)}T${endsAt.slice(11, 16)}`);
+  }
+  const hasCustomShape = (repeat === "daily" || repeat === "weekly" || repeat === "monthly" || repeat === "yearly") && (repeatInterval > 1 || (repeat === "monthly" && monthlyMode === "weekday") || endsMode !== "never");
+  const repeatSelectValue = hasCustomShape ? "__custom" : repeat;
+  function chooseRepeat(value: string) {
+    if (value === "__custom") {
+      const anchor = parseUserDateTimeLocal(startsAt);
+      const unit = repeat === "daily" || repeat === "weekly" || repeat === "monthly" || repeat === "yearly" ? repeat : "weekly";
+      setCustomDraft({ unit, interval: unit === repeat ? repeatInterval : 1, mode: monthlyMode, week: repeatWeek ?? 1, weekday: repeatWeekday ?? (anchor ? anchor.getDay() : 1), ends: endsMode, endsOn: endsOn || (anchor ? formatLocalDateTime(addDays(anchor, 365)).slice(0, 10) : ""), endsAfter });
+      setCustomRepeatOpen(true);
+      return;
+    }
+    setRepeat(value as CalendarRepeat);
+    if (value !== "custom") { setRepeatInterval(1); setMonthlyMode("day"); setEndsMode("never"); setEndsTouched(true); }
+  }
+  function applyCustomRepeat() {
+    setRepeat(customDraft.unit);
+    setRepeatInterval(Math.min(999, Math.max(1, customDraft.interval)));
+    const nth = customDraft.unit === "monthly" && customDraft.mode === "weekday";
+    setMonthlyMode(nth ? "weekday" : "day");
+    if (nth) { setRepeatWeek(customDraft.week); setRepeatWeekday(customDraft.weekday); }
+    setEndsMode(customDraft.ends);
+    setEndsOn(customDraft.endsOn);
+    setEndsAfter(Math.min(999, Math.max(1, customDraft.endsAfter)));
+    setEndsTouched(true);
+    setCustomRepeatOpen(false);
+  }
+  /** When the repeat stops (exclusive): undefined leaves a phone-made rule alone, null means it never stops, a bad choice is "invalid". */
+  function repeatEnd(start: Date, end: Date, interval: number, week: number | null, weekday: number | null, anchorDay: number | null): Date | null | undefined | "invalid" {
+    if (repeat === "custom") return undefined;
+    if (repeat === "none") return null;
+    if (!endsTouched) return undefined;
+    if (endsMode === "never") return null;
+    if (endsMode === "on") {
+      const [year, month, day] = endsOn.split("-").map(Number);
+      if (!year || !month || !day) return "invalid";
+      const next = parseUserDateTimeLocal(`${new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)}T00:00`);
+      return next && next > start ? next : "invalid";
+    }
+    const count = Math.min(999, Math.max(1, endsAfter));
+    const series = { ...(editing ?? {}), id: "ends-after", startsAt: start.toISOString(), endsAt: end.toISOString(), repeat, repeatDays: JSON.stringify(repeatDays), repeatInterval: interval, repeatWeekday: week == null ? null : weekday, repeatWeek: week, repeatAnchorDay: anchorDay, repeatUntil: null, rrule: null, excludedOccurrences: "[]", responseStatus: null } as unknown as CalendarEvent;
+    const limit = new Date(start.getTime() + 400 * 366 * 86_400_000);
+    const starts = expandCalendarEvents([series], start, limit).map((occurrence) => new Date(occurrence.startsAt));
+    return starts.length >= count ? new Date(starts[count - 1].getTime() + 1) : null;
   }
 
   async function addEvent() {
@@ -241,9 +329,18 @@ export default function CalendarPage() {
       const editedEnd = editing && endsAt === formatLocalDateTime(new Date(editing.endsAt)) ? new Date(editing.endsAt) : parseUserDateTimeLocal(endsAt);
       if (!editedStart || !editedEnd || editedEnd <= editedStart) { toast.error(t("calendar.invalidTimes")); return; }
       const movingToPast = Boolean(editing && editing.repeat !== "none" && editedStart.getTime() < Date.now() && editedStart.getTime() !== new Date(editing.startsAt).getTime());
-      const effectiveFrom = editing && editing.repeat !== "none" && !movingToPast ? new Date() : null;
+      // A custom repeat that stays custom is edited as a whole series (it cannot be split), so the edit moves the series by the same amount.
+      const keepsCustom = editing?.repeat === "custom" && repeat === "custom";
+      const effectiveFrom = editing && editing.repeat !== "none" && !movingToPast && !keepsCustom ? new Date() : null;
       let savedStart = editedStart;
       let savedEnd = editedEnd;
+      if (editing && keepsCustom && !movingToPast) {
+        if (!sameZonedDay(editedStart, new Date(editing.startsAt), getUserTimeZone())) { toast.error(t("calendar.repeat.customDayLocked")); return; }
+        const shift = editedStart.getTime() - new Date(editing.startsAt).getTime();
+        const seriesStart = new Date(editing.seriesStartsAt ?? editing.startsAt).getTime();
+        savedStart = new Date(seriesStart + shift);
+        savedEnd = new Date(seriesStart + shift + editedEnd.getTime() - editedStart.getTime());
+      }
       if (editing && effectiveFrom) {
         const next = rescheduleCalendarOccurrence(editing, editedStart, editedEnd, effectiveFrom, overridesFor(editing));
         if (!next) { toast.error(t("calendar.noFuture")); return; }
@@ -258,11 +355,13 @@ export default function CalendarPage() {
       const repeatAnchorDay = editing?.repeat === "monthly" && startsAt.slice(0, 10) === formatLocalDateTime(new Date(editing.startsAt)).slice(0, 10)
         ? editing.repeatAnchorDay ?? calendarAnchorDay(editing, new Date(editing.seriesStartsAt ?? editing.startsAt))
         : calendarAnchorDay(editing, editedStart);
+      const repeatUntil = repeatEnd(savedStart, savedEnd, interval, week, weekday, repeatAnchorDay);
+      if (repeatUntil === "invalid") { toast.error(t("calendar.customRepeat.endInvalid")); return; }
       const response = await authFetch(editing ? `/api/calendar/events/${editing.id}` : "/api/calendar/events", {
         method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title, startsAt: savedStart.toISOString(), endsAt: savedEnd.toISOString(), color, repeat, repeatDays, repeatAnchorDay, repeatInterval: interval, repeatWeekday: weekday, repeatWeek: week, reminderMinutes, effectiveFrom: effectiveFrom?.toISOString(), moveOccurrenceToPast: movingToPast, attendees: guests.split(","),
+          title, startsAt: savedStart.toISOString(), endsAt: savedEnd.toISOString(), color, allDay, repeat, repeatDays, repeatAnchorDay, repeatUntil: repeatUntil === undefined ? undefined : repeatUntil?.toISOString() ?? null, repeatInterval: interval, repeatWeekday: weekday, repeatWeek: week, reminderMinutes, effectiveFrom: effectiveFrom?.toISOString(), moveOccurrenceToPast: movingToPast, attendees: guests.split(","),
           timeZone: getUserTimeZone(),
           description,
           location,
@@ -321,12 +420,22 @@ export default function CalendarPage() {
     setRepeatInterval(Number.isInteger(event.repeatInterval) && (event.repeatInterval as number) >= 1 && (event.repeatInterval as number) <= 999 ? event.repeatInterval as number : 1);
     const hasNth = event.repeat === "monthly" && event.repeatWeekday != null && event.repeatWeek != null;
     setMonthlyMode(hasNth ? "weekday" : "day");
+    if (event.repeatUntil && event.repeat !== "custom") {
+      setEndsMode("on");
+      setEndsOn(formatLocalDateTime(new Date(new Date(event.repeatUntil).getTime() - 1)).slice(0, 10));
+    } else {
+      setEndsMode("never");
+      setEndsOn("");
+    }
+    setEndsAfter(12);
+    setEndsTouched(false);
     setRepeatWeekday(hasNth ? event.repeatWeekday ?? null : null);
     setRepeatWeek(hasNth ? event.repeatWeek ?? null : null);
     setLocation(event.location ?? "");
     setDescription(event.description ?? "");
     setStartsAt(formatLocalDateTime(new Date(event.startsAt)));
     setEndsAt(formatLocalDateTime(new Date(event.endsAt)));
+    setAllDay(event.allDay === true);
     setDurationOptionsOpen(false);
     setGuests(JSON.parse(event.attendees || "[]").join(", "));
     setClosingEventEditor(false);
@@ -349,9 +458,17 @@ export default function CalendarPage() {
     let saved = false;
     try {
       const movingToPast = event.repeat !== "none" && startsAt.getTime() < Date.now();
-      const effectiveFrom = event.repeat !== "none" && !movingToPast ? new Date() : null;
+      const effectiveFrom = event.repeat !== "none" && event.repeat !== "custom" && !movingToPast ? new Date() : null;
       let savedStart = startsAt;
       let savedEnd = endsAt;
+      if (event.repeat === "custom" && !movingToPast) {
+        // A custom repeat cannot be split, so dragging one occurrence moves the whole series by the same amount, within its day.
+        if (!sameZonedDay(startsAt, new Date(event.startsAt), getUserTimeZone())) { toast.error(t("calendar.repeat.customDayLocked")); return; }
+        const shift = startsAt.getTime() - new Date(event.startsAt).getTime();
+        const seriesStart = new Date(event.seriesStartsAt ?? event.startsAt).getTime();
+        savedStart = new Date(seriesStart + shift);
+        savedEnd = new Date(seriesStart + shift + endsAt.getTime() - startsAt.getTime());
+      }
       if (effectiveFrom) {
         const next = rescheduleCalendarOccurrence(event, startsAt, endsAt, effectiveFrom, overridesFor(event));
         if (!next) { toast.error(t("calendar.noFuture")); return; }
@@ -471,7 +588,7 @@ export default function CalendarPage() {
 
   return (
     <div className={clsx("flex h-full min-h-0 flex-col bg-[#f6f8fc] pl-3 max-md:pl-0 lg:flex-row transition-[gap] duration-200 ease-in-out motion-reduce:transition-none", minimal ? "gap-0" : "gap-3")}>
-      <Toaster position="bottom-left" />
+      <AppToaster />
       <h1 className="sr-only">{t("account.calendar")}</h1>
       {loading && <RouteLoadingBarPortal />}
       {headerTarget && createPortal(
@@ -642,108 +759,46 @@ export default function CalendarPage() {
                 <div className="min-w-0" onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget)) setDurationOptionsOpen(false);
                 }}>
-                  <div className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] sm:gap-2">
-                    <label className="relative block min-w-0 text-sm">
-                      <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 font-medium text-neutral-500">{t("calendar.from")}</span>
-                      <Input type="datetime-local" value={startsAt} onFocus={() => setDurationOptionsOpen(true)} onChange={(event) => setStartsAt(event.target.value)} aria-label={t("calendar.fromLabel")} className={`${eventFieldClass} pl-14`} />
-                    </label>
-                    <div aria-hidden="true" className="h-px w-full self-center bg-neutral-200 sm:h-6 sm:w-px" />
-                    <label className="relative block min-w-0 text-sm">
-                      <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 font-medium text-neutral-500">{t("calendar.to")}</span>
-                      <Input type="datetime-local" value={endsAt} onFocus={() => setDurationOptionsOpen(true)} onChange={(event) => setEndsAt(event.target.value)} aria-label={t("calendar.toLabel")} className={`${eventFieldClass} pl-14`} />
-                    </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input type="date" value={dayKey(startsAt)} onChange={(event) => chooseStartDate(event.target.value)} aria-label={t("calendar.fromLabel")} className={clsx(eventBoxClass, "min-w-44 flex-1")} />
+                    {allDay ? (
+                      <>
+                        <span aria-hidden="true" className="text-neutral-500">–</span>
+                        <Input type="date" min={dayKey(startsAt)} value={allDayLastDay} onChange={(event) => { if (event.target.value && event.target.value >= dayKey(startsAt)) setEndsAt(`${shiftDay(event.target.value, 1)}T00:00`); }} aria-label={t("calendar.toLabel")} className={clsx(eventBoxClass, "min-w-44 flex-1")} />
+                      </>
+                    ) : (
+                      <>
+                        <Input type="time" value={startsAt.slice(11, 16)} onFocus={() => setDurationOptionsOpen(true)} onChange={(event) => { if (event.target.value) setStartsAt(`${dayKey(startsAt)}T${event.target.value}`); }} aria-label={t("calendar.fromLabel")} className={clsx(eventBoxClass, "min-w-28 flex-1")} />
+                        <span aria-hidden="true" className="text-neutral-500">–</span>
+                        <Input type="time" value={endsAt.slice(11, 16)} onFocus={() => setDurationOptionsOpen(true)} onChange={(event) => { if (event.target.value) setEndsAt(`${dayKey(endsAt)}T${event.target.value}`); }} aria-label={t("calendar.toLabel")} className={clsx(eventBoxClass, "min-w-28 flex-1")} />
+                      </>
+                    )}
                   </div>
-                  {durationOptionsOpen && <div className="flex flex-wrap gap-1 pt-1" aria-label={t("calendar.setDuration")}>
+                  <label className="flex w-fit items-center gap-3 px-2 pt-2 text-sm text-neutral-700">
+                    <Checkbox checked={allDay} onChange={(event) => chooseAllDay(event.target.checked)} />
+                    {t("calendar.allDay")}
+                  </label>
+                  {durationOptionsOpen && !allDay && <div className="flex flex-wrap gap-1 pt-1" aria-label={t("calendar.setDuration")}>
                     {([15, 30, 60, 1440] as const).map((minutes) => ({ minutes, label: t(`calendar.dur.${minutes}`) })).map((preset) => (
                       <Button key={preset.minutes} type="button" variant="ghost" disabled={!parseUserDateTimeLocal(startsAt)} onClick={() => { setEndsAt(eventEndAfterMinutes(startsAt, preset.minutes)); setDurationOptionsOpen(false); }} className="h-7 rounded-full px-2 text-xs text-neutral-600 hover:bg-neutral-100">
                         {preset.label}
                       </Button>
                     ))}
                   </div>}
-                </div>
-              </div>
-              <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">
-                <Bell aria-hidden="true" className="mt-2 h-5 w-5 text-neutral-600" />
-                <div className="relative min-w-0">
-                  <Select value={reminderMinutes ?? ""} containerClassName="contents" onChange={(event) => setReminderMinutes(event.target.value === "" ? null : Number(event.target.value))} aria-label={t("calendar.reminder")}
-                    className="h-9 rounded-md border border-transparent pl-2 pr-2 text-sm text-neutral-700 hover:bg-neutral-50 focus-visible:border-blue-600 focus-visible:bg-white">
-                    <option value="">{t("calendar.reminder.none")}</option>
-                    {REMINDER_MINUTE_OPTIONS.map((minutes) => (
-                      <option key={minutes} value={minutes}>{t(`calendar.reminder.m${minutes}` as TranslationKey)}</option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-              <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">
-                <Repeat2 aria-hidden="true" className="mt-2 h-5 w-5 text-neutral-600" />
-                <div className="min-w-0">
-                  <div className="relative">
-                    <Select value={repeat} onChange={(event) => setRepeat(event.target.value as CalendarRepeat)} aria-label={t("calendar.repeat")} containerClassName="contents"
-                    className="h-9 rounded-md border border-transparent pl-2 pr-2 text-sm text-neutral-700 hover:bg-neutral-50 focus-visible:border-blue-600 focus-visible:bg-white">
-                    <option value="none">{t("calendar.repeat.none")}</option>
-                    <option value="daily">{t("calendar.repeat.daily")}</option>
-                    <option value="weekly">{t("calendar.repeat.weekly")}</option>
-                    <option value="monthly">{t("calendar.repeat.monthly")}</option>
-                    <option value="yearly">{t("calendar.repeat.yearly")}</option>
-                    <option value="weekdays">{t("calendar.repeat.weekdays")}</option>
+                  <div className="w-fit min-w-64 max-w-full pt-2">
+                    <Select value={repeatSelectValue} valuePrefix={repeatSelectValue === "none" ? undefined : `${t("calendar.repeat")} `} onChange={(event) => chooseRepeat(event.target.value)} aria-label={t("calendar.repeat")} containerClassName="contents"
+                      className={eventBoxClass}>
+                      <option value="none">{t("calendar.repeat.none")}</option>
+                      <option value="daily">{t("calendar.repeat.daily")}</option>
+                      <option value="weekly">{t("calendar.repeat.weekly")}</option>
+                      <option value="monthly">{t("calendar.repeat.monthly")}</option>
+                      <option value="yearly">{t("calendar.repeat.yearly")}</option>
+                      <option value="weekdays">{t("calendar.repeat.weekdays")}</option>
+                      {editing?.repeat === "custom" && <option value="custom">{t("calendar.repeat.custom")}</option>}
+                      <option value="__custom">{t("calendar.repeat.customEdit")}</option>
                     </Select>
-                  </div>
-                  {repeat !== "none" && (
-                    <label className="flex items-center gap-2 px-2 pt-1 text-xs text-neutral-600">
-                      <span>{t("calendar.repeatInterval")}</span>
-                      <Input type="number" min={1} max={999} value={repeatInterval} onChange={(event) => {
-                        const next = Number(event.target.value);
-                        setRepeatInterval(Number.isInteger(next) ? Math.min(999, Math.max(1, next)) : 1);
-                      }} aria-label={t("calendar.repeatInterval")} className="h-7 w-20 px-2 text-xs" />
-                      <span>{t(`calendar.intervalUnit.${repeat}` as TranslationKey)}</span>
-                    </label>
-                  )}
-                  {repeat === "monthly" && (
-                    <div role="group" aria-label={t("calendar.repeat")} className="flex flex-wrap gap-1.5 px-2 pt-1">
-                      <button type="button" aria-pressed={monthlyMode === "day"} onClick={() => setMonthlyMode("day")}
-                        className={clsx("rounded-full px-2.5 py-1 text-xs font-medium", monthlyMode === "day" ? "bg-blue-600 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200")}>
-                        {t("calendar.monthlyMode.day")}
-                      </button>
-                      <button type="button" aria-pressed={monthlyMode === "weekday"} onClick={() => {
-                        setMonthlyMode("weekday");
-                        if (repeatWeekday == null) {
-                          const anchor = parseUserDateTimeLocal(startsAt);
-                          setRepeatWeekday(anchor ? anchor.getDay() : 1);
-                        }
-                        if (repeatWeek == null) setRepeatWeek(1);
-                      }}
-                        className={clsx("rounded-full px-2.5 py-1 text-xs font-medium", monthlyMode === "weekday" ? "bg-blue-600 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200")}>
-                        {t("calendar.monthlyMode.weekday")}
-                      </button>
-                    </div>
-                  )}
-                  {repeat === "monthly" && monthlyMode === "weekday" && (
-                    <div className="flex flex-wrap items-center gap-2 px-2 pt-1">
-                      <label className="text-xs text-neutral-600">
-                        <span className="mr-1">{t("calendar.repeatWeek")}</span>
-                        <Select value={repeatWeek ?? ""} onChange={(event) => setRepeatWeek(event.target.value === "" ? null : Number(event.target.value))} aria-label={t("calendar.repeatWeek")} containerClassName="contents"
-                          className="h-7 rounded-md border border-neutral-200 bg-white px-1 text-xs">
-                          <option value={1}>{t("calendar.repeatWeek.1")}</option>
-                          <option value={2}>{t("calendar.repeatWeek.2")}</option>
-                          <option value={3}>{t("calendar.repeatWeek.3")}</option>
-                          <option value={4}>{t("calendar.repeatWeek.4")}</option>
-                          <option value={5}>{t("calendar.repeatWeek.5")}</option>
-                          <option value={-1}>{t("calendar.repeatWeek.last")}</option>
-                        </Select>
-                      </label>
-                      <label className="text-xs text-neutral-600">
-                        <span className="mr-1">{t("calendar.repeatWeekday")}</span>
-                        <Select value={repeatWeekday ?? ""} onChange={(event) => setRepeatWeekday(event.target.value === "" ? null : Number(event.target.value))} aria-label={t("calendar.repeatWeekday")} containerClassName="contents"
-                          className="h-7 rounded-md border border-neutral-200 bg-white px-1 text-xs">
-                          {WEEKDAY_OPTIONS.map((day) => (
-                            <option key={day.value} value={day.value}>{t(`weekday.${day.value}` as TranslationKey)}</option>
-                          ))}
-                        </Select>
-                      </label>
-                    </div>
-                  )}
                   {repeat === "weekdays" && (
-                    <div role="group" aria-label={t("calendar.repeatOnWeekdays")} className="flex flex-wrap gap-1.5 px-2 pt-1">
+                    <div role="group" aria-label={t("calendar.repeatOnWeekdays")} className="flex flex-wrap gap-1.5 pt-2">
                       {WEEKDAY_OPTIONS.map((day) => (
                         <button key={day.value} type="button" aria-label={t("calendar.repeatOn", { day: t(`weekday.${day.value}` as TranslationKey) })} aria-pressed={repeatDays.includes(day.value)}
                           onClick={() => setRepeatDays((selected) => selected.includes(day.value) ? selected.filter((value) => value !== day.value) : [...selected, day.value].sort((a, b) => a - b))}
@@ -753,6 +808,19 @@ export default function CalendarPage() {
                       ))}
                     </div>
                   )}
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">
+                <Bell aria-hidden="true" className="mt-2 h-5 w-5 text-neutral-600" />
+                <div className="relative min-w-0">
+                  <Select value={reminderMinutes ?? ""} containerClassName="contents" onChange={(event) => setReminderMinutes(event.target.value === "" ? null : Number(event.target.value))} aria-label={t("calendar.reminder")}
+                    className={`${eventFieldClass} border text-sm`}>
+                    <option value="">{t("calendar.reminder.none")}</option>
+                    {REMINDER_MINUTE_OPTIONS.map((minutes) => (
+                      <option key={minutes} value={minutes}>{t(`calendar.reminder.m${minutes}` as TranslationKey)}</option>
+                    ))}
+                  </Select>
                 </div>
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3">
@@ -793,6 +861,76 @@ export default function CalendarPage() {
         </div>,
         document.body,
       )}
+
+      {adding && customRepeatOpen && createPortal(
+        <div className="dialog-overlay fixed inset-0 z-[130] flex items-center justify-center bg-black/35 p-4 dark:bg-black/55">
+          <DialogFrame label={t("calendar.customRepeat.title")} onClose={() => setCustomRepeatOpen(false)} className="dialog-content w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
+            <h2 className="text-xl font-medium text-neutral-900">{t("calendar.customRepeat.title")}</h2>
+            <div className="mt-5 space-y-4">
+              <div className="flex items-center gap-2 text-sm text-neutral-700">
+                <span>{t("calendar.repeatInterval")}</span>
+                <Input type="number" min={1} max={999} value={customDraft.interval} onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setCustomDraft((draft) => ({ ...draft, interval: Number.isInteger(next) ? Math.min(999, Math.max(1, next)) : 1 }));
+                }} aria-label={t("calendar.repeatInterval")} className="h-9 w-20 px-2 text-sm" />
+                <Select value={customDraft.unit} onChange={(event) => setCustomDraft((draft) => ({ ...draft, unit: event.target.value as typeof draft.unit }))} aria-label={t("calendar.customRepeat.unit")} containerClassName="contents"
+                  className="h-9 rounded-md border border-neutral-200 bg-white px-2 text-sm">
+                  {(["daily", "weekly", "monthly", "yearly"] as const).map((unit) => <option key={unit} value={unit}>{t(`calendar.intervalUnit.${unit}` as TranslationKey)}</option>)}
+                </Select>
+              </div>
+              {customDraft.unit === "monthly" && (
+                <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-700">
+                  <Select value={customDraft.mode} onChange={(event) => setCustomDraft((draft) => ({ ...draft, mode: event.target.value as "day" | "weekday" }))} aria-label={t("calendar.repeat")} containerClassName="contents"
+                    className="h-9 rounded-md border border-neutral-200 bg-white px-2 text-sm">
+                    <option value="day">{t("calendar.monthlyMode.day")}</option>
+                    <option value="weekday">{t("calendar.monthlyMode.weekday")}</option>
+                  </Select>
+                  {customDraft.mode === "weekday" && (
+                    <>
+                      <Select value={customDraft.week} onChange={(event) => setCustomDraft((draft) => ({ ...draft, week: Number(event.target.value) }))} aria-label={t("calendar.repeatWeek")} containerClassName="contents"
+                        className="h-9 rounded-md border border-neutral-200 bg-white px-2 text-sm">
+                        {[1, 2, 3, 4, 5].map((week) => <option key={week} value={week}>{t(`calendar.repeatWeek.${week}` as TranslationKey)}</option>)}
+                        <option value={-1}>{t("calendar.repeatWeek.last")}</option>
+                      </Select>
+                      <Select value={customDraft.weekday} onChange={(event) => setCustomDraft((draft) => ({ ...draft, weekday: Number(event.target.value) }))} aria-label={t("calendar.repeatWeekday")} containerClassName="contents"
+                        className="h-9 rounded-md border border-neutral-200 bg-white px-2 text-sm">
+                        {WEEKDAY_OPTIONS.map((day) => <option key={day.value} value={day.value}>{t(`weekday.${day.value}` as TranslationKey)}</option>)}
+                      </Select>
+                    </>
+                  )}
+                </div>
+              )}
+              <fieldset className="space-y-2 text-sm text-neutral-700">
+                <legend className="mb-2">{t("calendar.customRepeat.ends")}</legend>
+                <label className="flex items-center gap-3">
+                  <Radio name="repeat-ends" checked={customDraft.ends === "never"} onChange={() => setCustomDraft((draft) => ({ ...draft, ends: "never" }))} />
+                  {t("calendar.customRepeat.never")}
+                </label>
+                <label className="flex items-center gap-3">
+                  <Radio name="repeat-ends" checked={customDraft.ends === "on"} onChange={() => setCustomDraft((draft) => ({ ...draft, ends: "on" }))} />
+                  <span className="w-12">{t("calendar.customRepeat.on")}</span>
+                  <Input type="date" value={customDraft.endsOn} disabled={customDraft.ends !== "on"} onChange={(event) => setCustomDraft((draft) => ({ ...draft, endsOn: event.target.value }))} aria-label={t("calendar.customRepeat.on")} className="h-9 w-40 px-2 text-sm" />
+                </label>
+                <label className="flex items-center gap-3">
+                  <Radio name="repeat-ends" checked={customDraft.ends === "after"} onChange={() => setCustomDraft((draft) => ({ ...draft, ends: "after" }))} />
+                  <span className="w-12">{t("calendar.customRepeat.after")}</span>
+                  <Input type="number" min={1} max={999} value={customDraft.endsAfter} disabled={customDraft.ends !== "after"} onChange={(event) => {
+                    const next = Number(event.target.value);
+                    setCustomDraft((draft) => ({ ...draft, endsAfter: Number.isInteger(next) ? Math.min(999, Math.max(1, next)) : 1 }));
+                  }} aria-label={t("calendar.customRepeat.after")} className="h-9 w-20 px-2 text-sm" />
+                  <span>{t("calendar.customRepeat.occurrences")}</span>
+                </label>
+              </fieldset>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setCustomRepeatOpen(false)}>{t("common.cancel")}</Button>
+              <Button type="button" onClick={applyCustomRepeat}>{t("common.done")}</Button>
+            </div>
+          </DialogFrame>
+        </div>,
+        document.body,
+      )}
+
     </div>
   );
 }

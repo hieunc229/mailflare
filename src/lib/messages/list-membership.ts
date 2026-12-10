@@ -31,7 +31,7 @@ export function messageMatchesFolder(
 		// folder/snooze branch, so snoozed messages stay in the folder.
 		return state.status === "received" && state.folderId === folderId;
 	}
-	if (folder === "starred") return state.starred;
+	if (folder === "starred") return state.starred && state.status !== "trash" && state.status !== "spam";
 	if (folder === "inbox") {
 		return state.status === "received"
 			&& state.folderId == null

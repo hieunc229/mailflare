@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadComposePreferences, Skeleton, Switch, updateComposePreferences, type PluginSlotProps } from "@mailflare/plugin-sdk/ui";
+import { loadComposePreferences, SettingRow, Skeleton, Switch, updateComposePreferences, type PluginSlotProps } from "@mailflare/plugin-sdk/ui";
 import { useStrings } from "./use-strings";
 
 /** Whether new messages start with read receipts on. */
@@ -42,16 +42,12 @@ export function TrackingDefaultSetting(_props: PluginSlotProps["settings.compose
 
 	return (
 		<div>
-			<label className="flex items-start gap-3 rounded-xl bg-surface-subtle p-4">
-				<span className="flex-1">
-					<span className="block text-sm font-medium text-fg">{t("settings.compose.trackOpensTitle")}</span>
-					<span className="mt-1 block text-sm text-fg-muted">{t("settings.compose.trackOpensDescription")}</span>
-				</span>
-				{loading ? <Skeleton className="h-6 w-12 rounded-full" /> : (
+			<SettingRow label={t("settings.compose.trackOpensTitle")} description={t("settings.compose.trackOpensDescription")} info={t("settings.compose.trackOpensDescriptionInfo")}>
+				{loading ? <div className="flex md:justify-end"><Skeleton className="h-6 w-12 rounded-full" /></div> : (
 					<Switch checked={enabled} disabled={saving} onCheckedChange={change} aria-label={t("settings.compose.trackOpensTitle")} />
 				)}
-			</label>
-			{error && <p role="alert" className="px-4 pt-2 text-sm text-danger">{t(error === "migration" ? "domains.tracking.migrationRequired" : "domains.tracking.requestFailed")}</p>}
+			</SettingRow>
+			{error && <p role="alert" className="text-sm text-danger">{t(error === "migration" ? "domains.tracking.migrationRequired" : "domains.tracking.requestFailed")}</p>}
 		</div>
 	);
 }

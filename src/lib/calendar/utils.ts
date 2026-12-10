@@ -7,6 +7,9 @@ type CalendarInvitationInput = {
 	startsAt: Date;
 	endsAt: Date;
 	uid: string;
+	/** Whole-day event: start and end are written as dates (end exclusive) in `timeZone`, with no time of day. */
+	allDay?: boolean;
+	timeZone?: string | null;
 	/** PUBLISH is a plain event to add to a calendar, without organizer or RSVP. */
 	method?: "REQUEST" | "CANCEL" | "PUBLISH";
 	organizer?: string;
@@ -16,7 +19,9 @@ type CalendarInvitationInput = {
 	/** Revision of this invitation: 0 for a new UID, bumped on every update so guests ignore stale mail. */
 	sequence: number;
 	/** Recurrence of the series; absent or "none" writes no RRULE. */
-	repeat?: "none" | "daily" | "weekly" | "monthly" | "weekdays" | "yearly";
+	repeat?: "none" | "daily" | "weekly" | "monthly" | "weekdays" | "yearly" | "custom";
+	/** RFC 5545 rule written as is when `repeat` is "custom" (a repeat set in another app). */
+	rrule?: string | null;
 	/** Listed weekdays (0-6) of a weekdays repeat. */
 	repeatDays?: number[];
 	/** Month day (1-31) of a plain monthly repeat. */
@@ -38,6 +43,7 @@ const INVITE_BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 function invitationRecurrenceRule(input: CalendarInvitationInput): string | null {
 	if (!input.repeat || input.repeat === "none") return null;
+	if (input.repeat === "custom") return input.rrule ? `RRULE:${input.rrule.replace(/^RRULE:/i, "").replace(/[\u0000-\u001f\u007f]/g, "")}` : null;
 	const parts: string[] = [];
 	// A listed-days repeat steps day by day, so its interval is always 1 and never written.
 	const interval = input.repeat === "weekdays" ? 1 : input.repeatInterval;
@@ -54,11 +60,19 @@ function invitationRecurrenceRule(input: CalendarInvitationInput): string | null
 		parts.push("FREQ=WEEKLY", `BYDAY=${days.map((day) => INVITE_BYDAY[day]).join(",")}`);
 	}
 	if (Number.isInteger(interval) && (interval as number) > 1) parts.push(`INTERVAL=${interval}`);
-	if (input.repeatUntil) parts.push(`UNTIL=${formatIcsUtc(input.repeatUntil)}`);
+	if (input.repeatUntil) parts.push(`UNTIL=${input.allDay ? icsDateIn(new Date(input.repeatUntil.getTime() - 1), input.timeZone) : formatIcsUtc(input.repeatUntil)}`);
 	return `RRULE:${parts.join(";")}`;
 }
 
+function icsDateIn(value: Date, timeZone: string | null | undefined): string {
+	let zone = "UTC";
+	try { if (timeZone) { new Intl.DateTimeFormat("en", { timeZone }); zone = timeZone; } } catch { zone = "UTC"; }
+	return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(value).replace(/-/g, "");
+}
+
 export function createCalendarInvitation(input: CalendarInvitationInput): ArrayBuffer {
+	const allDay = input.allDay === true;
+	const dateTime = (name: string, value: Date) => (allDay ? `${name};VALUE=DATE:${icsDateIn(value, input.timeZone)}` : `${name}:${formatIcsUtc(value)}`);
 	const organizer = input.method !== "PUBLISH" && input.organizer && isIcsAddress(input.organizer) ? input.organizer : null;
 	const sequence = Number.isSafeInteger(input.sequence) && (input.sequence as number) >= 0 ? (input.sequence as number) : 0;
 	const stamp = formatIcsUtc(new Date());
@@ -66,16 +80,16 @@ export function createCalendarInvitation(input: CalendarInvitationInput): ArrayB
 	const excluded = [...new Set((input.excludedOccurrences ?? []).filter((ms) => Number.isSafeInteger(ms) && ms >= 0))].sort((a, b) => a - b);
 	const organizerLine = organizer ? [`ORGANIZER:mailto:${organizer}`] : [];
 	const attendeeLines = organizer ? (input.attendees ?? []).filter((address) => isIcsAddress(address)).map((address) => `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${address}`) : [];
-	const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mailflare//Calendar//EN", "CALSCALE:GREGORIAN", `METHOD:${input.method ?? "REQUEST"}`, "BEGIN:VEVENT", `UID:${input.uid}@mailflare`, `DTSTAMP:${stamp}`, `SEQUENCE:${sequence}`, `DTSTART:${formatIcsUtc(input.startsAt)}`, `DTEND:${formatIcsUtc(input.endsAt)}`, `SUMMARY:${escapeIcsText(input.title)}`, `DESCRIPTION:${escapeIcsText(input.description)}`, `LOCATION:${escapeIcsText(input.location)}`,
+	const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mailflare//Calendar//EN", "CALSCALE:GREGORIAN", `METHOD:${input.method ?? "REQUEST"}`, "BEGIN:VEVENT", `UID:${input.uid}@mailflare`, `DTSTAMP:${stamp}`, `SEQUENCE:${sequence}`, dateTime("DTSTART", input.startsAt), dateTime("DTEND", input.endsAt), `SUMMARY:${escapeIcsText(input.title)}`, `DESCRIPTION:${escapeIcsText(input.description)}`, `LOCATION:${escapeIcsText(input.location)}`,
 		...(organizerLine),
 		...attendeeLines,
 		...(rule ? [rule] : []),
-		...(excluded.length ? [`EXDATE:${excluded.map((ms) => formatIcsUtc(new Date(ms))).join(",")}`] : []),
+		...(excluded.length ? [`${allDay ? "EXDATE;VALUE=DATE" : "EXDATE"}:${excluded.map((ms) => (allDay ? icsDateIn(new Date(ms), input.timeZone) : formatIcsUtc(new Date(ms)))).join(",")}`] : []),
 		// One best-effort reminder; -PTnM is always a valid DURATION, so large offsets stay in minutes.
 		...(input.reminderMinutes != null ? ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeIcsText(input.title)}`, `TRIGGER:-PT${input.reminderMinutes}M`, "END:VALARM"] : []),
 		"END:VEVENT"];
 	for (const override of input.overrides ?? []) {
-		lines.push("BEGIN:VEVENT", `UID:${input.uid}@mailflare`, `DTSTAMP:${stamp}`, `SEQUENCE:${sequence}`, `RECURRENCE-ID:${formatIcsUtc(override.recurrenceId)}`, `DTSTART:${formatIcsUtc(override.startsAt)}`, `DTEND:${formatIcsUtc(override.endsAt)}`, `SUMMARY:${escapeIcsText(input.title)}`, `DESCRIPTION:${escapeIcsText(input.description)}`, `LOCATION:${escapeIcsText(input.location)}`, ...organizerLine, ...attendeeLines, "END:VEVENT");
+		lines.push("BEGIN:VEVENT", `UID:${input.uid}@mailflare`, `DTSTAMP:${stamp}`, `SEQUENCE:${sequence}`, dateTime("RECURRENCE-ID", override.recurrenceId), dateTime("DTSTART", override.startsAt), dateTime("DTEND", override.endsAt), `SUMMARY:${escapeIcsText(input.title)}`, `DESCRIPTION:${escapeIcsText(input.description)}`, `LOCATION:${escapeIcsText(input.location)}`, ...organizerLine, ...attendeeLines, "END:VEVENT");
 	}
 	lines.push("END:VCALENDAR");
 	return new TextEncoder().encode(joinIcsLines(lines)).buffer as ArrayBuffer;

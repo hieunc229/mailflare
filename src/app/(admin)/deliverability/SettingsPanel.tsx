@@ -32,7 +32,7 @@ export function SettingsPanel({ settings, onChange }: Props) {
 		{ id: "ses" as const, label: "Amazon SES", connected: !!settings.feeds.ses },
 	];
 	return <section className="space-y-5 rounded-2xl bg-white p-5">
-		<div className="space-y-2">
+		<div data-setting-block="" className="space-y-2">
 			<label htmlFor="suppression-mode" className="block text-sm font-semibold text-neutral-900">{t("deliverability.mode.label")}</label>
 			<Select
 				id="suppression-mode"
@@ -48,7 +48,7 @@ export function SettingsPanel({ settings, onChange }: Props) {
 			</Select>
 			{!settings.canEdit && <p className="text-xs text-neutral-500">{t("deliverability.mode.readOnly")}</p>}
 		</div>
-		<div className="space-y-3">
+		<div data-setting-block="" className="space-y-3">
 			<h2 className="text-sm font-semibold text-neutral-900">{t("deliverability.feeds.title")}</h2>
 			<ul className="space-y-2">
 				{feeds.map((feed) => <li key={feed.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">

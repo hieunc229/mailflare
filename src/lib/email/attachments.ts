@@ -12,13 +12,23 @@ import type {
 	AttachmentMetadata,
 	StoredAttachment,
 } from "./attachment-types";
-import { DEFAULT_OUTBOUND_ATTACHMENT_MAX_MB, outgoingSizeError } from "./attachment-limits";
-import { getOutboundAttachmentMaxMb } from "./attachment-policy";
+import {
+	DEFAULT_OUTBOUND_ATTACHMENT_MAX_MB,
+	maxMimeAttachmentRawBytes,
+	MIME_LOAD_BUDGET_BYTES,
+	outgoingSizeError,
+} from "./attachment-limits";
+import { getDirectAttachMb, getOutboundAttachmentMaxMb } from "./attachment-policy";
 import { deleteUnreferencedObjects } from "@/lib/drive/shared-objects";
 
-export const MAX_ATTACHMENT_SIZE = 25_000_000;
-export const MAX_TOTAL_ATTACHMENT_SIZE = 25_000_000;
+/** The default outgoing cap, kept in bytes for callers that need a fixed ceiling. */
+export const MAX_ATTACHMENT_SIZE = DEFAULT_OUTBOUND_ATTACHMENT_MAX_MB * 1_000_000;
+export const MAX_TOTAL_ATTACHMENT_SIZE = DEFAULT_OUTBOUND_ATTACHMENT_MAX_MB * 1_000_000;
 export const MAX_ATTACHMENT_COUNT = 10;
+
+function attachmentSize(attachment: Pick<AttachmentContent, "content" | "size">): number {
+	return attachment.content?.byteLength ?? attachment.size ?? 0;
+}
 
 export function decodeBase64Content(content: string): ArrayBuffer {
 	const binary = atob(content.replace(/\s/g, ""));
@@ -54,12 +64,12 @@ export function sanitizeFilename(filename: string): string {
 	return `${truncateUtf8(normalized.slice(0, normalized.length - extension.length), MAX_FILENAME_BYTES - extension.length)}${extension}`;
 }
 
-/** Count and size checks for outgoing files against the administrator's limit (the 25 MB default when not given). */
+/** Count and size checks for outgoing files against the administrator's limit (the 100 MB default when not given). */
 export function validateAttachments(attachments: AttachmentContent[], maxMb = DEFAULT_OUTBOUND_ATTACHMENT_MAX_MB): void {
 	if (attachments.length > MAX_ATTACHMENT_COUNT) {
 		throw new Error(`A message can include at most ${MAX_ATTACHMENT_COUNT} attachments`);
 	}
-	const error = outgoingSizeError(attachments.map((attachment) => attachment.content.byteLength), maxMb);
+	const error = outgoingSizeError(attachments.map(attachmentSize), maxMb);
 	if (error) throw new Error(error);
 }
 
@@ -79,17 +89,28 @@ export async function storeMessageAttachments(
 			const filename = sanitizeFilename(attachment.filename);
 			const r2Key = `attachments/${messageId}/${id}/${filename}`;
 			const disposition = attachment.disposition ?? "attachment";
+			const size = attachmentSize(attachment);
 
-			await env.BUCKET.put(r2Key, attachment.content, {
-				httpMetadata: { contentType: attachment.type },
-				customMetadata: { filename, messageId },
-			});
+			if (attachment.content) {
+				await env.BUCKET.put(r2Key, attachment.content, {
+					httpMetadata: { contentType: attachment.type },
+					customMetadata: { filename, messageId },
+				});
+			} else {
+				// A draft's large file is copied as a stream, so it is never held in the Worker's memory.
+				const source = attachment.r2Key ? await env.BUCKET.get(attachment.r2Key) : null;
+				if (!source) throw new Error("Attachment content is unavailable");
+				await env.BUCKET.put(r2Key, source.body, {
+					httpMetadata: { contentType: attachment.type },
+					customMetadata: { filename, messageId },
+				});
+			}
 			stored.push({
 				id,
 				messageId,
 				filename,
 				type: attachment.type,
-				size: attachment.content.byteLength,
+				size,
 				disposition,
 				contentId: attachment.contentId ?? null,
 				r2Key,
@@ -99,7 +120,7 @@ export async function storeMessageAttachments(
 				messageId,
 				filename,
 				contentType: attachment.type,
-				size: attachment.content.byteLength,
+				size,
 				disposition,
 				contentId: attachment.contentId ?? null,
 				r2Key,
@@ -131,7 +152,7 @@ export async function copyMessageAttachments(
 		if (!object) continue;
 		const id = newId("att");
 		const r2Key = `attachments/${toMessageId}/${id}/${sanitizeFilename(row.filename)}`;
-		await env.BUCKET.put(r2Key, await object.arrayBuffer(), {
+		await env.BUCKET.put(r2Key, object.body, {
 			httpMetadata: { contentType: row.contentType },
 			customMetadata: { filename: row.filename, messageId: toMessageId },
 		});
@@ -171,12 +192,64 @@ export async function loadMessageAttachmentContents(
 		if (!object) continue;
 		result.push({
 			storageId: row.id,
+			r2Key: row.r2Key,
 			filename: row.filename,
 			type: row.contentType,
+			size: row.size,
 			content: await object.arrayBuffer(),
 			disposition: row.disposition as "attachment" | "inline",
 			contentId: row.contentId,
 		});
+	}
+	return result;
+}
+
+/** Attachments as references only: the send path loads just the files that can still be MIME-encoded. */
+export async function loadMessageAttachmentRefs(
+	env: CloudflareEnv,
+	messageId: string,
+): Promise<AttachmentContent[]> {
+	const db = getDb(env);
+	const rows = await db.select().from(messageAttachments).where(and(eq(messageAttachments.messageId, messageId), isNull(messageAttachments.trashedAt)));
+	return rows.map((row) => ({
+		storageId: row.id,
+		r2Key: row.r2Key,
+		filename: row.filename,
+		type: row.contentType,
+		size: row.size,
+		disposition: row.disposition as "attachment" | "inline",
+		contentId: row.contentId,
+	}));
+}
+
+
+/**
+ * Reads the files that might still fit a provider's encoded message budget, leaving larger ones as
+ * references that go out as download cards. The raw byte budget keeps a message with many mid-sized
+ * files from filling the Worker's 128 MB isolate. Called before a queued send is claimed, so a
+ * transient storage error can still be retried.
+ */
+export async function hydrateOutboundAttachmentContents(
+	env: CloudflareEnv,
+	attachments: AttachmentContent[],
+): Promise<AttachmentContent[]> {
+	let loaded = 0;
+	const maxRawBytes = maxMimeAttachmentRawBytes(await getDirectAttachMb(env));
+	const result: AttachmentContent[] = [];
+	for (const attachment of attachments) {
+		const size = attachmentSize(attachment);
+		if (attachment.content || !attachment.r2Key || size > maxRawBytes || loaded + size > MIME_LOAD_BUDGET_BYTES) {
+			result.push({ ...attachment, size });
+			continue;
+		}
+		const object = await env.BUCKET.get(attachment.r2Key);
+		if (!object) {
+			result.push({ ...attachment, size });
+			continue;
+		}
+		const content = await object.arrayBuffer();
+		loaded += content.byteLength;
+		result.push({ ...attachment, content, size: content.byteLength });
 	}
 	return result;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ThreadMessage } from "@/hooks/types";
+import { getMessagesChangedDetail } from "@/lib/messages/change-events";
 import { applyPendingToMessages, subscribePendingOverlay } from "@/lib/messages/field-store";
 import {
 	fetchMessageThread,
@@ -10,12 +11,12 @@ import {
 import type { UseMessageThreadResult } from "./conversation-thread-types";
 
 /** Loads every message in the conversation of `messageId`; refetches when mail changes. */
-export function useMessageThread(messageId: string, threadId: string | null | undefined): UseMessageThreadResult {
+export function useMessageThread(messageId: string, threadId: string | null | undefined, readerThread?: ThreadMessage[]): UseMessageThreadResult {
 	const [messages, setMessages] = useState<ThreadMessage[]>(
-		() => (threadId ? getCachedMessageThread(messageId) ?? [] : []),
+		() => readerThread ?? (threadId ? getCachedMessageThread(messageId) ?? [] : []),
 	);
 	const [loading, setLoading] = useState(
-		() => !!threadId && !getCachedMessageThread(messageId),
+		() => !!threadId && !readerThread && !getCachedMessageThread(messageId),
 	);
 
 	useEffect(() => {
@@ -44,7 +45,12 @@ export function useMessageThread(messageId: string, threadId: string | null | un
 				if (!cancelled && version === loadVersion) setLoading(false);
 			}
 		}
-		void load();
+		if (readerThread) {
+			setMessages(applyPendingToMessages(readerThread));
+			setLoading(false);
+		} else {
+			void load();
+		}
 		function patchReadState(event: Event) {
 			const detail = (event as CustomEvent<{ kind?: string; messageIds?: string[]; read?: boolean }>).detail;
 			if (detail?.kind !== "read" || !detail.messageIds?.length) return;
@@ -69,7 +75,9 @@ export function useMessageThread(messageId: string, threadId: string | null | un
 				};
 			})));
 		}
-		function scheduleLoad() {
+		function scheduleLoad(event: Event) {
+			const change = getMessagesChangedDetail(event);
+			if (change?.kind === "read" || change?.kind === "patch" || change?.localOnly) return;
 			if (document.visibilityState !== "visible") return;
 			if (refreshTimer) window.clearTimeout(refreshTimer);
 			refreshTimer = window.setTimeout(() => {
@@ -91,7 +99,7 @@ export function useMessageThread(messageId: string, threadId: string | null | un
 			unsubscribePending();
 			if (refreshTimer) window.clearTimeout(refreshTimer);
 		};
-	}, [messageId, threadId]);
+	}, [messageId, threadId, readerThread]);
 
 	return { messages: threadId ? messages : [], loading };
 }

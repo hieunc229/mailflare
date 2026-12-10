@@ -1,5 +1,6 @@
 "use client";
 
+import { Radio, SettingRow } from "@/design-system";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/auth/client";
@@ -81,32 +82,25 @@ export function SpamFilterSettings() {
 
 	return (
 		<div>
-			<label className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
-				<span className="flex-1">
-					<span className="block text-sm font-medium text-neutral-900">{t("settings.spam.title")}</span>
-					<span className="mt-1 block text-sm text-neutral-500">{t("settings.spam.description")}</span>
-				</span>
-				{!loaded ? <Skeleton className="h-6 w-11 rounded-full" /> : <Switch checked={enabled} disabled={loading} onCheckedChange={(value) => void updateEnabled(value)} aria-label={t("settings.spam.enable")} />}
-			</label>
-			<div role="radiogroup" aria-label={t("settings.spam.strictness")} className="mt-3 rounded-xl bg-neutral-50 p-4">
-				<p className="text-sm font-medium text-neutral-900">{t("settings.spam.strictness")}</p>
-				<p className="mt-1 text-sm text-neutral-500">{t("settings.spam.strictnessDescription")}</p>
-				<div className="mt-3 space-y-2">
+			<SettingRow label={t("settings.spam.title")} description={t("settings.spam.description")}>
+				{!loaded ? <div className="flex md:justify-end"><Skeleton className="h-6 w-11 rounded-full" /></div> : <Switch checked={enabled} disabled={loading} onCheckedChange={(value) => void updateEnabled(value)} aria-label={t("settings.spam.enable")} />}
+			</SettingRow>
+			<SettingRow label={t("settings.spam.strictness")} description={t("settings.spam.strictnessDescription")}>
+				<div role="radiogroup" aria-label={t("settings.spam.strictness")} className="space-y-2">
 					{STRICTNESS_OPTIONS.map((option) => (
-						<label key={option.value} className="flex cursor-pointer items-center gap-3">
-							{!loaded ? <Skeleton className="h-4 w-4 rounded-full" /> : <input
-								type="radio"
+						<label key={option.value} className="flex cursor-pointer items-center justify-end gap-3">
+							<span className="text-sm text-fg">{t(option.title)}</span>
+							{!loaded ? <Skeleton className="h-4 w-4 rounded-full" /> : <Radio
 								name="spam-strictness"
 								checked={strictness === option.value}
 								disabled={loading || !enabled}
 								onChange={() => void updateStrictness(option.value)}
 							/>}
-							<span className="text-sm text-neutral-900">{t(option.title)}</span>
 						</label>
 					))}
 				</div>
-			</div>
-			{error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{error}</p>}
+			</SettingRow>
+			{error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
 		</div>
 	);
 }

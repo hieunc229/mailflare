@@ -24,7 +24,7 @@ const NavigationContext = createContext<MessageDetailNavigationContextValue | nu
 /** Seed the invite cache once the detail is known, or right away when the attachment state is still unknown. */
 function warmMessageInvite(messageId: string, detail?: CachedMessageDetail) {
 	if (getCachedInviteCard(messageId) !== undefined) return;
-	if (detail?.attachments && !findInviteAttachment(detail.attachments)) return;
+	if (!detail?.attachments || !findInviteAttachment(detail.attachments)) return;
 	void fetchInviteCard(messageId).catch(() => {});
 }
 
@@ -33,7 +33,7 @@ export function MessageDetailNavigationProvider({ children, config, currentMessa
 	const [conversationView] = useConversationView();
 	const grouped = conversationView && config.folder !== "drafts";
 	const mailboxId = selectedMailbox?.id;
-	const key = `${config.folder}:${config.folderId ?? ""}:${mailboxId ?? "all"}:${grouped}`;
+	const key = `${config.folder}:${config.folderId ?? ""}:${config.labelId ?? ""}:${mailboxId ?? "all"}:${grouped}`;
 	const [snapshot, setSnapshot] = useState<MessageDetailNavigationSnapshot>({ key: "", entries: [] });
 	const [openedUnread, setOpenedUnread] = useState<OpenedUnreadMessages>({ key: "", ids: new Set() });
 	const recordUnread = useCallback((messageId: string) => {
@@ -75,6 +75,7 @@ export function MessageDetailNavigationProvider({ children, config, currentMessa
 		let cancelled = false;
 		const params = new URLSearchParams({ folder: config.folder });
 		if (config.folderId) params.set("folderId", config.folderId);
+		if (config.labelId) params.set("labelId", config.labelId);
 		if (mailboxId) params.set("mailboxId", mailboxId);
 		if (grouped) params.set("group", "thread");
 		params.set("around", requestAnchor);
@@ -90,7 +91,7 @@ export function MessageDetailNavigationProvider({ children, config, currentMessa
 				if (!cancelled) setSnapshot({ key, entries: [] });
 			});
 		return () => { cancelled = true; };
-	}, [config.folder, config.folderId, grouped, key, mailboxId, mailboxesLoading, requestAnchor]);
+	}, [config.folder, config.folderId, config.labelId, grouped, key, mailboxId, mailboxesLoading, requestAnchor]);
 
 	const unreadIds = openedUnread.key === key ? openedUnread.ids : null;
 	const droppedIds = dropped.key === key ? dropped.ids : null;
@@ -190,6 +191,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 					type="button"
 					variant="round"
 					size="round"
+					className="text-fg"
 					aria-label={t("message.nav.newer")}
 					disabled={!previousId}
 					onPointerEnter={() => prefetchMessage(previousId)}
@@ -197,10 +199,10 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 					onTouchStart={() => prefetchMessage(previousId, true)}
 					onClick={() => {
 						prefetchMessage(previousId, true);
-						if (previousId) router.push(`${hrefPrefix}/${previousId}`);
+						if (previousId) window.history.pushState(null, "", `${hrefPrefix}/${previousId}`);
 					}}
 				>
-					<ChevronLeft size={18} />
+					<ChevronLeft size={14} strokeWidth={4} />
 				</Button>
 			</Tooltip>
 			<Tooltip label={t("message.nav.older")}>
@@ -208,6 +210,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 					type="button"
 					variant="round"
 					size="round"
+					className="text-fg"
 					aria-label={t("message.nav.older")}
 					disabled={!nextId}
 					onPointerEnter={() => prefetchMessage(nextId)}
@@ -215,10 +218,10 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 					onTouchStart={() => prefetchMessage(nextId, true)}
 					onClick={() => {
 						prefetchMessage(nextId, true);
-						if (nextId) router.push(`${hrefPrefix}/${nextId}`);
+						if (nextId) window.history.pushState(null, "", `${hrefPrefix}/${nextId}`);
 					}}
 				>
-					<ChevronRight size={18} />
+					<ChevronRight size={14} strokeWidth={4} />
 				</Button>
 			</Tooltip>
 		</div>

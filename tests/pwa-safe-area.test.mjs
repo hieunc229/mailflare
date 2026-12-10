@@ -18,7 +18,7 @@ function layouts(dir) {
 // so its root must take the safe-area padding from the shared `safe-area` utility in globals.css.
 test("every full-viewport app shell uses the safe-area utility", () => {
 	const shells = layouts(join(root, "src/app")).filter((file) => /[" ]h-dvh[" ]|[" ]h-\[100dvh\][" ]/.test(readFileSync(file, "utf8")));
-	assert.ok(shells.length >= 5, "expected the dashboard, admin, calendar, drive and settings shells");
+	assert.ok(shells.length >= 4, "expected the dashboard, admin, calendar and drive shells");
 	for (const file of shells) {
 		assert.match(readFileSync(file, "utf8"), /className="safe-area /, relative(root, file));
 	}

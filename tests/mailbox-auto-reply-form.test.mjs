@@ -6,7 +6,7 @@ import test, { after, beforeEach } from "node:test";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
-// Turning auto-reply off has to be saveable, not only turning it on.
+// Turning auto-reply off has to be saved, not only turning it on.
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const temp = mkdtempSync(join(root, "node_modules", "mailflare-auto-reply-form-"));
@@ -31,6 +31,7 @@ import React from "react";
 export function Button({children, size, variant, pill, ...props}) {return React.createElement("button",props,children);}
 export const Input = React.forwardRef(function Input({size,variant,containerClassName,...props},ref){return React.createElement("input",{...props,ref});});
 export const Textarea = React.forwardRef(function Textarea(props,ref){return React.createElement("textarea",{...props,ref});});
+export function Skeleton(props){return React.createElement("div",props);}
 export function Label({children,...props}){return React.createElement("label",props,children);}
 export function Checkbox(props){return React.createElement("input",{type:"checkbox",...props});}
 `;
@@ -109,18 +110,14 @@ async function click(element) {
   });
 }
 
-test("auto-reply that is switched off can be saved", async t => {
+test("switching auto-reply off saves at once", async t => {
   const { container, updates } = await renderForm(t, { enabled: true, subject: "Out of office", body: "Back on Monday." });
   const toggle = container.querySelector('[role="switch"]');
   assert.equal(toggle.getAttribute("aria-checked"), "true");
 
   await click(toggle);
   assert.equal(toggle.getAttribute("aria-checked"), "false", "the switch is off");
-  const save = container.querySelector('button[type="submit"]');
-  assert.ok(save, "a Save button is shown while the switch is off");
-  assert.equal(save.disabled, false, "the change can be saved");
-
-  await click(save);
+  assert.equal(container.querySelector('button[type="submit"]'), null, "there is no Save button");
   assert.deepEqual(requests, [{
     url: "/api/mailboxes/mailbox-1",
     method: "PATCH",
@@ -128,18 +125,16 @@ test("auto-reply that is switched off can be saved", async t => {
   }]);
   assert.equal(updates.at(-1)?.autoReplyEnabled, false, "the mailbox is updated");
   assert.match(container.textContent, /common\.saved/, "the form says it saved");
-  assert.equal(container.querySelector('button[type="submit"]').disabled, true, "nothing is left to save");
 });
 
 test("switching auto-reply on shows its fields and still asks for a message", async t => {
   const { container } = await renderForm(t, { enabled: false, subject: "Out of office", body: "" });
-  assert.equal(container.querySelector("#autoReplyBody"), null, "the message box is hidden while auto-reply is off");
+  const editMessage = '[aria-label="common.edit: settings.autoReply.message"]';
+  assert.equal(container.querySelector(editMessage), null, "the message is hidden while auto-reply is off");
 
   await click(container.querySelector('[role="switch"]'));
-  assert.ok(container.querySelector("#autoReplySubject"), "the subject box shows once auto-reply is on");
-  assert.ok(container.querySelector("#autoReplyBody"), "the message box shows once auto-reply is on");
-
-  await click(container.querySelector('button[type="submit"]'));
+  assert.ok(container.querySelector('[aria-label="common.edit: settings.autoReply.subject"]'), "the subject shows once auto-reply is on");
+  assert.ok(container.querySelector(editMessage), "the message shows once auto-reply is on");
   assert.deepEqual(requests, [], "nothing is saved without a message");
   assert.match(container.textContent, /settings\.autoReply\.needMessage/);
 });

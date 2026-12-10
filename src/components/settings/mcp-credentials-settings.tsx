@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Pencil, RotateCcw, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
-import { Alert, Badge, Button, confirmDestructive, EmptyState, Field, InfoRow, Input, Select, Skeleton, Switch } from "@/design-system";
+import { Alert, Badge, Button, confirmDestructive, EmptyState, Input, Select, SettingRow, Skeleton, Switch, Table, TableAction } from "@/design-system";
 import type { McpAuth, McpCredentialList, McpCredentialSummary } from "@/lib/agent/mcp/types";
 import { loadMcpCredentials, mcpCredentialRequest, saveMcpServer, testMcpServer } from "./mcp-credentials-utils";
 import { readAlwaysSaveMcp, writeAlwaysSaveMcp } from "./mcp-preferences-utils";
@@ -78,60 +79,63 @@ export function McpCredentialsSettings() {
 	};
 
 	return (
-		<div className="space-y-6">
+		<div className="space-y-12">
 			{list && !list.encryptionAvailable && <Alert tone="warning">{t("mcp.settings.unencrypted")}</Alert>}
-			<InfoRow>
-				<div className="min-w-0 flex-1">
-					<p className="font-medium">{t("mcp.settings.alwaysSave")}</p>
-					<p className="text-sm text-fg-muted">{t("mcp.settings.alwaysSaveHint")}</p>
-				</div>
+			<SettingRow label={t("mcp.settings.alwaysSave")} description={t("mcp.settings.alwaysSaveHint")}>
 				<Switch checked={alwaysSave} onCheckedChange={(checked) => { setAlwaysSave(checked); writeAlwaysSaveMcp(checked); }} aria-label={t("mcp.settings.alwaysSave")} />
-			</InfoRow>
+			</SettingRow>
 			{!list && !error && <Skeleton className="h-12 w-full" />}
 			{list && list.servers.length === 0 && <EmptyState>{t("mcp.settings.empty")}</EmptyState>}
 			{list && list.servers.length > 0 && (
-				<ul className="space-y-4">
-					{list.servers.map((server) => (
-						<li key={server.id} className="flex flex-wrap items-center gap-3">
-							<div className="min-w-0 flex-1">
-								<p className="flex items-center gap-2 font-medium">
-									<span className="truncate">{server.name}</span>
+				<Table>
+					<thead>
+						<tr><th>{t("mcp.settings.name")}</th><th>{t("appPasswords.colAccess")}</th><th><span className="sr-only">{t("common.actions")}</span></th></tr>
+					</thead>
+					<tbody>
+						{list.servers.map((server) => (
+							<tr key={server.id}>
+								<td>
+									<span className="block font-semibold text-fg">{server.name}</span>
+									<span className="block break-all text-fg-muted">{server.url}</span>
+								</td>
+								<td className="space-y-1">
 									{server.hasSecret && <Badge variant={server.encrypted ? "success" : "warning"}>{t(server.encrypted ? "mcp.settings.encrypted" : "mcp.settings.plaintext")}</Badge>}
-								</p>
-								<p className="truncate text-sm text-fg-muted">{server.url}</p>
-								{server.allowedTools.length > 0 && <p className="break-words text-sm text-fg-muted">{t("mcp.settings.allowed", { tools: server.allowedTools.join(", ") })}</p>}
-							</div>
-							<Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => edit(server)}>{t("mcp.settings.edit")}</Button>
-							{server.allowedTools.length > 0 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void forget(server)}>{t("mcp.settings.forget")}</Button>}
-							<Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void remove(server)}>{t("mcp.settings.remove")}</Button>
-						</li>
-					))}
-				</ul>
+									{server.allowedTools.length > 0 && <span className="block break-words text-fg-muted">{t("mcp.settings.allowed", { tools: server.allowedTools.join(", ") })}</span>}
+								</td>
+								<td className="whitespace-nowrap text-right">
+									<TableAction label={t("mcp.settings.edit")} name={server.name} disabled={busy} onClick={() => edit(server)}><Pencil className="h-4 w-4" /></TableAction>
+									{server.allowedTools.length > 0 && <TableAction label={t("mcp.settings.forget")} name={server.name} disabled={busy} onClick={() => void forget(server)}><RotateCcw className="h-4 w-4" /></TableAction>}
+									<TableAction label={t("mcp.settings.remove")} name={server.name} disabled={busy} onClick={() => void remove(server)}><Trash2 className="h-4 w-4" /></TableAction>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</Table>
 			)}
 			<form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
 				<p className="font-medium">{editing ? t("mcp.settings.editTitle", { name: editing.name }) : t("mcp.settings.add")}</p>
-				<Field label={t("mcp.settings.name")} htmlFor="mcp-name">
+				<SettingRow label={t("mcp.settings.name")} htmlFor="mcp-name">
 					<Input id="mcp-name" required maxLength={80} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-				</Field>
-				<Field label={t("mcp.settings.url")} htmlFor="mcp-url">
+				</SettingRow>
+				<SettingRow label={t("mcp.settings.url")} htmlFor="mcp-url">
 					<Input id="mcp-url" required maxLength={2000} placeholder="https://mcp.example.com/mcp" value={form.url} onChange={(event) => setForm({ ...form, url: event.target.value })} />
-				</Field>
-				<Field label={t("mcp.settings.auth")} htmlFor="mcp-auth">
+				</SettingRow>
+				<SettingRow label={t("mcp.settings.auth")} htmlFor="mcp-auth">
 					<Select id="mcp-auth" containerClassName="flex w-full" className="py-2" value={form.auth} onChange={(event) => setForm({ ...form, auth: event.target.value as McpAuth })}>
 						<option value="bearer">{t("mcp.settings.authBearer")}</option>
 						<option value="header">{t("mcp.settings.authHeader")}</option>
 						<option value="none">{t("mcp.settings.authNone")}</option>
 					</Select>
-				</Field>
+				</SettingRow>
 				{form.auth === "header" && (
-					<Field label={t("mcp.settings.headerName")} htmlFor="mcp-header">
+					<SettingRow label={t("mcp.settings.headerName")} htmlFor="mcp-header">
 						<Input id="mcp-header" required maxLength={100} value={form.headerName} onChange={(event) => setForm({ ...form, headerName: event.target.value })} />
-					</Field>
+					</SettingRow>
 				)}
 				{form.auth !== "none" && (
-					<Field label={t("mcp.settings.secret")} htmlFor="mcp-secret" hint={keepsSecret ? t("mcp.settings.keepSecret") : undefined}>
+					<SettingRow label={t("mcp.settings.secret")} htmlFor="mcp-secret" description={keepsSecret ? t("mcp.settings.keepSecret") : undefined}>
 						<Input id="mcp-secret" type="password" required={!keepsSecret} autoComplete="off" maxLength={4000} value={form.secret} onChange={(event) => setForm({ ...form, secret: event.target.value })} />
-					</Field>
+					</SettingRow>
 				)}
 				{error && <Alert tone="danger" role="alert">{error}</Alert>}
 				{notice && <Alert tone="success" role="status">{notice}</Alert>}

@@ -38,6 +38,9 @@ test("category:promotions and category:primary parse, with the aliases promotion
 	assert.equal(m.parseSearchQuery("category:Promotion").category, "promotions");
 	assert.equal(m.parseSearchQuery("category:primary").category, "primary");
 	assert.equal(m.parseSearchQuery("category:INBOX").category, "primary");
+	assert.equal(m.parseSearchQuery("label:orders").label, "orders");
+	assert.equal(m.parseSearchQuery('label:"Q3 Orders"').label, "Q3 Orders");
+	assert.equal(m.parseSearchQuery("LABEL:Orders").label, "Orders");
 	const combined = m.parseSearchQuery("category:promotions from:x is:unread sale");
 	assert.deepEqual([combined.category, combined.from, combined.read, combined.text], ["promotions", "x", "unread", "sale"]);
 	assert.equal(combined.needsFullText, true);

@@ -19,7 +19,9 @@ MCP mail tools need no AI provider in Mailflare.
 
 Keys can also be created, listed and revoked through the signed-in endpoint `/api/agent/mcp-keys`.
 
-The key can use only the chosen mailboxes, with your current permissions. A mailbox includes its aliases. The tool cannot send: `request_send` creates a review that you confirm in Mailflare.
+The key can use only the chosen mailboxes, with your current permissions. A mailbox includes its aliases. `request_send` creates a review that you confirm in Mailflare.
+
+For trusted automation, enable **Allow this key to approve its own sends** in **Settings → API keys** and verify your identity. The setting starts off for every key. A key with the setting on can use `approve_send` only when it created both the draft and its review request. Drafts from before this feature still need human review. You can turn the setting off without verifying again. MySQL deployments use the Mailflare review page for delivery.
 
 ## Set up the built-in assistant
 

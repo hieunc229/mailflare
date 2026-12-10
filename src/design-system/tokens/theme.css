@@ -18,6 +18,17 @@
 }
 
 @theme inline {
+	/* Theme previews: fixed, so the light picture stays light in dark mode and the other way round. */
+	--color-preview-light-frame: #ececec;
+	--color-preview-light: #fff;
+	--color-preview-light-side: #f6f6f6;
+	--color-preview-light-line: #dedede;
+	--color-preview-dark-frame: #262626;
+	--color-preview-dark: #0d0d0d;
+	--color-preview-dark-side: #3b3b3b;
+	--color-preview-dark-line: #555;
+	--color-preview-accent: #2f6bd0;
+
 	/* Surfaces */
 	--color-canvas: var(--background);
 	--color-canvas-hover: var(--ds-canvas-hover);

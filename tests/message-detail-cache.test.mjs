@@ -81,3 +81,33 @@ test("details expire after five minutes; storage is bounded and read-state updat
 		assert.equal(cache.getCachedMessageDetail("50").body.textBody, "body");
 	} finally { Date.now = now; }
 });
+
+test("reader and an expanded card have a single shared request when the reader is in flight", async () => {
+	cache.clearMessageDetailCache();
+	const requests = [];
+	let finish;
+	globalThis.detailFetch = (url) => {
+		requests.push(url);
+		return new Promise((resolve) => { finish = resolve; });
+	};
+	const reader = cache.fetchCachedMessageDetail("shared", true);
+	const body = cache.fetchDeferredMessageBody("shared");
+	finish(response(data("shared")));
+	assert.deepEqual(await body, (await reader).body);
+	assert.deepEqual(await cache.fetchDeferredMessageBody("shared"), (await reader).body);
+	assert.deepEqual(requests, ["/api/messages/shared?view=reader"]);
+});
+
+test("expanding the same conversation card shares one body-only request", async () => {
+	cache.clearMessageDetailCache();
+	const requests = [];
+	globalThis.detailFetch = async (url) => {
+		requests.push(url);
+		return response({ body: { textBody: "Deferred", htmlBody: null } });
+	};
+	const first = cache.fetchDeferredMessageBody("card");
+	const second = cache.fetchDeferredMessageBody("card");
+	assert.deepEqual(await first, await second);
+	assert.deepEqual(await cache.fetchDeferredMessageBody("card"), await first);
+	assert.deepEqual(requests, ["/api/messages/card?view=body"]);
+});

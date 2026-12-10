@@ -139,7 +139,7 @@ export function MessageDetailsPopover({ message, open, onOpenChange }: MessageDe
 					title={t("message.details")}
 					className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-neutral-500 hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
 				>
-					<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+					<ChevronDown size={12} weight="bold" strokeWidth={6} aria-hidden="true" />
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Portal>
 					<DropdownMenu.Content

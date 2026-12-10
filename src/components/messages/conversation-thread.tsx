@@ -25,7 +25,9 @@ import {
 	partitionThread,
 } from "./conversation-thread-utils";
 import clsx from "clsx";
-import { Button } from "@/components/ui/button";
+
+import { Button, Skeleton } from "@/design-system";
+import { useDeferredConversationBody } from "./use-deferred-conversation-body";
 import { useMessageListVisibility } from "./message-list-visibility";
 import { useAssistantOpen } from "../agent/assistant-open-state";
 
@@ -156,9 +158,10 @@ export function ConversationMessageCard({
 	const [locallyRead, setLocallyRead] = useState(message.read);
 	const [detailsOpen, setDetailsOpen] = useState(false);
 	const expanded = locallyExpanded;
+	const deferredBody = useDeferredConversationBody(message, expanded);
 	const sender = getConversationSender(message, currentAccountName);
 	const senderEmail = getConversationSenderEmail(message);
-	const remote = useRemoteContent(senderEmail, message.status === "spam");
+	const remote = useRemoteContent(expanded ? senderEmail : undefined, message.status === "spam", expanded);
 	const recipients = getConversationRecipients(message, showFullRecipientAddresses ? "full" : "address");
 	// const href = `${getMessageBackHref(message.direction, message.status)}/${message.id}`;
 	const outbound = message.direction === "outbound";
@@ -184,13 +187,14 @@ export function ConversationMessageCard({
 
 	const body = useMemo(() => {
 		if (!expanded) return null;
-		const display = getMessageBodyDisplay(message.textBody, message.htmlBody, message.snippet);
+		if (!deferredBody.value) return null;
+		const display = getMessageBodyDisplay(deferredBody.value.textBody, deferredBody.value.htmlBody, message.snippet);
 		return {
 			html: resolveInlineAttachmentUrls(display.htmlBody, message.id, message.attachments),
 			text: display.latestContent,
 			quotedHtml: resolveInlineAttachmentUrls(display.quotedHtml, message.id, message.attachments),
 		};
-	}, [expanded, message.id, message.htmlBody, message.snippet, message.textBody, message.attachments]);
+	}, [expanded, message.id, message.snippet, message.attachments, deferredBody.value]);
 
 
 	return (
@@ -266,6 +270,13 @@ export function ConversationMessageCard({
 						onViewDetails={() => setDetailsOpen((open) => !open)}
 						className="mb-3 sm:ml-[var(--reader-indent,30px)]"
 					/>
+				)}
+				{expanded && !body && (
+					<div className="px-4 py-3" aria-busy={!deferredBody.failed}>
+						{deferredBody.failed ? (
+							<Button type="button" variant="outline" size="sm" onClick={deferredBody.retry}>{t("webhooks.retry")}</Button>
+						) : <Skeleton className="h-4 w-full" aria-label={t("common.loading")} />}
+					</div>
 				)}
 				{expanded && body && (
 					<div className="pb-4 pt-2 sm:pl-[var(--reader-indent,30px)]">

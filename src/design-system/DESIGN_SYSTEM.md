@@ -86,6 +86,7 @@ Dropdown with the native `<option>` API.
 | `value` / `defaultValue` | `string` \| `number` |
 | `onChange` | `(event) => void`, reads `event.target.value` |
 | `containerClassName`, `placeholder`, `disabled`, `required`, `name` | |
+| `valuePrefix` | `ReactNode`, shown before the selected label in the closed field only |
 
 ```tsx
 <Select value={value} onChange={(event) => setValue(event.target.value)} aria-label="Retention"><option value="30">30</option></Select>
@@ -96,6 +97,13 @@ Native checkbox. Native input props except `type`.
 
 ```tsx
 <Checkbox checked={useAllDomains} onChange={(event) => setUseAllDomains(event.target.checked)} />
+```
+
+### Radio
+Native radio button. Native input props except `type`; options of one choice share a `name`.
+
+```tsx
+<Radio name="ends" checked={ends === "never"} onChange={() => setEnds("never")} />
 ```
 
 ### Switch
@@ -221,6 +229,33 @@ Titled group inside a divided panel. Props: `title`, `description`, `children`, 
 </Panel>
 ```
 
+### SettingRow
+One setting as two columns: label and description left, control (input, select, switch) right, top-aligned; stacks on small screens. Props: `label`, `htmlFor`, `description`, `children`, `className`. Wrap several rows in `divide-y divide-line-subtle`. Admin General uses it.
+
+```tsx
+<SettingRow label="Link lifetime" htmlFor="days" description="Days a link works."><Input id="days" type="number" /></SettingRow>
+```
+
+Pass `wide` when the control (such as a textarea) should fill its column.
+
+### EditableRow
+A `SettingRow` for text: shows the value with an edit button; editing gives a field with Save and Cancel. `onSave` may reject to keep the row open with the message. `multiline` for a textarea.
+```tsx
+<EditableRow id="name" label="Name" value={name} onSave={rename} />
+```
+
+### SectionGroup, Section
+A group of related settings. `SectionGroup` is a stack of `Section` tiles with an optional level-2 heading (`title`, `description`) above; the tiles sit 4px apart and only the outer corners of the stack are fully rounded. Each `Section` has its own title (`h3`) and optional description, a border under that header, then its content, so it can hold its own form. Both take `children`, `id`, `className`. A page is a stack of groups (`space-y-8`). Settings > Account > General (Language, Time zone) and the admin General page use it. For one panel with dividers use `Panel` and `PanelSection`.
+
+```tsx
+<div className="space-y-8">
+	<SectionGroup>
+		<Section title={t("general.attachments")} description={t("general.attachmentsDescribe")}>{rows}</Section>
+		<Section title={t("general.drive")} description={t("general.driveHint")}>{rows}</Section>
+	</SectionGroup>
+</div>
+```
+
 ### Field
 Label, control, hint. Props: `label`, `htmlFor`, `hint`, `spacing` (`sm` \| `md`).
 
@@ -261,6 +296,24 @@ Determinate progress. `value` (0–100), `aria-label` required.
 
 ```tsx
 <ProgressBar value={percent} aria-label={t("importPage.takeoutDataDrive")} />
+```
+
+### InfoHint
+Info circle with extra detail. Descriptions are one sentence of at most 12 words; anything more goes in `info` on `SettingRow`, `EditableRow`, `SectionHeading` or `PanelSection`, or in `InfoHint` after a loose note.
+```tsx
+<InfoHint text="Saved in this browser." />
+```
+
+### ChoicePicker, Preview
+Pick one of a few options by its picture (theme, layout). `Preview` draws a tiny app window: `tone` `auto|light|dark|system`, `layout` `message|columns|rows`. Below `md` it is a dropdown showing each option's picture and label.
+```tsx
+<ChoicePicker label="Theme" value={theme} onChange={setTheme} options={[{ value: "light", label: "Light", preview: <Preview tone="light" /> }]} />
+```
+
+### Table, TableAction
+Flat table for lists of records: row dividers only, no outer box or side padding, scrolls sideways on narrow screens. Write plain `thead`/`tbody`/`tr`/`th`/`td` inside. Group closely related details in one cell. Row actions are `TableAction` (icon button with a tooltip; `name` identifies the row for screen readers).
+```tsx
+<Table><thead><tr><th>Name</th></tr></thead><tbody><tr><td>Laptop</td></tr></tbody></Table>
 ```
 
 ### IconButton
@@ -336,4 +389,4 @@ Each of these exists in the codebase today.
 
 ## Not covered yet
 
-Tables, `DialogFrame` (one use), app-shell pieces (sidebar scaffold, page skeletons) stay in `src/components`.
+`DialogFrame` (one use), app-shell pieces (sidebar scaffold, page skeletons) stay in `src/components`.

@@ -480,6 +480,16 @@ button {
 	--color-lime-950: oklch(98.6% 0.031 120.757);
 }
 
+/* A label keeps the colour the user picked. Dark mode lifts that colour toward white so the chip stays bright. */
+.message-label-chip {
+	color: var(--label-color);
+	background-color: color-mix(in srgb, var(--label-color) 14%, transparent);
+}
+.dark .message-label-chip {
+	color: color-mix(in srgb, var(--label-color) 74%, white);
+	background-color: color-mix(in srgb, color-mix(in srgb, var(--label-color) 55%, white) 22%, transparent);
+}
+
 /* White text and borders on coloured surfaces (buttons, badges) stay white */
 .dark .text-white, .dark .hover\:text-white:hover, .dark .fill-white { color: #fff; fill: #fff; }
 .dark .border-white { border-color: #fff; }
@@ -521,10 +531,78 @@ button {
 	}
 }
 
+/* iOS Safari zooms the page when a focused field's text is under 16px and keeps that zoom after blur, which clips every screen. Unlayered so it beats text-sm; pinch zoom stays available. */
+@media (pointer: coarse) {
+	input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]),
+	select,
+	textarea,
+	[contenteditable="true"] {
+		font-size: 16px;
+	}
+}
+
 /* Keeps a full-screen app shell clear of the notch, home indicator and landscape cut-outs in standalone iOS (viewport-fit=cover). */
 @utility safe-area {
 	padding-top: env(safe-area-inset-top);
 	padding-right: env(safe-area-inset-right);
 	padding-bottom: env(safe-area-inset-bottom);
 	padding-left: env(safe-area-inset-left);
+}
+
+/* Settings filtered out by the settings search (see use-settings-filter.ts). */
+[data-search-hidden] {
+	display: none !important;
+}
+
+/* Settings modal: text matches the menu (text-sm) with smaller headings, and rows are split by dividers.
+   Unlayered, so it wins over utilities. */
+[data-settings-content] h2 {
+	@apply text-lg;
+}
+
+[data-settings-content] h3 {
+	@apply text-base;
+}
+
+[data-settings-content] [data-setting-row] {
+	align-items: center;
+	@apply border-t border-line;
+	padding-block: 1.25rem;
+}
+
+[data-settings-content] [data-setting-row]:has(+ [data-setting-row]) {
+	margin-block-end: 0;
+}
+
+/* Settings modal on phones: switches and picture dropdowns sit beside their label; other fields are full width and taller. */
+@media (max-width: 767px) {
+	[data-settings-content] [data-setting-row]:has(> div > [role="switch"], > div > [data-choice-trigger]) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	[data-settings-content] [data-setting-row] > div > :not([role="switch"]) {
+		max-width: none;
+	}
+
+	[data-settings-content] input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"], [aria-hidden="true"]) {
+		height: 3rem;
+		padding-inline: 1rem;
+	}
+
+	[data-settings-content] span:has(> [role="combobox"]) {
+		display: flex;
+		width: 100%;
+		padding-inline: 1rem;
+	}
+
+	[data-settings-content] span > [role="combobox"] {
+		min-height: 3rem;
+	}
+}
+
+/* No divider or gap between a page heading and the first setting under it. */
+[data-settings-content] .settings-heading + * > [data-setting-row]:first-child,
+[data-settings-content] .settings-heading + * > :first-child > [data-setting-row]:first-child {
+	border-top-width: 0;
+	padding-top: 0;
 }
