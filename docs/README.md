@@ -14,6 +14,7 @@ Guides for setting up and running Mailflare. Looking for how to use the app? See
 ## Apps
 
 - [Apps and plugins](apps-and-plugins.md)
+- [Releasing a plugin](releasing-a-plugin.md)
 
 ## Mail providers
 

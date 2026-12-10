@@ -8,15 +8,7 @@ import { enabledByDefault } from "./list-utils";
 const catalog = catalogJson as unknown as PluginCatalog;
 const defaults = new Map(catalog.available.map((plugin) => [plugin.id, enabledByDefault(plugin)]));
 
-/** Tables that belong to an app (its `mailflare.tables`), whether or not the app is in this build or its tables still exist. */
-export function appOwnedTables(): Set<string> {
-	return new Set(catalog.available.flatMap((plugin) => plugin.tables ?? []));
-}
-
-/** Name of the app that owns a table, or null for a core table. */
-export function ownerOfTable(table: string): string | null {
-	return catalog.available.find((plugin) => plugin.tables?.includes(table))?.id ?? null;
-}
+export { appOwnedTables, ownerOfTable } from "./owned-tables-utils";
 
 /**
  * Ids (of `ids`, default every plugin) that are switched off: the saved choice, else the default. Reads the table

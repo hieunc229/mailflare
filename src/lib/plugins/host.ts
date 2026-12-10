@@ -1,3 +1,4 @@
+import { isNewerVersion } from "./releases-utils";
 import type { DecorateListEvent, HookName, PluginDefinition } from "@mailflare/plugin-sdk";
 import { plugins } from "@/plugins/generated";
 import { pluginsForHook, runHook, type HookRunOptions } from "./bus-utils";
@@ -104,7 +105,10 @@ export async function installNewPlugins(env: CloudflareEnv): Promise<void> {
 	const states = await getPluginStates(env);
 	for (const plugin of plugins) {
 		if (!isEnabledIn(states, plugin.id)) continue;
-		if (states.get(plugin.id)?.installedVersion === plugin.version) continue;
+		const installed = states.get(plugin.id)?.installedVersion;
+		if (installed === plugin.version) continue;
+		// A build older than the version that last ran the install step (a rollback): never run it again, Admin → System shows the warning.
+		if (installed && isNewerVersion(installed, plugin.version)) continue;
 		await runLifecycleHook(env, plugin.id, "plugin:install");
 		await savePluginState(env, plugin.id, { installedVersion: plugin.version });
 	}

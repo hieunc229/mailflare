@@ -45,7 +45,8 @@
         "table": "drive_items",
         "column": "r2_key"
       }
-    ]
+    ],
+    "sdk": "^1.0.0"
   },
   "dependencies": {
     "@mailflare/plugin-sdk": "*"

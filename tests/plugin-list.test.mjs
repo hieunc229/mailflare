@@ -79,7 +79,7 @@ test("incompatible plugins fail the build", () => {
 });
 
 test("list file parsing", () => {
-	assert.deepEqual(parseListFile("{}"), { include: [], app: null });
+	assert.deepEqual(parseListFile("{}"), { include: [], app: null, plugins: {} });
 	assert.throws(() => parseListFile("[]"));
 	assert.throws(() => parseListFile('{"include":"x"}'));
 });

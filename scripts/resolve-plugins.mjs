@@ -11,21 +11,27 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, transform } from "esbuild";
-import { buildDatabaseDriver, dependencyMap, importViolation, orderByDependencies, parseListFile, patchesGlobals, schemaTableNames, selectPlugins, storageRequired, validateOwnedTables } from "./resolve-plugins-utils.mjs";
+import { buildDatabaseDriver, dependencyMap, importViolation, orderByDependencies, parseListFile, patchesGlobals, schemaTableNames, selectPlugins, storageRequired, validateOwnedTables, validatePins, validateSdkRanges } from "./resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const packagesDir = join(root, "packages");
+/** Plugins fetched from their own repositories (see scripts/fetch-plugins.mjs); workspaces like `packages/*`. */
+const externalDir = join(root, "external");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
 function readCatalog() {
-	return readdirSync(packagesDir)
-		.sort()
-		.flatMap((directory) => {
-			const manifest = join(packagesDir, directory, "package.json");
+	const seen = new Map();
+	return [packagesDir, externalDir]
+		.filter((base) => existsSync(base))
+		.flatMap((base) => readdirSync(base).sort().map((directory) => ({ base, directory })))
+		.flatMap(({ base, directory }) => {
+			const manifest = join(base, directory, "package.json");
 			if (!existsSync(manifest)) return [];
 			const pkg = readJson(manifest);
 			if (!pkg.mailflare) return [];
-			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(packagesDir, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"], databaseDriver: !!pkg.exports?.["./driver"], mailConnector: !!pkg.exports?.["./mail"], platformConnector: !!pkg.exports?.["./platform"], videoProvider: !!pkg.exports?.["./video"], appRoutes: !!pkg.exports?.["./routes"], appPages: !!pkg.exports?.["./pages"] }];
+			if (seen.has(pkg.mailflare.id)) throw new Error(`Plugin ${pkg.mailflare.id} is in both ${seen.get(pkg.mailflare.id)} and ${relative(root, join(base, directory))}; unpin it or remove the bundled copy`);
+			seen.set(pkg.mailflare.id, relative(root, join(base, directory)));
+			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(base, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"], databaseDriver: !!pkg.exports?.["./driver"], mailConnector: !!pkg.exports?.["./mail"], platformConnector: !!pkg.exports?.["./platform"], videoProvider: !!pkg.exports?.["./video"], appRoutes: !!pkg.exports?.["./routes"], appPages: !!pkg.exports?.["./pages"] }];
 		});
 }
 
@@ -51,7 +57,7 @@ async function guardImports(plugin) {
 					if (args.path === "react/jsx-runtime") return { external: true };
 					const local = args.path.startsWith(".") || args.path.startsWith("/");
 					const inside = local && !relative(plugin.directory, resolve(args.resolveDir, args.path)).split(sep).includes("..");
-					const reason = importViolation(args.path, { dependencies: plugin.dependencies, inside, app: plugin.kind === "app", coreDependencies });
+					const reason = importViolation(args.path, { dependencies: plugin.dependencies, inside, app: plugin.kind === "app", coreDependencies, isolated: !!plugin.isolated, own: plugin.package });
 					if (reason) violations.push(`${relative(root, args.importer)}: "${args.path}" ${reason}`);
 					// An app may use the system layer (@/…); those files are not scanned here, they are core.
 					return local && !reason ? null : { external: true };
@@ -136,6 +142,8 @@ async function main() {
 		}
 	}
 	const coreVersion = readJson(join(root, "package.json")).version;
+	validateSdkRanges(catalog, readJson(join(packagesDir, "plugin-sdk", "package.json")).version);
+	validatePins(catalog, list?.plugins);
 	const preset = process.env.MAILFLARE_PLUGINS_PRESET?.trim() || undefined;
 	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion, required: await requiredPlugins(catalog) });
 	for (const warning of warnings) console.warn(warning);
@@ -197,7 +205,7 @@ export const appPages: Record<string, Record<string, ComponentType<any>>> = {${w
 	// Migrations of the plugins in this build, each after the plugins it needs; the host applies them after core.
 	const migrationPlugins = orderByDependencies(selected).filter((plugin) => plugin.tables?.length).map((plugin) => ({ id: plugin.id, tables: plugin.tables, migrations: migrationFiles.get(plugin.id) }));
 	writeFileSync(join(output, "generated-migrations.json"), `${JSON.stringify({ plugins: migrationPlugins }, null, "\t")}\n`);
-	const available = catalog.map(({ directory, sends, id, tables, files, cleanupBlocked, name, description, version, kind, legacy, required, defaultEnabled, requires, uses, mailflare, capabilities, driver, app }) => {
+	const available = catalog.map(({ directory, sends, id, tables, files, isolated, sdk, repository, cleanupBlocked, name, description, version, kind, legacy, required, defaultEnabled, requires, uses, mailflare, capabilities, driver, app }) => {
 		const requiresMap = dependencyMap(requires, `${id} requires`);
 		const usesMap = dependencyMap(uses, `${id} uses`);
 		return {
@@ -206,6 +214,9 @@ export const appPages: Record<string, Record<string, ComponentType<any>>> = {${w
 			...(sends ? { sends: true } : {}),
 			...(tables?.length ? { tables, functions: pluginFunctions(migrationFiles.get(id)) } : {}),
 			...(files?.length ? { files } : {}),
+			...(isolated ? { isolated: true } : {}),
+			...(sdk ? { sdk } : {}),
+			...(repository ? { repository } : {}),
 			...(cleanupBlocked ? { cleanupBlocked } : {}),
 			package: relative(packagesDir, directory),
 			id,

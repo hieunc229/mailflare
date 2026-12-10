@@ -6,23 +6,25 @@ import { useLanguage } from "@/components/language-provider";
 import type { ConflictItem, ConflictOption } from "./conflict-types";
 
 /** Options that mean "do not go ahead": choosing one ends the flow without changing anything. */
-const STOPS = new Set(["cancel", "fix-first"]);
+const DEFAULT_STOPS = ["cancel", "fix-first"];
 
 /**
  * One screen for every conflict (restore, install, uninstall, upgrade): the problem, the options with the
  * recommended one marked, and nothing happens until each conflict has an answer. A conflict with no answer, or answered
  * with an option that stops the flow, keeps the confirm button from running anything.
  */
-export function ConflictScreen({ conflicts, confirmLabel, busy, onConfirm, onCancel }: {
+export function ConflictScreen({ conflicts, confirmLabel, busy, onConfirm, onCancel, stops: stopIds = DEFAULT_STOPS }: {
 	conflicts: ConflictItem[];
 	confirmLabel: string;
 	busy?: boolean;
 	onConfirm: (decisions: Record<string, string>) => void;
 	onCancel: () => void;
+	/** Option ids that end the flow without changing anything. */
+	stops?: string[];
 }) {
 	const { t } = useLanguage();
 	const [decisions, setDecisions] = useState<Record<string, string>>({});
-	const stops = conflicts.some((conflict) => STOPS.has(decisions[conflict.id] ?? ""));
+	const stops = conflicts.some((conflict) => stopIds.includes(decisions[conflict.id] ?? ""));
 	const answered = conflicts.every((conflict) => decisions[conflict.id]);
 	return (
 		<div className="space-y-4">

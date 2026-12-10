@@ -1,6 +1,6 @@
 import type { BackupTableGroupId, DatabaseBackupTable } from "./types";
 import { groupOfAppTable } from "./tables";
-import { appOwnedTables } from "@/lib/plugins/owned-tables";
+import { appOwnedTables } from "@/lib/plugins/owned-tables-utils";
 import { listBackupTables } from "./tables";
 
 const CORE_TABLE_GROUPS: { id: BackupTableGroupId; label: string; tables: DatabaseBackupTable[] }[] = [

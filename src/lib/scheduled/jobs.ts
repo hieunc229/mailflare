@@ -8,6 +8,7 @@ import { runDeliverabilityDaily } from "@/lib/deliverability/daily";
 import { runDomainDeletions } from "@/lib/domains/deletion";
 import { sweepImportJobs } from "@/lib/import/jobs";
 import { installNewPlugins, runPluginCron } from "@/lib/plugins/host";
+import { refreshReleasesIfDue } from "@/lib/plugins/releases";
 import { syncPluginList } from "@/lib/plugins/sync";
 import { isEmailAppOn } from "@/lib/apps/mail-app";
 import { runMailPolling } from "@/lib/mail-connectors/poll";
@@ -48,6 +49,7 @@ export function dailyJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 		{ name: "Deliverability daily job", run: () => runDeliverabilityDaily(env, now) },
 		{ name: "Query planner statistics", run: () => refreshPlannerStatistics(env) },
 		{ name: "Plugin installation", run: () => installNewPlugins(env) },
+		{ name: "Plugin release check", run: () => refreshReleasesIfDue(env, now) },
 		{ name: "App daily jobs", run: () => runAppJobs(env, now, "daily") },
 		{ name: "Daily plugin jobs", run: () => runPluginCron(env, now, "daily") },
 	];

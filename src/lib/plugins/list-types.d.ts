@@ -47,6 +47,12 @@ export type CatalogPlugin = {
 	tables?: string[];
 	/** Apps only: columns that hold object-storage keys, so a backup can record the files this app refers to. */
 	files?: { table: string; column: string }[];
+	/** Plugin SDK range this plugin works with. */
+	sdk?: string;
+	/** Where the plugin's releases are published (`owner/repository`). */
+	repository?: string;
+	/** The plugin imports nothing from core or another app (enforced by the resolver). */
+	isolated?: boolean;
 	/** PostgreSQL trigger functions that belong to those tables. */
 	functions?: string[];
 	/** When set, "Remove data" is refused with this text. */
@@ -57,7 +63,9 @@ export type PluginCatalog = { buildId: string; coreVersion: string; preset: stri
 
 export type PluginUsage = { used: boolean; reason: string | null };
 
-export type PluginListFile = { include: string[]; app?: { known: string[]; plugins: string[] } };
+/** `plugins`: plugins kept in their own repositories, each pinned to one exact release. */
+export type PluginPins = Record<string, { repo: string; version: string }>;
+export type PluginListFile = { include: string[]; plugins?: PluginPins; app?: { known: string[]; plugins: string[] } };
 
 export type PluginSyncStatus = {
 	/** `manual`: nothing can commit the list, so changes need a redeploy by hand. */

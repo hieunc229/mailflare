@@ -5,8 +5,21 @@ import { catalog } from "@/lib/plugins/sync";
 import { collectChecks, runChecks } from "./checks";
 import { worstStatus } from "./checks-utils";
 import type { CheckRow, SystemItem, SystemOverview } from "./types";
+import { assessRelease, rollbackWarning } from "@/lib/plugins/releases-utils";
+import { newestAppliedMigration, readReleases, refreshReleases, releasePlugins, SDK_VERSION } from "@/lib/plugins/releases";
 import { readUpstream, refreshUpstream, type UpstreamSnapshot } from "./upstream";
 import { checkCompatibility, updateStatus } from "./versions";
+
+async function releasesOf(plugin: (typeof catalog.available)[number], snapshot: Awaited<ReturnType<typeof readReleases>>, db: D1Database): Promise<SystemItem["releases"]> {
+	const saved = snapshot?.plugins[plugin.id];
+	const applied = await newestAppliedMigration(db, plugin.id).catch(() => null);
+	return {
+		repository: plugin.repository as string,
+		checkedAt: snapshot?.checkedAt ?? null,
+		error: saved?.error ?? null,
+		items: (saved?.releases ?? []).map((release) => ({ ...assessRelease({ release, installed: plugin, appliedMigration: applied, all: catalog.available, coreVersion: catalog.coreVersion, sdkVersion: SDK_VERSION }), publishedAt: release.publishedAt })),
+	};
+}
 
 const toItem = (checks: CheckRow[]): SystemItem["checks"] =>
 	checks.map((check) => ({ id: check.id, title: check.title, status: check.result?.status ?? "warning", message: check.result?.message ?? "", fix: check.result?.fix ?? null }));
@@ -27,7 +40,9 @@ export async function getSystemOverview(env: CloudflareEnv, options: { refresh?:
 		if (!isMissingTableError(error)) console.error("Reading upstream versions failed", error);
 	}
 
-	const items: SystemItem[] = catalog.available.map((plugin) => {
+	const releaseSnapshot = options.refresh && releasePlugins().length ? await refreshReleases(env).catch(() => null) : await readReleases(env).catch(() => null);
+	const db = env.DB_PRIMARY ?? env.DB;
+	const items: SystemItem[] = await Promise.all(catalog.available.map(async (plugin) => {
 		const checks = rows.filter((row) => row.owner === plugin.id);
 		const inBuild = built.has(plugin.id);
 		return {
@@ -41,8 +56,10 @@ export async function getSystemOverview(env: CloudflareEnv, options: { refresh?:
 			checks: toItem(checks),
 			compatibility: checkCompatibility(plugin, catalog.available, catalog.coreVersion, (id) => built.has(id)),
 			update: upstream ? updateStatus(plugin, upstream.items.find((item) => item.id === plugin.id), catalog.available, catalog.coreVersion, upstream.systemVersion) : null,
+			releases: plugin.repository ? await releasesOf(plugin, releaseSnapshot, db) : null,
+			rollbackWarning: inBuild ? rollbackWarning(plugin, states.get(plugin.id)?.installedVersion) : null,
 		};
-	});
+	}));
 	const systemChecks = rows.filter((row) => row.owner === "system");
 	const system: SystemItem = {
 		id: "system",
@@ -54,6 +71,8 @@ export async function getSystemOverview(env: CloudflareEnv, options: { refresh?:
 		status: worstStatus(systemChecks.flatMap((check) => (check.result ? [check.result] : []))),
 		checks: toItem(systemChecks),
 		compatibility: { ok: true, problems: [] },
+		releases: null,
+		rollbackWarning: null,
 		update: upstream?.systemVersion && upstream.systemVersion !== catalog.coreVersion ? { available: upstream.systemVersion, after: [] } : upstream ? { available: null, after: [] } : null,
 	};
 	return { systemVersion: catalog.coreVersion, system, items, updatesCheckedAt: upstream?.checkedAt ?? null };

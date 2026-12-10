@@ -2,11 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLanguage } from "@/components/language-provider";
-import { Alert, Badge, Button, List, ListRow, PageHeader, SectionHeading, SkeletonRows } from "@/design-system";
+import { useState } from "react";
+import { Alert, Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, List, ListRow, PageHeader, SectionHeading, SkeletonRows } from "@/design-system";
+import { ConflictScreen } from "@/components/conflicts/conflict-screen";
 import type { SystemItem } from "@/lib/system/types";
-import { checkForUpdates, fetchSystem, KIND_ORDER, STATUS_VARIANT } from "./utils";
+import { checkForUpdates, chooseRelease, fetchSystem, KIND_ORDER, STATUS_VARIANT, type ReleaseResult } from "./utils";
 
-function ItemRow({ item }: { item: SystemItem }) {
+type Choosing = { item: SystemItem; release: NonNullable<SystemItem["releases"]>["items"][number] };
+const RELEASE_STOPS = ["cancel", "stay", "restore-backup", "update-core-first", "update-dependency-first"];
+
+function ItemRow({ item, onChoose }: { item: SystemItem; onChoose: (choice: Choosing) => void }) {
 	const { t } = useLanguage();
 	const problems = item.checks.filter((check) => check.status !== "ok");
 	return (
@@ -25,6 +30,19 @@ function ItemRow({ item }: { item: SystemItem }) {
 					</p>
 				))}
 				{item.compatibility.problems.map((problem) => <p key={problem} className="text-sm text-fg-muted">{problem}</p>)}
+				{item.rollbackWarning && <Alert tone="warning">{item.rollbackWarning}</Alert>}
+				{item.releases && (
+					<div className="space-y-1 pt-1">
+						<p className="text-xs text-fg-muted">{item.releases.error ?? (item.releases.checkedAt ? t("system.releases", { repository: item.releases.repository }) : t("system.releasesNever", { repository: item.releases.repository }))}</p>
+						{item.releases.items.filter((release) => release.direction !== "same").map((release) => (
+							<div key={release.version} className="flex flex-wrap items-center gap-2 text-sm">
+								<span className="text-fg">{release.version}</span>
+								<Badge variant={release.fits ? "success" : "warning"}>{release.fits ? t("system.fits") : t("system.doesNotFit")}</Badge>
+								<Button size="sm" variant="outline" onClick={() => onChoose({ item, release })}>{release.direction === "upgrade" ? t("system.upgrade") : t("system.downgrade")}</Button>
+							</div>
+						))}
+					</div>
+				)}
 			</div>
 			<div className="shrink-0 text-right text-sm text-fg-muted">
 				<p>{t("plugins.version", { version: item.version })}</p>
@@ -44,7 +62,15 @@ export default function SystemPage() {
 	const queryClient = useQueryClient();
 	const system = useQuery({ queryKey: ["admin-system"], queryFn: fetchSystem });
 	const refresh = useMutation({ mutationFn: checkForUpdates, onSuccess: (data) => queryClient.setQueryData(["admin-system"], data) });
-	const error = refresh.error?.message ?? (system.isError ? t("system.loadFailed") : null);
+	const [choosing, setChoosing] = useState<Choosing | null>(null);
+	const [result, setResult] = useState<ReleaseResult | null>(null);
+	const [chooseError, setChooseError] = useState<string | null>(null);
+	const choose = useMutation({
+		mutationFn: chooseRelease,
+		onSuccess: (data) => { setResult(data); setChoosing(null); },
+		onError: (cause: Error) => setChooseError(cause.message),
+	});
+	const error = chooseError ?? refresh.error?.message ?? (system.isError ? t("system.loadFailed") : null);
 	const groups = KIND_ORDER.map((kind) => ({ kind, items: system.data?.items.filter((item) => item.kind === kind && item.inBuild) ?? [] })).filter((group) => group.items.length > 0);
 	const missing = system.data?.items.filter((item) => !item.inBuild) ?? [];
 
@@ -53,24 +79,48 @@ export default function SystemPage() {
 			<PageHeader title={t("system.title")} description={t("system.description")} />
 			<Button variant="outline" size="sm" disabled={refresh.isPending} onClick={() => refresh.mutate()}>{t("system.checkUpdates")}</Button>
 			{error && <Alert tone="danger" role="alert">{error}</Alert>}
+			{result && <Alert tone="success" role="status">{result.state === "committed" ? t("system.pinned", { version: result.pinned.version }) : `${result.detail ?? ""}`}</Alert>}
+			<Dialog open={!!choosing} onOpenChange={(open) => !open && !choose.isPending && setChoosing(null)}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>{choosing ? t("system.releaseTitle", { name: choosing.item.name, version: choosing.release.version }) : ""}</DialogTitle>
+						<DialogDescription>{t("plugins.conflict.description")}</DialogDescription>
+					</DialogHeader>
+					{choosing && (
+						<div className="space-y-3">
+							{choosing.release.notes && <p className="whitespace-pre-wrap text-sm text-fg-body">{choosing.release.notes}</p>}
+							{choosing.release.problems.map((problem) => <p key={problem} className="text-sm text-fg-muted">{problem}</p>)}
+							{choosing.release.warning && <Alert tone="warning">{choosing.release.warning}</Alert>}
+							<ConflictScreen
+								conflicts={[{ id: "release", message: t("system.releaseChoose", { name: choosing.item.name, version: choosing.release.version }), options: choosing.release.options }]}
+								confirmLabel={t("plugins.conflict.go")}
+								busy={choose.isPending}
+								stops={RELEASE_STOPS}
+								onCancel={() => setChoosing(null)}
+								onConfirm={(decisions) => { setChooseError(null); choose.mutate({ id: choosing.item.id, version: choosing.release.version, decision: decisions.release }); }}
+							/>
+						</div>
+					)}
+				</DialogContent>
+			</Dialog>
 			{system.isPending && <SkeletonRows />}
 			{system.data && (
 				<>
 					<p className="text-xs text-fg-muted">{system.data.updatesCheckedAt ? t("system.checkedAt", { time: new Date(system.data.updatesCheckedAt).toLocaleString() }) : t("system.neverChecked")}</p>
 					<section className="space-y-2">
 						<SectionHeading level={2} title={t("system.group.system")} />
-						<List><ItemRow item={system.data.system} /></List>
+						<List><ItemRow item={system.data.system} onChoose={setChoosing} /></List>
 					</section>
 					{groups.map((group) => (
 						<section key={group.kind} className="space-y-2">
 							<SectionHeading level={2} title={t(`system.group.${group.kind}`)} />
-							<List>{group.items.map((item) => <ItemRow key={item.id} item={item} />)}</List>
+							<List>{group.items.map((item) => <ItemRow key={item.id} item={item} onChoose={setChoosing} />)}</List>
 						</section>
 					))}
 					{missing.length > 0 && (
 						<section className="space-y-2">
 							<SectionHeading level={2} title={t("system.group.available")} />
-							<List>{missing.map((item) => <ItemRow key={item.id} item={item} />)}</List>
+							<List>{missing.map((item) => <ItemRow key={item.id} item={item} onChoose={setChoosing} />)}</List>
 						</section>
 					)}
 				</>

@@ -39,7 +39,8 @@
         "routes": true,
         "pages": true
       }
-    }
+    },
+    "sdk": "^1.0.0"
   },
   "dependencies": {
     "@mailflare/plugin-sdk": "*"

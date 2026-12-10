@@ -30,7 +30,7 @@ Last updated: 2026-12-10 (session 4). Branch: `plugin-impl`, last commit `fa31a5
 | App tables: own migrations, Remove data | Done; see below | `fa31a591` |
 | Stage A: landing app, Email off, Booking without Calendar, Remove data clears DAV rows, docs | Built on `plugin-impl`; see [Stage A](#stage-a-session-5). Existing-install test and real-account checks wait for the owner | see below |
 | Stage B: backup and restore per app | Built on `plugin-impl`; see [Stage B](#stage-b-session-5). By-hand screen checks wait for the owner | see below |
-| Stage C: plugins released on their own | To do | |
+| Stage C: plugins released on their own | Partly built on `plugin-impl`: pins, fetch, releases, upgrade and downgrade, self-update fix, import rule. NOT done: moving the five apps' logic out of core, Email's data removable. See [Stage C](#stage-c-session-5) | see below |
 
 ## Owner approvals
 
@@ -214,6 +214,26 @@ Limits: the preview checks at most 200 stored files per app; one-app restore nee
 
 Checks run are in [Stage B checks](#stage-b-checks).
 
+## Stage C (session 5)
+
+Built:
+- **Audit (work item 1).** `scripts/audit-app-imports.mjs` lists, per app, the core modules it imports grouped by SDK service; the full report is [APP-SDK-AUDIT.md](APP-SDK-AUDIT.md). Core modules still imported: Booking 46, Contacts 61, Drive 66, Calendar 89, Email 154, Video Calls 0. This is the work list for moving each app.
+- **SDK version.** Apps state `mailflare.sdk` (`^1.0.0` for the five apps); `validateSdkRanges` fails the build when a plugin's range does not fit `packages/plugin-sdk`'s version.
+- **Import rule (3).** `importViolation`: no app imports another app (all apps, now); an app marked `isolated` may not import `@/…`. Video Calls is `isolated` and passes. The other five are not marked, because they still import core (see audit); mark each when its row is empty. Checked end to end: a temporary isolated test app importing `@/lib/ids` failed the resolver with the reason.
+- **Own repositories and pins (5).** `mailflare.plugins.json` `plugins` map (repo + exact version), `scripts/fetch-plugins.mjs`, `external/<id>` workspace (gitignored), resolver reads `packages/` and `external/`, checks the pin at the exact version and refuses an id that is in both. Tested against local git repositories (add, keep, upgrade, downgrade, remove, wrong id/version).
+- **Self-update keeps the list (6).** `.github/workflows/deploy-update.yml` restores `mailflare.plugins.json` after replacing the tree. `tests/deploy-update-keeps-plugin-list.test.mjs` runs the real step against local repositories: list kept, a second update makes no commit (no extra build), an installation without a list is unchanged. The test fails without the change. (Override of the earlier "workflow must not change" decision, approved by the owner on 2026-12-11.)
+- **Releases (7).** `releases-utils.ts` / `releases.ts`: reads GitHub releases daily (`Plugin release check` job) and on **Check for updates**; `assessRelease` (fits, problems naming both sides, options); Admin → System shows each plugin's releases with Upgrade or Go back and the shared conflict screen; `POST /api/admin/system/releases` pins the release in the list file only when the chosen option goes ahead; the downgrade warning for a migration the older release does not know; the rollback warning and `installNewPlugins` not re-running the install step on an older build. `nextListFile` keeps `plugins`.
+- Docs: `docs/releasing-a-plugin.md`, `CLAUDE.md`.
+- Fix found on the way: `table-groups.ts` (a client component imports it) pulled the server database code into the browser bundle through `owned-tables.ts`, which broke `build:node`; the pure part is now `owned-tables-utils.ts`.
+
+Not built (needs the owner's decision on scope, and is large):
+- **Moving app logic out of core (2).** None of Booking, Contacts, Drive, Calendar or Email was moved. Each imports 46 to 154 core modules (database and schema, auth, i18n, UI components, mail services, and its own logic that still lives in `src/lib/<app>`); making an app import only the SDK means designing SDK services for each of those groups first. Until then no plugin shipped in `packages/` can live in its own repository, so `repository` is set on no plugin, and Admin → System shows no releases yet.
+- **Soft links test (4).** The existing builds without each app (Stage A) pass; a test that runs the others with each app removed at runtime was not added.
+- **Email's data removable (8).** `cleanupBlocked` stays: core still reads Email's tables.
+- Upgrade and downgrade were tested with pure functions and a mocked GitHub; not on a dev installation with a real published plugin, because none exists yet.
+
+Checks run are in [Stage C checks](#stage-c-checks).
+
 ## Open questions
 
 Kept in one place: [APP-PLUGINS.md, Open questions](APP-PLUGINS.md#open-questions). Also, before merging: try send, receive and bounce events once with a real Resend and AWS account (listed in [Plan to finish](APP-PLUGINS.md#plan-to-finish)).
@@ -262,4 +282,18 @@ Not checked
 - MySQL `db:smoke`.
 - The preview and plugin screens by hand in a browser, each option once; remove an app with "download first" and restore that download.
 - Restoring a real backup made on `main`.
+
+## Stage C checks
+
+Passed
+- `npx tsc --noEmit` clean; `npm run lint` adds no errors (the same 8 old ones).
+- New tests: `tests/plugin-isolation-and-pins.test.mjs` (6), `tests/plugin-releases.test.mjs` (7), `tests/deploy-update-keeps-plugin-list.test.mjs` (3; fails without the workflow change). `tests/plugin-list.test.mjs` updated for the `plugins` key.
+- `node --test tests/*.test.mjs`: failures are only the known baseline ones.
+- Builds: `npm run build`, `build:node`, `build:vercel` pass; the Workers upload is 2835 KiB gzipped (limit 3072).
+- `db:smoke` SQLite and PGlite 105/105 (run after Stage B; Stage C changed no schema).
+
+Not checked
+- Everything listed under "Not built" above.
+- Admin → System release screens by hand in a browser.
+- The existing-install test, repeated for Stage C.
 

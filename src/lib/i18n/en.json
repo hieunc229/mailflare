@@ -3334,5 +3334,14 @@
 	"plugins.conflict.removeData": "Remove the app and its data too (cannot be undone)",
 	"plugins.conflict.useExisting": "Use the existing data",
 	"plugins.conflict.startEmpty": "Download the existing data, then start empty",
-	"plugins.conflict.go": "Continue"
+	"plugins.conflict.go": "Continue",
+	"system.releases": "Releases from {repository}",
+	"system.releasesNever": "Releases from {repository} have not been read yet. Use Check for updates.",
+	"system.fits": "Fits",
+	"system.doesNotFit": "Does not fit",
+	"system.upgrade": "Upgrade",
+	"system.downgrade": "Go back",
+	"system.releaseTitle": "{name} {version}",
+	"system.releaseChoose": "What should happen with {name} {version}?",
+	"system.pinned": "Version {version} is chosen. The next build fetches it and runs its migrations after the deploy."
 }

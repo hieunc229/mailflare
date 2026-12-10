@@ -82,3 +82,4 @@ src/plugins/generated-video.ts
 /src/plugins/generated-app-routes.ts
 /src/plugins/generated-app-pages.tsx
 /src/plugins/generated-migrations.json
+/external

@@ -3,7 +3,8 @@
   "version": "0.5.8",
   "private": true,
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "external/*"
   ],
   "scripts": {
     "dev": "npm run db:bundle && vp dev . --port 3000",
@@ -18,7 +19,7 @@
     "preview": "npm run build && vp preview . --port 3000",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts",
     "push:keys": "node scripts/generate-vapid-keys.mjs",
-    "db:bundle": "node scripts/generate-migration-bundle.mjs && node scripts/generate-docs-bundle.mjs && node scripts/resolve-plugins.mjs",
+    "db:bundle": "node scripts/generate-migration-bundle.mjs && node scripts/generate-docs-bundle.mjs && node scripts/fetch-plugins.mjs && node scripts/resolve-plugins.mjs",
     "db:generate": "drizzle-kit generate",
     "db:generate:pg": "MAILFLARE_DB_DIALECT=postgres drizzle-kit generate --config=drizzle.config.pg.ts",
     "db:generate:mysql": "MAILFLARE_DB_DIALECT=mysql drizzle-kit generate --config=drizzle.config.mysql.ts",

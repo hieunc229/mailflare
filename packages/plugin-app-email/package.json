@@ -90,7 +90,8 @@
         "table": "message_attachments",
         "column": "r2_key"
       }
-    ]
+    ],
+    "sdk": "^1.0.0"
   },
   "dependencies": {
     "@mailflare/plugin-sdk": "*"

@@ -1,4 +1,4 @@
-import { appOwnedTables, ownerOfTable } from "@/lib/plugins/owned-tables";
+import { appOwnedTables, ownerOfTable } from "@/lib/plugins/owned-tables-utils";
 
 /**
  * Order tables are restored in (foreign keys point backwards). It only orders: which tables a backup holds comes from

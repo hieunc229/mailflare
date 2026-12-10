@@ -29,7 +29,9 @@
 				"video-calls"
 			],
 			"pages": []
-		}
+		},
+		"sdk": "^1.0.0",
+		"isolated": true
 	},
 	"dependencies": {
 		"@mailflare/plugin-sdk": "*"

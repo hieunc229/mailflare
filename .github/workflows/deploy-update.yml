@@ -72,7 +72,16 @@ jobs:
 
           # Keep the installation repository's commit history while replacing
           # its complete tracked tree with the target upstream tree.
+          # The plugin list is the installation's own file (what is installed, and at which release); upstream has none, so
+          # the replacement would delete it. Keep it across the update.
+          if git cat-file -e "HEAD:mailflare.plugins.json" 2>/dev/null; then
+            git show "HEAD:mailflare.plugins.json" > "${RUNNER_TEMP}/mailflare.plugins.json"
+          fi
           git read-tree --reset -u "${upstream_ref}"
+          if [ -f "${RUNNER_TEMP}/mailflare.plugins.json" ]; then
+            cp "${RUNNER_TEMP}/mailflare.plugins.json" mailflare.plugins.json
+            git add mailflare.plugins.json
+          fi
           if git diff --cached --quiet; then
             echo "Repository is already up to date."
             exit 0

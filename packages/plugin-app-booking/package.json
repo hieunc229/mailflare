@@ -41,7 +41,8 @@
         "/book",
         "/c"
       ]
-    }
+    },
+    "sdk": "^1.0.0"
   },
   "dependencies": {
     "@mailflare/plugin-sdk": "*"

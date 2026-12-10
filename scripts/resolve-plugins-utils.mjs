@@ -53,7 +53,22 @@ export function parseListFile(text) {
 	const data = JSON.parse(text);
 	if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("The plugin list must be a JSON object");
 	const app = data.app === undefined ? null : { known: stringList(data.app.known, "app.known"), plugins: stringList(data.app.plugins, "app.plugins") };
-	return { include: stringList(data.include, "include"), app };
+	return { include: stringList(data.include, "include"), app, plugins: parsePinnedPlugins(data.plugins) };
+}
+
+/** `plugins`: a plugin kept in its own repository, pinned to an exact release: `{ "<id>": { "repo": "owner/name", "version": "1.2.3" } }`. */
+export function parsePinnedPlugins(value) {
+	if (value === undefined) return {};
+	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("plugins must map a plugin id to its repository and version");
+	const result = {};
+	for (const [id, pin] of Object.entries(value)) {
+		if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`plugins: "${id}" is not a plugin id`);
+		if (!pin || typeof pin !== "object" || typeof pin.repo !== "string" || typeof pin.version !== "string") throw new Error(`plugins.${id} needs a repo and a version`);
+		if (!/^[\w.-]+\/[\w.-]+$/.test(pin.repo)) throw new Error(`plugins.${id}.repo must be owner/repository`);
+		if (!/^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(pin.version)) throw new Error(`plugins.${id}.version must be one exact version such as 1.2.3`);
+		result[id] = { repo: pin.repo, version: pin.version };
+	}
+	return result;
 }
 
 /**
@@ -226,11 +241,13 @@ export function selectPlugins({ catalog, list, preset, coreVersion, required = [
 const PATCHED_GLOBALS = /\b(?:globalThis|self|window|global)\s*(?:\.\s*(?:fetch|crypto|Response|Request)|\[\s*["'](?:fetch|crypto|Response|Request)["']\s*\])\s*=(?!=)|\b(?:Response|Request|Crypto|SubtleCrypto)\.prototype\.\w+\s*=(?!=)|Object\.(?:defineProperty|assign)\(\s*(?:globalThis|global|self|window)\b/;
 
 /** Why a plugin may not make this import, or null when it may. `inside` says the target stays in the package. */
-export function importViolation(specifier, { dependencies, inside, app = false, coreDependencies = [] }) {
+export function importViolation(specifier, { dependencies, inside, app = false, coreDependencies = [], isolated = false, own = null }) {
 	if (specifier.startsWith(".") || specifier.startsWith("/")) return inside ? null : "reaches outside the plugin package";
 	if (specifier === "@mailflare/plugin-sdk" || specifier === "@mailflare/plugin-sdk/ui" || specifier === "@mailflare/plugin-sdk/mail" || specifier === "@mailflare/plugin-sdk/platform" || specifier === "@mailflare/plugin-sdk/video" || specifier === "@mailflare/plugin-sdk/aws") return null;
-	// Apps run on the system layer, so they may use it; plugins may not.
-	if (specifier.startsWith("@/")) return app ? null : "imports core code; use the plugin SDK";
+	// Apps never import each other: a link between apps is a service or a register entry. The package's own name is fine.
+	if (app && /^@mailflare\/plugin-app-/.test(specifier) && specifier.split("/").slice(0, 2).join("/") !== own) return "imports another app; use a service or a register entry";
+	// An app that is moved out of core (`isolated`) uses the plugin SDK only; the others still run on the system layer.
+	if (specifier.startsWith("@/")) return app && !isolated ? null : isolated ? "imports core code; an isolated app uses the plugin SDK only" : "imports core code; use the plugin SDK";
 	if (specifier.startsWith("cloudflare:")) return "reaches platform bindings directly";
 	const parts = specifier.split("/");
 	const name = specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
@@ -270,4 +287,18 @@ export function storageRequired(env) {
 	if (named === "b2" || named === "s3") return null;
 	if (env.B2_BUCKET || env.S3_BUCKET) return null;
 	return "storage-r2";
+}
+
+/** A pinned plugin must be present, at exactly the pinned version (the fetch step puts it there). */
+export function validatePins(catalog, pins) {
+	for (const [id, pin] of Object.entries(pins ?? {})) {
+		const found = catalog.find((plugin) => plugin.id === id);
+		if (!found) throw new Error(`mailflare.plugins.json pins ${id} (${pin.repo} ${pin.version}), but it was not fetched; run "node scripts/fetch-plugins.mjs"`);
+		if (found.version !== pin.version) throw new Error(`mailflare.plugins.json pins ${id} at ${pin.version}, but the fetched package is ${found.version}`);
+	}
+}
+
+/** Every plugin that states an SDK range (`mailflare.sdk`) must fit the SDK of this build. */
+export function validateSdkRanges(catalog, sdkVersion) {
+	for (const plugin of catalog) if (plugin.sdk && !satisfies(sdkVersion, plugin.sdk)) throw new Error(`Plugin ${plugin.id} needs plugin SDK ${plugin.sdk}; this build has ${sdkVersion}`);
 }
