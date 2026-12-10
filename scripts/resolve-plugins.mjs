@@ -197,7 +197,7 @@ export const appPages: Record<string, Record<string, ComponentType<any>>> = {${w
 	// Migrations of the plugins in this build, each after the plugins it needs; the host applies them after core.
 	const migrationPlugins = orderByDependencies(selected).filter((plugin) => plugin.tables?.length).map((plugin) => ({ id: plugin.id, tables: plugin.tables, migrations: migrationFiles.get(plugin.id) }));
 	writeFileSync(join(output, "generated-migrations.json"), `${JSON.stringify({ plugins: migrationPlugins }, null, "\t")}\n`);
-	const available = catalog.map(({ directory, sends, id, tables, cleanupBlocked, name, description, version, kind, legacy, required, defaultEnabled, requires, uses, mailflare, capabilities, driver, app }) => {
+	const available = catalog.map(({ directory, sends, id, tables, files, cleanupBlocked, name, description, version, kind, legacy, required, defaultEnabled, requires, uses, mailflare, capabilities, driver, app }) => {
 		const requiresMap = dependencyMap(requires, `${id} requires`);
 		const usesMap = dependencyMap(uses, `${id} uses`);
 		return {
@@ -205,6 +205,7 @@ export const appPages: Record<string, Record<string, ComponentType<any>>> = {${w
 			...(app ? { app } : {}),
 			...(sends ? { sends: true } : {}),
 			...(tables?.length ? { tables, functions: pluginFunctions(migrationFiles.get(id)) } : {}),
+			...(files?.length ? { files } : {}),
 			...(cleanupBlocked ? { cleanupBlocked } : {}),
 			package: relative(packagesDir, directory),
 			id,

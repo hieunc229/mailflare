@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLanguage } from "@/components/language-provider";
-import { Alert, Badge, Button, confirmDestructive, confirmDialog, EmptyState, List, ListRow, PageHeader, Panel, SkeletonRows, Switch } from "@/design-system";
+import { Alert, Badge, Button, confirmDestructive, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, List, ListRow, PageHeader, Panel, SkeletonRows, Switch } from "@/design-system";
 import { PluginSlot } from "@/plugins/plugin-slot";
-import { changePlugin, fetchPlugins, removePluginData } from "./utils";
+import { ConflictScreen } from "@/components/conflicts/conflict-screen";
+import type { ConflictItem } from "@/components/conflicts/conflict-types";
+import { changePlugin, downloadPluginData, fetchPlugins, fetchPluginData, removePluginData } from "./utils";
 
 export default function PluginsPage() {
 	const { t } = useLanguage();
@@ -22,8 +25,66 @@ export default function PluginsPage() {
 		mutationFn: removePluginData,
 		onSuccess: (data) => queryClient.setQueryData(["admin-plugins"], data),
 	});
-	const busy = change.isPending || wipe.isPending;
-	const error = change.error?.message ?? wipe.error?.message ?? (plugins.isError ? t("plugins.loadFailed") : null);
+	// Removing an app that has data, or installing over data it left, asks first (the same screen as a restore conflict).
+	const [asking, setAsking] = useState<{ id: string; name: string; enabled: boolean; mode: "remove" | "install"; rows: number } | null>(null);
+	const [working, setWorking] = useState(false);
+	const [actionError, setActionError] = useState<string | null>(null);
+	const ask = async (plugin: { id: string; name: string; enabled: boolean; ownsData: boolean; removalBlockedUnlessDataKept: boolean }, mode: "remove" | "install") => {
+		setActionError(null);
+		let rows = 0;
+		if (plugin.ownsData) rows = await fetchPluginData(plugin.id).then((summary) => summary.tables.reduce((total, table) => total + (table.exists ? table.rows : 0), 0), () => 0);
+		if (!rows) return void change.mutate({ id: plugin.id, action: mode, ...(mode === "remove" && plugin.removalBlockedUnlessDataKept ? { keepData: true } : {}) });
+		setAsking({ id: plugin.id, name: plugin.name, enabled: plugin.enabled, mode, rows });
+	};
+	const decide = async (decision: string) => {
+		if (!asking) return;
+		setWorking(true);
+		setActionError(null);
+		try {
+			const { id } = asking;
+			const startFresh = async () => {
+				if (asking.enabled) await changePlugin({ id, action: "disable" });
+				await removePluginData(id);
+			};
+			if (asking.mode === "remove") {
+				if (decision === "keep-data") await changePlugin({ id, action: "remove", keepData: true });
+				else {
+					if (decision === "download-remove") await downloadPluginData(id);
+					else if (!(await confirmDestructive({ title: t("plugins.removeDataTitle", { name: asking.name }), message: t("plugins.removeDataMessage", { name: asking.name }), confirmLabel: t("plugins.removeData"), requireText: asking.name }))) return;
+					await startFresh();
+					await changePlugin({ id, action: "remove" });
+				}
+			} else if (decision === "start-empty") {
+				await downloadPluginData(id);
+				await removePluginData(id);
+				await changePlugin({ id, action: "install" });
+			} else await changePlugin({ id, action: "install" });
+			setAsking(null);
+			await queryClient.invalidateQueries({ queryKey: ["admin-plugins"] });
+			await queryClient.invalidateQueries({ queryKey: ["plugins"] });
+		} catch (cause) {
+			setActionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setWorking(false);
+		}
+	};
+	const conflict = (): ConflictItem | null => {
+		if (!asking) return null;
+		return asking.mode === "remove"
+			? { id: "remove", message: t("plugins.conflict.remove", { name: asking.name, rows: asking.rows }), options: [
+				{ id: "download-remove", label: t("plugins.conflict.downloadRemove"), recommended: true },
+				{ id: "keep-data", label: t("plugins.conflict.keepData") },
+				{ id: "remove-data", label: t("plugins.conflict.removeData") },
+				{ id: "cancel", label: t("conflicts.cancel") },
+			] }
+			: { id: "install", message: t("plugins.conflict.install", { name: asking.name, rows: asking.rows }), options: [
+				{ id: "use-existing", label: t("plugins.conflict.useExisting"), recommended: true },
+				{ id: "start-empty", label: t("plugins.conflict.startEmpty") },
+				{ id: "cancel", label: t("conflicts.cancel") },
+			] };
+	};
+	const busy = change.isPending || wipe.isPending || working;
+	const error = actionError ?? change.error?.message ?? wipe.error?.message ?? (plugins.isError ? t("plugins.loadFailed") : null);
 	const sync = plugins.data?.sync;
 	const awaiting = plugins.data?.plugins.some((plugin) => plugin.needsRedeploy) ?? false;
 
@@ -74,16 +135,12 @@ export default function PluginsPage() {
 										size="sm"
 										disabled={busy || (!!plugin.removalBlockedBy && !plugin.removalBlockedUnlessDataKept)}
 										title={plugin.removalBlockedBy ?? undefined}
-										onClick={async () => {
-											// The app still has data: removing it leaves the data in place, so a reinstall finds it.
-											if (plugin.removalBlockedUnlessDataKept && !(await confirmDialog({ title: t("plugins.keepDataTitle", { name: plugin.name }), message: t("plugins.keepDataMessage", { name: plugin.name }), confirmLabel: t("plugins.keepDataConfirm") }))) return;
-											change.mutate({ id: plugin.id, action: "remove", ...(plugin.removalBlockedUnlessDataKept ? { keepData: true } : {}) });
-										}}
+										onClick={() => void ask(plugin, "remove")}
 									>
 										{t("plugins.remove")}
 									</Button>
 								) : (
-									<Button size="sm" disabled={change.isPending} onClick={() => change.mutate({ id: plugin.id, action: "install" })}>
+									<Button size="sm" disabled={change.isPending} onClick={() => void ask(plugin, "install")}>
 										{t("plugins.install")}
 									</Button>
 								)}
@@ -114,6 +171,15 @@ export default function PluginsPage() {
 					);
 				})}
 			</List>
+			<Dialog open={!!asking} onOpenChange={(open) => !open && !working && setAsking(null)}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>{asking ? t(asking.mode === "remove" ? "plugins.conflict.removeTitle" : "plugins.conflict.installTitle", { name: asking.name }) : ""}</DialogTitle>
+						<DialogDescription>{t("plugins.conflict.description")}</DialogDescription>
+					</DialogHeader>
+					{conflict() ? <ConflictScreen conflicts={[conflict() as ConflictItem]} confirmLabel={t("plugins.conflict.go")} busy={working} onConfirm={(decisions) => void decide(Object.values(decisions)[0])} onCancel={() => setAsking(null)} /> : null}
+				</DialogContent>
+			</Dialog>
 			<PluginSlot name="admin.page" />
 		</div>
 	);

@@ -45,6 +45,8 @@ export type CatalogPlugin = {
 	app?: AppEntry;
 	/** Apps only: tables this app owns (its migrations create them, "Remove data" drops them). */
 	tables?: string[];
+	/** Apps only: columns that hold object-storage keys, so a backup can record the files this app refers to. */
+	files?: { table: string; column: string }[];
 	/** PostgreSQL trigger functions that belong to those tables. */
 	functions?: string[];
 	/** When set, "Remove data" is refused with this text. */

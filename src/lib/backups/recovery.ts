@@ -3,7 +3,7 @@ import { isExternalDatabase } from "@/db/external";
 import { isUniqueConstraintError } from "@/lib/database-errors";
 import { isNodeRuntime } from "@/lib/runtime";
 import { PRE_RESTORE_BACKUP_PREFIX, restoreDatabaseRecords, restoreSafetyBackupRecords } from "./export";
-import type { RestoreResult } from "./types";
+import type { RestoreOptions, RestoreResult } from "./types";
 
 const RESTORE_ID = "database";
 const D1_RESTORE_QUERY_LIMIT = 1000;
@@ -23,7 +23,7 @@ export async function matchesBackupRecoverySecret(env: CloudflareEnv, submitted:
 	return timingSafeEqualText(await hashApiKey(secret), await hashApiKey(submitted));
 }
 
-export async function restoreUploadedBackup(env: CloudflareEnv, content: ArrayBuffer): Promise<RestoreResult> {
+export async function restoreUploadedBackup(env: CloudflareEnv, content: ArrayBuffer, extra: Partial<RestoreOptions> = {}): Promise<RestoreResult> {
 	const db = env.DB_PRIMARY ?? env.DB;
 	try {
 		await db.prepare("INSERT INTO backup_restore_state (id, status) VALUES (?, 'restoring')").bind(RESTORE_ID).run();
@@ -36,6 +36,7 @@ export async function restoreUploadedBackup(env: CloudflareEnv, content: ArrayBu
 	let result: RestoreResult;
 	try {
 		result = await restoreDatabaseRecords(db, content, {
+			...extra,
 			bucket: env.BUCKET,
 			maxQueries: restoreQueryLimit(env, db),
 			onSafetyBackup: async (key) => {

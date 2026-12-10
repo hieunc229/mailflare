@@ -80,7 +80,17 @@
         "/folders",
         "/labels"
       ]
-    }
+    },
+    "files": [
+      {
+        "table": "messages",
+        "column": "raw_r2_key"
+      },
+      {
+        "table": "message_attachments",
+        "column": "r2_key"
+      }
+    ]
   },
   "dependencies": {
     "@mailflare/plugin-sdk": "*"

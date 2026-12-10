@@ -39,7 +39,13 @@
         "/drive",
         "/d"
       ]
-    }
+    },
+    "files": [
+      {
+        "table": "drive_items",
+        "column": "r2_key"
+      }
+    ]
   },
   "dependencies": {
     "@mailflare/plugin-sdk": "*"

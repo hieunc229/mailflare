@@ -18,6 +18,7 @@ import { createBookedCalendarEvents } from "@/lib/calendar/booking-service";
 import { importCalendarGroups } from "@/lib/calendar/import-store";
 import { importContacts } from "@/lib/contacts/import-store";
 import { exportDatabaseRecords, restoreDatabaseRecords } from "@/lib/backups/export";
+import { restoreWithChoices } from "@/lib/backups/restore-service";
 import { getSearchIndexStatus } from "@/lib/search/index-admin";
 import { recordReputationObservation } from "@/lib/spam/repository";
 import { isUniqueConstraintError } from "@/lib/database-errors";
@@ -334,6 +335,7 @@ check("backfill claims, classifies and saves", backfilled.claimed && late.catego
 // An aggregate row that exists when the backup is taken: dmarc_daily_stats has a serial id that must not be backed up.
 reportObjects.set("raw4", reportMime(`r4_${stamp}`));
 await ingestReportMail(reportEnv, reportTarget, { rawR2Key: "raw4", authenticated: true, from: "r@google.com" }, { lookupPtr: async () => null });
+await db.insert(bookingEvents).values({ id: `bevs_${stamp}`, userId, name: "Intro", slug: `section-${stamp}`, durationMinutes: 30 } as never);
 const backup = await exportDatabaseRecords(d1);
 const exported = JSON.parse(new TextDecoder().decode(backup)) as { tables: Record<string, Array<Record<string, unknown>>> };
 check("backup leaves out the serial id of dmarc_daily_stats", exported.tables.dmarc_daily_stats.length >= 2 && exported.tables.dmarc_daily_stats.every((row) => !("id" in row)));
@@ -341,6 +343,18 @@ check("backup exports portable values", exported.tables.users.every((row) => typ
 await restoreDatabaseRecords(d1, backup.buffer.slice(backup.byteOffset, backup.byteOffset + backup.byteLength) as ArrayBuffer, { bucket: { put: async () => ({ size: 0 }) } as unknown as R2Bucket });
 const [afterRestore] = await db.select({ subject: messages.subject, starred: messages.starred, createdAt: messages.createdAt }).from(messages).where(eq(messages.id, `msg_${stamp}`));
 check("backup restores", afterRestore?.subject === "Quarterly Report" && afterRestore.starred === false && afterRestore.createdAt instanceof Date);
+
+// Stage B: the backup names what made it, restores one app's section alone, and a conflict is never answered silently.
+const exportedWhole = JSON.parse(new TextDecoder().decode(backup)) as { header?: { mailflare: string; plugins: { id: string; enabled: boolean }[] }; files?: unknown };
+check("backup header names the version and every plugin", typeof exportedWhole.header?.mailflare === "string" && exportedWhole.header.plugins.some((plugin) => plugin.id === "app-booking") && typeof exportedWhole.files === "object");
+const sectionEnv = { DB: d1, BUCKET: { put: async () => ({ size: 0 }), head: async () => null } } as unknown as CloudflareEnv;
+await db.update(bookingEvents).set({ name: "Changed after backup" }).where(eq(bookingEvents.id, `bevs_${stamp}`));
+await db.update(users).set({ name: "Renamed after backup" }).where(eq(users.id, userId));
+await restoreWithChoices(sectionEnv, backup.buffer.slice(backup.byteOffset, backup.byteOffset + backup.byteLength) as ArrayBuffer, { onlyApp: "app-booking" });
+const [sectionBooking] = await db.select({ name: bookingEvents.name }).from(bookingEvents).where(eq(bookingEvents.id, `bevs_${stamp}`));
+const [sectionUser] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId));
+check("restoring one app brings back its rows and leaves accounts alone", sectionBooking?.name === "Intro" && sectionUser?.name === "Renamed after backup");
+await db.update(users).set({ name: "A" }).where(eq(users.id, userId));
 
 const davAfterRestore = await db.all<{ n: number }>(sql`SELECT count(*) AS n FROM dav_cards WHERE id = ${`card_${stamp}`}`);
 check("backup restores dav cards and collections", Number(davAfterRestore[0].n) === 1 && exported.tables.dav_cards.length === 1 && exported.tables.dav_collections.length === 1 && !("dav_changes" in exported.tables));

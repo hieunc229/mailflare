@@ -29,7 +29,7 @@ Last updated: 2026-12-10 (session 4). Branch: `plugin-impl`, last commit `fa31a5
 | Apps as plugins (APP-PLUGINS.md): packages, registers, protocols, tools | Done; see below | `fa31a591` |
 | App tables: own migrations, Remove data | Done; see below | `fa31a591` |
 | Stage A: landing app, Email off, Booking without Calendar, Remove data clears DAV rows, docs | Built on `plugin-impl`; see [Stage A](#stage-a-session-5). Existing-install test and real-account checks wait for the owner | see below |
-| Stage B: backup and restore per app | To do | |
+| Stage B: backup and restore per app | Built on `plugin-impl`; see [Stage B](#stage-b-session-5). By-hand screen checks wait for the owner | see below |
 | Stage C: plugins released on their own | To do | |
 
 ## Owner approvals
@@ -196,6 +196,24 @@ Built on `plugin-impl`, not pushed or merged (details of the design are in CLAUD
 
 Checks and results are in [Stage A checks](#stage-a-checks).
 
+## Stage B (session 5)
+
+What was built:
+- **Header.** A backup document (still format version 2, so a previous Mailflare restores it and ignores the new keys) carries `header` (Mailflare version, every plugin's id, version, on/off state, newest applied migration) and `files` (per app, the object-storage keys its rows refer to, from `mailflare.files` in the manifest: Email `messages.raw_r2_key` and `message_attachments.r2_key`, Drive `drive_items.r2_key`; at most 20 000 keys per app, then `truncated`).
+- **Tables from manifests.** `src/lib/backups/tables.ts`: `listBackupTables()` is the system tables (the order list minus anything an app claims) plus each app's `mailflare.tables` from `catalog.json`. `DatabaseBackupTable` is now a string. `LATER_MIGRATION_TABLES` is the core-later list plus every app table. Derived app tables (`jmap_*`, `message_action_undo_claims`) stay out. Table groups take an app's tables by app (`APP_GROUP`). The coverage check is unchanged.
+- **Preview.** `preview.ts` (pure: `buildRestorePreview`, `unresolvedConflicts`, `skippedApps`) and `restore-service.ts` (`previewUploadedBackup`, `restoreWithChoices`, `describeInstallation`). Conflicts: app unavailable (off, not installed, no tables, half-present), newer, older, files missing. A conflict has options with the recommended first; `cancel` and `fix-first` never go ahead. The token is a hash of the installation and the backup; a mismatch refuses.
+- **Skip is only offered when an app has no data tables here.** Restoring deletes accounts first and their rows cascade, so skipping an app whose tables exist would lose them silently. Such an app offers "restore its data too". A half-present app (pending migration) offers fix first or cancel.
+- **States.** `keepStates`: this installation's `plugin_states` stay unless the admin ticks a plugin. Legacy callers (`restoreDatabaseRecords`, recovery) restore exactly as before.
+- **One app.** `onlyTables`: only that app's tables are emptied and refilled, accounts untouched. Failure after the teardown leaves the usual `backup_restore_state` and recovery path.
+- **App downloads.** `GET /api/admin/plugins/data/export?id=` gives a backup document with `scope.app`; it restores only as that app's section (a whole-database restore of it is refused).
+- **Screens.** `src/components/conflicts/conflict-screen.tsx` (shared), `src/components/backups/restore-dialog.tsx` (Admin → Backups), Admin → Plugins asks on remove (download first, keep data, remove data too, cancel) and on install over leftover data (use it, download and start empty, cancel).
+- **API and MCP.** New admin scope `backups`: `GET /api/v1/backups`, `POST /api/v1/backups/restore` (`preview: true` or `choices`), MCP `manage_backups`. Session route `POST /api/backups/restore/preview`; `POST /api/backups/restore` takes `choices` and answers 409 with the preview when a conflict is open. No defaults for conflicts.
+- After a restore from an older version (or one with unknown versions) the plugin migrations run (`applyPluginMigrations`).
+
+Limits: the preview checks at most 200 stored files per app; one-app restore needs the app's rows to point at accounts that exist (otherwise it fails after the teardown and the recovery copy is named).
+
+Checks run are in [Stage B checks](#stage-b-checks).
+
 ## Open questions
 
 Kept in one place: [APP-PLUGINS.md, Open questions](APP-PLUGINS.md#open-questions). Also, before merging: try send, receive and bounce events once with a real Resend and AWS account (listed in [Plan to finish](APP-PLUGINS.md#plan-to-finish)).
@@ -231,3 +249,17 @@ Not checked
 - Screens by hand in a browser (Admin → Plugins remove/reinstall, apps menu, Email send/receive/reply/forward, Calendar invite/RSVP/reminder, Drive, CalDAV/CardDAV/JMAP clients).
 - Existing-install test on Workers, Node and Vercel with a copy of real `main` data, rollback, and `main` ↔ branch backup restore.
 - Resend and Amazon SES (need the owner's real accounts).
+
+## Stage B checks
+
+Passed
+- `npx tsc --noEmit` clean; `npm run lint` adds no errors.
+- `tests/backup-restore-apps.test.mjs` (12 tests, SQLite): header and file keys written; every conflict in the table gives its options; open conflicts refuse and change nothing; stale token refuses; plugin states kept or taken by choice; one app restores alone; an app's own download restores only that app; a backup without a header restores ("versions unknown"); a skipped app; missing files listed.
+- `npm run db:smoke`: SQLite and PGlite 105/105, including restoring one app's section.
+- `node --test tests/*.test.mjs`: the only failures are the known baseline ones (and the flaky node-fetch group, identical with and without these changes).
+
+Not checked
+- MySQL `db:smoke`.
+- The preview and plugin screens by hand in a browser, each option once; remove an app with "download first" and restore that download.
+- Restoring a real backup made on `main`.
+
