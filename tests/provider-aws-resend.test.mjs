@@ -26,11 +26,11 @@ async function bundle(entry, outfile) {
 
 const sigv4 = await bundle("src/lib/aws/sigv4.ts", "sigv4.mjs");
 const xml = await bundle("src/lib/aws/xml.ts", "xml.mjs");
-const notification = await bundle("packages/plugin-ses/src/notification.ts", "notification.mjs");
-const svix = await bundle("packages/plugin-resend/src/svix.ts", "svix.mjs");
-const config = await bundle("packages/plugin-ses/src/config.ts", "config.mjs").catch(() => null);
-const validate = await bundle("packages/plugin-ses/src/validate.ts", "validate.mjs");
-const sesLib = await bundle("packages/plugin-ses/src/ses.ts", "ses.mjs");
+const notification = await bundle("packages/plugin-email-ses/src/notification.ts", "notification.mjs");
+const svix = await bundle("packages/plugin-email-resend/src/svix.ts", "svix.mjs");
+const config = await bundle("packages/plugin-email-ses/src/config.ts", "config.mjs").catch(() => null);
+const validate = await bundle("packages/plugin-email-ses/src/validate.ts", "validate.mjs");
+const sesLib = await bundle("packages/plugin-email-ses/src/ses.ts", "ses.mjs");
 
 test("SigV4 matches the AWS get-vanilla test vector", async () => {
 	const headers = await sigv4.signAwsRequest({

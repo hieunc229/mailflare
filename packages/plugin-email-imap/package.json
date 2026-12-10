@@ -1,0 +1,25 @@
+{
+  "name": "@mailflare/plugin-email-imap",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mail": "./src/mail.ts"
+  },
+  "mailflare": {
+    "id": "email-imap",
+    "name": "IMAP",
+    "description": "Receive a domain's mail by fetching it from an IMAP mailbox every five minutes (IMAP_HOST, IMAP_USER, IMAP_PASSWORD).",
+    "kind": "provider",
+    "requires": {},
+    "mailflare": ">=0.1.0",
+    "capabilities": [],
+    "uses": {
+      "app-email": "^1.0.0"
+    }
+  },
+  "dependencies": {
+    "@mailflare/plugin-sdk": "*"
+  }
+}

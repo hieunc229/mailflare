@@ -1,0 +1,27 @@
+{
+  "name": "@mailflare/plugin-email-resend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mail": "./src/mail.ts"
+  },
+  "mailflare": {
+    "id": "email-resend",
+    "name": "Resend",
+    "description": "Send and receive mail through Resend.",
+    "kind": "provider",
+    "legacy": true,
+    "requires": {},
+    "mailflare": ">=0.1.0",
+    "capabilities": [],
+    "uses": {
+      "app-email": "^1.0.0"
+    },
+    "sends": true
+  },
+  "dependencies": {
+    "@mailflare/plugin-sdk": "*"
+  }
+}

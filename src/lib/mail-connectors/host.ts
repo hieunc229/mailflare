@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
-import type { ConnectorProvider, MailConnector, MailHost } from "@mailflare/plugin-sdk/mail";
+import type { MailConnector, MailHost } from "@mailflare/plugin-sdk/mail";
 import { getDb } from "@/db";
 import { appSettings, domains } from "@/db/schema";
 import { createDnsRecord, deleteDnsRecord, listDnsRecords } from "@/lib/cloudflare-dns";
 import { getSuppressionMode, recordSuppressionEvents } from "@/lib/deliverability/suppression";
 import { clearProviderStates, readProviderState, readSavedProviderStates, saveProviderState } from "@/lib/domains/provider-state";
+import { openMailSocket } from "@/lib/mail-connectors/socket";
 import { isManualZone } from "@/lib/domains/provision";
 import { hasMx, hasMxMatching, publishMx, removeMx } from "@/lib/domains/receiving-dns";
 import type { ProviderStateKind } from "@/lib/domains/provider-state-types";
@@ -12,7 +13,7 @@ import type { ProviderStateKind } from "@/lib/domains/provider-state-types";
 type SettingColumn = Exclude<keyof typeof appSettings.$inferInsert, "id">;
 
 /** Everything a mail connector can reach, limited to the settings and variables it declares. */
-export function createMailHost(env: CloudflareEnv, connector: Pick<MailConnector, "provider" | "env" | "settings">): MailHost {
+export function createMailHost(env: CloudflareEnv, connector: Pick<MailConnector, "provider" | "env" | "settings" | "bindings">): MailHost {
 	const column = (key: string) => {
 		if (!connector.settings.includes(key)) throw new Error(`Connector ${connector.provider} did not declare the setting "${key}"`);
 		return key as SettingColumn;
@@ -22,6 +23,8 @@ export function createMailHost(env: CloudflareEnv, connector: Pick<MailConnector
 			const value = (env as unknown as Record<string, unknown>)[name];
 			return [name, typeof value === "string" ? value : undefined];
 		}))),
+		bindings: Object.freeze(Object.fromEntries((connector.bindings ?? []).map((name) => [name, (env as unknown as Record<string, unknown>)[name]]))),
+		connect: (options) => openMailSocket(env, options),
 		get bucket() { return env.BUCKET; },
 		settings: {
 			get: async <K extends string>(...keys: K[]) => {
@@ -51,9 +54,9 @@ export function createMailHost(env: CloudflareEnv, connector: Pick<MailConnector
 			clear: (domainId) => clearProviderStates(env, domainId),
 			saved: (domain) => readSavedProviderStates(env, domain),
 		},
-		domainsSendingThrough: async () => (await getDb(env).select({ hostname: domains.hostname }).from(domains).where(eq(domains.sendingProvider, connector.provider))).map((row) => row.hostname),
+		domainsSendingThrough: async () => (await getDb(env).select({ hostname: domains.hostname }).from(domains).where(eq(domains.sendingProvider, connector.provider as "smtp"))).map((row) => row.hostname),
 		// Loaded on use: both reach back into sending, which reaches the connectors.
-		intake: async (input) => (await import("@/lib/email/provider-intake")).intakeProviderMail(env, { ...input, provider: connector.provider as ConnectorProvider }),
+		intake: async (input) => (await import("@/lib/email/provider-intake")).intakeProviderMail(env, { ...input, provider: connector.provider as "ses" | "resend" | "imap" }),
 		suppressions: {
 			mode: () => getSuppressionMode(env),
 			record: (input) => recordSuppressionEvents(env, input),

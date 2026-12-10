@@ -2,7 +2,7 @@ import type { ConnectorDomain, ConnectorProvider, ConnectorRouteInput, MailConne
 import { mailConnectors } from "@/plugins/generated-mail";
 import { createMailHost } from "./host";
 
-const NAMES: Record<ConnectorProvider, string> = { resend: "Resend", ses: "Amazon SES" };
+const NAMES: Record<ConnectorProvider, string> = { cloudflare: "Cloudflare Email", resend: "Resend", ses: "Amazon SES", smtp: "SMTP", imap: "IMAP" };
 
 export class MissingConnectorError extends Error {
 	constructor(provider: ConnectorProvider) {

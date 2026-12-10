@@ -11,7 +11,7 @@ const outDir = mkdtempSync(join(tmpdir(), "mailflare-jmap-request-utils-"));
 after(() => rmSync(outDir, { recursive: true, force: true }));
 
 await build({
-	entryPoints: [join(root, "src/lib/jmap/request-utils.ts")],
+	entryPoints: [join(root, "packages/plugin-app-email/src/jmap/request-utils.ts")],
 	outfile: join(outDir, "entry.mjs"),
 	bundle: true,
 	platform: "node",

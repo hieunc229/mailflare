@@ -502,6 +502,6 @@ test("all message entry points use the shared action layer and keep undirected r
 	// Block and unsubscribe outcomes are not offered as message undo.
 	assert.match(read("src/components/message-actions/message-actions.tsx"), /runSingleMessageAction\(messageId, "trash", \{ undo: false \}\)/);
 	// Undo lives in its own toast stack, not the single-slot compose notice.
-	assert.match(read("src/app/(dashboard)/layout.tsx"), /<UndoToasts \/>/);
+	assert.match(read("packages/plugin-app-email/src/pages/(dashboard)/layout.tsx"), /<UndoToasts \/>/);
 	assert.doesNotMatch(read("src/components/messages/undo-toasts.tsx"), /compose-context|useCompose/);
 });

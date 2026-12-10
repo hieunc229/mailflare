@@ -75,5 +75,10 @@ skills-lock.json
 /src/plugins/generated.ts
 src/plugins/generated-db.ts
 src/plugins/generated-mail.ts
+src/plugins/generated-platform.ts
+src/plugins/generated-video.ts
 /src/plugins/generated-ui.tsx
 /src/plugins/catalog.json
+/src/plugins/generated-app-routes.ts
+/src/plugins/generated-app-pages.tsx
+/src/plugins/generated-migrations.json

@@ -1,12 +1,9 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { davCollections } from "@/db/schema";
-import { validTimeZone } from "@/lib/calendar/feed";
-import { calendarTimezoneObject, renderCalendarObject, resourceUpdatedAt, type CalendarResource } from "./calendar-render";
-import { countCalendar, LIST_PAGE, MAX_LISTED, pageCalendar } from "./calendar-store";
+import { davArea } from "./area";
 import { ensureSyncState, etagFromSeq, formatSyncToken, currentSeq, addressBookCollectionId, calendarCollectionId } from "./changes";
-import { collection, el, href, NS, precondition, selectProps, streamMultistatus, XML_HEADERS, type ListedRow, type Property } from "./common";
-import { countCards, pageCards, type CardMeta, type Card } from "./card-store";
+import { collection, el, href, MAX_LISTED, NS, precondition, selectProps, streamMultistatus, XML_HEADERS, type ListedRow, type Property } from "./common";
 import type { DavElement } from "./xml";
 import { escapeXml, multistatus, type DavResponse } from "./xml-writer";
 
@@ -17,10 +14,6 @@ export const collectionPath = (area: Area, userId: string) => `/dav/${area}/${us
 export const collectionIdFor = (area: Area, userId: string) => (area === "calendars" ? calendarCollectionId(userId) : addressBookCollectionId(userId));
 
 const RESOURCE_LIMIT = 1_048_576;
-const REPORTS: Record<Area, string[]> = {
-	calendars: [`<C:calendar-multiget/>`, `<C:calendar-query/>`, `<D:sync-collection/>`],
-	addressbooks: [`<CR:addressbook-multiget/>`, `<CR:addressbook-query/>`, `<D:sync-collection/>`],
-};
 // PROPPATCH is not served, so write-properties is not claimed.
 const PRIVILEGES = ["read", "write", "write-content", "bind", "unbind", "read-current-user-privilege-set"];
 
@@ -41,15 +34,6 @@ const once = <T>(make: () => T): (() => T) => {
 	};
 };
 
-export function calendarMember(resource: CalendarResource, seqs: Map<string, number>, userZone?: string | null): Member {
-	const updatedAt = resourceUpdatedAt(resource);
-	return { name: resource.name, etag: etagOf(seqs, resource.id, updatedAt), lastModified: updatedAt, contentType: "text/calendar; charset=utf-8", body: once(() => renderCalendarObject(resource, userZone)) };
-}
-
-export function cardMember(card: CardMeta | Card, seqs: Map<string, number>): Member {
-	return { name: card.name, etag: etagOf(seqs, card.id, card.updatedAt), lastModified: card.updatedAt, contentType: "text/vcard; charset=utf-8", size: card.size, body: "body" in card ? () => card.body : undefined };
-}
-
 /** Live properties of one resource. Without a `body` the data and length properties are not offered (404 propstat). */
 export function memberProperties(area: Area, member: Member): Property[] {
 	const props: Property[] = [
@@ -62,9 +46,8 @@ export function memberProperties(area: Area, member: Member): Property[] {
 	if (member.size !== undefined) props.push({ ns: NS.dav, name: "getcontentlength", value: () => el(NS.dav, "getcontentlength", String(member.size)) });
 	else if (body) props.push({ ns: NS.dav, name: "getcontentlength", heavy: true, value: () => el(NS.dav, "getcontentlength", String(new TextEncoder().encode(body()).byteLength)) });
 	if (body) {
-		props.push(
-			area === "calendars" ? { ns: NS.caldav, name: "calendar-data", heavy: true, value: () => el(NS.caldav, "calendar-data", escapeXml(body())) } : { ns: NS.carddav, name: "address-data", heavy: true, value: () => el(NS.carddav, "address-data", escapeXml(body())) },
-		);
+		const adapter = davArea(area);
+		props.push({ ns: adapter.reportNs, name: adapter.dataElement, heavy: true, value: () => el(adapter.reportNs, adapter.dataElement, escapeXml(body())) });
 	}
 	return props;
 }
@@ -90,31 +73,11 @@ export function collectionProperties(area: Area, ctx: DavContext): Property[] {
 		{ ns: NS.dav, name: "owner", value: () => el(NS.dav, "owner", href(principal)) },
 		{ ns: NS.dav, name: "current-user-principal", value: () => el(NS.dav, "current-user-principal", href(principal)) },
 		{ ns: NS.dav, name: "current-user-privilege-set", value: privilegeSet },
-		{ ns: NS.dav, name: "supported-report-set", value: () => el(NS.dav, "supported-report-set", REPORTS[area].map((report) => `<D:supported-report><D:report>${report}</D:report></D:supported-report>`).join("")) },
+		{ ns: NS.dav, name: "supported-report-set", value: () => el(NS.dav, "supported-report-set", davArea(area).supportedReports.map((report) => `<D:supported-report><D:report>${report}</D:report></D:supported-report>`).join("")) },
 		{ ns: NS.dav, name: "sync-token", value: async () => el(NS.dav, "sync-token", escapeXml(await token())) },
 		{ ns: NS.cs, name: "getctag", value: async () => el(NS.cs, "getctag", escapeXml(await token())) },
 	];
-	if (calendar) {
-		props.push(
-			{ ns: NS.caldav, name: "supported-calendar-component-set", value: () => el(NS.caldav, "supported-calendar-component-set", `<C:comp name="VEVENT"/>`) },
-			{ ns: NS.caldav, name: "supported-calendar-data", value: () => el(NS.caldav, "supported-calendar-data", `<C:calendar-data content-type="text/calendar" version="2.0"/>`) },
-			{ ns: NS.caldav, name: "max-resource-size", value: () => el(NS.caldav, "max-resource-size", String(RESOURCE_LIMIT)) },
-			{ ns: NS.caldav, name: "min-date-time", value: () => el(NS.caldav, "min-date-time", "19000101T000000Z") },
-			{ ns: NS.caldav, name: "max-date-time", value: () => el(NS.caldav, "max-date-time", "22000101T000000Z") },
-			{ ns: NS.caldav, name: "max-instances", value: () => el(NS.caldav, "max-instances", "2000") },
-			{ ns: NS.caldav, name: "max-attendees-per-instance", value: () => el(NS.caldav, "max-attendees-per-instance", "100") },
-			{ ns: NS.caldav, name: "calendar-timezone", value: () => el(NS.caldav, "calendar-timezone", escapeXml(calendarTimezoneObject(validTimeZone(ctx.timeZone) ?? "UTC"))) },
-			{ ns: NS.caldav, name: "calendar-description", value: async () => el(NS.caldav, "calendar-description", escapeXml((await settings())?.description ?? "")) },
-			{ ns: NS.apple, name: "calendar-color", value: async () => el(NS.apple, "calendar-color", escapeXml((await settings())?.color ?? "")) },
-			{ ns: NS.apple, name: "calendar-order", value: async () => el(NS.apple, "calendar-order", String((await settings())?.sortOrder ?? 0)) },
-		);
-	} else {
-		props.push(
-			{ ns: NS.carddav, name: "supported-address-data", value: () => el(NS.carddav, "supported-address-data", `<CR:address-data-type content-type="text/vcard" version="3.0"/><CR:address-data-type content-type="text/vcard" version="4.0"/>`) },
-			{ ns: NS.carddav, name: "max-resource-size", value: () => el(NS.carddav, "max-resource-size", String(RESOURCE_LIMIT)) },
-			{ ns: NS.carddav, name: "addressbook-description", value: async () => el(NS.carddav, "addressbook-description", escapeXml((await settings())?.description ?? "")) },
-		);
-	}
+	props.push(...davArea(area).collectionProperties(ctx, settings));
 	return props;
 }
 
@@ -124,10 +87,10 @@ export function collectionProperties(area: Area, ctx: DavContext): Property[] {
  * answered 404 at depth 1. `"truncated"` above MAX_LISTED resources, counted up front so the answer can still be a 507.
  */
 export async function listMembers(area: Area, ctx: DavContext): Promise<AsyncGenerator<Member[]> | "truncated"> {
-	const calendar = area === "calendars";
-	if ((await (calendar ? countCalendar(ctx.env, ctx.userId) : countCards(ctx.env, ctx.userId))) > MAX_LISTED) return "truncated";
-	const pages = calendar ? pageCalendar(ctx.env, ctx.userId, collectionIdFor(area, ctx.userId)) : pageCards(ctx.env, ctx.userId, LIST_PAGE, MAX_LISTED);
-	const contentType = calendar ? "text/calendar; charset=utf-8" : "text/vcard; charset=utf-8";
+	if ((await davArea(area).count(ctx)) > MAX_LISTED) return "truncated";
+	const adapter = davArea(area);
+	const pages = adapter.pages(ctx);
+	const contentType = adapter.contentType;
 	return (async function* () {
 		for await (const page of pages) yield page.map((row: ListedRow) => ({ name: row.name, etag: row.etag, lastModified: row.updatedAt, contentType, size: row.size }));
 	})();

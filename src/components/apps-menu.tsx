@@ -7,6 +7,7 @@ import { useLanguage } from "@/components/language-provider";
 import { useDismissible } from "@/components/use-dismissible";
 import { headerButtonClass } from "@/components/page-header-utils";
 import { ToolbarButton } from "@/design-system";
+import { useVisibleApps } from "@/plugins/use-visible-apps";
 import type { AppsMenuProps } from "./mailbox-selector-types";
 
 export function AppsMenu({ user }: AppsMenuProps) {
@@ -15,13 +16,15 @@ export function AppsMenu({ user }: AppsMenuProps) {
 	const ref = useRef<HTMLDivElement>(null);
 	useDismissible(open, () => setOpen(false), ref);
 
+	const visible = useVisibleApps(user?.id);
+	// Until the installation's answer arrives the menu is what it always was; then an app that is off or missing leaves it.
 	const items = [
-		{ href: "/inbox", label: t("navigation.inbox"), icon: Inbox, show: true },
-		{ href: "/calendar", label: t("account.calendar"), icon: CalendarDays, show: user?.calendarEnabled !== false },
-		{ href: "/booking", label: t("calendar.bookings"), icon: CalendarClock, show: user?.calendarEnabled !== false },
-		{ href: "/drive", label: t("account.drive"), icon: HardDrive, show: user?.driveEnabled !== false },
-		{ href: "/contacts", label: t("navigation.contacts"), icon: UsersRound, show: true },
-	].filter((item) => item.show);
+		{ id: "app-email", href: "/inbox", label: t("navigation.inbox"), icon: Inbox, show: true },
+		{ id: "app-calendar", href: "/calendar", label: t("account.calendar"), icon: CalendarDays, show: user?.calendarEnabled !== false },
+		{ id: "app-booking", href: "/booking", label: t("calendar.bookings"), icon: CalendarClock, show: user?.calendarEnabled !== false },
+		{ id: "app-drive", href: "/drive", label: t("account.drive"), icon: HardDrive, show: user?.driveEnabled !== false },
+		{ id: "app-contacts", href: "/contacts", label: t("navigation.contacts"), icon: UsersRound, show: true },
+	].filter((item) => item.show && (!visible || visible.some((app) => app.id === item.id)));
 
 	return (
 		<div ref={ref} className="relative">

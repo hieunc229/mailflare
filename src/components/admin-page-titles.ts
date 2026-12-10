@@ -10,6 +10,8 @@ export const adminPageTitles: Record<string, TranslationKey> = {
 	"/routing": "admin.nav.routing",
 	"/webhooks": "admin.nav.webhooks",
 	"/plugins": "admin.nav.plugins",
+	"/system": "admin.nav.system",
+	"/video-calls": "videoCalls.title",
 	"/spam-filter": "admin.nav.spamFilter",
 	"/api-keys": "admin.section.apiKeysTitle",
 	"/general": "admin.nav.general",

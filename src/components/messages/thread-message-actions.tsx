@@ -4,7 +4,7 @@ import { createElement, useState } from "react";
 import { Ban, FileCode2, Forward, Mail, MailOpen, MoreVertical, Note, Reply, ReplyAll, Star } from "@/components/icons";
 import { useCompose } from "@/components/compose/compose-context";
 import { MessageSourceDialog } from "@/components/messages/message-source-dialog";
-import { getOwnAddressForMessage } from "@/app/(dashboard)/inbox/[messageId]/utils";
+import { getOwnAddressForMessage } from "@/lib/email/reader/utils";
 import { useLanguage } from "@/components/language-provider";
 import { confirmDestructive, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Toolbar, ToolbarButton } from "@/design-system";
 import {

@@ -1,11 +1,7 @@
-import { getEnv } from "@/lib/cloudflare";
-import { handleJmapRequest } from "@/lib/jmap/handler";
+import { appRoute } from "@/plugins/app-routes";
 
-async function handle(request: Request) {
-	return (await handleJmapRequest(request, getEnv())) ?? new Response("Not found", { status: 404 });
-}
-
-export const GET = handle;
-export const POST = handle;
-export const OPTIONS = handle;
+// The JMAP server belongs to the Email app (packages/plugin-app-email/src/jmap).
+export const GET = appRoute("app-email", "jmap", "GET");
+export const POST = appRoute("app-email", "jmap", "POST");
+export const OPTIONS = appRoute("app-email", "jmap", "OPTIONS");
 export const dynamic = "force-dynamic";

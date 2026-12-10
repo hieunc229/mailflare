@@ -20,7 +20,7 @@ import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-respon
 
 type Params = { params: Promise<{ id: string }> };
 
-const schema = z.object({ provider: z.enum(["none", "cloudflare", "resend", "ses"]), replaceMx: z.boolean().optional() });
+const schema = z.object({ provider: z.enum(["none", "cloudflare", "resend", "ses", "smtp"]), replaceMx: z.boolean().optional() });
 
 /**
  * Chooses what sends mail for this domain. Receiving is unaffected, except that
@@ -85,7 +85,7 @@ export async function GET(request: Request, { params }: Params) {
 	return NextResponse.json({ cloudflare: !!cloudflare, resend, resendStatus, ses: ses === null ? null : ses.registered, sesVerified: ses?.verified ?? null }, { headers: { "Cache-Control": "no-store" } });
 }
 
-const removeSchema = z.object({ target: z.enum(["cloudflare", "resend", "ses"]) });
+const removeSchema = z.object({ target: z.enum(["cloudflare", "resend", "ses", "smtp"]) });
 
 /** Removes the config of a provider this domain is not using. */
 export async function DELETE(request: Request, { params }: Params) {

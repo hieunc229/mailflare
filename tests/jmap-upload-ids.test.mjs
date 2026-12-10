@@ -15,8 +15,8 @@ async function bundle(entry, outfile) {
 	return import(pathToFileURL(join(outDir, outfile)).href);
 }
 
-const { storeUpload, readUpload, readBlob } = await bundle("src/lib/jmap/blobs.ts", "blobs.mjs");
-const { decodeBlobId } = await bundle("src/lib/jmap/ids.ts", "ids.mjs");
+const { storeUpload, readUpload, readBlob } = await bundle("packages/plugin-app-email/src/jmap/blobs.ts", "blobs.mjs");
+const { decodeBlobId } = await bundle("packages/plugin-app-email/src/jmap/ids.ts", "ids.mjs");
 const { openFileBucket } = await bundle("server/runtime/file-bucket.ts", "file-bucket.mjs");
 const { B2Bucket } = await bundle("src/lib/storage/b2-bucket.ts", "b2-bucket.mjs");
 

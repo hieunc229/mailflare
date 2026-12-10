@@ -171,6 +171,143 @@ export type PluginDefinition = {
 	hooks?: PluginHooks;
 	routes?: PluginRoute[];
 	settingsSchema?: Record<string, PluginSettingField>;
+	/** Entries this plugin adds to registers owned by the system or an app. */
+	registers?: PluginRegisters;
 };
+
+/**
+ * Registers: lists a layer opens and the layers above add to. The owner defines the entry, checks permissions and
+ * runs it; it never knows who added one. An entry disappears with its plugin when that is not in the build or is off.
+ */
+export type SetupCheckResult = {
+	status: "ok" | "warning" | "missing";
+	message: string;
+	/** What to do: which variable, which DNS record, which setting. */
+	fix?: string;
+};
+
+/** An entry in the system's "setup checks" register. Read only and quick: it runs when the check page opens, never per request. */
+export type SetupCheck = {
+	id: string;
+	title: string;
+	run: (ctx: PluginContext) => SetupCheckResult | Promise<SetupCheckResult>;
+};
+
+/**
+ * A notice about an account. `user.deleted` fires once, just before the account's rows are removed, so an app can clean up
+ * what only it owns (files, routes, stored objects). `user.transferred` fires when an admin hands an account's data to another
+ * account. A failing entry never stops the others and never undoes the change: it is logged and listed on Admin -> System.
+ */
+export type AccountEvent = "user.deleted" | "user.transferred" | "user.created";
+
+export type AccountEventInput = {
+	userId: string;
+	/** `user.transferred`: the display name of the account the data came from, and who receives it. */
+	fromName?: string;
+	toUserId?: string;
+	/** The system environment. Only apps shipped with Mailflare receive it; the type is left open on purpose. */
+	env: unknown;
+};
+
+export type AccountEventEntry = {
+	/** Shown on the System page when the entry fails. */
+	id: string;
+	event: AccountEvent;
+	handler: (input: AccountEventInput) => void | Promise<void>;
+};
+
+/**
+ * A recurring task an app owns. The system calls it only while the app is built, on and has what it requires.
+ * `frequent` runs every five minutes on Workers and every minute when self-hosted; `spaced` runs every five minutes
+ * on every runtime (for tasks written around that cadence); `daily` runs at 02:00 UTC.
+ */
+export type AppJobEntry = {
+	id: string;
+	name: string;
+	schedule: "frequent" | "spaced" | "daily";
+	run: (input: { env: unknown; now: Date }) => unknown;
+};
+
+/**
+ * Services one app offers another, by name and version (`calendar.v1`). A consumer asks the system for the name; when no
+ * build item offers it, or the offering app is off, it gets nothing and skips the feature. Several items may one day offer the same name.
+ */
+export type DavAreaEntry = { area: "calendars" | "addressbooks"; load: () => Promise<unknown> };
+
+/**
+ * A tool a plugin offers to the chat Assistant and, when `mcp` is set, to MCP clients. One definition serves both:
+ * the system lists the tools of plugins that are built and on, checks scopes and mailbox access for MCP, and calls `run`.
+ * `inputSchema` is a zod object (without `mailboxId`; MCP adds it when `mcp.mailbox` is set).
+ */
+export type ToolEntry = {
+	name: string;
+	description: string;
+	inputSchema: unknown;
+	/** Offered to the Assistant. Default true. */
+	assistant?: boolean;
+	/** Offered over MCP under `name` (or `mcp.name`), for keys that hold `scope`. Absent: not offered over MCP. */
+	mcp?: {
+		name?: string;
+		description?: string;
+		scope: string;
+		/** The tool checks scope and mailbox itself (and records refusals); the system skips its own check. */
+		selfChecked?: boolean;
+		/** The call names a mailbox (`mailboxId`), which the key must be allowed to use. */
+		mailbox?: boolean;
+		readOnly?: boolean;
+		destructive?: boolean;
+		idempotent?: boolean;
+		openWorld?: boolean;
+		/** The answer contains text written by third parties: it is labelled so. */
+		untrusted?: boolean;
+		/** No audit line (default: one line per call). */
+		quiet?: boolean;
+	};
+	/** Whether this account may see the tool (for example Calendar switched off for the account). */
+	available?: (user: { id: string; calendarEnabled?: boolean; driveEnabled?: boolean }) => boolean;
+	/** `context` is core's tool context (env, user, mailbox, origin, MCP key); `input` is the parsed input. */
+	run: (context: never, input: never) => Promise<unknown>;
+};
+
+/**
+ * What an app removes outside the database before "Remove data" drops its tables (files in the bucket, say). It runs while the app is
+ * off, may be called again after a failure, and a failure stops the clean-up before any table is dropped.
+ */
+export type DataCleanupEntry = { id: string; run: (input: { env: unknown }) => void | Promise<void> };
+
+export type ServiceMap = Record<string, unknown>;
+
+/** What Calendar offers as `calendar.v1`. `env` is the system environment (see AccountEventInput). */
+export type CalendarServiceV1 = {
+	/** `(start, end) => busy` for these people over [from, to). */
+	busyChecker(env: unknown, hostIds: string[], from: Date, to: Date): Promise<(start: Date, end: Date) => boolean>;
+	/** One event per host, only when none of them is busy, in one step. False when a host was busy. */
+	bookEvents(
+		env: unknown,
+		event: { hostIds: string[]; name: string; location: string; color: string; timeZone: string },
+		guest: { name: string; email: string; otherEmails?: string[]; notes?: string },
+		startsAt: string,
+		endsAt: string,
+	): Promise<boolean>;
+};
+
+export type PluginRegisters = {
+	/** The system's setup checks, shown on Admin -> System. */
+	"setup.checks"?: SetupCheck[];
+	/** Reactions to account events. */
+	"account.events"?: AccountEventEntry[];
+	/** Recurring tasks of an app. */
+	"app.jobs"?: AppJobEntry[];
+	/** WebDAV areas: Calendar answers for `calendars`, Contacts for `addressbooks`. `load` returns the area adapter (src/lib/dav/area.ts). */
+	"dav.areas"?: DavAreaEntry[];
+	/** Stored things outside the tables that go with the app's data. */
+	"data.cleanup"?: DataCleanupEntry[];
+	/** Tools for the Assistant and MCP, loaded when first asked for. */
+	tools?: () => Promise<ToolEntry[]>;
+	/** Services offered to other apps. */
+	services?: ServiceMap;
+};
+
+export type RegisterName = keyof PluginRegisters;
 
 export type DatabaseDriverConnector = { driver: string; load: () => Promise<unknown> };

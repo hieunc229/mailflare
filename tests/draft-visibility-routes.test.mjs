@@ -10,10 +10,10 @@ const mocks = {
 };
 const { app, newDatabase } = await loadApp("draft-routes", `
 	export * as v1 from "./src/app/api/v1/messages/route.ts";
-	export * as zip from "./src/app/api/messages/[messageId]/attachments.zip/route.ts";
-	export * as original from "./src/app/api/messages/[messageId]/original/route.ts";
-	export * as sendStatus from "./src/app/api/messages/[messageId]/send-status/route.ts";
-	export * as counts from "./src/app/api/messages/counts/route.ts";
+	export * as zip from "./packages/plugin-app-email/src/routes/messages/[messageId]/attachments.zip/route.ts";
+	export * as original from "./packages/plugin-app-email/src/routes/messages/[messageId]/original/route.ts";
+	export * as sendStatus from "./packages/plugin-app-email/src/routes/messages/[messageId]/send-status/route.ts";
+	export * as counts from "./packages/plugin-app-email/src/routes/messages/counts/route.ts";
 	export { conversationForUser } from "./src/lib/notes/service.ts";
 `, { mocks });
 

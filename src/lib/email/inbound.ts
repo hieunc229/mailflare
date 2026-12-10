@@ -19,6 +19,7 @@ import { getMailboxAccessLevel, getMessageWithAccess } from "@/lib/mailboxes/acc
 import { listMessageAttachments, storeMessageAttachments } from "@/lib/email/attachments";
 import { getMessageThreadForAnchor } from "@/lib/email/thread-view";
 import { registerInboundInvite } from "@/lib/calendar/invite-store";
+import { isMissingTableError } from "@/lib/database-errors";
 import { inboundAttachmentLimitReason } from "@/lib/email/inbound-attachments";
 import { inboundMessageId } from "@/lib/email/inbound-id";
 import { extractUnsubscribeLinkFromBody, extractUnsubscribeUrlFromRaw, getUnsubscribeUrlFromRawR2Key } from "@/lib/email/unsubscribe";
@@ -252,7 +253,12 @@ export async function processInboundMessage(
 		if (!inserted.length) return;
 		await storeMessageAttachments(env, messageId, parsed.attachments);
 		if (status !== "spam" && status !== "trash") {
-			await registerInboundInvite(env, { userId: decision.mailbox.userId, mailboxId: decision.mailbox.mailboxId, messageId, senderAddress: fromAddr, attachments: parsed.attachments });
+			try {
+				await registerInboundInvite(env, { userId: decision.mailbox.userId, mailboxId: decision.mailbox.mailboxId, messageId, senderAddress: fromAddr, attachments: parsed.attachments });
+			} catch (error) {
+				// Calendar owns the invitation tables; after its data was removed an invitation is just a message.
+				if (!isMissingTableError(error)) throw error;
+			}
 		}
 		if (spamAnalysis) {
 			try {

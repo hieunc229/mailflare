@@ -5,7 +5,7 @@ import test, { after } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { resolveDatabaseConfig } from "../src/db/dialect.ts";
-import { buildDatabaseDriver, importViolation, parseListFile, patchesGlobals, satisfies, selectPlugins } from "../scripts/resolve-plugins-utils.mjs";
+import { buildDatabaseDriver, dependencyMap, importViolation, parseListFile, patchesGlobals, satisfies, selectPlugins, storageRequired, validateCatalog } from "../scripts/resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(join(root, "tests", ".tmp-plugin-list-"));
@@ -22,7 +22,7 @@ await build({
 	logLevel: "silent",
 });
 const load = (name) => import(pathToFileURL(join(outDir, `${name}.mjs`)).href);
-const { wantedPlugins, removalBlocker, nextListFile, serializeListFile } = await load("list");
+const { wantedPlugins, removalBlocker, nextListFile, serializeListFile, enabledByDefault } = await load("list");
 const { repositoryTarget, readListFile, writeListFile } = await load("github");
 
 const catalog = [
@@ -37,13 +37,27 @@ test("version ranges", () => {
 	assert.equal(satisfies("1.2.3", ">=1.0.0 <2.0.0"), true);
 	assert.equal(satisfies("2.0.0", ">=1.0.0 <2.0.0"), false);
 	assert.equal(satisfies("1.2.3", "1.2.3"), true);
-	assert.throws(() => satisfies("1.2.3", "^1.0.0"), /Unsupported/);
+	assert.throws(() => satisfies("1.2.3", "bogus"), /Unsupported/);
+	assert.equal(satisfies("1.9.0", "^1.2.0"), true);
+	assert.equal(satisfies("2.0.0", "^1.2.0"), false);
+	assert.equal(satisfies("1.1.9", "^1.2.0"), false);
+	assert.equal(satisfies("0.6.5", "^0.6.0"), true);
+	assert.equal(satisfies("0.7.0", "^0.6.0"), false);
+	assert.equal(satisfies("1.2.9", "~1.2.0"), true);
+	assert.equal(satisfies("1.3.0", "~1.2.0"), false);
+	assert.equal(satisfies("9.9.9", undefined), true, "a missing range is compatible");
+	assert.equal(satisfies("9.9.9", "*"), true);
 });
 
-test("without an app list every former core feature is built", () => {
-	assert.throws(() => select({}), /ses requires aws/);
+test("without a list everything is built, so nothing the admin chose can disappear", () => {
+	assert.deepEqual(select({}).ids, ["tracking", "aws", "ses", "extra"]);
+	assert.deepEqual(select({ list: { include: [], app: null } }).ids, ["tracking", "aws", "ses", "extra"]);
+});
+
+test("the legacy preset builds the former core features only", () => {
+	assert.throws(() => select({ preset: "legacy" }), /ses requires aws/);
 	const simple = catalog.map((plugin) => ({ ...plugin, requires: [] }));
-	assert.deepEqual(selectPlugins({ catalog: simple, list: null, coreVersion: "1.0.0" }).ids, ["tracking", "ses"]);
+	assert.deepEqual(selectPlugins({ catalog: simple, list: null, preset: "legacy", coreVersion: "1.0.0" }).ids, ["tracking", "ses"]);
 });
 
 test("presets", () => {
@@ -147,4 +161,97 @@ test("the database named at build time always gets its connector", () => {
 	assert.equal(driver({ DATABASE_URL: "ftp://x" }), null);
 	assert.throws(() => driver({ MAILFLARE_DB_DRIVER: "oracle" }), /Unsupported/);
 	assert.deepEqual(select({ preset: "minimal", required: ["extra"] }).ids, ["extra"]);
+});
+
+const apps = [
+	{ id: "app-email", kind: "app", legacy: true, required: true, version: "1.0.0", requires: [], uses: { "app-contacts": "^1.0.0" } },
+	{ id: "app-contacts", kind: "app", legacy: true, version: "1.0.0", requires: [] },
+	{ id: "app-calendar", kind: "app", legacy: true, version: "1.2.0", requires: [], uses: { "app-email": "^2.0.0" } },
+	{ id: "app-booking", kind: "app", legacy: true, version: "1.0.0", requires: { "app-calendar": "^1.0.0", "app-email": "^1.0.0" } },
+	{ id: "app-video-calls", kind: "app", legacy: false, version: "1.0.0", requires: [] },
+	{ id: "send-resend", kind: "provider", legacy: true, version: "1.0.0", requires: { "app-email": "^1.0.0" } },
+];
+const selectApps = (options) => selectPlugins({ catalog: apps, coreVersion: "1.0.0", list: null, preset: undefined, ...options });
+
+test("dependencies are a list of ids or a map of ranges", () => {
+	assert.deepEqual(dependencyMap(["a"]), { a: "*" });
+	assert.deepEqual(dependencyMap({ a: "^1.0.0" }), { a: "^1.0.0" });
+	assert.deepEqual(dependencyMap(undefined), {});
+	assert.throws(() => dependencyMap("a"), /list of ids/);
+	assert.throws(() => dependencyMap({ a: 1 }), /list of ids/);
+});
+
+test("an app may only require other apps, and hard dependencies have no cycle", () => {
+	assert.throws(() => validateCatalog([{ id: "app-x", kind: "app", requires: ["send"] }, { id: "send", kind: "provider", requires: [] }]), /app may only require other apps/);
+	assert.throws(() => validateCatalog([{ id: "a", kind: "app", requires: ["b"] }, { id: "b", kind: "app", requires: ["a"] }]), /cycle: a -> b -> a|cycle: b -> a -> b/);
+	assert.throws(() => validateCatalog([{ id: "a", kind: "app", requires: ["ghost"] }]), /not a known plugin/);
+	assert.doesNotThrow(() => validateCatalog(apps));
+	assert.deepEqual(validateCatalog([{ id: "p", kind: "provider", requires: ["a"] }, { id: "a", kind: "app", requires: [] }]), undefined, "a plugin may require an app");
+});
+
+test("a build needs an app, and the smallest build gets the first one", () => {
+	assert.deepEqual(selectApps({ preset: "minimal" }).ids, ["app-email"]);
+	assert.throws(() => selectPlugins({ catalog: apps.map((app) => ({ ...app, required: false, legacy: false })), list: { include: [], app: { known: [], plugins: [] } }, coreVersion: "1.0.0" }), /at least one app/);
+});
+
+test("the Email app is optional, but a build needs a mail provider that can send", () => {
+	const catalog = [
+		{ id: "app-email", kind: "app", requires: [], app: { order: 10, href: "/inbox", labelKey: "a", icon: "I", routes: [], pages: [] } },
+		{ id: "app-calendar", kind: "app", requires: [], app: { order: 20, href: "/calendar", labelKey: "b", icon: "C", routes: [], pages: [] } },
+		{ id: "email-smtp", kind: "provider", requires: [], uses: { "app-email": "*" }, sends: true },
+		{ id: "email-imap", kind: "provider", requires: [], uses: { "app-email": "*" } },
+	];
+	// A calendar-only build works as long as a provider can send system mail.
+	assert.deepEqual(selectPlugins({ catalog, list: { include: ["app-calendar", "email-smtp"], app: { known: [], plugins: [] } }, coreVersion: "1.0.0" }).ids, ["app-calendar", "email-smtp"]);
+	assert.throws(() => selectPlugins({ catalog, list: { include: ["app-calendar", "email-imap"], app: { known: [], plugins: [] } }, coreVersion: "1.0.0" }), /at least one mail provider/);
+	assert.deepEqual(selectPlugins({ catalog, preset: "minimal", coreVersion: "1.0.0" }).ids, ["app-email", "email-smtp"]);
+});
+
+test("version ranges between items fail the build naming both sides, soft ones only warn", () => {
+	const old = apps.map((app) => (app.id === "app-email" ? { ...app, version: "0.9.0" } : app));
+	assert.throws(() => selectPlugins({ catalog: old, preset: "full", coreVersion: "1.0.0" }), /app-booking needs app-email \^1\.0\.0; this build has 0\.9\.0/);
+	const { warnings } = selectApps({ preset: "full" });
+	assert.equal(warnings.length, 1);
+	assert.match(warnings[0], /app-calendar works better with app-email \^2\.0\.0/);
+});
+
+test("a hard range on the system fails the build", () => {
+	assert.throws(() => selectPlugins({ catalog: [{ id: "app-email", kind: "app", required: true, mailflare: "^2.0.0", requires: [] }], preset: "full", coreVersion: "1.0.0" }), /supports Mailflare \^2\.0\.0, not 1\.0\.0/);
+});
+
+test("a build names one storage", () => {
+	assert.equal(storageRequired({}), "storage-r2");
+	assert.equal(storageRequired({ MAILFLARE_RUNTIME: "node" }), null);
+	assert.equal(storageRequired({ VERCEL: "1" }), null);
+	assert.equal(storageRequired({ MAILFLARE_STORAGE: "S3" }), null);
+	assert.equal(storageRequired({ B2_BUCKET: "x" }), null);
+});
+
+const appCatalog = [
+	{ id: "app-email", name: "Email", kind: "app", legacy: true, required: true, requires: [] },
+	{ id: "app-drive", name: "Drive", kind: "app", legacy: true, requires: [] },
+	{ id: "app-video-calls", name: "Video Calls", kind: "app", legacy: false, defaultEnabled: false, requires: [] },
+	{ id: "app-booking", name: "Booking", kind: "app", legacy: true, requires: ["app-email"] },
+	{ id: "send", name: "Send", kind: "provider", legacy: true, requires: ["app-email"] },
+];
+
+test("the usage check never drops an app, new apps arrive only when installed", () => {
+	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map()), ["app-email", "app-drive", "app-booking"], "unused legacy apps stay, providers wait for use");
+	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map([["app-drive", "remove"]])), ["app-email", "app-booking"]);
+	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map([["app-video-calls", "install"]])), ["app-email", "app-drive", "app-video-calls", "app-booking"]);
+	assert.ok(wantedPlugins(appCatalog, new Map(), new Map([["app-email", "remove"]])).includes("app-email"), "a required app cannot be chosen away");
+});
+
+test("app removal rules", () => {
+	const wanted = ["app-email", "app-drive", "app-booking"];
+	assert.match(removalBlocker("app-email", appCatalog, new Map(), wanted), /required/);
+	assert.equal(removalBlocker("app-drive", appCatalog, new Map(), wanted), null);
+	assert.equal(removalBlocker("app-drive", appCatalog, used("app-drive"), wanted), "app-drive in use");
+	assert.match(removalBlocker("app-drive", appCatalog, new Map(), ["app-drive"]), /At least one app/);
+});
+
+test("defaults: apps and features are on unless the manifest says off", () => {
+	assert.equal(enabledByDefault({ kind: "app", defaultEnabled: undefined }), true);
+	assert.equal(enabledByDefault({ kind: "app", defaultEnabled: false }), false);
+	assert.equal(enabledByDefault(undefined), true);
 });

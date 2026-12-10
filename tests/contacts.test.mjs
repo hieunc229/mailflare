@@ -22,7 +22,7 @@ await build({
 				listContacts,
 				saveManualContact,
 				toContactDetails,
-			} from "./src/app/api/contacts/utils.ts";
+			} from "./packages/plugin-app-contacts/src/routes/utils.ts";
 			export { filterContactSuggestions, formatContactSuggestion } from "./src/components/compose/recipient-suggestions-utils.ts";
 			export { mergeRecipients } from "./src/components/compose/recipient-utils.ts";
 		`,

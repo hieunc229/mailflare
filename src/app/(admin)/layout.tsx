@@ -33,6 +33,8 @@ const primaryOnlyPrefixes = [
   "/api-keys",
   "/webhooks",
   "/plugins",
+  "/system",
+  "/video-calls",
   "/spam-filter",
   "/backups",
   "/branding",

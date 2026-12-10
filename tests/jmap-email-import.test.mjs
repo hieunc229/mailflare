@@ -21,9 +21,9 @@ after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({
 	stdin: {
 		contents: `
-			export { idSetToList, importFlags, parseReceivedAt, resolveDraftsMailbox } from "./src/lib/jmap/email-import-utils.ts";
-			export { filterToSql } from "./src/lib/jmap/email-query.ts";
-			export { encodeMailboxRef } from "./src/lib/jmap/ids.ts";
+			export { idSetToList, importFlags, parseReceivedAt, resolveDraftsMailbox } from "./packages/plugin-app-email/src/jmap/email-import-utils.ts";
+			export { filterToSql } from "./packages/plugin-app-email/src/jmap/email-query.ts";
+			export { encodeMailboxRef } from "./packages/plugin-app-email/src/jmap/ids.ts";
 			import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 			const dialect = new SQLiteSyncDialect();
 			export const render = (fragment) => dialect.sqlToQuery(fragment);

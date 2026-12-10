@@ -4,7 +4,7 @@ import { InfoHint } from "@/design-system";
 import clsx from "clsx";
 import type { FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { uploadDriveSource } from "@/app/(drive)/drive-upload";
+import { uploadDriveSource } from "@/lib/drive-client/drive-upload";
 import { Upload } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";

@@ -8,7 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(join(root, file), "utf8");
 
 test("every path that creates a mailbox or alias refuses the reserved report local part", () => {
-	for (const file of ["src/app/api/mailboxes/route.ts", "src/app/api/v1/mailboxes/utils.ts", "src/app/api/mailboxes/[id]/aliases/route.ts", "src/app/api/accounts/create.ts", "src/app/api/mailboxes/utils.ts"]) {
+	for (const file of ["packages/plugin-app-email/src/routes/mailboxes/route.ts", "src/app/api/v1/mailboxes/utils.ts", "packages/plugin-app-email/src/routes/mailboxes/[id]/aliases/route.ts", "src/app/api/accounts/create.ts", "packages/plugin-app-email/src/routes/mailboxes/utils.ts"]) {
 		assert.match(read(file), /isReportAddressReserved\(/, file);
 	}
 });

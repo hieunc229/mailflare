@@ -2,7 +2,7 @@ import type { DecorateListEvent, HookName, PluginDefinition } from "@mailflare/p
 import { plugins } from "@/plugins/generated";
 import { pluginsForHook, runHook, type HookRunOptions } from "./bus-utils";
 import { pluginContext } from "./context";
-import { getPluginStates, savePluginState } from "./state";
+import { getPluginStates, isEnabledIn, savePluginState } from "./state";
 import type { PluginJobMessage } from "./jobs-types";
 
 /** The plugins in this build. */
@@ -15,7 +15,7 @@ export function findPlugin(id: string): PluginDefinition | undefined {
 }
 
 export async function isPluginEnabled(env: CloudflareEnv, id: string): Promise<boolean> {
-	return !!findPlugin(id) && ((await getPluginStates(env)).get(id)?.enabled ?? true);
+	return !!findPlugin(id) && isEnabledIn(await getPluginStates(env), id);
 }
 
 /** Enabled plugins that implement the hook. Reads nothing when none does, so hot paths cost nothing. */
@@ -23,7 +23,7 @@ async function listeners(env: CloudflareEnv, hook: HookName): Promise<PluginDefi
 	const found = pluginsForHook(plugins, hook);
 	if (!found.length) return found;
 	const states = await getPluginStates(env);
-	return found.filter((plugin) => states.get(plugin.id)?.enabled ?? true);
+	return found.filter((plugin) => isEnabledIn(states, plugin.id));
 }
 
 async function run<K extends HookName>(env: CloudflareEnv, hook: K, event: HookRunOptions<K>["event"]) {
@@ -99,10 +99,11 @@ export async function runLifecycleHook(env: CloudflareEnv, pluginId: string, hoo
 	});
 }
 
-/** Runs the install hook once per version, from the daily job. */
+/** Runs the install hook once per version, from the daily job. A plugin that is built but off installs nothing. */
 export async function installNewPlugins(env: CloudflareEnv): Promise<void> {
 	const states = await getPluginStates(env);
 	for (const plugin of plugins) {
+		if (!isEnabledIn(states, plugin.id)) continue;
 		if (states.get(plugin.id)?.installedVersion === plugin.version) continue;
 		await runLifecycleHook(env, plugin.id, "plugin:install");
 		await savePluginState(env, plugin.id, { installedVersion: plugin.version });

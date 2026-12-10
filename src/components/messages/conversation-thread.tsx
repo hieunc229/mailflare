@@ -8,7 +8,7 @@ import { QuotedEmailToggle } from "@/components/messages/quoted-email-toggle";
 import { runSingleMessageAction } from "@/components/message-actions/utils";
 import { EmailHtmlRenderer } from "./email-html-renderer";
 import { useRemoteContent } from "./use-remote-content";
-import { getMessageBodyDisplay, resolveInlineAttachmentUrls } from "@/app/(dashboard)/inbox/[messageId]/utils";
+import { getMessageBodyDisplay, resolveInlineAttachmentUrls } from "@/lib/email/reader/utils";
 
 import { useLanguage } from "@/components/language-provider";
 import { cn } from "@/lib/utils";

@@ -13,6 +13,7 @@ const temporary = mkdtempSync(join(project, "node_modules", "masked-alias-test-"
 after(() => rmSync(temporary, { recursive: true, force: true }));
 
 const mocks = {
+	"@/lib/apps/gate": "export const appGate = (_id, handler) => handler;",
 	"next/server": "export const NextResponse={json:(data,init)=>Response.json(data,init)};",
 	"@/db": "export function getDb(){return globalThis.maskedAliasDb}",
 	"@/lib/cloudflare": "export function getEnv(){return {}}",
@@ -29,7 +30,7 @@ await build({
 			export * as routing from './src/lib/email/routing';
 			export * as addresses from './src/lib/mailboxes/domain-addresses';
 			export * as sender from './src/lib/email/sender';
-			export * as aliasesRoute from './src/app/api/mailboxes/[id]/aliases/route';
+			export * as aliasesRoute from './packages/plugin-app-email/src/routes/mailboxes/[id]/aliases/route';
 			export * as schema from './src/db/schema';
 		`,
 		resolveDir: project,
@@ -44,7 +45,7 @@ await build({
 	plugins: [{
 		name: "test-mocks",
 		setup(builder) {
-			builder.onResolve({ filter: /^(next\/server|@\/db|@\/lib\/(cloudflare|auth\/cookies|mailboxes\/access|mailboxes\/settings-access|cloudflare-api))$/ }, (args) => ({ path: args.path, namespace: "mock" }));
+			builder.onResolve({ filter: /^(next\/server|@\/db|@\/lib\/(cloudflare|auth\/cookies|mailboxes\/access|mailboxes\/settings-access|cloudflare-api|apps\/gate))$/ }, (args) => ({ path: args.path, namespace: "mock" }));
 			builder.onLoad({ filter: /.*/, namespace: "mock" }, (args) => ({ contents: mocks[args.path], loader: "js" }));
 		},
 	}],

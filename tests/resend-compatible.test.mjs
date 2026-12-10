@@ -23,8 +23,8 @@ async function load(entry, name) {
 	});
 	return import(pathToFileURL(join(outDir, `${name}.mjs`)).href);
 }
-const { sendWithResend } = await load("packages/plugin-resend/src/send.ts", "send");
-const resendApi = await load("packages/plugin-resend/src/api.ts", "resend-api");
+const { sendWithResend } = await load("packages/plugin-email-resend/src/send.ts", "send");
+const resendApi = await load("packages/plugin-email-resend/src/api.ts", "resend-api");
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });

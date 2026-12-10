@@ -17,9 +17,11 @@ const navComponents = readdirSync(components)
 	.filter((source) => /import\s*\{[^}]*\bNavItem\b[^}]*\}\s*from\s*"\.\/components-nav"/.test(source))
 	.flatMap((source) => [...source.matchAll(/export function (\w+)/g)].map((match) => match[1]));
 
-const layouts = readdirSync(app, { withFileTypes: true })
+// Route group layouts live in src/app, or in an app's package (packages/plugin-app-*/src/pages).
+const groupRoots = [app, ...readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-")).map((name) => join(root, "packages", name, "src", "pages"))].filter((dir) => { try { readdirSync(dir); return true; } catch { return false; } });
+const layouts = groupRoots.flatMap((dir) => readdirSync(dir, { withFileTypes: true })
 	.filter((entry) => entry.isDirectory() && /^\(.+\)$/.test(entry.name))
-	.map((entry) => join(app, entry.name, "layout.tsx"))
+	.map((entry) => join(dir, entry.name, "layout.tsx")))
 	.flatMap((path) => {
 		try {
 			return [{ path, source: readFileSync(path, "utf8") }];

@@ -1,8 +1,7 @@
-export type SendingProvider = "none" | "cloudflare" | "resend" | "ses";
+export type SendingProvider = "none" | "cloudflare" | "resend" | "ses" | "smtp";
 
-export type OutboundProviderConfig =
-	| { provider: "cloudflare" }
-	| { provider: "resend" | "ses"; config: unknown };
+/** The provider that sends for a domain, with what its connector needs to do it. */
+export type OutboundProviderConfig = { provider: "cloudflare" | "resend" | "ses" | "smtp"; config: unknown };
 
 export type OutboundProviderAttachment = {
 	filename: string;

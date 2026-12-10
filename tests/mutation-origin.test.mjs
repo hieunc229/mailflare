@@ -89,6 +89,8 @@ const EXEMPT = {
 	"accounts/[id]/mailbox-access/route.ts": "stub that answers 410 and does nothing",
 	"auth/device/route.ts": "mobile sign-in by credentials in the body; DELETE authenticates with a device key",
 	"mobile/push/route.ts": "device key bearer token",
+	"jmap/route.ts": "JMAP API: API-key bearer or app password with the jmap scope; never the session cookie",
+	"well-known/jmap/route.ts": "JMAP discovery: same bearer authentication as /jmap",
 	"inbound/route.ts": "signed webhook from the relay Worker (INBOUND_WEBHOOK_SECRET)",
 	"inbound/resend/route.ts": "Svix-signed provider webhook",
 	"inbound/upload/route.ts": "signed request from the relay Worker (INBOUND_WEBHOOK_SECRET), Vercel only",
@@ -160,7 +162,10 @@ function handlerSource(file, seen = new Set()) {
 	}
 	return all;
 }
-const handlers = [...walk(api)].map((file) => ({ file, relative: file.slice(api.length + 1).replaceAll("\\", "/") }))
+// Routes an app owns live in its package; the files left in src/app/api only hand over to them.
+const packageRoutes = readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-") && existsSync(join(root, "packages", name, "src", "routes")))
+	.flatMap((name) => { const base = join(root, "packages", name, "src", "routes"); return [...walk(base)].map((file) => ({ file, relative: file.slice(base.length + 1).replaceAll("\\", "/") })); });
+const handlers = [...[...walk(api)].filter((file) => !/appRoute\(/.test(readFileSync(file, "utf8"))).map((file) => ({ file, relative: file.slice(api.length + 1).replaceAll("\\", "/") })), ...packageRoutes]
 	.map((entry) => ({ ...entry, methods: [...mutationExports(readFileSync(entry.file, "utf8"))] }))
 	.filter((entry) => entry.methods.length);
 

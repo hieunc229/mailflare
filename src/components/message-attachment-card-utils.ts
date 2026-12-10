@@ -9,7 +9,7 @@ import {
 	Music,
 	Presentation,
 } from "@/components/icons";
-import type { MessageAttachment } from "@/app/(dashboard)/inbox/[messageId]/types";
+import type { MessageAttachment } from "@/lib/email/reader/types";
 import type { AttachmentVisual } from "./message-attachment-card-types";
 import { getAttachmentPreviewKind } from "./message-attachment-viewer-utils";
 

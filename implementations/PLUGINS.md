@@ -212,7 +212,7 @@ Connectors are a plugin type (`defineConnector`) with a fixed interface per kind
 
 - Drivers are already lazy-loaded (`src/db/drivers/*`); each executor becomes a connector: `pg`, `postgres`, `neon`, `mysql2`, `planetscale`, `libsql`, `pglite`.
 - **As built:** a connector is the lazy loader of one library; the executors stay in `src/db/drivers/*`.
-- **D1, better-sqlite3 and bun:sqlite stay in core.**
+- **D1 moved to a platform connector** (`packages/plugin-db-d1`, see PLUGINS-IMPL.md, Platform connectors). better-sqlite3 and bun:sqlite stay in core and run through the same D1-shaped adapter.
 - Dialect logic stays in core: schema kit, `compat.ts`, `sql.ts`, `introspect.ts`, migrations. Only executors move.
 - `DATABASE_URL` is usually a runtime secret, invisible at build time on Cloudflare. A build var (`MAILFLARE_DB_DRIVER`) or the plugin list file must name the connector.
 - At runtime, a clear error when the URL needs a connector that is not in the build.
@@ -222,7 +222,7 @@ Connectors are a plugin type (`defineConnector`) with a fixed interface per kind
 
 Candidates: Cloudflare, Resend, SES, self-hosted SMTP (nodemailer), SMTP listener, Cloudflare email relay.
 
-**As built:** Resend and SES are one `defineMailConnector` each (`packages/plugin-resend`, `packages/plugin-ses`). Core keeps URLs, permissions, DNS, suppression rules, intake, settings columns and the settings UI. Cloudflare and SMTP stay in core. Secrets did not move, and provider column values are unchanged. The sections below are the original plan; [PLUGINS-IMPL.md](PLUGINS-IMPL.md) lists the differences.
+**As built:** Resend and SES are one `defineMailConnector` each (`packages/plugin-email-resend`, `packages/plugin-email-ses`). Core keeps URLs, permissions, DNS, suppression rules, intake, settings columns and the settings UI. Cloudflare sending and receiving became the `cloudflare` connector (`packages/plugin-email-cloudflare`) and R2 and D1 became platform connectors; Cloudflare account management and the SMTP listener stay in core. Secrets did not move, and provider column values are unchanged. The sections below are the original plan; [PLUGINS-IMPL.md](PLUGINS-IMPL.md) lists the differences.
 
 #### Interfaces
 

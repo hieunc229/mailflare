@@ -18,7 +18,7 @@ export const MAX_PROVIDER_MESSAGE_BYTES = 25 * 1024 * 1024;
  */
 export async function intakeProviderMail(
 	env: CloudflareEnv,
-	input: { provider: "ses" | "resend"; from: string; recipients: string[]; raw: ArrayBuffer; headers?: Record<string, string>; verdicts?: ProviderVerdicts },
+	input: { provider: "ses" | "resend" | "imap"; from: string; recipients: string[]; raw: ArrayBuffer; headers?: Record<string, string>; verdicts?: ProviderVerdicts },
 ): Promise<{ delivered: number; dropped: string | null }> {
 	if (input.raw.byteLength > MAX_PROVIDER_MESSAGE_BYTES) return { delivered: 0, dropped: "Message exceeds the 25 MiB receiving limit" };
 	const limit = await inboundAttachmentLimitReasonFromRaw(input.raw);

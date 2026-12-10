@@ -54,7 +54,7 @@ export function useRouter() {
 }
 export function useParams() { return {}; }
 `],
-	["@/app/(dashboard)/inbox/[messageId]/page", `
+	["@/components/messages/message-detail-page", `
 import React from "react";
 import { usePathname } from "next/navigation";
 export default function MessageDetailPage() {

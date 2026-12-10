@@ -1,8 +1,8 @@
 "use client";
 
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
-import { starredFolderConfig } from "@/components/messages/message-folder-configs";
+import type { ReactNode } from "react";
+import { AppLayout } from "@/plugins/app-pages";
 
-export default function StarredLayout({ children }: { children: React.ReactNode }) {
-	return <MessageSplitLayout config={starredFolderConfig}>{children}</MessageSplitLayout>;
+export default function Layout({ children }: { children: ReactNode }) {
+	return <AppLayout app="app-email" layout="starred/layout">{children}</AppLayout>;
 }

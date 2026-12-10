@@ -91,8 +91,8 @@ export const domains = sqliteTable(
 			.default("pending"),
 		routingStatus: text("routing_status"),
 		sendingSubdomainTag: text("sending_subdomain_tag"),
-		sendingProvider: text("sending_provider", { enum: ["none", "cloudflare", "resend", "ses"] }).notNull().default("none"),
-		receivingProvider: text("receiving_provider", { enum: ["none", "cloudflare", "resend", "ses"] }).notNull().default("cloudflare"),
+		sendingProvider: text("sending_provider", { enum: ["none", "cloudflare", "resend", "ses", "smtp"] }).notNull().default("none"),
+		receivingProvider: text("receiving_provider", { enum: ["none", "cloudflare", "resend", "ses", "imap"] }).notNull().default("cloudflare"),
 		sendingRequested: bool("sending_requested").notNull().default(false),
 		sendingEnabled: bool("sending_enabled").notNull().default(false),
 		routingEnabled: bool("routing_enabled").notNull().default(false),
@@ -1638,7 +1638,7 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Per-user Drive storage cap in bytes; null means unlimited. */
 	driveStorageLimitBytes: integer("drive_storage_limit_bytes"),
 	resendApiKey: text("resend_api_key"),
-	/** JSON: AWS access key, secret and region (see packages/plugin-ses/src/config.ts). */
+	/** JSON: AWS access key, secret and region (see packages/plugin-email-ses/src/config.ts). */
 	awsConfig: text("aws_config"),
 	/** JSON: the shared SES inbound resources Mailflare created (bucket, topic, rule set, webhook token). */
 	sesReceiving: text("ses_receiving"),
@@ -1681,7 +1681,7 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Resend webhook for email.bounced and email.complained; separate from the receiving webhook above. */
 	resendEventsWebhookId: text("resend_events_webhook_id"),
 	resendEventsWebhookSecret: text("resend_events_webhook_secret"),
-	/** JSON: the SNS topic, URL token and SES identities that feed bounces and complaints (see packages/plugin-ses/src/feed.ts). */
+	/** JSON: the SNS topic, URL token and SES identities that feed bounces and complaints (see packages/plugin-email-ses/src/feed.ts). */
 	sesFeedback: text("ses_feedback"),
 	updatedAt: timestamp("updated_at")
 		.notNull()
@@ -1954,6 +1954,32 @@ export const pluginRecords = sqliteTable("plugin_records", {
 	index("plugin_records_sort_idx").on(t.pluginId, t.collection, t.sortValue),
 ]);
 
+/**
+ * A video room made for a calendar event by the Video Calls app. `request_id` is chosen by the caller and survives
+ * retries, so asking again after a time-out finds this row instead of making a second room. `event_id` is not a
+ * foreign key: the room stays readable (and can be cancelled again) if its event is gone.
+ */
+export const meetingLinks = sqliteTable("meeting_links", {
+	id: text("id").primaryKey(),
+	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+	eventId: text("event_id").notNull(),
+	requestId: text("request_id").notNull(),
+	provider: text("provider").notNull(),
+	providerRoomId: text("provider_room_id"),
+	joinUrl: text("join_url"),
+	status: text("status", { enum: ["pending", "ready", "failed", "cancelled"] }).notNull().default("pending"),
+	error: text("error"),
+	/** The event's invitations wait for the room: set when creating it failed, cleared once they went out. */
+	invitesHeld: bool("invites_held").notNull().default(false),
+	startsAt: timestamp("starts_at").notNull(),
+	endsAt: timestamp("ends_at").notNull(),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [
+	uniqueIndex("meeting_links_request_idx").on(t.userId, t.requestId),
+	index("meeting_links_event_idx").on(t.eventId),
+]);
+
 export const schema = {
 	users,
 	domains,
@@ -2000,6 +2026,7 @@ export const schema = {
 	mcpCredentials,
 	pluginStates,
 	pluginRecords,
+	meetingLinks,
 	agentJobs,
 	agentDraftMetadata,
 	agentSendApprovals,

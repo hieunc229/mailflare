@@ -9,6 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(join(root, "tests", ".tmp-message-star-"));
 after(() => rmSync(outDir, { recursive: true, force: true }));
 const mocks = {
+	"@/lib/apps/gate": "export const appGate = (_id, handler) => handler;",
 	"next/server": "export const NextResponse = { json: (body, init) => Response.json(body, init) }",
 	"drizzle-orm": "export const eq=()=>0,not=()=>0,or=()=>0,and=()=>0;",
 	"@/db/schema": "export const messages={id:'id',mailboxId:'mailboxId',starred:'starred'},jmapChanges={};",
@@ -18,7 +19,7 @@ const mocks = {
 	"@/lib/mailboxes/access": "export async function getMailboxAccessLevel(){return globalThis.__access}",
 };
 await build({
-	entryPoints: [join(root, "src/app/api/messages/[messageId]/star/route.ts")],
+	entryPoints: [join(root, "packages/plugin-app-email/src/routes/messages/[messageId]/star/route.ts")],
 	outfile: join(outDir, "route.mjs"),
 	bundle: true,
 	platform: "node",

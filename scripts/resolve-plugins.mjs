@@ -11,7 +11,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, transform } from "esbuild";
-import { buildDatabaseDriver, importViolation, parseListFile, patchesGlobals, selectPlugins } from "./resolve-plugins-utils.mjs";
+import { buildDatabaseDriver, dependencyMap, importViolation, orderByDependencies, parseListFile, patchesGlobals, schemaTableNames, selectPlugins, storageRequired, validateOwnedTables } from "./resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const packagesDir = join(root, "packages");
@@ -25,14 +25,15 @@ function readCatalog() {
 			if (!existsSync(manifest)) return [];
 			const pkg = readJson(manifest);
 			if (!pkg.mailflare) return [];
-			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(packagesDir, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"], databaseDriver: !!pkg.exports?.["./driver"], mailConnector: !!pkg.exports?.["./mail"] }];
+			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(packagesDir, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"], databaseDriver: !!pkg.exports?.["./driver"], mailConnector: !!pkg.exports?.["./mail"], platformConnector: !!pkg.exports?.["./platform"], videoProvider: !!pkg.exports?.["./video"], appRoutes: !!pkg.exports?.["./routes"], appPages: !!pkg.exports?.["./pages"] }];
 		});
 }
 
 /** Fails the build when a plugin imports anything but the SDK and its own dependencies, or patches a global. */
 async function guardImports(plugin) {
 	const violations = [];
-	const entries = [join(plugin.directory, "src", "index.ts"), ...(plugin.ui ? [join(plugin.directory, "src", "ui.tsx")] : []), ...(plugin.databaseDriver ? [join(plugin.directory, "src", "driver.ts")] : []), ...(plugin.mailConnector ? [join(plugin.directory, "src", "mail.ts")] : [])];
+	const entries = [join(plugin.directory, "src", "index.ts"), ...(plugin.ui ? [join(plugin.directory, "src", "ui.tsx")] : []), ...(plugin.databaseDriver ? [join(plugin.directory, "src", "driver.ts")] : []), ...(plugin.mailConnector ? [join(plugin.directory, "src", "mail.ts")] : []), ...(plugin.platformConnector ? [join(plugin.directory, "src", "platform.ts")] : []), ...(plugin.videoProvider ? [join(plugin.directory, "src", "video.ts")] : []), ...(plugin.appRoutes ? [join(plugin.directory, "src", "routes.ts")] : []), ...(plugin.appPages ? [join(plugin.directory, "src", "pages.tsx")] : [])];
+	const coreDependencies = plugin.kind === "app" ? Object.keys(readJson(join(root, "package.json")).dependencies ?? {}) : [];
 	await build({
 		entryPoints: entries,
 		bundle: true,
@@ -50,8 +51,9 @@ async function guardImports(plugin) {
 					if (args.path === "react/jsx-runtime") return { external: true };
 					const local = args.path.startsWith(".") || args.path.startsWith("/");
 					const inside = local && !relative(plugin.directory, resolve(args.resolveDir, args.path)).split(sep).includes("..");
-					const reason = importViolation(args.path, { dependencies: plugin.dependencies, inside });
+					const reason = importViolation(args.path, { dependencies: plugin.dependencies, inside, app: plugin.kind === "app", coreDependencies });
 					if (reason) violations.push(`${relative(root, args.importer)}: "${args.path}" ${reason}`);
+					// An app may use the system layer (@/…); those files are not scanned here, they are core.
 					return local && !reason ? null : { external: true };
 				});
 				builder.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, (args) => {
@@ -71,21 +73,66 @@ async function requiredPlugins(catalog) {
 	const { code } = await transform(readFileSync(join(root, "src", "db", "dialect.ts"), "utf8"), { loader: "ts", format: "esm" });
 	const { resolveDatabaseConfig } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
 	const driver = buildDatabaseDriver(process.env, resolveDatabaseConfig);
-	return catalog.filter((plugin) => driver && plugin.driver === driver).map((plugin) => plugin.id);
+	// D1, and the SQLite files that imitate it, run through the D1 connector; the other drivers have their own.
+	const viaD1 = !driver || LOCAL_DRIVERS.includes(driver);
+	// Exactly one storage: the R2 binding of a Worker build unless B2 or S3 is named at build time.
+	const storage = storageRequired(process.env);
+	return catalog.filter((plugin) => (driver && plugin.driver === driver) || (viaD1 && plugin.id === "db-d1") || (storage && plugin.id === storage)).map((plugin) => plugin.id);
+}
+
+/** Drivers served by the D1 connector: the binding itself and the local SQLite files shaped like it. */
+const LOCAL_DRIVERS = ["d1", "better-sqlite3", "bun-sqlite"];
+
+/** Plugin folder name per dialect, under `packages/<plugin>/migrations/`. */
+const MIGRATION_FOLDERS = { sqlite: "sqlite", postgres: "pg", mysql: "mysql" };
+const BREAKPOINT = "--> statement-breakpoint";
+
+/** The numbered SQL files of a plugin, per dialect. A baseline is the file whose name ends in `_baseline`. */
+function readMigrationFiles(plugin) {
+	const result = {};
+	for (const [dialect, folder] of Object.entries(MIGRATION_FOLDERS)) {
+		const directory = join(plugin.directory, "migrations", folder);
+		const files = existsSync(directory) ? readdirSync(directory).filter((name) => name.endsWith(".sql")).sort() : [];
+		result[dialect] = files.map((file) => ({
+			name: file.replace(/\.sql$/, ""),
+			...(/_baseline\.sql$/.test(file) ? { baseline: true } : {}),
+			statements: readFileSync(join(directory, file), "utf8").split(BREAKPOINT).map((part) => part.trim()).filter(Boolean),
+		}));
+	}
+	return result;
+}
+
+/** A plugin that owns tables ships a baseline and numbered files for all three dialects, with the same names. */
+function checkMigrationFiles(plugin, files) {
+	if (!plugin.tables?.length) {
+		if (Object.values(files).some((list) => list.length)) throw new Error(`Plugin ${plugin.id} has migration files but lists no tables`);
+		return;
+	}
+	const names = Object.fromEntries(Object.entries(files).map(([dialect, list]) => [dialect, list.map((file) => file.name).join(",")]));
+	if (!files.sqlite.length || !files.sqlite[0].baseline) throw new Error(`App ${plugin.id} owns tables but has no 0000_baseline.sql in migrations/sqlite`);
+	if (new Set(Object.values(names)).size !== 1) throw new Error(`App ${plugin.id}: the migration files differ between dialects (${JSON.stringify(names)})`);
+}
+
+/** Trigger functions a PostgreSQL baseline creates; cleanup drops them with the tables. */
+function pluginFunctions(files) {
+	return [...new Set(files.postgres.flatMap((file) => file.statements).flatMap((statement) => [...statement.matchAll(/CREATE (?:OR REPLACE )?FUNCTION ([A-Za-z0-9_]+)/gi)].map((match) => match[1])))];
 }
 
 const identifier = (id) => id.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()).replace(/^\w/, (letter) => `plugin${letter.toUpperCase()}`);
 
 async function main() {
 	const catalog = readCatalog();
+	validateOwnedTables(catalog, schemaTableNames(readFileSync(join(root, "src", "db", "schema", "index.ts"), "utf8")));
+	const migrationFiles = new Map(catalog.map((plugin) => [plugin.id, readMigrationFiles(plugin)]));
+	for (const plugin of catalog) checkMigrationFiles(plugin, migrationFiles.get(plugin.id));
 	const listPath = join(root, "mailflare.plugins.json");
 	let list = null;
 	if (existsSync(listPath)) {
 		try {
 			list = parseListFile(readFileSync(listPath, "utf8"));
 		} catch (error) {
-			// An unreadable list keeps every former core feature rather than removing one.
-			console.warn(`mailflare.plugins.json is unreadable, keeping all former core features: ${error.message}`);
+			// An unreadable list builds everything rather than removing a feature.
+			console.warn(`mailflare.plugins.json is unreadable, building every plugin: ${error.message}`);
 		}
 	}
 	const coreVersion = readJson(join(root, "package.json")).version;
@@ -122,9 +169,62 @@ ${connectors.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.pac
 // Each connector types its own send config; core only passes it back.
 export const mailConnectors = [${connectors.map((plugin) => identifier(plugin.id)).join(", ")}] as unknown as MailConnector[];
 `);
-	const available = catalog.map(({ id, name, description, version, kind, legacy, requires, capabilities, driver }) => ({ ...(driver ? { driver } : {}), id, name, description: description ?? null, version, kind: kind ?? "feature", legacy: !!legacy, requires: requires ?? [], capabilities: capabilities ?? [] }));
+	const platform = selected.filter((plugin) => plugin.platformConnector);
+	writeFileSync(join(output, "generated-platform.ts"), `// Written by scripts/resolve-plugins.mjs. Platform connectors: object storage and D1. Server only.
+import type { PlatformConnector } from "@mailflare/plugin-sdk/platform";
+${platform.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/platform";\n`).join("")}
+export const platformConnectors: PlatformConnector[] = [${platform.map((plugin) => identifier(plugin.id)).join(", ")}];
+`);
+	const video = selected.filter((plugin) => plugin.videoProvider);
+	writeFileSync(join(output, "generated-video.ts"), `// Written by scripts/resolve-plugins.mjs. Video providers for the Video Calls app. Server only.
+import type { VideoProvider } from "@mailflare/plugin-sdk/video";
+${video.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/video";\n`).join("")}
+export const videoProviders: VideoProvider[] = [${video.map((plugin) => identifier(plugin.id)).join(", ")}];
+`);
+	const withRoutes = selected.filter((plugin) => plugin.appRoutes);
+	writeFileSync(join(output, "generated-app-routes.ts"), `// Written by scripts/resolve-plugins.mjs. API handlers of the apps in this build. Server only.
+${withRoutes.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/routes";\n`).join("")}
+export const appRoutes: Record<string, Record<string, object>> = {${withRoutes.map((plugin) => ` "${plugin.id}": ${identifier(plugin.id)},`).join("")} };
+`);
+	const withPages = selected.filter((plugin) => plugin.appPages);
+	writeFileSync(join(output, "generated-app-pages.tsx"), `"use client";
+
+// Written by scripts/resolve-plugins.mjs. Screens of the apps in this build.
+import type { ComponentType } from "react";
+${withPages.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/pages";\n`).join("")}
+export const appPages: Record<string, Record<string, ComponentType<any>>> = {${withPages.map((plugin) => ` "${plugin.id}": ${identifier(plugin.id)},`).join("")} };
+`);
+	// Migrations of the plugins in this build, each after the plugins it needs; the host applies them after core.
+	const migrationPlugins = orderByDependencies(selected).filter((plugin) => plugin.tables?.length).map((plugin) => ({ id: plugin.id, tables: plugin.tables, migrations: migrationFiles.get(plugin.id) }));
+	writeFileSync(join(output, "generated-migrations.json"), `${JSON.stringify({ plugins: migrationPlugins }, null, "\t")}\n`);
+	const available = catalog.map(({ directory, sends, id, tables, cleanupBlocked, name, description, version, kind, legacy, required, defaultEnabled, requires, uses, mailflare, capabilities, driver, app }) => {
+		const requiresMap = dependencyMap(requires, `${id} requires`);
+		const usesMap = dependencyMap(uses, `${id} uses`);
+		return {
+			...(driver ? { driver } : {}),
+			...(app ? { app } : {}),
+			...(sends ? { sends: true } : {}),
+			...(tables?.length ? { tables, functions: pluginFunctions(migrationFiles.get(id)) } : {}),
+			...(cleanupBlocked ? { cleanupBlocked } : {}),
+			package: relative(packagesDir, directory),
+			id,
+			name,
+			description: description ?? null,
+			version,
+			kind: kind ?? "feature",
+			legacy: !!legacy,
+			required: !!required,
+			defaultEnabled: defaultEnabled !== false,
+			mailflare: mailflare ?? null,
+			requires: Object.keys(requiresMap),
+			requiresRanges: requiresMap,
+			uses: Object.keys(usesMap),
+			usesRanges: usesMap,
+			capabilities: capabilities ?? [],
+		};
+	});
 	const buildId = createHash("sha256").update(JSON.stringify([coreVersion, ids, available.map((plugin) => [plugin.id, plugin.version])])).digest("hex").slice(0, 16);
-	writeFileSync(join(output, "catalog.json"), `${JSON.stringify({ buildId, preset: preset ?? null, included: ids, available }, null, "\t")}\n`);
+	writeFileSync(join(output, "catalog.json"), `${JSON.stringify({ buildId, coreVersion, preset: preset ?? null, included: ids, available }, null, "\t")}\n`);
 	console.log(`Plugins in this build: ${ids.join(", ") || "none"}`);
 }
 

@@ -7,11 +7,11 @@ import { loadApp, sharedMailboxSeed } from "./helpers/real-db.mjs";
 // on the stored messages are reused while the JMAP state stands still. They also pin that neither
 // changes what an account may see.
 const { app, newDatabase } = await loadApp("jmap-row-reads", `
-	export { emailGet, emailQuery, loadMessages } from "./src/lib/jmap/emails.ts";
-	export { mailboxGet } from "./src/lib/jmap/mailboxes.ts";
-	export { processRequest } from "./src/lib/jmap/processor.ts";
-	export { resetStateCache } from "./src/lib/jmap/state-cache.ts";
-	export { pruneJmapQueryCache } from "./src/lib/jmap/query-cache-store.ts";
+	export { emailGet, emailQuery, loadMessages } from "./packages/plugin-app-email/src/jmap/emails.ts";
+	export { mailboxGet } from "./packages/plugin-app-email/src/jmap/mailboxes.ts";
+	export { processRequest } from "./packages/plugin-app-email/src/jmap/processor.ts";
+	export { resetStateCache } from "./packages/plugin-app-email/src/jmap/state-cache.ts";
+	export { pruneJmapQueryCache } from "./packages/plugin-app-email/src/jmap/query-cache-store.ts";
 `);
 
 const TEAM = "mb-team";

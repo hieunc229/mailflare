@@ -33,7 +33,7 @@ const thread = await bundle("src/components/messages/conversation-thread-utils.t
 const contacts = await bundle("src/lib/contacts/utils.ts", "contacts.mjs");
 const notifications = await bundle("src/lib/email/inbound-notification.ts", "notifications.mjs");
 const senderLabel = await bundle("src/lib/email/sender-label.ts", "sender-label.mjs");
-const parties = await bundle("src/app/(dashboard)/inbox/[messageId]/utils.ts", "parties.mjs");
+const parties = await bundle("src/lib/email/reader/utils.ts", "parties.mjs");
 const validators = await bundle("src/lib/validators.ts", "validators.mjs");
 
 test("address style drops the display name", () => {

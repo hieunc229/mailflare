@@ -11,7 +11,7 @@ const outDir = mkdtempSync(join(tmpdir(), "mailflare-bulk-folder-"));
 after(() => rmSync(outDir, { recursive: true, force: true }));
 
 await build({
-	entryPoints: [join(root, "src/app/api/messages/bulk/utils.ts")],
+	entryPoints: [join(root, "packages/plugin-app-email/src/routes/messages/bulk/utils.ts")],
 	outfile: join(outDir, "entry.mjs"),
 	bundle: true,
 	platform: "node",

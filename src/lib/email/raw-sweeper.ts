@@ -4,7 +4,7 @@ import { isNodeRuntime, isVercelRuntime } from "@/lib/runtime";
 import { messages } from "@/db/schema";
 import { INBOUND_SIGNATURE_MAX_AGE_SECONDS } from "@/lib/email/intake-signature";
 import { SNS_MAX_AGE_MS } from "@/lib/email/sns-max-age";
-import { UPLOAD_PREFIX } from "@/lib/jmap/blobs";
+import { UPLOAD_PREFIX } from "@/lib/email/jmap-shared";
 import { RESEND_EVENT_MARKER_PREFIX } from "@/lib/deliverability/provider-events";
 import { sweepStaleObjects } from "@/lib/email/stale-objects";
 import { REQUEST_UPLOAD_PREFIX } from "@/lib/uploads/constants";

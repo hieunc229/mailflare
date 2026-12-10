@@ -1,16 +1,8 @@
 "use client";
 
-import { inboxFolderConfig } from "@/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
+import type { ReactNode } from "react";
+import { AppLayout } from "@/plugins/app-pages";
 
-export default function InboxLayout({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return (
-		<MessageSplitLayout config={inboxFolderConfig}>
-			{children}
-		</MessageSplitLayout>
-	);
+export default function Layout({ children }: { children: ReactNode }) {
+	return <AppLayout app="app-email" layout="inbox/layout">{children}</AppLayout>;
 }

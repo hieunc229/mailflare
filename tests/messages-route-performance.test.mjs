@@ -13,6 +13,7 @@ after(() => {
 	delete globalThis.messagesRouteFixture;
 });
 const mocks = {
+	"@/lib/apps/gate": "export const appGate = (_id, handler) => handler;",
 	"@/lib/cloudflare": "export function getEnv() { return globalThis.messagesRouteFixture.env; }",
 	"@/lib/auth/cookies": "export async function getCurrentUser() { return globalThis.messagesRouteFixture.user; }",
 	"@/lib/contacts/service": "export function getContactDisplayNameMap(env, userId, addresses) { return globalThis.messagesRouteFixture.contacts(userId, addresses); }",
@@ -20,7 +21,7 @@ const mocks = {
 };
 await build({
 	entryPoints: {
-		route: join(root, "src/app/api/messages/route.ts"),
+		route: join(root, "packages/plugin-app-email/src/routes/messages/route.ts"),
 		database: join(root, "server/runtime/sqlite-database.ts"),
 		migrate: join(root, "server/runtime/migrate.ts"),
 	},

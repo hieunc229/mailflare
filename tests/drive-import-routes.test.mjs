@@ -14,8 +14,8 @@ await build({
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 			export { createSession } from "./src/lib/auth/session.ts";
-			export * as foldersRoute from "./src/app/api/drive/import/folders/route.ts";
-			export * as filesRoute from "./src/app/api/drive/import/files/route.ts";
+			export * as foldersRoute from "./packages/plugin-app-drive/src/routes/drive/import/folders/route.ts";
+			export * as filesRoute from "./packages/plugin-app-drive/src/routes/drive/import/files/route.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "drive-import-routes-entry.ts",

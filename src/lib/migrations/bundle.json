@@ -1137,6 +1137,14 @@
         "CREATE INDEX `plugin_records_key_idx` ON `plugin_records` (`plugin_id`,`collection`,`index_key`,`sort_value`);",
         "CREATE INDEX `plugin_records_sort_idx` ON `plugin_records` (`plugin_id`,`collection`,`sort_value`);"
       ]
+    },
+    {
+      "name": "0121_add_meeting_links.sql",
+      "statements": [
+        "CREATE TABLE `meeting_links` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`user_id` text NOT NULL,\n\t`event_id` text NOT NULL,\n\t`request_id` text NOT NULL,\n\t`provider` text NOT NULL,\n\t`provider_room_id` text,\n\t`join_url` text,\n\t`status` text DEFAULT 'pending' NOT NULL,\n\t`error` text,\n\t`invites_held` integer DEFAULT false NOT NULL,\n\t`starts_at` integer NOT NULL,\n\t`ends_at` integer NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+        "CREATE UNIQUE INDEX `meeting_links_request_idx` ON `meeting_links` (`user_id`,`request_id`);",
+        "CREATE INDEX `meeting_links_event_idx` ON `meeting_links` (`event_id`);"
+      ]
     }
   ]
 }

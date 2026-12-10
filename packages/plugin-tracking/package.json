@@ -13,7 +13,9 @@
 		"description": "See when a sent message is opened, with a tracking pixel.",
 		"kind": "feature",
 		"legacy": true,
-		"requires": [],
+		"requires": {
+			"app-email": "^1.0.0"
+		},
 		"mailflare": ">=0.1.0",
 		"capabilities": [
 			"tables",

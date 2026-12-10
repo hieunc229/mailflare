@@ -14,8 +14,8 @@ await build({
 		contents: `
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
-			export * as list from "./src/app/api/messages/route.ts";
-			export * as counts from "./src/app/api/messages/counts/route.ts";
+			export * as list from "./packages/plugin-app-email/src/routes/messages/route.ts";
+			export * as counts from "./packages/plugin-app-email/src/routes/messages/counts/route.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "promotions-api-entry.ts",

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,8 @@ function layouts(dir) {
 // A layout that draws a full-viewport shell (h-dvh / 100dvh) is a standalone screen in an installed app,
 // so its root must take the safe-area padding from the shared `safe-area` utility in globals.css.
 test("every full-viewport app shell uses the safe-area utility", () => {
-	const shells = layouts(join(root, "src/app")).filter((file) => /[" ]h-dvh[" ]|[" ]h-\[100dvh\][" ]/.test(readFileSync(file, "utf8")));
+	const packages = readdirSync(join(root, "packages")).filter((name) => existsSync(join(root, "packages", name, "src", "pages")));
+	const shells = [...layouts(join(root, "src/app")), ...packages.flatMap((name) => layouts(join(root, "packages", name, "src", "pages")))].filter((file) => /[" ]h-dvh[" ]|[" ]h-\[100dvh\][" ]/.test(readFileSync(file, "utf8")));
 	assert.ok(shells.length >= 4, "expected the dashboard, admin, calendar and drive shells");
 	for (const file of shells) {
 		assert.match(readFileSync(file, "utf8"), /className="safe-area /, relative(root, file));
@@ -37,9 +38,9 @@ test("the safe-area utility pads all four sides from env(safe-area-inset-*)", ()
 test("layout-less pages, auth shell, skeletons and the mobile drawer clear the safe areas", () => {
 	const files = [
 		["src/app/page.tsx", /safe-area min-h-dvh/, /safe-area min-h-dvh/],
-		["src/app/d/[token]/page.tsx", /safe-area-inset-top/, /safe-area-inset-bottom/],
-		["src/app/book/[userId]/page.tsx", /safe-area-inset-top/, /safe-area-inset-bottom/],
-		["src/app/book/[userId]/[eventId]/page.tsx", /safe-area-inset-top/, /safe-area-inset-bottom/],
+		["packages/plugin-app-drive/src/pages/d/[token]/page.tsx", /safe-area-inset-top/, /safe-area-inset-bottom/],
+		["packages/plugin-app-booking/src/pages/book/[userId]/page.tsx", /safe-area-inset-top/, /safe-area-inset-bottom/],
+		["packages/plugin-app-booking/src/pages/book/[userId]/[eventId]/page.tsx", /safe-area-inset-top/, /safe-area-inset-bottom/],
 		["src/components/auth/auth-shell.tsx", /pt-\[env\(safe-area-inset-top\)\]/, /pl-\[env\(safe-area-inset-left\)\]/],
 		["src/components/route-skeleton.tsx", /safe-area flex h-dvh/, /safe-area flex h-dvh/],
 		["src/components/sidebar-aside.tsx", /pb-\[env\(safe-area-inset-bottom\)\]/, /md:pb-0/],

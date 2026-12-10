@@ -30,7 +30,7 @@ await build({
 		contents: `
 			export { hasMx, hasMxMatching, isInboundSmtpMx } from "./src/lib/domains/receiving-dns.ts";
 			export { auditDomainDns } from "./src/lib/domains/dns-audit.ts";
-			export { getResendReceivingView } from "./packages/plugin-resend/src/receiving.ts";
+			export { getResendReceivingView } from "./packages/plugin-email-resend/src/receiving.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "dns-test-entry.ts",

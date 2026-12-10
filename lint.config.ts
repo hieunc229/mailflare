@@ -204,6 +204,11 @@ const lintConfig = {
       "rules": designSystemRules("error")
     },
     {
+      // Screens moved out of src/app into the app packages keep the level they had there (warnings, as before the move).
+      "files": ["packages/plugin-app-*/src/pages/**", "packages/plugin-app-*/src/components/**", "packages/plugin-app-*/src/routes/**"],
+      "rules": designSystemRules("warn")
+    },
+    {
       // The design system owns the raw elements, libraries and example class strings.
       "files": [
         "src/design-system/primitives/**",

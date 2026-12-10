@@ -9,11 +9,11 @@ import { users, domains, mailboxes, messages, calendarEvents, contacts, contactD
 import { getDatabaseConfig } from "@/db/with-database";
 import { openExternalDatabase } from "@/db/external";
 import { staleGuard } from "@/lib/dav/writes";
-import { mirrorCardStatements } from "@/lib/dav/contact-mirror";
-import { seedStep } from "@/lib/dav/contact-seed";
+import { mirrorCardStatements } from "../packages/plugin-app-contacts/src/dav/contact-mirror";
+import { seedStep } from "../packages/plugin-app-contacts/src/dav/contact-seed";
 import { applyPendingMigrations, getMigrationStatus } from "@/lib/migrations/service";
 import { buildSearchConditions } from "@/lib/search/conditions";
-import { createBookedCalendarEvents } from "@/lib/booking/create";
+import { createBookedCalendarEvents } from "@/lib/calendar/booking-service";
 import { importCalendarGroups } from "@/lib/calendar/import-store";
 import { importContacts } from "@/lib/contacts/import-store";
 import { exportDatabaseRecords, restoreDatabaseRecords } from "@/lib/backups/export";
@@ -31,6 +31,10 @@ import { markMtaStsVerified, updateMtaSts, type MtaStsDeps } from "@/lib/deliver
 import { assertDomainRemovable, assertMxChangeAllowed } from "@/lib/deliverability/mta-sts-guard";
 import { serveMtaStsPolicy } from "@/lib/deliverability/mta-sts-serve";
 import { gzipSync } from "node:zlib";
+import { listTableNames } from "@/db/introspect";
+import { dropOwnedFunctions, dropOwnedTables, forgetPluginMigrations } from "@/lib/plugins/data-utils";
+import { applyPluginMigrations, getPendingPluginMigrations } from "@/lib/plugins/migrations";
+import catalogJson from "@/plugins/catalog.json";
 
 const [url, driver] = process.argv.slice(2);
 if (!url) throw new Error("usage: db-smoke <DATABASE_URL> [driver]");
@@ -49,6 +53,26 @@ console.log(`dialect=${config.dialect} driver=${config.driver}`);
 const applied = await applyPendingMigrations(d1);
 check("migrations apply", applied.ready && applied.applied.length > 0);
 check("migrations idempotent", (await applyPendingMigrations(d1)).applied.length === 0 && (await getMigrationStatus(d1)).ready);
+
+// App-owned tables: the baseline was recorded (the core history made the tables), "Remove data" drops them and a
+// reinstall recreates them from the app's own migration files. Runs here, on empty tables, before the rest uses them.
+{
+	const apps = (catalogJson as unknown as { available: { id: string; tables?: string[]; functions?: string[] }[] }).available.filter((plugin) => plugin.tables?.length);
+	for (const app of apps.filter((plugin) => ["app-booking", "app-calendar", "app-contacts", "app-drive"].includes(plugin.id))) {
+		const dialect = config.dialect;
+		const present = async () => app.tables!.filter((table) => !(listed.has(table)));
+		let listed = await listTableNames(d1);
+		check(`${app.id} baseline recorded, tables present`, (await present()).length === 0 && (await getPendingPluginMigrations(d1, dialect)).every((name) => !name.includes(app.id)));
+		const { dropped, failed } = await dropOwnedTables(d1, app.tables!);
+		await dropOwnedFunctions(d1, app.functions ?? []);
+		await forgetPluginMigrations(d1, app.id);
+		listed = await listTableNames(d1);
+		check(`${app.id} data removed`, failed.size === 0 && dropped.length === app.tables!.length && app.tables!.every((table) => !listed.has(table)));
+		check(`${app.id} reinstall runs the baseline`, (await applyPluginMigrations(d1, dialect, { only: app.id })).includes(`plugin:${app.id}/0000_baseline`));
+		listed = await listTableNames(d1);
+		check(`${app.id} tables are back`, (await present()).length === 0);
+	}
+}
 
 const db = createDb(d1);
 const stamp = Date.now();

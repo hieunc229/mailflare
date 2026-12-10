@@ -1,0 +1,26 @@
+{
+  "name": "@mailflare/plugin-email-smtp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mail": "./src/mail.ts"
+  },
+  "mailflare": {
+    "id": "email-smtp",
+    "name": "SMTP",
+    "description": "Send a domain's mail through any SMTP server (SMTP_HOST, SMTP_USER, SMTP_PASSWORD).",
+    "kind": "provider",
+    "requires": {},
+    "mailflare": ">=0.1.0",
+    "capabilities": [],
+    "uses": {
+      "app-email": "^1.0.0"
+    },
+    "sends": true
+  },
+  "dependencies": {
+    "@mailflare/plugin-sdk": "*"
+  }
+}

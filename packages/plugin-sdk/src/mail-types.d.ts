@@ -10,7 +10,7 @@ import type { CfDnsRecord } from "../../../src/lib/cloudflare-api.types";
 import type { CloudflareDnsRecordCreate } from "../../../src/lib/cloudflare-dns.types";
 import type { SystemMailInput } from "../../../src/lib/email/system-mail-types";
 
-export type ConnectorProvider = "resend" | "ses";
+export type ConnectorProvider = "cloudflare" | "resend" | "ses" | "smtp" | "imap";
 export type ConnectorDomain = DomainRow;
 
 export type { OutboundProviderMessage, ProviderVerdicts };
@@ -19,11 +19,31 @@ export type { ReceivingStep, SesReceivingView } from "../../../src/lib/aws/ses-r
 export type { ResendDomainView } from "../../../src/lib/domains/resend-domain-types";
 export type { ResendReceivingView } from "../../../src/lib/domains/resend-receiving-types";
 
+/** A TCP connection to a mail server, from the platform's own sockets (Workers) or Node's. */
+export type MailSocket = {
+	readable: ReadableStream<Uint8Array>;
+	writable: WritableStream<Uint8Array>;
+	/** Upgrades a connection opened with `tls: "starttls"` to TLS and returns the secured socket. */
+	startTls(): MailSocket;
+	close(): Promise<void>;
+};
+
+export type MailSocketOptions = {
+	hostname: string;
+	port: number;
+	/** `on` is TLS from the first byte, `starttls` upgrades later, `off` stays plain. */
+	tls: "on" | "starttls" | "off";
+};
+
 /** What a connector can reach. Built by core for one connector at a time. */
 export type MailHost = {
 	/** The connector's declared environment variables, read only. */
 	env: Readonly<Record<string, string | undefined>>;
-	/** The installation's object storage: replay markers and provider intake objects. */
+	/** The connector's declared Worker bindings (such as `EMAIL`), as the platform provides them. */
+	bindings: Readonly<Record<string, unknown>>;
+	/** Opens a TCP connection. The host name comes from the administrator's own settings, never from mail. */
+	connect(options: MailSocketOptions): Promise<MailSocket>;
+	/** The installation's object storage: replay markers, provider intake objects and polling state. */
 	bucket: R2Bucket;
 	/** The connector's declared `app_settings` columns. */
 	settings: {
@@ -71,11 +91,34 @@ export type ConnectorRouteInput = {
 	origin?: string;
 };
 
+/**
+ * One live inbound message as the platform hands it over (a Worker `ForwardableEmailMessage`). Core decides what to
+ * do with it (store, reject, forward); the adapter only reads it and carries out that decision.
+ */
+export type IncomingMailAdapter = {
+	from: string;
+	to: string;
+	/** Header values by lower-case name. */
+	headers: Record<string, string>;
+	rawSize: number;
+	raw(): Promise<ArrayBuffer>;
+	/** Permanent failure: the sender gets a bounce. Throwing instead is a temporary failure they retry. */
+	reject(reason: string): void;
+	forward(destination: string, headers: Record<string, string>): Promise<void>;
+};
+
 export type MailConnector<Config = unknown> = {
 	provider: ConnectorProvider;
 	name: string;
+	/**
+	 * Adds this connector to the system's "system mail senders" register. `variable` is the environment variable
+	 * that overrides `SYSTEM_EMAIL_FROM` for this provider only. Providers without it cannot send system mail.
+	 */
+	systemMail?: { variable: string };
 	/** Environment variables reachable through `host.env`. */
 	env: string[];
+	/** Worker bindings reachable through `host.bindings`. */
+	bindings?: string[];
 	/** `app_settings` columns (schema property names) reachable through `host.settings`. */
 	settings: string[];
 	/** Throws when the provider is selected but not configured. */
@@ -85,6 +128,13 @@ export type MailConnector<Config = unknown> = {
 	sending: {
 		remove(host: MailHost, domain: ConnectorDomain): Promise<void>;
 	};
+	/**
+	 * For a provider that has no webhook: core calls this every five minutes while a domain receives through it, and
+	 * the connector fetches new mail and hands it to `host.intake`. Throwing leaves the connector's own cursor where it was.
+	 */
+	poll?: (host: MailHost) => Promise<void>;
+	/** For a platform that delivers mail to the Worker itself (Cloudflare Email Routing). */
+	inbound?: { adapt(message: unknown): IncomingMailAdapter };
 	receiving: {
 		setup(host: MailHost, domain: ConnectorDomain, origin: string, options: { replaceMx: boolean }): Promise<void>;
 		/** Null when the provider has no credentials yet. */

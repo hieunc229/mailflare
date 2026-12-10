@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDownToLine, Play } from "@/components/icons";
-import { formatAttachmentSize } from "@/app/(dashboard)/inbox/[messageId]/utils";
+import { formatAttachmentSize } from "@/lib/email/reader/utils";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageAttachmentCardProps } from "./message-attachment-card-types";
 import { getAttachmentFileUrl } from "./message-attachment-viewer-utils";

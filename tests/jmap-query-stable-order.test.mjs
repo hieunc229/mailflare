@@ -21,7 +21,7 @@ await build({
 			export { openExternalDatabase } from "./src/db/external.ts";
 			export { applyPendingMigrations } from "./src/lib/migrations/service.ts";
 			export { getDb } from "./src/db/index.ts";
-			export { processRequest } from "./src/lib/jmap/processor.ts";
+			export { processRequest } from "./packages/plugin-app-email/src/jmap/processor.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "jmap-stable-order-entry.ts",

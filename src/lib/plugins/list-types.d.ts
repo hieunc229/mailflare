@@ -1,19 +1,57 @@
+/** How an app appears: the manifest in its package.json (`mailflare.app`). */
+export type AppEntry = {
+	/** Where the app opens, and its place in the app menu. */
+	href: string;
+	/** Translation key of its name. */
+	labelKey: string;
+	/** Name of an icon from `@/components/icons`. */
+	icon: string;
+	order: number;
+	/** The per-account switch that decides whether this account may open it. */
+	account?: "calendarEnabled" | "driveEnabled";
+	/** Directories under `src/app/api` whose routes belong to the app. */
+	routes: string[];
+	/** Pages the app serves, for the browser's availability check. */
+	pages: string[];
+};
+
 export type CatalogPlugin = {
 	id: string;
 	name: string;
 	description: string | null;
 	version: string;
 	/** A connector that is in use is never removed; a feature can be removed (its data is kept). */
-	kind: "feature" | "database" | "sending" | "receiving" | "provider";
-	/** A former core feature: kept by builds that cannot tell whether it is used. */
+	kind: "app" | "feature" | "database" | "sending" | "receiving" | "provider";
+	/** A former core feature or app: kept by builds that cannot tell whether it is used. */
 	legacy: boolean;
+	/** Always in the build and never switched off or removed (Email while apps are being extracted). */
+	required?: boolean;
+	/** Apps and features only: whether it is on when nobody has chosen. Providers have no switch. */
+	defaultEnabled?: boolean;
+	/** The system versions it works with, as a range. */
+	mailflare?: string | null;
 	requires: string[];
+	/** Hard dependencies with their version ranges. */
+	requiresRanges?: Record<string, string>;
+	/** Works better with these, when present. */
+	uses?: string[];
+	usesRanges?: Record<string, string>;
 	capabilities: string[];
 	/** For database connectors, the `DATABASE_DRIVER` it provides. */
 	driver?: string;
+	/** Directory under `packages/`, for reading the same package upstream. */
+	package?: string;
+	/** Only for `kind: "app"`. */
+	app?: AppEntry;
+	/** Apps only: tables this app owns (its migrations create them, "Remove data" drops them). */
+	tables?: string[];
+	/** PostgreSQL trigger functions that belong to those tables. */
+	functions?: string[];
+	/** When set, "Remove data" is refused with this text. */
+	cleanupBlocked?: string;
 };
 
-export type PluginCatalog = { buildId: string; preset: string | null; included: string[]; available: CatalogPlugin[] };
+export type PluginCatalog = { buildId: string; coreVersion: string; preset: string | null; included: string[]; available: CatalogPlugin[] };
 
 export type PluginUsage = { used: boolean; reason: string | null };
 
@@ -38,6 +76,12 @@ export type PluginOverview = {
 		/** Whether the next build should have it differs from this build. */
 		needsRedeploy: boolean;
 		removalBlockedBy: string | null;
+		/** The app owns tables. */
+		ownsData: boolean;
+		/** Why "Remove data" is not possible right now, or null. */
+		dataCleanupBlockedBy: string | null;
+		/** Removal is blocked only by the app's data: it can go with "Keep data". */
+		removalBlockedUnlessDataKept: boolean;
 		settingsSchema: Record<string, { type: string; label: string }>;
 	})[];
 };

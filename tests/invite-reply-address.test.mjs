@@ -5,7 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const source = readFileSync(join(root, "src/app/api/messages/[messageId]/invite/route.ts"), "utf8");
+const source = readFileSync(join(root, "packages/plugin-app-email/src/routes/messages/[messageId]/invite/route.ts"), "utf8");
 // Pull the exact pattern out of the route so the test cannot drift from it.
 const match = /const SINGLE_ADDRESS = \/(.+)\/;/.exec(source);
 const SINGLE_ADDRESS = match && new RegExp(match[1]);

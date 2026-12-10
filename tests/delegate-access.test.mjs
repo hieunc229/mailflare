@@ -14,9 +14,9 @@ await build({
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 			export { createSession, getUserFromSession } from "./src/lib/auth/session.ts";
-			export * as contactsRoute from "./src/app/api/contacts/route.ts";
-			export * as messageRoute from "./src/app/api/messages/[messageId]/route.ts";
-			export * as threadRoute from "./src/app/api/messages/[messageId]/thread/route.ts";
+			export * as contactsRoute from "./packages/plugin-app-contacts/src/routes/contacts.ts";
+			export * as messageRoute from "./packages/plugin-app-email/src/routes/messages/[messageId]/route.ts";
+			export * as threadRoute from "./packages/plugin-app-email/src/routes/messages/[messageId]/thread/route.ts";
 			export { createMailflareMcpHandler } from "./src/lib/mcp/server.ts";
 		`,
 		resolveDir: root,

@@ -16,7 +16,7 @@ import { assertMxChangeAllowed, republishMtaStsAfterMxChange } from "@/lib/deliv
 import type { CfDnsRecord } from "@/lib/cloudflare-api.types";
 import type { DomainRow } from "@/lib/domains/types";
 
-export type ReceivingProviderId = "none" | "cloudflare" | "resend" | "ses";
+export type ReceivingProviderId = "none" | "cloudflare" | "resend" | "ses" | "imap";
 export type ConfigurableReceiving = Exclude<ReceivingProviderId, "none">;
 
 const isCloudflareMx = (content: string) => content.toLowerCase().replace(/\.$/, "").endsWith(".mx.cloudflare.net");
@@ -84,6 +84,13 @@ export async function setupReceiving(
 	origin: string,
 	options: { replaceMx: boolean },
 ): Promise<void> {
+	// IMAP fetches from a mailbox someone else receives into, so it never touches DNS or the MTA-STS policy.
+	if (provider === "imap") {
+		const { connector, host } = mailConnector(env, provider);
+		await connector.receiving.setup(host, domain, origin, options);
+		await getDb(env).update(domains).set({ status: "active" }).where(eq(domains.id, domain.id));
+		return;
+	}
 	// Enforce refuses before anything is touched; a testing policy is republished with the new MX list afterwards.
 	await assertMxChangeAllowed(env, domain);
 	if (provider === "cloudflare") await setupCloudflareReceiving(env, domain, options);
@@ -99,6 +106,11 @@ export async function setupReceiving(
 }
 
 export async function removeReceiving(env: CloudflareEnv, domain: DomainRow, provider: ConfigurableReceiving): Promise<void> {
+	if (provider === "imap") {
+		const { connector, host } = mailConnector(env, provider);
+		await connector.receiving.remove(host, domain);
+		return;
+	}
 	// Removing a provider's setup deletes its MX records.
 	await assertMxChangeAllowed(env, domain);
 	if (provider === "cloudflare") await removeCloudflareReceiving(env, domain);
@@ -111,10 +123,11 @@ export async function removeReceiving(env: CloudflareEnv, domain: DomainRow, pro
 
 /** Which providers have leftover receiving configuration (null = could not tell). */
 export async function receivingPresence(env: CloudflareEnv, domain: DomainRow): Promise<Record<ConfigurableReceiving, boolean | null>> {
-	const [resend, ses] = await Promise.all([
+	const [resend, ses, imap] = await Promise.all([
 		readProviderState(env, domain, "resend-receiving-presence", () => connectorReceivingPresence(env, "resend", domain)),
 		readProviderState(env, domain, "ses-receiving-presence", () => connectorReceivingPresence(env, "ses", domain)),
+		connectorReceivingPresence(env, "imap", domain),
 	]);
 	// A manual zone has nothing on Cloudflare to clean up, even though the row says routing is on.
-	return { cloudflare: !isManualZone(domain.zoneId) && domain.routingEnabled, resend, ses };
+	return { cloudflare: !isManualZone(domain.zoneId) && domain.routingEnabled, resend, ses, imap };
 }

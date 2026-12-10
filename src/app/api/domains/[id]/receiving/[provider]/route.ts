@@ -13,7 +13,7 @@ import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-respon
 
 type Params = { params: Promise<{ id: string; provider: string }> };
 const noStore = { "Cache-Control": "no-store" };
-const providerSchema = z.enum(["cloudflare", "resend", "ses"]);
+const providerSchema = z.enum(["cloudflare", "resend", "ses", "imap"]);
 
 const originOf = (env: CloudflareEnv, request: Request) => env.APP_URL?.trim() || new URL(request.url).origin;
 

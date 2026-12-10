@@ -15,7 +15,7 @@ await build({
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 			export { getDb } from "./src/db/index.ts";
-			export { processRequest } from "./src/lib/jmap/processor.ts";
+			export { processRequest } from "./packages/plugin-app-email/src/jmap/processor.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "jmap-query-total-entry.ts",

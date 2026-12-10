@@ -1,8 +1,10 @@
 import { eq, gte, isNotNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { isExternalDatabase } from "@/db/external";
-import { appSettings, domains, domainTrackingHosts, messageTracking, userComposePreferences } from "@/db/schema";
+import { appSettings, bookingEvents, calendarEvents, contacts, davCollections, domains, domainTrackingHosts, driveItems, driveShares, mailboxes, messageTracking, userComposePreferences } from "@/db/schema";
 import { isMissingColumnError, isMissingTableError } from "@/lib/database-errors";
+import { isOffWorkers } from "@/lib/runtime";
+import { getObjectStorageConfig } from "@/lib/storage/b2-config";
 import type { CatalogPlugin, PluginUsage } from "./list-types";
 
 /**
@@ -29,9 +31,9 @@ async function found(query: () => Promise<unknown[]>): Promise<boolean> {
 }
 
 /** A provider is in use while a domain names it or its credentials are set. */
-const providerUsage = (provider: "resend" | "ses", variables: string[], settings: (keyof typeof appSettings.$inferSelect)[]): UsageDetector => async (env) => {
+const providerUsage = (provider: "cloudflare" | "resend" | "ses" | "smtp" | "imap", variables: string[], settings: (keyof typeof appSettings.$inferSelect)[]): UsageDetector => async (env) => {
 	const db = getDb(env);
-	if (await found(() => db.select({ id: domains.id }).from(domains).where(or(eq(domains.sendingProvider, provider), eq(domains.receivingProvider, provider))).limit(1))) return "A domain sends or receives through it";
+	if (await found(() => db.select({ id: domains.id }).from(domains).where(or(eq(domains.sendingProvider, provider as "smtp"), eq(domains.receivingProvider, provider as "imap"))).limit(1))) return "A domain sends or receives through it";
 	if (variables.some((name) => !!(env as unknown as Record<string, string | undefined>)[name]?.trim())) return "Its credentials are set in the environment";
 	for (const setting of settings) {
 		if (await found(() => db.select({ id: appSettings.id }).from(appSettings).where(isNotNull(appSettings[setting])).limit(1))) return "Its credentials are saved";
@@ -39,9 +41,43 @@ const providerUsage = (provider: "resend" | "ses", variables: string[], settings
 	return null;
 };
 
+/**
+ * What removing an app would affect, for the admin: stored records and public links. An app is never dropped by
+ * these answers (the build keeps every app until an admin removes it); they only block or explain a removal.
+ */
+const appUsage = (checks: [string, (env: CloudflareEnv) => Promise<boolean>][]): UsageDetector => async (env) => {
+	for (const [reason, check] of checks) {
+		try {
+			if (await check(env)) return reason;
+		} catch (error) {
+			if (!isMissingTableError(error) && !isMissingColumnError(error)) throw error;
+		}
+	}
+	return null;
+};
+
 export const usageDetectors: Record<string, UsageDetector> = {
-	resend: providerUsage("resend", ["RESEND_API_KEY"], ["resendApiKey"]),
-	ses: providerUsage("ses", ["AWS_ACCESS_KEY_ID"], ["awsConfig", "sesReceiving"]),
+	"app-email": appUsage([["Mailboxes exist", async (env) => (await getDb(env).select({ id: mailboxes.id }).from(mailboxes).limit(1)).length > 0]]),
+	"app-calendar": appUsage([
+		["The calendar has events", async (env) => (await getDb(env).select({ id: calendarEvents.id }).from(calendarEvents).limit(1)).length > 0],
+		["A calendar is synced to a phone or computer", async (env) => (await getDb(env).select({ id: davCollections.id }).from(davCollections).limit(1)).length > 0],
+	]),
+	"app-booking": appUsage([["Booking links exist and may be shared", async (env) => (await getDb(env).select({ id: bookingEvents.id }).from(bookingEvents).limit(1)).length > 0]]),
+	"app-drive": appUsage([
+		["Drive holds files", async (env) => (await getDb(env).select({ id: driveItems.id }).from(driveItems).limit(1)).length > 0],
+		["Drive has shared links", async (env) => (await getDb(env).select({ id: driveShares.id }).from(driveShares).limit(1)).length > 0],
+	]),
+	"app-contacts": appUsage([["The address book has contacts", async (env) => (await getDb(env).select({ id: contacts.id }).from(contacts).limit(1)).length > 0]]),
+	// Domains send and receive through the platform unless they chose another provider; the self-hosted server's SMTP counts too.
+	"email-cloudflare": providerUsage("cloudflare", [], []),
+	// The R2 binding holds the objects of a Worker unless an S3-compatible bucket is configured.
+	"storage-r2": async (env) => (!isOffWorkers(env) && !getObjectStorageConfig(env) ? "Objects are stored in the R2 bucket" : null),
+	// Every database that is not an external one runs through the D1 connector.
+	"db-d1": async (env) => (isExternalDatabase(env.DB) ? null : "This installation's database is D1 or a SQLite file"),
+	"email-resend": providerUsage("resend", ["RESEND_API_KEY"], ["resendApiKey"]),
+	"email-smtp": providerUsage("smtp", ["SMTP_HOST"], []),
+	"email-imap": providerUsage("imap", ["IMAP_HOST"], []),
+	"email-ses": providerUsage("ses", ["AWS_ACCESS_KEY_ID"], ["awsConfig", "sesReceiving"]),
 	tracking: async (env) => {
 		const db = getDb(env);
 		const since = new Date(Date.now() - TRACKING_WINDOW_MS);

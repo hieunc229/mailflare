@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import MessageDetailPage from "@/app/(dashboard)/inbox/[messageId]/page";
+import MessageDetailPage from "@/components/messages/message-detail-page";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { useSidebar } from "@/components/sidebar-state";

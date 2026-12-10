@@ -1,15 +1,7 @@
-import { getEnv } from "@/lib/cloudflare";
-import { handleJmapRequest } from "@/lib/jmap/handler";
+import { appRoute } from "@/plugins/app-routes";
 
-/**
- * RFC 8620 §2.2 autodiscovery: redirects to the Session resource, or serves it in place when credentials are sent.
- * POST (an API request) and OPTIONS (CORS preflight) are answered too, for clients that treat this URL as the server address.
- */
-async function handle(request: Request) {
-	return (await handleJmapRequest(request, getEnv())) ?? new Response("Not found", { status: 404 });
-}
-
-export const GET = handle;
-export const POST = handle;
-export const OPTIONS = handle;
+// RFC 8620 §2.2 autodiscovery, answered by the Email app's JMAP server.
+export const GET = appRoute("app-email", "well-known/jmap", "GET");
+export const POST = appRoute("app-email", "well-known/jmap", "POST");
+export const OPTIONS = appRoute("app-email", "well-known/jmap", "OPTIONS");
 export const dynamic = "force-dynamic";

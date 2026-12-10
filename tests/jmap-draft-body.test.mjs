@@ -7,8 +7,8 @@ import { loadApp, sharedMailboxSeed } from "./helpers/real-db.mjs";
 
 const { app, newDatabase } = await loadApp("jmap-draft-body", `
 	export { FileBucket } from "./server/runtime/file-bucket.ts";
-	export { storeUpload } from "./src/lib/jmap/blobs.ts";
-	export { processRequest } from "./src/lib/jmap/processor.ts";
+	export { storeUpload } from "./packages/plugin-app-email/src/jmap/blobs.ts";
+	export { processRequest } from "./packages/plugin-app-email/src/jmap/processor.ts";
 `);
 
 async function fixture(t) {

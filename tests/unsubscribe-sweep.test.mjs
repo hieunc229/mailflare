@@ -14,7 +14,7 @@ after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({
 	stdin: {
 		contents: `
-			export { senderTrashCondition } from "./src/app/api/messages/[messageId]/unsubscribe/utils.ts";
+			export { senderTrashCondition } from "./packages/plugin-app-email/src/routes/messages/[messageId]/unsubscribe/utils.ts";
 			import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 			const dialect = new SQLiteSyncDialect();
 			export const render = (fragment) => dialect.sqlToQuery(fragment);

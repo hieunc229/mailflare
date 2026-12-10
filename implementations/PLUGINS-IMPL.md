@@ -2,7 +2,7 @@
 
 Progress log for [PLUGINS.md](PLUGINS.md). Update it at the end of every session and in every PR.
 
-Last updated: 2026-11-30 (session 1). Branch: `plugin-impl`. Committed locally; not pushed, not merged, not deployed.
+Last updated: 2026-12-10 (session 2). Branch: `plugin-impl`. Committed locally; not pushed, not merged, not deployed.
 
 ## Start here
 
@@ -10,6 +10,7 @@ Last updated: 2026-11-30 (session 1). Branch: `plugin-impl`. Committed locally; 
 2. Phases 0 to 4 are built. **Next:** the owner's review of the [open questions](#open-questions), then push and PR.
 3. Merging to `main` deploys. Confirm with the owner first.
 4. Schema changes go in all three dialects. UI uses `@/design-system` (plugins: `@mailflare/plugin-sdk/ui`).
+5. Apps as plugins (Email, Calendar, Booking, Drive, Contacts, Video Calls) is a separate workstream, planned in [APP-PLUGINS.md](APP-PLUGINS.md). Layers, registers, system mail, the check page and versions are decided there (2026-12-10). Built in session 2 as manifests, gates and adapters; see [Apps as plugins](#apps-as-plugins-session-2).
 
 ## Status
 
@@ -23,8 +24,9 @@ Last updated: 2026-11-30 (session 1). Branch: `plugin-impl`. Committed locally; 
 | Phase 4: database connectors (7) | Done | `7feb6792` |
 | Phase 4: Resend connector | Done | `1428dd69` |
 | Phase 4: Amazon SES connector | Done | `1b4be25a`, test `6f052cdf` |
-| Phase 4: Cloudflare and SMTP | Kept in core (see [Mail connectors](#mail-connectors)) | |
+| Phase 4: Cloudflare platform connectors (email, R2, D1) | Done, uncommitted; see [Platform connectors](#platform-connectors) | |
 | Phase 5: sandbox | Deferred by the owner | |
+| Apps as plugins (APP-PLUGINS.md) | Built as gates and adapters, uncommitted; see below | |
 
 ## Owner approvals
 
@@ -36,14 +38,39 @@ Last updated: 2026-11-30 (session 1). Branch: `plugin-impl`. Committed locally; 
 
 ## Mail connectors
 
-- `packages/plugin-resend` and `packages/plugin-ses` hold the provider logic and export `./mail` (`defineMailConnector`).
+- `packages/plugin-email-resend` and `packages/plugin-email-ses` hold the provider logic and export `./mail` (`defineMailConnector`).
 - Core keeps the same URLs, permission checks, DNS, suppression rules, intake, settings columns and the Domains page UI. It reaches a connector through `src/lib/mail-connectors/` (`registry.ts`, `host.ts`).
 - A connector sees only a `MailHost`: its declared env names and `app_settings` columns, DNS, saved provider states, intake, suppressions, the bucket and system mail.
 - Without the connector, its webhooks answer 404 (the provider retries), status reads are empty, and sending or setup says to install it on Admin → Plugins and redeploy.
 - Catalog kind `provider`: no on/off switch, never removed while a domain, env var or saved credential uses it.
-- **Cloudflare stays in core:** it is the default, and receiving lives in the `worker.ts` `email` export.
-- **SMTP stays in core:** it is the self-hosted runtime's `EMAIL` binding and port 25 listener, not a per-domain provider.
+- **Cloudflare is a connector too** (`packages/plugin-email-cloudflare`, provider `cloudflare`): see [Platform connectors](#platform-connectors).
+- **The SMTP listener stays in core** (port 25 and the signed `/api/inbound` relay webhook). Sending over SMTP goes through the same `cloudflare` connector, because it sends through the platform's `EMAIL` binding, which the self-hosted runtime implements with nodemailer.
 - The signed AWS client (`src/lib/aws/{client,sigv4,xml}.ts`) stays in core because object storage uses it; the SDK re-exports it as `@mailflare/plugin-sdk/aws`.
+
+## Platform connectors
+
+**Naming:** packages are `plugin-<type>-<service>` (`plugin-email-cloudflare`, `plugin-storage-r2`, `plugin-db-d1`, `plugin-db-postgres`), and the plugin id is the same without `plugin-`. `plugin-tracking` is a feature, not a service, so it has no type.
+
+**Override past decision**: "Cloudflare stays in core" (this file, Mail connectors; PLUGINS.md §6.1 "D1 ... stay in core" and §6.2 "Cloudflare and SMTP stay in core"; commits `8abfe2710`, `1b4be25a6`). The owner approved moving Cloudflare email, R2 and D1 into plugins.
+
+| Plugin | What it holds | How core reaches it |
+| --- | --- | --- |
+| `storage-r2` (`packages/plugin-storage-r2`) | Serves the Worker's `BUCKET` binding | `withStorage` (`src/lib/storage/index.ts`) calls `findStorageConnector("r2")` when no B2/S3 bucket is configured, on Workers only |
+| `db-d1` (`packages/plugin-db-d1`) | The drizzle D1 adapter, read-replica sessions and the bookmark cookie | `createDb` (`src/db/index.ts`) calls `d1Connector().createDrizzle`; `worker-utils.ts` calls `openReadSession` and `withBookmarkCookie` |
+| `email-cloudflare` (`packages/plugin-email-cloudflare`) | Sending through the `EMAIL` binding; wraps the live `ForwardableEmailMessage` of the `email` export | `sendThroughProvider` looks the connector up like Resend and SES; `worker.ts` `email` calls `connector.inbound.adapt` and core's `handleIncomingMail` (`src/lib/email/incoming-handler.ts`) |
+
+- New SDK entry `@mailflare/plugin-sdk/platform` (`defineStorageConnector`, `defineD1Connector`); the resolver writes `src/plugins/generated-platform.ts` for packages that export `./platform`.
+- `MailConnector` gained `bindings` (reachable as `host.bindings`) and `inbound` (an `IncomingMailAdapter`). `ConnectorProvider` now includes `cloudflare`.
+- All three are `legacy: true` and kind `provider`, so existing installs keep them and the admin page cannot remove them while in use. `db-d1` is also required whenever the build's database is not an external driver (D1, better-sqlite3, bun:sqlite), because the self-hosted SQLite file is D1-shaped and runs through the same adapter.
+- A Worker build without `storage-r2` fails with "The Cloudflare R2 connector is not in this build" unless B2 or S3 is configured; without `email-cloudflare` the `email` export throws, so senders retry; without `db-d1` the first query fails the same way.
+- **SMTP and IMAP are per-domain providers** (`plugin-email-smtp`, `plugin-email-imap`; not `legacy`, so a build includes them only when listed in `mailflare.plugins.json` or the `full` preset). They are set through environment variables, so there is no migration (the provider columns are plain text): `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`tls`, `starttls`, `none`), `SMTP_USER`, `SMTP_PASSWORD`, and `IMAP_HOST`, `IMAP_PORT`, `IMAP_SECURITY`, `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_MAILBOX`. One server and one mailbox serve every domain that chooses them.
+  - Both use `host.connect` (core `src/lib/mail-connectors/socket.ts`: `cloudflare:sockets` on Workers, `node:net`/`node:tls` elsewhere) and write their own small clients, so nothing needs `nodemailer` on Workers. A password is never sent without TLS.
+  - SMTP (`email-smtp`) builds the MIME itself (`mime.ts`) and returns the Message-ID it generated. The self-hosted `SMTP_URL` sender behind the `cloudflare` choice is separate and unchanged.
+  - IMAP (`email-imap`) has no webhook, so the connector has a new `poll` hook. The "Mail polling" job (`src/lib/mail-connectors/poll.ts`, every five minutes) calls it while a domain receives through IMAP. It reads the mailbox with `EXAMINE` (never changes flags), keeps `{ uidValidity, lastUid }` in `imap-state/cursor.json` in the bucket, moves the cursor after each message, fetches at most 25 per run, skips messages over 25 MiB, and only fetches mail that arrives after the first run. Recipients come from `X-Original-To`, `Delivered-To`, `To` and `Cc`, and each goes through `intakeProviderMail` for domains whose receiving provider is `imap`. Choosing IMAP never touches DNS or MTA-STS (`setupReceiving` returns early for it), and the mailbox must catch all mail for the domain.
+  - Status for both is a connection check on the Domains page (`/api/domains/[id]/smtp-check`, `imap-check`, saved like other provider states).
+- **Stays in core on purpose:** Cloudflare account management (zones, DNS, Email Routing rules and catch-all, `src/lib/cloudflare-api.ts` and `src/lib/domains/*`), because it uses the account credentials and the domain pages, and the D1 migration ledger and bootstrap (`d1_migrations`). The `cloudflare` connector's `receiving` and `sending.remove` are empty for that reason. Moving that management behind a connector is the next step.
+- B2, S3, the self-hosted file bucket and Vercel Blob stay in core; the R2 connector is the first of the storage connectors, and they could follow it.
+- The D1 session test (`tests/worker-d1-session.test.mjs`) now takes the cookie and path rules from the connector.
 
 ## Decisions and deviations from PLUGINS.md
 
@@ -59,7 +86,7 @@ Last updated: 2026-11-30 (session 1). Branch: `plugin-impl`. Committed locally; 
 | Plugin migrations | Statement arrays with their own ledger. Tracking tables stay in the core schema and migrations, so new installs still create them |
 | Tracking | Default stays in `user_compose_preferences`; `trackOpens` kept and `pluginOptions` added; list field `openCount` is now `plugins.tracking.openCount`; opens and domain-host routes moved under `/api/plugins/tracking/` |
 | SDK | `./ui` re-exports core design-system and a few client helpers by relative path, so it builds only inside this repo |
-| Database connectors | Only the library loaders moved; executors and dialect logic stay in core. Connectors cannot be disabled, only removed from a build, never the active one |
+| Database connectors | Only the library loaders moved; executors and dialect logic stay in core. Connectors cannot be disabled, only removed from a build, never the active one. D1 is a platform connector (above) |
 | List sync | Runs on Workers and Vercel, not on the self-hosted server |
 | Docker | `full` preset |
 | Rollout order | Database connectors done before mail providers |
@@ -91,6 +118,67 @@ The reader "Opened" panel appears only on conversation cards, not on the current
 
 **Not verified:** any call to a live Resend or AWS account (covered only by tests with faked responses), MySQL, Docker image, `build:vercel`, `wrangler deploy`, vinext dev runtime, MCP and assistant plugin tools at runtime, list sync against a real GitHub repository, the Permissions-label fix in a running build.
 
+## Apps as plugins (session 2)
+
+Built, uncommitted:
+
+- **Resolver:** kind `app`, `required`, `defaultEnabled`, `legacy`; version ranges (`^`, `~`, maps for `requires`/`uses`); a missing or unreadable list file builds `full`; an app may only require apps; duplicate page/route claims and system routes are refused; storage connector forced unless the runtime or B2/S3 supplies it.
+- **Packages:** `plugin-app-email`, `-calendar`, `-booking`, `-drive`, `-contacts` (all `legacy`), `-video-calls` (new, off by default) and `plugin-video-jitsi` (provider). Each app package holds a manifest (`mailflare.app`: href, label, icon, order, routes, pages).
+- **Gating:** `appGate` wraps 31 route handlers (404 when the app is off or not built), `/api/apps` feeds the menu, `AppPageGate` guards pages. Admin → Plugins can switch apps (not `required`, not the last app, not with dependents on).
+- **Registers:** `setup.checks`, `account.events` types in the SDK; `account.setup` runs strictly in order with undo (`src/lib/registers/account-setup.ts`), used by first-run signup (booking username, domain, personal mailbox owned by `app-email`).
+- **System mail:** `SYSTEM_EMAIL_FROM` and `CF_/RESEND_/SES_/SMTP_SYSTEM_EMAIL_FROM`; the old guess is the fallback and the System page warns while it is in use.
+- **Admin → System:** versions, compatibility, update status (upstream `package.json`, cached), checks from core and plugins.
+- **Video Calls:** `meeting_links` table (three dialects, backups), `ensureMeetingLink` (idempotent by `requestId`), Calendar editor toggle with retry, held invites on provider failure, Jitsi provider, admin settings page.
+
+**App code now lives in the packages (session 2, later).** Each app package holds its API handlers (`src/routes/`), screens and layouts (`src/pages/`, `src/components/`), exported as `./routes` and `./pages`. The files left in `src/app` are thin entries that hand over through generated registries (`src/plugins/generated-app-routes.ts`, `generated-app-pages.tsx`, written by the resolver for the apps in the build). `appRoute` answers 404 and `AppPage` shows the "not available" notice when the app is not in the build. Proven by a build without Contacts, Calendar, Booking and Drive: their handler strings are absent from `dist`.
+
+Decisions made while doing this (owner to confirm):
+- **Apps may import the system layer (`@/…`) and core's npm dependencies.** Plugins still may not. Core may not import an app package except through the generated files (`tests/app-gate.test.mjs` checks it). One app may use another it `requires` through that app's `./shared` export (Booking uses Calendar's sidebar).
+- **What stayed in core as shared system code:** the services in `src/lib` (contacts, calendar, booking, drive, mail), the reader, composer, message list and sidebar components, `drive-upload` (Settings uses it), the mailbox/send/attachment helpers and API types core imports, DAV/CardDAV, JMAP, MCP and the assistant. Moved to core on purpose: the message reader helpers (`src/lib/email/reader/`) and `MessageDetailPage` (`src/components/messages/`), because the message list imports them.
+- **Email:** moved its API routes (`messages`, `send`, `drafts`, `folders`, `mailboxes`, `follow-ups`, `templates`, `subscriptions`) and the mail folder screens plus the dashboard layout. `mailboxes` is no longer a reserved system route. The Email app is no longer required: the required thing is a mail provider that can send (`sends: true` on email-cloudflare/resend/ses/smtp; a build refuses to start without one). Providers `use` the Email app instead of requiring it.
+- Lint: screens moved into app packages keep warning-level design-system rules (as they had in `src/app`), `packages/**` plugins keep error level.
+
+**Registers now wired (session 3).** `src/lib/apps/registers.ts` is the system side:
+- `app.jobs`: apps register timers (`frequent`, `spaced` = every five minutes, `daily`); `runAppJobs` runs only apps that are built and on, each job in its own try/catch. `src/lib/scheduled/jobs.ts` calls it; the old app-owned entries (trash retention, follow-ups, reminders, promotions backfill, JMAP retention, raw sweep, Drive trash, contact seeding) now live in the app packages' `index.ts`.
+- `account.events` (`user.deleted`, `user.transferred`): `purgeAccount` fires `user.deleted` before the user row goes; `transferAccountData` fires `user.transferred`. Email cleans routing and raw/attachment objects, Drive its files, Calendar and Drive hand data over (`src/lib/accounts/app-cleanup.ts`). A failing handler never stops the others or the purge: it is logged and kept for 30 days (plugin storage `$core`/`cleanup-failures`), shown as a warning on Admin → System. No automatic retry (the user row and its cascades are gone), so leftovers need removing by hand.
+- `services`: `getService(env, "calendar.v1")`. Calendar offers `busyChecker` and `bookEvents` (`src/lib/calendar/booking-service.ts`); Booking only `uses` Calendar. Without it Booking offers no slots and a booking POST answers 503. Booking's mail goes through the core provider.
+- DAV follows the apps: the calendars area needs Calendar on, the address-book area needs Contacts on.
+
+**Protocol code moved into the apps (session 3, later).**
+- JMAP: all of `src/lib/jmap` is now `packages/plugin-app-email/src/jmap`; `/jmap/*` and `/.well-known/jmap` are Email routes (`routes/jmap`, `routes/well-known/jmap`, gated; thin entries in `src/app`). Core keeps only `src/lib/email/jmap-shared.ts` (upload prefix, session URL used by Settings).
+- CalDAV / CardDAV: the system keeps the protocol (paths, auth, PROPFIND, sync tokens, change log, `handler/collections/reports/common/changes`). Calendar answers for `calendars` and Contacts for `addressbooks` through a `DavAreaAdapter` (`src/lib/dav/area.ts`) registered as `dav.areas`; `calendar-*` files live in `plugin-app-calendar/src/dav`, `card-*`/`contact-*` in `plugin-app-contacts/src/dav`. An area whose app is off or not built answers 404.
+
+**Tools belong to the apps (session 3, last).** New register `tools` (`ToolEntry` in the SDK): one definition (name, description, zod input, optional `mcp` block with scope, mailbox, hints, untrusted) serves the chat Assistant and MCP. `src/lib/tools/registry.ts` lists the tools of plugins that are built and on, per request (`activeTools`, `assistantPluginTools`, `registerPluginMcpTools`); `server.ts` and `chat.ts` only add what is the system's own (admin tools, docs, plugin management, chat files, external MCP servers). Email offers the mail tools, send review, notes, labels, scheduled sends, templates, attachments, folders, follow-ups, open email and the email table (`plugin-app-email/src/tools`); Calendar its eight (hidden for an account with Calendar off); Contacts `search_contacts` (Assistant only). The mail logic itself (`runEmailTool`, drafts, send review, change tools) stays in `src/lib/agent` because the approval screens and the auto-reply agent share it. A tool can throw `ToolFailure` to answer an MCP error with extra fields. Drive and Booking have no tools yet.
+
+**Still not done:** shared services and components stay in core, so a build without an app still holds its `src/lib` code (only handlers, screens and layouts drop out). The database-table question is answered in [App tables](#app-tables-session-4). Importers and domain records registers are planned. Other account-creation paths (`accounts/create.ts`, MCP admin tools) do not use `account.setup`. Video Calls is built but parked by the owner. UI strings are English only.
+
+Verification (2026-12-10): `npx tsc --noEmit` clean; `npm run build` passes (`dist/server/index.js` 751 KB full, 754 KB with only Email); dev server: Inbox, Contacts, Calendar, Drive and Booking screens and their APIs work after sign-in (local demo account), public `/d`, `/book`, `/c` pages render; `db:smoke` PGlite 81/81; new tests pass (`plugin-list`, `system-sender`, `app-gate`, `system-overview`, `video-calls`, `app-routes`, `account-setup`, `database-dialects`). Full suite: 2627 tests, 8 fail, all outside this work (backup-streaming query count, i18n catalog parity, message-split-hover-actions, message-undo-toast CSS, node-fetch-adapter x3 socket errors, planner-statistics); not compared against a clean checkout. Lint: new files add no errors; existing errors remain in untouched files.
+Not verified: browser run of `/system`, `/video-calls`, the calendar toggle and the apps menu, sending and receiving mail through the moved routes, creating events/contacts/uploads by hand; `build:node`, `build:vercel`; MySQL `db:smoke`; a real Jitsi room; list sync against GitHub; Workers Free size limit of the `full` build.
+
+## App tables (session 4)
+
+Built, uncommitted. Each app owns its tables, its migrations and its clean-up.
+
+**Decisions (owner):** every app has its own migrations; they run when the app is installed or switched on; when an app goes the admin either removes its data ("Remove data", before removing the app) or leaves it so a reinstall finds it; the mail store belongs to Email; with Email off, mail handling is out of scope (`SYSTEM_EMAIL_FROM` is the only system sender).
+
+**How (baseline approach, no surgery on the 113 core migrations):**
+- `mailflare.tables` in each app's package.json. Claims: Calendar 5, Contacts 2 (`dav_cards`, `contact_details`; `contacts` stays core), Booking 2, Drive 3, Video Calls 1, Email 23. Shared DAV tables (`dav_collections`, `dav_changes`, `dav_sync_state`) stay core. The resolver refuses double claims, unknown tables and non-apps.
+- `packages/plugin-app-*/migrations/{sqlite,pg,mysql}/0000_baseline.sql`: final DDL (tables, indexes, triggers, PostgreSQL trigger functions, seed rows). Written by `scripts/generate-app-baselines.mjs` (SQLite from a fresh database after core; PostgreSQL and MySQL from the statements of the core history that act on owned tables, data fixes left out); `--check` is run by `tests/plugin-migrations.test.mjs`. Later changes are hand-written numbered files (all three dialects, same names).
+- The resolver bundles them into `src/plugins/generated-migrations.json` (gitignored, apps in dependency order) and adds `tables`, `functions`, `cleanupBlocked` to `catalog.json`.
+- `applyPluginMigrations` (`src/lib/plugins/migrations.ts`): ledger `plugin_migrations`; an app that is off waits; a baseline whose tables all exist is only recorded, none exist runs, some exist repairs (already-exists errors tolerated). `changePlugin` runs an app's pending migrations on enable and install (an enable that fails is rolled back to off).
+- "Remove data": `describePluginData` / `cleanupPluginData` (`src/lib/plugins/data.ts`, helpers in `data-utils.ts`), `GET/POST /api/admin/plugins/data`, a button with a type-the-name confirm on Admin → Plugins. Refused while the app is on, while something that needs it is on, and for Email. Drops tables in several passes (children first), PostgreSQL trigger functions, the app's ledger and `plugin_records`, audits it, and first runs the app's `data.cleanup` register (Drive removes stored files). Removing an app that has data: blocked until removed, or "Remove, keep data" (`keepData`).
+- Tolerant of missing app tables: time-zone route, inbound invitation registration, Drive shared-object check, `usage.ts`, backups (only for an app that is switched off: export writes its missing table as empty, restore skips it and logs; for an app that is on, a missing table still means migrations are pending, as before).
+
+**Limits, plainly:**
+- Core history still creates the app tables. On every install, new or old, a baseline is only recorded. The baseline really runs only after "Remove data". A later squash of core history can stop core creating them.
+- Email: claim and baseline only. "Remove data" is refused. 388 core files (`src`, `server`, `scripts`) still name a mail-store table or its schema export (list in the shared notes folder, `core-files-reading-email-tables.txt`, matched by name so some are type-only). Main areas: `src/app/api/*`, `components/messages`, `components/settings`, `lib/email`, `lib/import`, `lib/promotions`, `lib/messages`, `lib/agent`, `lib/domains`, `lib/deliverability`, `lib/spam`, `lib/mailboxes`, `lib/labels`, `lib/backups`, `lib/profile`, auth and account code, `worker.ts` and `server/`. Making those tolerate missing tables is the work still to do before Email can be cleaned.
+- Not removed by Remove data: DAV change-log and collection rows in core tables (`dav_changes`, `dav_collections`) that belonged to Calendar or Contacts; foreign keys from core tables to an owned table (none exist for the four removable apps; PostgreSQL drops without CASCADE so a new one would refuse loudly).
+- Drive's stored-file removal runs in one request; a very large Drive may need repeated tries (it is safe to repeat).
+- MySQL baselines are generated from the MySQL history and checked for statement placement only; not run against a MySQL server.
+- `/api/v1/plugins` and the MCP admin tool do not take `keepData` and there is no API for Remove data (admin screen only).
+
+**Checks (2026-12-10):** `tests/plugin-migrations.test.mjs` (10 tests: ownership, baselines up to date, record-only, off apps wait, refusals, drop and reinstall, later file, repair, PostgreSQL schema equality for all six apps on PGlite); `db:smoke` SQLite and PGlite (97 checks each, includes drop and reinstall of four apps).
+
 ## Open questions
 
 1. Before merging: try send, receive and bounce events once with a real Resend and AWS account.
@@ -106,5 +194,5 @@ The reader "Opened" panel appears only on conversation cards, not on the current
 | Management | `src/app/(admin)/plugins/`, `/api/admin/plugins`, `/api/v1/plugins`, `src/lib/agent/plugin-tools.ts`, `src/lib/mcp/admin-tools.ts` |
 | Tracking | `packages/plugin-tracking/`, `src/app/api/i/[file]/route.ts`, `src/lib/plugins/send-options.ts` |
 | Database connectors | `packages/plugin-db-*/`, `src/db/drivers/load.ts` |
-| Mail connectors | `packages/plugin-resend/`, `packages/plugin-ses/`, `packages/plugin-sdk/src/{mail.ts,mail-types.d.ts,aws.ts}`, `src/lib/mail-connectors/` |
+| Mail connectors | `packages/plugin-email-resend/`, `packages/plugin-email-ses/`, `packages/plugin-sdk/src/{mail.ts,mail-types.d.ts,aws.ts}`, `src/lib/mail-connectors/` |
 | Tests | `tests/plugin-list.test.mjs`, `tests/plugin-tracking.test.mjs`, `tests/mail-connectors-missing.test.mjs` |

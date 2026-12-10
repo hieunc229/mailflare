@@ -26,9 +26,9 @@ await build({
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 			export { getDb } from "./src/db/index.ts";
-			export { emailGet, loadMessages, threadGet } from "./src/lib/jmap/emails.ts";
-			export { loadAttachmentsByMessage } from "./src/lib/jmap/email-objects.ts";
-			export { processRequest } from "./src/lib/jmap/processor.ts";
+			export { emailGet, loadMessages, threadGet } from "./packages/plugin-app-email/src/jmap/emails.ts";
+			export { loadAttachmentsByMessage } from "./packages/plugin-app-email/src/jmap/email-objects.ts";
+			export { processRequest } from "./packages/plugin-app-email/src/jmap/processor.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "jmap-batch-test-entry.ts",

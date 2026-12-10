@@ -1,5 +1,5 @@
 import type { TranslationKey } from "@/lib/i18n/types";
-import type { MessageAttachment } from "@/app/(dashboard)/inbox/[messageId]/types";
+import type { MessageAttachment } from "@/lib/email/reader/types";
 import type { LucideIcon } from "@/components/icons";
 
 export interface MessageAttachmentCardProps {

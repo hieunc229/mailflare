@@ -1,0 +1,37 @@
+{
+	"name": "@mailflare/plugin-app-video-calls",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"mailflare": {
+		"id": "app-video-calls",
+		"name": "Video Calls",
+		"description": "Meeting rooms for events. Calendar adds a video link when a provider is chosen here.",
+		"kind": "app",
+		"legacy": false,
+		"defaultEnabled": false,
+		"requires": {},
+		"uses": {},
+		"mailflare": ">=0.5.0",
+		"capabilities": [],
+		"tables": [
+			"meeting_links"
+		],
+		"app": {
+			"href": "/video-calls",
+			"labelKey": "videoCalls.title",
+			"icon": "Video",
+			"order": 60,
+			"routes": [
+				"video-calls"
+			],
+			"pages": []
+		}
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*"
+	}
+}

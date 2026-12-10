@@ -13,7 +13,7 @@ const dir = mkdtempSync(join(tmpdir(), "mailflare-sns-test-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
 await build({
-	entryPoints: [join(root, "packages/plugin-ses/src/sns-signature.ts")],
+	entryPoints: [join(root, "packages/plugin-email-ses/src/sns-signature.ts")],
 	tsconfig: join(root, "tsconfig.json"),
 	outfile: join(dir, "sns.mjs"), bundle: true, platform: "node", format: "esm", logLevel: "silent",
 });

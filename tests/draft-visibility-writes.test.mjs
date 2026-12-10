@@ -8,13 +8,13 @@ const mocks = {
 	"@/lib/auth/cookies": "export async function getCurrentUser(){return globalThis.draftUser} export async function requireUser(){return globalThis.draftUser}",
 };
 const { app, newDatabase } = await loadApp("draft-writes", `
-	export * as bulk from "./src/app/api/messages/bulk/route.ts";
-	export * as actions from "./src/app/api/messages/actions/route.ts";
-	export * as star from "./src/app/api/messages/[messageId]/star/route.ts";
-	export * as status from "./src/app/api/messages/[messageId]/status/route.ts";
-	export * as read from "./src/app/api/messages/[messageId]/read/route.ts";
-	export * as drafts from "./src/app/api/drafts/route.ts";
-	export { addressesSeenInMailbox } from "./src/app/api/contacts/utils.ts";
+	export * as bulk from "./packages/plugin-app-email/src/routes/messages/bulk/route.ts";
+	export * as actions from "./packages/plugin-app-email/src/routes/messages/actions/route.ts";
+	export * as star from "./packages/plugin-app-email/src/routes/messages/[messageId]/star/route.ts";
+	export * as status from "./packages/plugin-app-email/src/routes/messages/[messageId]/status/route.ts";
+	export * as read from "./packages/plugin-app-email/src/routes/messages/[messageId]/read/route.ts";
+	export * as drafts from "./packages/plugin-app-email/src/routes/drafts/route.ts";
+	export { addressesSeenInMailbox } from "./packages/plugin-app-contacts/src/routes/utils.ts";
 `, { mocks });
 
 const seed = `${sharedMailboxSeed("full_access")}

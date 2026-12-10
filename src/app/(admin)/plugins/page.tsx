@@ -2,9 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLanguage } from "@/components/language-provider";
-import { Alert, Badge, Button, EmptyState, List, ListRow, PageHeader, Panel, SkeletonRows, Switch } from "@/design-system";
+import { Alert, Badge, Button, confirmDestructive, confirmDialog, EmptyState, List, ListRow, PageHeader, Panel, SkeletonRows, Switch } from "@/design-system";
 import { PluginSlot } from "@/plugins/plugin-slot";
-import { changePlugin, fetchPlugins } from "./utils";
+import { changePlugin, fetchPlugins, removePluginData } from "./utils";
 
 export default function PluginsPage() {
 	const { t } = useLanguage();
@@ -18,7 +18,12 @@ export default function PluginsPage() {
 			return queryClient.invalidateQueries({ queryKey: ["plugins"] });
 		},
 	});
-	const error = change.error?.message ?? (plugins.isError ? t("plugins.loadFailed") : null);
+	const wipe = useMutation({
+		mutationFn: removePluginData,
+		onSuccess: (data) => queryClient.setQueryData(["admin-plugins"], data),
+	});
+	const busy = change.isPending || wipe.isPending;
+	const error = change.error?.message ?? wipe.error?.message ?? (plugins.isError ? t("plugins.loadFailed") : null);
 	const sync = plugins.data?.sync;
 	const awaiting = plugins.data?.plugins.some((plugin) => plugin.needsRedeploy) ?? false;
 
@@ -64,7 +69,17 @@ export default function PluginsPage() {
 							</div>
 							<div className="flex shrink-0 items-center gap-3">
 								{wanted ? (
-									<Button variant="outline" size="sm" disabled={change.isPending || !!plugin.removalBlockedBy} title={plugin.removalBlockedBy ?? undefined} onClick={() => change.mutate({ id: plugin.id, action: "remove" })}>
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={busy || (!!plugin.removalBlockedBy && !plugin.removalBlockedUnlessDataKept)}
+										title={plugin.removalBlockedBy ?? undefined}
+										onClick={async () => {
+											// The app still has data: removing it leaves the data in place, so a reinstall finds it.
+											if (plugin.removalBlockedUnlessDataKept && !(await confirmDialog({ title: t("plugins.keepDataTitle", { name: plugin.name }), message: t("plugins.keepDataMessage", { name: plugin.name }), confirmLabel: t("plugins.keepDataConfirm") }))) return;
+											change.mutate({ id: plugin.id, action: "remove", ...(plugin.removalBlockedUnlessDataKept ? { keepData: true } : {}) });
+										}}
+									>
 										{t("plugins.remove")}
 									</Button>
 								) : (
@@ -72,10 +87,24 @@ export default function PluginsPage() {
 										{t("plugins.install")}
 									</Button>
 								)}
-								{plugin.inBuild && plugin.kind === "feature" && (
+								{plugin.ownsData && (
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={busy || !!plugin.dataCleanupBlockedBy}
+										title={plugin.dataCleanupBlockedBy ?? undefined}
+										onClick={async () => {
+											if (!(await confirmDestructive({ title: t("plugins.removeDataTitle", { name: plugin.name }), message: t("plugins.removeDataMessage", { name: plugin.name }), confirmLabel: t("plugins.removeData"), requireText: plugin.name }))) return;
+											wipe.mutate(plugin.id);
+										}}
+									>
+										{t("plugins.removeData")}
+									</Button>
+								)}
+								{plugin.inBuild && (plugin.kind === "feature" || plugin.kind === "app") && (
 									<Switch
 										checked={plugin.enabled}
-										disabled={change.isPending}
+										disabled={change.isPending || !!plugin.required}
 										onCheckedChange={(enabled) => change.mutate({ id: plugin.id, action: enabled ? "enable" : "disable" })}
 										aria-label={t("plugins.toggle", { name: plugin.name })}
 									/>

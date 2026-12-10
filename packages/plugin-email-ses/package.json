@@ -1,0 +1,28 @@
+{
+  "name": "@mailflare/plugin-email-ses",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mail": "./src/mail.ts"
+  },
+  "mailflare": {
+    "id": "email-ses",
+    "name": "Amazon SES",
+    "description": "Send and receive mail through Amazon SES.",
+    "kind": "provider",
+    "legacy": true,
+    "requires": {},
+    "mailflare": ">=0.1.0",
+    "capabilities": [],
+    "uses": {
+      "app-email": "^1.0.0"
+    },
+    "sends": true
+  },
+  "dependencies": {
+    "@mailflare/plugin-sdk": "*",
+    "zod": "^4.6.7"
+  }
+}
