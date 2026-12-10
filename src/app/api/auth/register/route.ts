@@ -19,6 +19,7 @@ import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import { getDomainProvisioningError } from "@/lib/domains/errors";
 import { runAccountSetup } from "@/lib/registers/account-setup";
+import { isAppAvailable } from "@/lib/apps/availability";
 import { ensureBookingUsername } from "@/lib/booking/username";
 
 export async function POST(request: Request) {
@@ -118,6 +119,8 @@ export async function POST(request: Request) {
 				owner: "app-email",
 				id: "personal-mailbox",
 				run: async () => {
+					// With the Email app off the account has no mailbox, and that is not an error.
+					if (!(await isAppAvailable(env, "app-email"))) return;
 					const domain = state.domain!;
 					// No Worker route where this installation cannot receive through Cloudflare.
 					if (domain.receivingProvider !== "none") {

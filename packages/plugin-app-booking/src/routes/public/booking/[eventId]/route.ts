@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { getEnv } from "@/lib/cloudflare";
 import { calendarService } from "@/lib/booking/calendar-service";
-import { sendBookingConfirmation } from "@/lib/booking/confirmation";
+import { sendBookingConfirmation, sendBookingHostNotices } from "@/lib/booking/confirmation";
+import { claimReservation, releaseReservation, reservationsAvailable } from "@/lib/booking/reservations";
 import { allowBookingAttempt } from "@/lib/auth/rate-limit";
 import { pickGuestLocale } from "@/lib/booking/confirmation-utils";
 import type { PublicBookingRouteContext, PublicBookingSubmission } from "./types";
@@ -32,11 +33,33 @@ async function postHandler(request: Request, { params }: PublicBookingRouteConte
 	const slots = await availableBookingSlots(getEnv(), found.event, 60);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
-	// A booking is an event on the hosts' calendars, so it needs Calendar; without it nothing is reserved.
-	const calendar = await calendarService(getEnv());
-	if (!calendar) return NextResponse.json({ error: "Booking is not available right now." }, { status: 503 });
-	if (!(await calendar.bookEvents(getEnv(), found.event, { name, email, otherEmails: guestEmails, notes }, slot.startsAt, slot.endsAt))) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
+	const env = getEnv();
+	// Booking keeps its own `bookings` row, so it works without Calendar. With Calendar on the hosts also get calendar events.
+	const calendar = await calendarService(env);
+	const ownList = await reservationsAvailable(env);
+	if (!calendar && !ownList) return NextResponse.json({ error: "Booking is not available right now." }, { status: 503 });
+	let groupId: string | null = null;
+	if (ownList) {
+		// The claim is one conditional write: when it fails, someone else took the time.
+		groupId = await claimReservation(env, { id: found.event.id, name: found.event.name, hostIds: found.event.hostIds }, { name, email, otherEmails: guestEmails, notes }, slot.startsAt, slot.endsAt);
+		if (!groupId) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
+	}
+	if (calendar) {
+		let added = false;
+		try {
+			added = await calendar.bookEvents(env, found.event, { name, email, otherEmails: guestEmails, notes }, slot.startsAt, slot.endsAt);
+		} catch (error) {
+			if (groupId) await releaseReservation(env, groupId).catch(() => undefined);
+			throw error;
+		}
+		// Calendar refused (a host is busy there): give the time back.
+		if (!added) {
+			if (groupId) await releaseReservation(env, groupId);
+			return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
+		}
+	}
 	const locale = pickGuestLocale(/(?:^|;\s*)mailflare-locale=([^;]+)/.exec(request.headers.get("cookie") ?? "")?.[1], request.headers.get("accept-language"));
+	await sendBookingHostNotices(env, { event: found.event, hostIds: found.event.hostIds, guestName: name, guestEmail: email, otherGuests: guestEmails, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, publicOrigin: new URL(request.url).origin });
 	await sendBookingConfirmation(getEnv(), { event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
 	return NextResponse.json({ booked: true, startsAt: slot.startsAt, endsAt: slot.endsAt });
 }

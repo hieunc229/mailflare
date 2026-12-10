@@ -1,5 +1,11 @@
-/** Sends one message per attendee and returns the addresses that failed, so a saved event is never reported as a failed request. */
-export async function sendToAttendees(attendees: string[], send: (to: string) => Promise<unknown>): Promise<string[]> {
+import { isEmailAppOn } from "@/lib/apps/mail-app";
+
+/**
+ * Sends one message per attendee and returns the addresses that failed, so a saved event is never reported as a failed request.
+ * With the Email app off nothing is sent (owner, 2026-12-11): the event is saved and no address counts as failed.
+ */
+export async function sendToAttendees(env: CloudflareEnv, attendees: string[], send: (to: string) => Promise<unknown>): Promise<string[]> {
+	if (!(await isEmailAppOn(env))) return [];
 	const results = await Promise.allSettled(attendees.map((to) => send(to)));
 	const failed: string[] = [];
 	results.forEach((result, index) => {

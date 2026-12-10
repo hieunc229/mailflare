@@ -1,3 +1,4 @@
+import { isEmailAppOn } from "@/lib/apps/mail-app";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { domains, mailboxes, users } from "@/db/schema";
@@ -76,6 +77,8 @@ export async function pickSystemSender(
 		return null;
 	});
 	if (configured) return configured;
+	// Email off: there are no mailboxes to guess from, so the configured variable is the only sender.
+	if (!(await isEmailAppOn(env))) return null;
 	const db = getDb(env);
 	const rows = await db
 		.select({

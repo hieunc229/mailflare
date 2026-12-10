@@ -36,7 +36,7 @@ await build({
 			builder.onResolve({ filter: /^\.\/smtp-auth$/ }, () => ({ path: "smtp-auth", namespace: "mock" }));
 			builder.onResolve({ filter: /^@\/lib\/licenses\/service$/ }, () => ({ path: "licenses", namespace: "mock" }));
 			builder.onLoad({ filter: /^smtp-auth$/, namespace: "mock" }, () => ({ loader: "js", contents: "export async function verifySmtpAuthentication() { return undefined; }" }));
-			builder.onLoad({ filter: /^licenses$/, namespace: "mock" }, () => ({ loader: "js", contents: "export async function getLicenseEntitlements() { return { canForwardEmail: true }; }" }));
+			builder.onLoad({ filter: /^licenses$/, namespace: "mock" }, () => ({ loader: "js", contents: "export async function getLicenseEntitlements() { return { canForwardEmail: true }; } export async function getLicenseStatus() { return { active: false }; }" }));
 		},
 	}],
 });

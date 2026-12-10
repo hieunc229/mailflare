@@ -30,7 +30,16 @@ export function readApps() {
 			const pkg = JSON.parse(readFileSync(file, "utf8"));
 			const tables = pkg.mailflare?.tables;
 			if (!Array.isArray(tables) || !tables.length) return [];
-			return [{ id: pkg.mailflare.id, directory, dir: join(packages, directory), tables }];
+			const dir = join(packages, directory);
+			// A table an app creates in a numbered file of its own (not in the core history) is not part of the baseline.
+			const later = new Set();
+			const sqliteDir = join(dir, "migrations", "sqlite");
+			if (existsSync(sqliteDir)) {
+				for (const name of readdirSync(sqliteDir).filter((file) => file.endsWith(".sql") && !file.startsWith("0000_"))) {
+					for (const match of readFileSync(join(sqliteDir, name), "utf8").matchAll(/CREATE TABLE [`"]?(\w+)[`"]?/gi)) later.add(match[1]);
+				}
+			}
+			return [{ id: pkg.mailflare.id, directory, dir, tables, laterTables: [...later], baselineTables: tables.filter((table) => !later.has(table)) }];
 		});
 }
 
@@ -49,8 +58,8 @@ function sqliteBaselines(apps) {
 	const shadow = (name) => virtuals.some((virtual) => name.startsWith(`${virtual.name}_`));
 	const out = new Map();
 	for (const app of apps) {
-		const owned = new Set(app.tables);
-		for (const table of app.tables) if (!master.some((row) => row.type === "table" && row.name === table)) throw new Error(`${app.id} owns ${table}, which does not exist in the SQLite migrations`);
+		const owned = new Set(app.baselineTables);
+		for (const table of app.baselineTables) if (!master.some((row) => row.type === "table" && row.name === table)) throw new Error(`${app.id} owns ${table}, which does not exist in the SQLite migrations`);
 		const fks = (table) => db.prepare(`PRAGMA foreign_key_list(${table})`).all().map((fk) => fk.table).filter((parent) => owned.has(parent) && parent !== table);
 		// Parents first.
 		const tables = [];
@@ -133,7 +142,7 @@ function scriptBaselines(apps, directory, dialect) {
 	const unknown = parsed.filter((item) => item.kind === "other" && head(item.statement) !== "" && !/^--/.test(head(item.statement)));
 	const out = new Map();
 	for (const app of apps) {
-		const owned = new Set(app.tables);
+		const owned = new Set(app.baselineTables);
 		const seen = new Set();
 		const statements = [];
 		for (const item of parsed) {
@@ -155,7 +164,7 @@ function scriptBaselines(apps, directory, dialect) {
 
 /** Statements the extraction could not place (a `DO` block, say); the generator refuses to guess. */
 function assertNothingLost(unknown, dialect, apps) {
-	const owned = new Set(apps.flatMap((app) => app.tables));
+	const owned = new Set(apps.flatMap((app) => app.baselineTables));
 	for (const item of unknown) {
 		const text = head(item.statement);
 		if ([...owned].some((table) => new RegExp(`\\b${table}\\b`).test(text))) throw new Error(`${dialect}: ${item.file} has a statement the generator cannot place and that names an owned table:\n${text.slice(0, 200)}`);

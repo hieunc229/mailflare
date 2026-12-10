@@ -65,12 +65,26 @@ export async function getPendingPluginMigrations(db: D1Database, dialect: Databa
 	return (await pendingSteps(db, dialect, options)).map(label);
 }
 
+/** Table names a list of statements creates. */
+function createdTables(statements: string[]): Set<string> {
+	const names = new Set<string>();
+	for (const statement of statements) {
+		const match = /^(?:\s*--[^\n]*\n)*\s*CREATE TABLE (?:IF NOT EXISTS )?[`"]?(\w+)[`"]?/i.exec(statement);
+		if (match) names.add(match[1]);
+	}
+	return names;
+}
+
 /** What the baseline of an app has to do right now: nothing but record, everything, or fill in what is missing. */
 async function baselineMode(db: D1Database, step: Step): Promise<"record" | "run" | "repair"> {
 	if (!step.baseline || !step.tables?.length) return "run";
 	const existing = await listTableNames(db);
-	const present = step.tables.filter((table) => existing.has(table)).length;
-	return present === step.tables.length ? "record" : present === 0 ? "run" : "repair";
+	// Only the tables this baseline creates count: a table added by a later numbered file is not its business.
+	const created = createdTables(step.statements);
+	const own = step.tables.filter((table) => created.has(table));
+	if (!own.length) return "run";
+	const present = own.filter((table) => existing.has(table)).length;
+	return present === own.length ? "record" : present === 0 ? "run" : "repair";
 }
 
 export async function applyPluginMigrations(db: D1Database, dialect: DatabaseDialect, options: MigrationOptions = {}): Promise<string[]> {

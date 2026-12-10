@@ -9,6 +9,7 @@ import { runDomainDeletions } from "@/lib/domains/deletion";
 import { sweepImportJobs } from "@/lib/import/jobs";
 import { installNewPlugins, runPluginCron } from "@/lib/plugins/host";
 import { syncPluginList } from "@/lib/plugins/sync";
+import { isEmailAppOn } from "@/lib/apps/mail-app";
 import { runMailPolling } from "@/lib/mail-connectors/poll";
 import type { ScheduledJob } from "./jobs-types";
 import { refreshPlannerStatistics } from "./planner-statistics";
@@ -26,7 +27,7 @@ export function frequentJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 		{ name: "Agent maintenance", run: () => runAgentMaintenance(env) },
 		{ name: "Scheduled domain removals", run: () => runDomainDeletions(env, now) },
 		// Each run fetches a bounded slice; the cadence is what keeps the mailbox from being hammered.
-		{ name: "Mail polling", run: () => runMailPolling(env), everyFiveMinutes: true },
+		{ name: "Mail polling", run: async () => { if (await isEmailAppOn(env)) await runMailPolling(env); }, everyFiveMinutes: true },
 		{ name: "Import job sweep", run: () => sweepImportJobs(env, now) },
 		// Takes a small slice per run (one collection, 90 rows), so it runs on every tick.
 		{ name: "DAV change retention", run: () => runDavChangeRetention(env, now) },

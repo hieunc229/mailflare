@@ -14,6 +14,7 @@ import { defaultReceivingCopy, defaultSendingCopy, sendsThroughCloudflare } from
 import type { DnsAuthRecord, DomainDnsDetailsProps } from "./types";
 
 export default function DomainDnsDetails({
+	mailOff = false,
 	domain,
 	dns,
 	onSetup,
@@ -127,6 +128,14 @@ export default function DomainDnsDetails({
 			onChanged={onDnsChanged}
 		/>
 	);
+
+	if (mailOff) {
+		return (
+			<div className="px-4 pb-4 pt-4 text-sm text-fg-muted sm:px-5 sm:pb-5">
+				{t("domains.mailOff")}
+			</div>
+		);
+	}
 
 	return (
 		<SetupSnapshotContext.Provider value={dns.setup}>

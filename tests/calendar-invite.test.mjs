@@ -747,11 +747,11 @@ test("ordinary addresses are still written to a reply", () => {
 
 test("a failing invitation is reported per attendee instead of rejecting", async () => {
 	const sent = [];
-	const failed = await sendToAttendees(["a@example.com", "b@example.com", "c@example.com"], async (to) => {
+	const failed = await sendToAttendees({}, ["a@example.com", "b@example.com", "c@example.com"], async (to) => {
 		if (to === "b@example.com") throw new Error("sender not authorized");
 		sent.push(to);
 	});
 	assert.deepEqual(failed, ["b@example.com"]);
 	assert.deepEqual(sent, ["a@example.com", "c@example.com"]);
-	assert.deepEqual(await sendToAttendees([], async () => { throw new Error("unused"); }), []);
+	assert.deepEqual(await sendToAttendees({}, [], async () => { throw new Error("unused"); }), []);
 });

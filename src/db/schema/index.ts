@@ -1272,6 +1272,32 @@ export const bookingConfirmationTemplates = sqliteTable("booking_confirmation_te
 	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
 });
 
+/**
+ * A booking a guest made on a public page, kept by Booking itself so it works without Calendar. One row per host
+ * (`group_id` ties the rows of one booking together). Taking a time is one conditional insert over these rows, so
+ * two guests cannot both win; a cancelled row no longer blocks. The event link is cleared if the event is deleted,
+ * the name is kept so the list still reads.
+ */
+export const bookings = sqliteTable(
+	"bookings",
+	{
+		id: text("id").primaryKey(),
+		groupId: text("group_id").notNull(),
+		eventId: text("event_id").references(() => bookingEvents.id, { onDelete: "set null" }),
+		eventName: text("event_name").notNull().default(""),
+		hostId: text("host_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+		startsAt: timestamp("starts_at").notNull(),
+		endsAt: timestamp("ends_at").notNull(),
+		guestName: text("guest_name").notNull(),
+		guestEmail: text("guest_email").notNull(),
+		otherGuests: text("other_guests").notNull().default("[]"),
+		notes: text("notes").notNull().default(""),
+		status: text("status", { enum: ["confirmed", "cancelled"] }).notNull().default("confirmed"),
+		createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+	},
+	(t) => [index("bookings_host_time_idx").on(t.hostId, t.startsAt), index("bookings_group_idx").on(t.groupId)],
+);
+
 export const routingRules = sqliteTable(
 	"routing_rules",
 	{

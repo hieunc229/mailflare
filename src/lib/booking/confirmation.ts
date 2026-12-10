@@ -1,9 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { domains, mailboxes, users } from "@/db/schema";
+import { isEmailAppOn } from "@/lib/apps/mail-app";
 import { sendEmail } from "@/lib/email/send";
 import { newId } from "@/lib/ids";
 import { mailboxAddress } from "@/lib/profile/identity-utils";
+import { buildHostNotice } from "./host-notice-utils";
 import { buildBookingCalendarFile, buildBookingConfirmation } from "./confirmation-utils";
 import { getConfirmationTemplates } from "./confirmation-templates";
 import type { BookingEventRecord } from "./types";
@@ -33,6 +35,8 @@ export async function sendBookingConfirmation(
 	input: { event: BookingEventRecord; hostName: string; guestName: string; guestEmail: string; notes: string; startsAt: string; endsAt: string; locale?: string; publicOrigin?: string },
 ): Promise<boolean> {
 	try {
+		// With the Email app off no mail goes out at all (owner, 2026-12-11); the guest sees the confirmation page.
+		if (!(await isEmailAppOn(env))) return false;
 		const mailbox = await findHostMailbox(env, input.event.userId);
 		if (!mailbox) {
 			console.warn("Booking confirmation skipped: the event owner has no personal mailbox", { eventId: input.event.id });
@@ -75,5 +79,32 @@ export async function sendBookingConfirmation(
 	} catch (error) {
 		console.error("Booking confirmation failed", { eventId: input.event.id, error });
 		return false;
+	}
+}
+
+/**
+ * Emails each host about a new booking, to their account address from their own mailbox. Only while the Email app is on.
+ * Never throws and never blocks the booking: a host without a mailbox simply gets no email (the Booking list still shows it).
+ */
+export async function sendBookingHostNotices(
+	env: CloudflareEnv,
+	input: { event: BookingEventRecord; hostIds: string[]; guestName: string; guestEmail: string; otherGuests: string[]; notes: string; startsAt: string; endsAt: string; publicOrigin?: string },
+): Promise<void> {
+	try {
+		if (!(await isEmailAppOn(env))) return;
+		const { subject, text } = buildHostNotice({ eventName: input.event.name, guestName: input.guestName, guestEmail: input.guestEmail, otherGuests: input.otherGuests, notes: input.notes, startsAt: new Date(input.startsAt), endsAt: new Date(input.endsAt), timeZone: input.event.timeZone });
+		const db = getDb(env);
+		for (const hostId of input.hostIds) {
+			try {
+				const mailbox = await findHostMailbox(env, hostId);
+				const [host] = await db.select({ email: users.email }).from(users).where(eq(users.id, hostId)).limit(1);
+				if (!mailbox || !host?.email) continue;
+				await sendEmail(env, { userId: hostId, mailboxId: mailbox.id, from: mailbox.address, to: host.email, subject, text, scheduledAt: new Date(Date.now() + 5_000), publicOrigin: input.publicOrigin });
+			} catch (error) {
+				console.error("Booking host notice failed", { eventId: input.event.id, hostId, error });
+			}
+		}
+	} catch (error) {
+		console.error("Booking host notices failed", { eventId: input.event.id, error });
 	}
 }

@@ -23,7 +23,8 @@
     "capabilities": [],
     "tables": [
       "booking_confirmation_templates",
-      "booking_events"
+      "booking_events",
+      "bookings"
     ],
     "app": {
       "href": "/booking",

@@ -1,5 +1,6 @@
 import { zonedDateFields } from "@/lib/time/utils";
 import { calendarService } from "./calendar-service";
+import { reservationBusyChecker, reservationsAvailable } from "./reservations";
 import { slotFromLocalDate, timeToMinutes } from "./utils";
 import type { BookingEventRecord } from "./types";
 
@@ -8,10 +9,13 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 	const today = zonedDateFields(now, event.timeZone);
 	today.setUTCHours(0, 0, 0, 0);
 	const end = new Date(now.getTime() + (days + 2) * 86_400_000);
-	// Busy times come from Calendar. Without it nothing can promise a slot is free, so none is offered.
+	// Busy times are Booking's own bookings, plus the hosts' calendars when Calendar is on. With neither Calendar nor
+	// the `bookings` table (its migration has not run yet) nothing can promise a slot is free, so none is offered.
 	const calendar = await calendarService(env);
-	if (!calendar) return [];
-	const busy = await calendar.busyChecker(env, event.hostIds, now, end);
+	if (!calendar && !(await reservationsAvailable(env))) return [];
+	const calendarBusy = calendar ? await calendar.busyChecker(env, event.hostIds, now, end) : () => false;
+	const reservedBusy = await reservationBusyChecker(env, event.hostIds, now, end);
+	const busy = (start: Date, finish: Date) => calendarBusy(start, finish) || reservedBusy(start, finish);
 	const slots: { startsAt: string; endsAt: string; localDate: string; time: string }[] = [];
 	for (let offset = 0; offset < days; offset++) {
 		const day = new Date(today);

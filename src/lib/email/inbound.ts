@@ -1,3 +1,4 @@
+import { isEmailAppOn } from "@/lib/apps/mail-app";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { emitAfterReceive } from "@/lib/plugins/host";
 import { getDb } from "@/db";
@@ -60,6 +61,11 @@ export async function processInboundMessage(
 	payload: InboundQueueMessage,
 	options: { reportBudget?: BatchBudget } = {},
 ): Promise<void> {
+	// Mail queued before the Email app was switched off is dropped once, never retried.
+	if (!(await isEmailAppOn(env))) {
+		await env.BUCKET.delete(payload.rawR2Key).catch(() => undefined);
+		return;
+	}
 	const db = getDb(env);
 	// DMARC aggregate reports bypass mailboxes entirely (see report-address.ts); they are parsed into stats and discarded.
 	const reportTarget = await matchReportAddress(env, payload.to);

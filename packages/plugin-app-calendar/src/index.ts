@@ -20,6 +20,7 @@ export default definePlugin({
 			"calendar.v1": {
 				busyChecker: async (env, hostIds, from, to) => (await import("@/lib/calendar/booking-service")).hostBusyChecker(env as CloudflareEnv, hostIds, from, to),
 				bookEvents: async (env, event, guest, startsAt, endsAt) => (await import("@/lib/calendar/booking-service")).createBookedCalendarEvents(env as CloudflareEnv, event, guest.name, guest.email, startsAt, endsAt, guest.otherEmails ?? [], guest.notes ?? ""),
+				cancelBookedEvents: async (env, event, guest, startsAt, endsAt) => (await import("@/lib/calendar/booking-service")).cancelBookedCalendarEvents(env as CloudflareEnv, event, guest.name, startsAt, endsAt),
 			} satisfies CalendarServiceV1,
 		},
 		"app.jobs": [

@@ -46,7 +46,7 @@ async function postHandler(request: Request, { params }: CalendarEventRouteParam
 	if (meeting.invitesHeld && attendees.length && mailboxId && input.from) {
 		if (!calendarKeyCanSendInvitations(key, mailboxId)) return NextResponse.json({ error: "Sending invitations requires mail send permission for this mailbox" }, { status: 403 });
 		const file = createCalendarInvitation({ title: event.title, description, location: event.location, startsAt: event.startsAt, endsAt: event.endsAt, uid: event.id, allDay: event.allDay, timeZone: event.timeZone, organizer: input.from, attendees, sequence: 0, reminderMinutes: event.reminderMinutes, repeat: "none", repeatDays: [], repeatAnchorDay: null, repeatUntil: null, repeatInterval: 1, repeatWeekday: null, repeatWeek: null, excludedOccurrences: [], overrides: [] });
-		inviteErrors = await sendToAttendees(attendees, (to) => sendEmail(env, { userId: user.id, mailboxId, from: input.from!, to, subject: `Invitation: ${event.title}`, text: description || `You are invited to ${event.title}.`, attachments: [{ filename: "invite.ics", type: "text/calendar; charset=utf-8", content: file }] }));
+		inviteErrors = await sendToAttendees(env, attendees, (to) => sendEmail(env, { userId: user.id, mailboxId, from: input.from!, to, subject: `Invitation: ${event.title}`, text: description || `You are invited to ${event.title}.`, attachments: [{ filename: "invite.ics", type: "text/calendar; charset=utf-8", content: file }] }));
 	}
 	if (meeting.invitesHeld && !inviteErrors.length) await holdMeetingInvites(env, user.id, meeting.requestId, false);
 	return NextResponse.json({ meeting: { status: "ready", joinUrl: link.joinUrl }, ...(inviteErrors.length ? { inviteErrors } : {}) });

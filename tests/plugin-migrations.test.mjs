@@ -120,8 +120,9 @@ test("a baseline is only recorded where the tables already exist", async () => {
 	const pending = await lib.getPendingPluginMigrations(db, "sqlite", opts());
 	assert.ok(pending.includes("plugin:app-calendar/0000_baseline"));
 	const applied = await lib.applyPluginMigrations(db, "sqlite", opts());
-	assert.deepEqual(applied.sort(), apps.map((app) => `plugin:${app.id}/0000_baseline`).sort());
-	assert.deepEqual(ledger(sqlite).map((row) => row.plugin_id).sort(), apps.map((app) => app.id).sort());
+	// Booking also creates `bookings` from its own numbered file; every other app only records its baseline.
+	assert.deepEqual(applied.sort(), [...apps.map((app) => `plugin:${app.id}/0000_baseline`), "plugin:app-booking/0001_bookings"].sort());
+	assert.deepEqual([...new Set(ledger(sqlite).map((row) => row.plugin_id))].sort(), apps.map((app) => app.id).sort());
 	assert.deepEqual(shape(sqlite, owned("app-calendar")), before);
 	assert.deepEqual(await lib.applyPluginMigrations(db, "sqlite", opts()), []);
 });
@@ -132,6 +133,8 @@ test("an app that is switched off waits for its migrations", async () => {
 	let applied = await lib.applyPluginMigrations(db, "sqlite", { bundle });
 	assert.ok(!applied.some((name) => name.includes("app-video-calls")));
 	assert.ok(applied.includes("plugin:app-calendar/0000_baseline"));
+	// A table made by a numbered file goes with the ledger rows, as "Remove data" does it.
+	sqlite.exec("DROP TABLE bookings");
 	sqlite.prepare("DELETE FROM plugin_migrations").run();
 	sqlite.prepare("INSERT INTO plugin_states (plugin_id, enabled, updated_at) VALUES ('app-drive', 0, 1)").run();
 	applied = await lib.applyPluginMigrations(db, "sqlite", { bundle });
@@ -175,16 +178,16 @@ test("cleanup drops the tables and the ledger rows, and a reinstall runs the bas
 });
 
 test("a later numbered migration applies after the baseline, on both paths", async () => {
-	const extra = (list) => list.map((plugin) => plugin.id === "app-booking" ? { ...plugin, migrations: { ...plugin.migrations, sqlite: [...plugin.migrations.sqlite, { name: "0001_note", statements: ["ALTER TABLE booking_events ADD COLUMN note_for_test text"] }] } } : plugin);
+	const extra = (list) => list.map((plugin) => plugin.id === "app-booking" ? { ...plugin, migrations: { ...plugin.migrations, sqlite: [...plugin.migrations.sqlite, { name: "0002_note", statements: ["ALTER TABLE booking_events ADD COLUMN note_for_test text"] }] } } : plugin);
 	// An existing install: the baseline is recorded, the new file runs.
 	const first = database();
 	await lib.applyPluginMigrations(first.db, "sqlite", opts({ bundle: bundle }));
-	assert.deepEqual(await lib.applyPluginMigrations(first.db, "sqlite", opts({ bundle: extra(bundle) })), ["plugin:app-booking/0001_note"]);
+	assert.deepEqual(await lib.applyPluginMigrations(first.db, "sqlite", opts({ bundle: extra(bundle) })), ["plugin:app-booking/0002_note"]);
 	assert.ok(first.sqlite.prepare("PRAGMA table_info(booking_events)").all().some((column) => column.name === "note_for_test"));
 	// After "Remove data": the baseline creates the tables, then the file runs.
 	await lib.dropOwnedTables(first.db, owned("app-booking"));
 	await lib.forgetPluginMigrations(first.db, "app-booking");
-	assert.deepEqual(await lib.applyPluginMigrations(first.db, "sqlite", opts({ bundle: extra(bundle) })), ["plugin:app-booking/0000_baseline", "plugin:app-booking/0001_note"]);
+	assert.deepEqual(await lib.applyPluginMigrations(first.db, "sqlite", opts({ bundle: extra(bundle) })), ["plugin:app-booking/0000_baseline", "plugin:app-booking/0001_bookings", "plugin:app-booking/0002_note"]);
 	assert.ok(first.sqlite.prepare("PRAGMA table_info(booking_events)").all().some((column) => column.name === "note_for_test"));
 });
 

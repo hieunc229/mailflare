@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -144,23 +144,31 @@ test("MySQL keeps every index under the InnoDB key size limit", () => {
 	}
 });
 
-const migrationTables = (directory) =>
-	new Set(
-		readdirSync(join(root, directory))
+// Tables an app creates in a numbered file of its own (packages/plugin-app-*/migrations/<dialect>/0001 and up).
+const appTables = (folder) =>
+	readdirSync(join(root, "packages"))
+		.filter((name) => name.startsWith("plugin-app-") && existsSync(join(root, "packages", name, "migrations", folder)))
+		.flatMap((name) => readdirSync(join(root, "packages", name, "migrations", folder)).filter((file) => file.endsWith(".sql") && !file.startsWith("0000_")).map((file) => join(root, "packages", name, "migrations", folder, file)))
+		.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/CREATE TABLE [`"]?(\w+)[`"]?/gi)].map((match) => match[1]));
+
+const migrationTables = (directory, folder) =>
+	new Set([
+		...readdirSync(join(root, directory))
 			.filter((name) => name.endsWith(".sql"))
 			.flatMap((name) => [...readFileSync(join(root, directory, name), "utf8").matchAll(/CREATE TABLE [`"]?(\w+)[`"]?/gi)].map((match) => match[1])),
-	);
+		...appTables(folder),
+	]);
 
-for (const [dialect, directory] of [["postgres", "drizzle/migrations-pg"], ["mysql", "drizzle/migrations-mysql"], ["sqlite", "drizzle/migrations"]]) {
+for (const [dialect, directory, folder] of [["postgres", "drizzle/migrations-pg", "pg"], ["mysql", "drizzle/migrations-mysql", "mysql"], ["sqlite", "drizzle/migrations", "sqlite"]]) {
 	// SQLite's history includes tables later dropped; its coverage is checked by backup-table-list.test.mjs.
 	const replayable = dialect !== "sqlite";
 	test(`${dialect} migrations create the schema tables`, { skip: !replayable }, () => {
-		const created = migrationTables(directory);
+		const created = migrationTables(directory, folder);
 		for (const table of Object.keys(schemas[dialect])) assert.ok(created.has(table), `${table} is missing from ${directory}`);
 	});
 
 	test(`${dialect} backups cover every migrated table`, { skip: !replayable }, () => {
-		const created = [...migrationTables(directory)].filter(
+		const created = [...migrationTables(directory, folder)].filter(
 			(name) => !INTERNAL_TABLES.includes(name) && !INTERNAL_TABLE_PATTERNS.some((pattern) => name.startsWith(pattern.replace(/%$/, ""))),
 		);
 		assert.deepEqual(created.filter((name) => !BACKUP_TABLES.includes(name)), []);

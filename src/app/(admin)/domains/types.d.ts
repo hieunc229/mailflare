@@ -79,6 +79,8 @@ export type DomainDnsView = {
 export type DomainDnsCache = Record<string, { domain: Domain; dns: DomainDnsView }>;
 
 export type DomainDnsDetailsProps = {
+	/** The Email app is off: show only the domain and its status, no mail settings or records. */
+	mailOff?: boolean;
 	platform: DomainPlatform;
 	domain: Domain;
 	dns: DomainDnsView;

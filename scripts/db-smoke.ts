@@ -5,7 +5,7 @@
  */
 import { and, eq, sql } from "drizzle-orm";
 import { createDb } from "@/db";
-import { users, domains, mailboxes, messages, calendarEvents, contacts, contactDetails, davCalendarObjects, davCards, davCollections, folders, jmapChanges, appSettings, webhooks, spamTokenStats, spamReputation, mailboxPromotionSettings, emailSuppressions, domainDeliverability } from "@/db/schema";
+import { bookingEvents, users, domains, mailboxes, messages, calendarEvents, contacts, contactDetails, davCalendarObjects, davCards, davCollections, folders, jmapChanges, appSettings, webhooks, spamTokenStats, spamReputation, mailboxPromotionSettings, emailSuppressions, domainDeliverability } from "@/db/schema";
 import { getDatabaseConfig } from "@/db/with-database";
 import { openExternalDatabase } from "@/db/external";
 import { staleGuard } from "@/lib/dav/writes";
@@ -13,6 +13,7 @@ import { mirrorCardStatements } from "../packages/plugin-app-contacts/src/dav/co
 import { seedStep } from "../packages/plugin-app-contacts/src/dav/contact-seed";
 import { applyPendingMigrations, getMigrationStatus } from "@/lib/migrations/service";
 import { buildSearchConditions } from "@/lib/search/conditions";
+import { cancelReservation, claimReservation, listReservations, reservationBusyChecker } from "@/lib/booking/reservations";
 import { createBookedCalendarEvents } from "@/lib/calendar/booking-service";
 import { importCalendarGroups } from "@/lib/calendar/import-store";
 import { importContacts } from "@/lib/contacts/import-store";
@@ -57,6 +58,8 @@ check("migrations idempotent", (await applyPendingMigrations(d1)).applied.length
 // App-owned tables: the baseline was recorded (the core history made the tables), "Remove data" drops them and a
 // reinstall recreates them from the app's own migration files. Runs here, on empty tables, before the rest uses them.
 {
+	// An app that gained a table after its baseline (Booking) creates it from its numbered file.
+	await applyPluginMigrations(d1, config.dialect);
 	const apps = (catalogJson as unknown as { available: { id: string; tables?: string[]; functions?: string[] }[] }).available.filter((plugin) => plugin.tables?.length);
 	for (const app of apps.filter((plugin) => ["app-booking", "app-calendar", "app-contacts", "app-drive"].includes(plugin.id))) {
 		const dialect = config.dialect;
@@ -143,6 +146,21 @@ const startsAt = new Date(Date.now() + 86_400_000).toISOString();
 const endsAt = new Date(Date.now() + 86_400_000 + 1_800_000).toISOString();
 check("booking inserts", (await createBookedCalendarEvents(env, event, "Guest", "g@example.com", startsAt, endsAt)) === true);
 check("booking refuses a busy slot", (await createBookedCalendarEvents(env, event, "Guest", "g@example.com", startsAt, endsAt)) === false);
+
+// Booking's own list: one conditional insert per claim, so the second claim for the same time loses; cancelling frees it.
+{
+	const bookingEvent = { id: `bev_${stamp}`, name: "Intro", hostIds: [userId] };
+	await db.insert(bookingEvents).values({ id: bookingEvent.id, userId, name: "Intro", slug: `intro-${stamp}`, durationMinutes: 30 } as never);
+	const when = [new Date(Date.now() + 3 * 86_400_000).toISOString(), new Date(Date.now() + 3 * 86_400_000 + 1_800_000).toISOString()] as const;
+	const first = await claimReservation(env, bookingEvent, { name: "Guest", email: "g@example.com" }, ...when);
+	check("booking claim takes a time", !!first);
+	check("booking claim refuses a taken time", (await claimReservation(env, bookingEvent, { name: "Other", email: "o@example.com" }, ...when)) === null);
+	const [row] = await listReservations(env, userId);
+	check("booking list shows the row", row?.guestEmail === "g@example.com" && row.status === "confirmed");
+	check("booking busy checker sees it", (await reservationBusyChecker(env, [userId], new Date(), new Date(Date.now() + 5 * 86_400_000)))(new Date(when[0]), new Date(when[1])) === true);
+	check("booking cancel", (await cancelReservation(env, userId, row.id))?.id === row.id);
+	check("booking claim works again after cancel", !!(await claimReservation(env, bookingEvent, { name: "Other", email: "o@example.com" }, ...when)));
+}
 
 const importGroups = Array.from({ length: 9 }, (_, n) => ["BEGIN:VEVENT", `UID:smoke-${n}@google.com`, "DTSTART:20261104T090000Z", "RRULE:FREQ=DAILY", `SUMMARY:Imported ${n}`, "END:VEVENT"].join("\r\n"));
 const importInput = { userId, userZone: "UTC", ownAddresses: [], color: "#16a34a", reminders: true, skipDeclined: true, groups: importGroups };

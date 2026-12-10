@@ -1,5 +1,6 @@
 import type { IncomingMailAdapter } from "@mailflare/plugin-sdk/mail";
 import { getAccountForwardingDestination, isForwardedMarkerValid, MAILFLARE_FORWARDED_HEADER } from "@/lib/email/account-forwarding";
+import { EMAIL_APP_OFF_REASON, isEmailAppOn } from "@/lib/apps/mail-app";
 import { forwardMessage, resolveIncomingMail } from "@/lib/email/incoming";
 import { inboundAttachmentLimitReasonFromRaw } from "@/lib/email/inbound-attachments";
 import { storeRawToR2, type InboundQueueMessage } from "@/lib/email/inbound";
@@ -16,6 +17,11 @@ const MAX_RAW_BYTES = 25 * 1024 * 1024;
  */
 export async function handleIncomingMail(env: CloudflareEnv, message: IncomingMailAdapter): Promise<void> {
 	try {
+		// Email off: refuse once at the edge; nothing is stored or queued, so nothing retries.
+		if (!(await isEmailAppOn(env))) {
+			message.reject(EMAIL_APP_OFF_REASON);
+			return;
+		}
 		if (message.rawSize > MAX_RAW_BYTES) {
 			message.reject("Message rejected: raw email exceeds the 25 MiB receiving limit. Send a download link instead.");
 			return;

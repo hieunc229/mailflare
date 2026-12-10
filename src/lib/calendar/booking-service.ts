@@ -1,4 +1,4 @@
-import { and, inArray, isNull, lt, or, gt, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, or, gt, ne, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { calendarEventOverrides, calendarEvents } from "@/db/schema";
 import { newId } from "@/lib/ids";
@@ -171,4 +171,16 @@ export async function createBookedCalendarEvents(env: CloudflareEnv, event: Book
 			and (busy.${sql.identifier("response_status")} is null or busy.${sql.identifier("response_status")} not in (${offCalendar}))
 			and busy.${sql.identifier("starts_at")} < ${endSeconds} and busy.${sql.identifier("ends_at")} > ${startSeconds}) = 0`);
 	return (result as unknown as { meta: { changes: number } }).meta.changes === hostIds.length;
+}
+
+/** Deletes the events `createBookedCalendarEvents` made for one booking (same hosts, title and times, no mailbox, no repeat). */
+export async function cancelBookedCalendarEvents(env: CloudflareEnv, event: { hostIds: string[]; name: string }, guestName: string, startsAt: string, endsAt: string): Promise<void> {
+	await getDb(env).delete(calendarEvents).where(and(
+		inArray(calendarEvents.userId, event.hostIds),
+		eq(calendarEvents.title, `${event.name} with ${guestName}`),
+		eq(calendarEvents.repeat, "none"),
+		isNull(calendarEvents.mailboxId),
+		eq(calendarEvents.startsAt, new Date(startsAt)),
+		eq(calendarEvents.endsAt, new Date(endsAt)),
+	));
 }

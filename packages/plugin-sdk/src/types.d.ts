@@ -289,6 +289,14 @@ export type CalendarServiceV1 = {
 		startsAt: string,
 		endsAt: string,
 	): Promise<boolean>;
+	/** Removes the events `bookEvents` made for a booking (same hosts, guest name and times) so the time is free again. */
+	cancelBookedEvents?(
+		env: unknown,
+		event: { hostIds: string[]; name: string },
+		guest: { name: string },
+		startsAt: string,
+		endsAt: string,
+	): Promise<void>;
 };
 
 export type PluginRegisters = {
