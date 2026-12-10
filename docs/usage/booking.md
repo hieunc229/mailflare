@@ -17,11 +17,15 @@ Share a link so people can book a free time on your calendar. Guests need no acc
 2. They enter name and email, and optional guests and notes.
 3. They select **Schedule Event**.
 
-The meeting appears on your calendar. The guest who booked gets a confirmation email with a calendar file.
+The booking is saved in **Bookings** (the list under your events: who, when, notes, **Cancel booking**). With Calendar on, the meeting also appears on your calendar. Without Calendar, booking still works and only your own bookings block times.
+
+With the Email app on, you get an email for each booking and the guest gets a confirmation with a calendar file. With the Email app off, no mail is sent; the guest sees the confirmation page.
+
+Cancelling a booking frees the time again (and removes the calendar event Booking made). Bookings made before this list existed stay on your calendar but are not in the list.
 
 ## Availability rules
 
-- Only free times are offered.
+- Only free times are offered: your own bookings, plus your calendar when Calendar is on.
 - Bookable from 1 hour to 60 days ahead.
 - Times use the time zone shown in the event.
 
