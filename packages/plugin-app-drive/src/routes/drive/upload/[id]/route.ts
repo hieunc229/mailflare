@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { driveItems, driveUploadParts } from "@mailflare/plugin-sdk/host/db/schema";
-import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { authorizeDrive } from "../../../../system/lib/drive/auth";
 import { getDriveItem, getDriveRole, toDriveItemDtos } from "@mailflare/plugin-sdk/host/lib/drive/access";
 import { canEditDrive, DRIVE_MAX_PARTS, DRIVE_PART_BYTES, driveObjectKey } from "@mailflare/plugin-sdk/host/lib/drive/utils";
 import { resolveUploadedRequest } from "@mailflare/plugin-sdk/host/lib/uploads/direct";

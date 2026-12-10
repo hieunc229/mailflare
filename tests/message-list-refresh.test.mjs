@@ -1,6 +1,7 @@
+import { hostAlias } from "./helpers/host-alias.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test, { after } from "node:test";
 import { build } from "esbuild";
@@ -91,7 +92,7 @@ export function useHasHover() { return true; }
 	["@/components/messages/use-conversation-view", `
 export function useConversationView() { return [false, () => {}]; }
 `],
-	["@/components/follow-ups/due-follow-ups", `
+	["./packages/plugin-app-email/src/system/components/follow-ups/due-follow-ups", `
 export function DueFollowUps() { return null; }
 `],
 	["@/lib/auth/client", `
@@ -118,8 +119,8 @@ await build({
 	stdin: {
 		contents: `
 			import React from "react";
-			import { MessageFolderPage } from "./src/components/messages/message-folder-page.tsx";
-			import { inboxFolderConfig } from "./src/components/messages/message-folder-configs.ts";
+			import { MessageFolderPage } from "./packages/plugin-app-email/src/system/components/messages/message-folder-page.tsx";
+			import { inboxFolderConfig } from "./packages/plugin-app-email/src/system/components/messages/message-folder-configs.ts";
 			import { clearMessageListCache, clearMessageCountsCache } from "./src/hooks/utils.ts";
 
 			export function Harness({ compact }) {
@@ -138,12 +139,13 @@ await build({
 	jsx: "automatic",
 	packages: "external",
 	alias: { "@": join(root, "src") },
-	plugins: [{
+	plugins: [hostAlias, {
 		name: "message-refresh-test-stubs",
 		setup(b) {
 			b.onResolve({ filter: /.*/ }, (args) => {
-				if (mocks.has(args.path)) return { path: args.path, namespace: "test-stub" };
-				if (["./message-navigation", "./message-list-row-actions", "./swipeable-row"].includes(args.path)) {
+				const key = args.path.startsWith(".") && args.importer ? `./${relative(root, join(dirname(args.importer), args.path))}` : args.path;
+				if (mocks.has(key)) return { path: key, namespace: "test-stub" };
+				if (/(^\.|components\/messages|components)\/(message-navigation|message-list-row-actions|swipeable-row)$/.test(args.path)) {
 					return { path: "relative-stub", namespace: "test-relative-stub" };
 				}
 				return undefined;

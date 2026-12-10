@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
-import { refileSenderMessages, setSenderOverride } from "@mailflare/plugin-sdk/host/lib/promotions/refile";
+import { refileSenderMessages, setSenderOverride } from "../../../system/lib/promotions/refile";
 import { parsePreferenceBody, targetOf } from "@mailflare/plugin-sdk/host/lib/promotions/refile-utils";
-import { authorizeMutation, checkManagedMailbox, isMissingSchema, MIGRATION_REQUIRED } from "@mailflare/plugin-sdk/host/lib/promotions/route-guards";
+import { authorizeMutation, checkManagedMailbox, isMissingSchema, MIGRATION_REQUIRED } from "../../../system/lib/promotions/route-guards";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 /**

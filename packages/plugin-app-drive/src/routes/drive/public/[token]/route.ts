@@ -4,7 +4,7 @@ import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { getDriveChain, getPublicDriveItem } from "@mailflare/plugin-sdk/host/lib/drive/access";
-import { streamDriveFile } from "@mailflare/plugin-sdk/host/lib/drive/content";
+import { streamDriveFile } from "../../../../system/lib/drive/content";
 import type { DriveTokenParams } from "./types";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 

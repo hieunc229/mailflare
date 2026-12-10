@@ -11,7 +11,7 @@ const outDir = mkdtempSync(join(tmpdir(), "mailflare-stale-objects-"));
 after(() => rmSync(outDir, { recursive: true, force: true }));
 
 await build({
-	entryPoints: [join(root, "src/lib/email/stale-objects.ts")],
+	entryPoints: [join(root, "packages/plugin-app-email/src/system/lib/email/stale-objects.ts")],
 	outfile: join(outDir, "entry.mjs"),
 	bundle: true,
 	platform: "node",

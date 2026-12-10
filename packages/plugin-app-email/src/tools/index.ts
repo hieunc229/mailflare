@@ -10,7 +10,7 @@ import { changeTools } from "@mailflare/plugin-sdk/host/lib/agent/change-tools";
 import { emailBatchTool } from "@mailflare/plugin-sdk/host/lib/agent/email-batch-tool";
 import type { EmailToolName } from "@mailflare/plugin-sdk/host/lib/agent/types";
 import { listAccessibleMailboxes } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
-import { entriesFromToolSet } from "@mailflare/plugin-sdk/host/lib/tools/from-tool-set";
+import { entriesFromToolSet } from "../system/lib/tools/from-tool-set";
 import { ToolFailure } from "@mailflare/plugin-sdk/host/lib/tools/errors";
 import type { ToolRunContext } from "@mailflare/plugin-sdk/host/lib/tools/types";
 import { approveAgentSend } from "./approve-send";

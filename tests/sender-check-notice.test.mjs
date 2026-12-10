@@ -15,7 +15,7 @@ await build({
 		contents: `
 			import { createElement } from "react";
 			import { renderToStaticMarkup } from "react-dom/server";
-			import { SenderCheckNotice } from "./src/components/messages/sender-check-notice";
+			import { SenderCheckNotice } from "./packages/plugin-app-email/src/system/components/messages/sender-check-notice";
 			export function render(message, open = false, authentication = null) {
 				globalThis.testSenderAuthentication = authentication;
 				return renderToStaticMarkup(createElement(SenderCheckNotice, {

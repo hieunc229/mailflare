@@ -10,7 +10,7 @@ const bundleDirectory = mkdtempSync(join(root, "node_modules", "mailflare-send-n
 await build({
 	stdin: {
 		contents: `export { resolveSendNotice, splitSendTemplate } from "./src/components/compose/send-notice-utils.ts";
-			export { resolveSendViewRoute } from "./src/components/messages/send-view-utils.ts";`,
+			export { resolveSendViewRoute } from "./packages/plugin-app-email/src/system/components/messages/send-view-utils.ts";`,
 		resolveDir: root,
 		sourcefile: "send-notice-test-entry.ts",
 	},

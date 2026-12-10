@@ -10,7 +10,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "mailflare-booking-confirmation-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 await build({
-	entryPoints: { c: join(root, "src/lib/booking/confirmation-utils.ts") },
+	entryPoints: { c: join(root, "packages/plugin-app-booking/src/system/lib/booking/confirmation-utils.ts") },
 	outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent",
 	alias: { "@": join(root, "src") },
 });

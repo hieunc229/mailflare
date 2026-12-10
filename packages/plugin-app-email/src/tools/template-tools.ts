@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { messages } from "@mailflare/plugin-sdk/host/db/schema";
 import { htmlToReadableText } from "@mailflare/plugin-sdk/host/lib/email/reply-content-utils";
-import { findTemplate, linksAsText } from "@mailflare/plugin-sdk/host/lib/agent/template-utils";
+import { findTemplate, linksAsText } from "../system/lib/agent/template-utils";
 import type { AgentTemplateScope } from "@mailflare/plugin-sdk/host/lib/agent/types";
 
 const MAX_TEMPLATE_CHARS = 8_000;

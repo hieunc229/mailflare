@@ -3,7 +3,7 @@ import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
 import { authorizeCalendarRequest } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
 import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
-import { importCalendarGroups, listOwnAddresses } from "@mailflare/plugin-sdk/host/lib/calendar/import-store";
+import { importCalendarGroups, listOwnAddresses } from "../../../system/lib/calendar/import-store";
 import { readCalendarImportBody } from "@mailflare/plugin-sdk/host/lib/calendar/import-store-utils";
 import { recipientInviteTimeZone } from "@mailflare/plugin-sdk/host/lib/calendar/invite-store";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";

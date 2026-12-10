@@ -6,7 +6,7 @@ import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { isMissingTableError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
 import { loadPromotionModes } from "@mailflare/plugin-sdk/host/lib/promotions/settings";
-import { listSubscriptions } from "@mailflare/plugin-sdk/host/lib/promotions/subscriptions";
+import { listSubscriptions } from "../../system/lib/promotions/subscriptions";
 import { SUBSCRIPTIONS_PAGE_SIZE } from "@mailflare/plugin-sdk/host/lib/promotions/subscriptions-utils";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 

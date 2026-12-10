@@ -14,7 +14,7 @@ await build({
 	stdin: {
 		contents: [
 			`export { readSesAuthentication, readSesTrace } from "./src/lib/email/provider-trace";`,
-			`export { getSenderWarning } from "./src/components/messages/message-details-utils";`,
+			`export { getSenderWarning } from "./packages/plugin-app-email/src/system/components/messages/message-details-utils";`,
 		].join("\n"),
 		resolveDir: root,
 		loader: "ts",

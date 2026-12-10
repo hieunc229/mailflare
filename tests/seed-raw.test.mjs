@@ -15,7 +15,7 @@ await build({
 		contents: [
 			`export { buildSeedRawMessage } from "./src/lib/seed-raw";`,
 			`export { readSesAuthentication } from "./src/lib/email/provider-trace";`,
-			`export { getSenderWarning } from "./src/components/messages/message-details-utils";`,
+			`export { getSenderWarning } from "./packages/plugin-app-email/src/system/components/messages/message-details-utils";`,
 			`export { seedMessages } from "./src/lib/seed-utils";`,
 		].join("\n"),
 		resolveDir: root,

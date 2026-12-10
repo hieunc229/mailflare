@@ -4,7 +4,7 @@ import { driveItems, driveShares, users } from "@mailflare/plugin-sdk/host/db/sc
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { requireSessionUser } from "@mailflare/plugin-sdk/host/lib/api/auth";
 import { getAvatarImageResponse } from "@mailflare/plugin-sdk/host/lib/avatar-images";
-import { driveAccessError } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { driveAccessError } from "../../../../../system/lib/drive/auth";
 import type { DriveItemParams } from "../../../items/[id]/types";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 

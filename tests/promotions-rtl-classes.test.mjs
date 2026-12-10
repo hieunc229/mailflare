@@ -11,12 +11,12 @@ test("the Promotions and Subscriptions components use logical start/end classes"
 		"src/components/subscriptions/subscriptions-page.tsx",
 		"src/components/subscriptions/subscription-parts.tsx",
 		"src/components/settings/promotions-settings.tsx",
-		"src/components/messages/promotion-toast.tsx",
+		"packages/plugin-app-email/src/system/components/messages/promotion-toast.tsx",
 	]) assert.doesNotMatch(read(path), PHYSICAL, path);
 });
 
 test("the Promotion chip in the message list uses a logical margin", () => {
-	const chip = read("src/components/messages/message-folder-page.tsx").split("\n").find((line) => line.includes('t("promotions.chip")'));
+	const chip = read("packages/plugin-app-email/src/system/components/messages/message-folder-page.tsx").split("\n").find((line) => line.includes('t("promotions.chip")'));
 	assert.ok(chip);
 	assert.doesNotMatch(chip, PHYSICAL);
 });

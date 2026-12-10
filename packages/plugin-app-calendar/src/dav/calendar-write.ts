@@ -2,7 +2,7 @@ import { and, eq, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { calendarEvents, davCalendarObjects, davChanges } from "@mailflare/plugin-sdk/host/db/schema";
 import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
-import { isConsistentRepeat } from "@mailflare/plugin-sdk/host/lib/calendar/repeat-fields";
+import { isConsistentRepeat } from "../system/lib/calendar/repeat-fields";
 import { OFF_CALENDAR_RESPONSES } from "@mailflare/plugin-sdk/host/lib/calendar/response-status";
 import { isUniqueConstraintError } from "@mailflare/plugin-sdk/host/lib/database-errors";
 import { newId } from "@mailflare/plugin-sdk/host/lib/ids";

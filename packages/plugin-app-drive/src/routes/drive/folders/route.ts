@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
-import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { authorizeDrive } from "../../../system/lib/drive/auth";
 import { withoutTrashedAncestors } from "@mailflare/plugin-sdk/host/lib/drive/access";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 

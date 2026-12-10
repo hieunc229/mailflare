@@ -53,6 +53,13 @@ function writeFacades(surface) {
 	}
 }
 
+if (process.argv.includes("--rebuild")) {
+	// The list becomes exactly what apps import now (after a module moved into an app, its entry goes).
+	const used = new Set();
+	for (const app of readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-")))
+		for (const file of files(join(root, "packages", app, "src"))) for (const [, path] of readFileSync(file, "utf8").matchAll(/["']@mailflare\/plugin-sdk\/host\/([^"']+)["']/g)) used.add(path);
+	writeFileSync(surfacePath, `${JSON.stringify([...used].sort(), null, "\t")}\n`);
+}
 if (process.argv.includes("--adopt")) {
 	const surface = new Set(readSurface());
 	for (const app of readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-"))) {

@@ -1,7 +1,7 @@
 "use client";
 
-import { inboxFolderConfig } from "@mailflare/plugin-sdk/host/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@mailflare/plugin-sdk/host/components/messages/message-split-layout";
+import { inboxFolderConfig } from "../../../system/components/messages/message-folder-configs";
+import { MessageSplitLayout } from "../../../system/components/messages/message-split-layout";
 
 export default function InboxLayout({
 	children,

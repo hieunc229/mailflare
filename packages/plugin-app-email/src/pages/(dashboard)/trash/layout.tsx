@@ -1,7 +1,7 @@
 "use client";
 
-import { trashFolderConfig } from "@mailflare/plugin-sdk/host/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@mailflare/plugin-sdk/host/components/messages/message-split-layout";
+import { trashFolderConfig } from "../../../system/components/messages/message-folder-configs";
+import { MessageSplitLayout } from "../../../system/components/messages/message-split-layout";
 
 export default function TrashLayout({
 	children,

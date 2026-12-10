@@ -20,7 +20,7 @@ await build({
 			export { listCalendar, withOverrides } from "./packages/plugin-app-calendar/src/dav/calendar-store.ts";
 			export { NS } from "./src/lib/dav/common.ts";
 			export { rowsHash } from "./packages/plugin-app-calendar/src/dav/calendar-merge.ts";
-			export { isConsistentRepeat } from "./src/lib/calendar/repeat-fields.ts";
+			export { isConsistentRepeat } from "./packages/plugin-app-calendar/src/system/lib/calendar/repeat-fields.ts";
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 		`,

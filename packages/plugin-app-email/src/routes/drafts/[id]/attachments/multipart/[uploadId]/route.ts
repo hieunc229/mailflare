@@ -7,7 +7,7 @@ import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
 import { MAX_ATTACHMENT_COUNT, listMessageAttachments } from "@mailflare/plugin-sdk/host/lib/email/attachments";
 import { outgoingSizeError } from "@mailflare/plugin-sdk/host/lib/email/attachment-limits";
 import { getOutboundAttachmentMaxMb } from "@mailflare/plugin-sdk/host/lib/email/attachment-policy";
-import { deleteAttachmentUpload, loadAttachmentUpload, saveAttachmentUpload, uploadedAttachment } from "@mailflare/plugin-sdk/host/lib/email/attachment-uploads";
+import { deleteAttachmentUpload, loadAttachmentUpload, saveAttachmentUpload, uploadedAttachment } from "../../../../../../system/lib/email/attachment-uploads";
 import { resolveUploadedRequest } from "@mailflare/plugin-sdk/host/lib/uploads/direct";
 import { userOwnsDraft } from "../../../../utils";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";

@@ -12,7 +12,7 @@ await build({
 	stdin: {
 		contents: `
 			export { prepareReplyDraft, getReplyRecipients, getReplyThreading, hasAdditionalRecipients } from "./src/components/message-actions/utils.ts";
-			export { getOwnAddressForMessage } from "./src/lib/email/reader/utils.ts";
+			export { getOwnAddressForMessage } from "./packages/plugin-app-email/src/system/lib/email/reader/utils.ts";
 			export { parseRawMime } from "./src/lib/email/parse.ts";
 		`,
 		resolveDir: root,

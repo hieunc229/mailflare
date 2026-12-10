@@ -11,8 +11,8 @@ after(() => rmSync(outDir, { recursive: true, force: true }));
 
 await build({
 	entryPoints: {
-		backfill: join(root, "src/lib/promotions/backfill.ts"),
-		utils: join(root, "src/lib/promotions/backfill-utils.ts"),
+		backfill: join(root, "packages/plugin-app-email/src/system/lib/promotions/backfill.ts"),
+		utils: join(root, "packages/plugin-app-email/src/system/lib/promotions/backfill-utils.ts"),
 		database: join(root, "server/runtime/sqlite-database.ts"),
 		migrate: join(root, "server/runtime/migrate.ts"),
 	},

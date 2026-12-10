@@ -30,7 +30,7 @@ await build({
 			import { createRoot } from "react-dom/client";
 			import { act } from "react";
 			import { LanguageProvider } from "@/components/language-provider";
-			import { UndoToasts } from "@/components/messages/undo-toasts";
+			import { UndoToasts } from "./packages/plugin-app-email/src/system/components/messages/undo-toasts";
 			import * as store from "@/lib/messages/actions/undo-store";
 			export { MessageActionRequestError } from "@/lib/messages/actions/client";
 			export { act };

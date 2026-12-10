@@ -12,7 +12,7 @@ await build({
 	stdin: {
 		contents: `
 			export * from "./src/lib/promotions/ui-utils.ts";
-			export { promotionsFolderConfig } from "./src/components/messages/message-folder-configs.ts";
+			export { promotionsFolderConfig } from "./packages/plugin-app-email/src/system/components/messages/message-folder-configs.ts";
 			export { getMessageQueryParams } from "./src/hooks/utils.ts";
 			export { applyCountsDelta } from "./src/hooks/counts-delta-utils.ts";
 			export { countsDeltaForNewMessage, parseNewMessageEvent } from "./src/hooks/message-realtime-utils.ts";

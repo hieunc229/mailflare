@@ -5,7 +5,7 @@ import { domains, mailboxes, users } from "@mailflare/plugin-sdk/host/db/schema"
 import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { getAvatarImageResponse, getOptimizedAvatarFiles, storeAvatarImages } from "@mailflare/plugin-sdk/host/lib/avatar-images";
-import { getMailboxSettingsAccess } from "@mailflare/plugin-sdk/host/lib/mailboxes/settings-access";
+import { getMailboxSettingsAccess } from "../../../../system/lib/mailboxes/settings-access";
 import { avatarKeyFor } from "@mailflare/plugin-sdk/host/app/api/profile/avatar/utils";
 import { tracksAccountIdentity } from "@mailflare/plugin-sdk/host/lib/profile/identity-utils";
 import { syncPersonalIdentity } from "@mailflare/plugin-sdk/host/lib/profile/sync";

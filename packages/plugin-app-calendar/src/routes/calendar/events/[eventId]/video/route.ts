@@ -4,7 +4,7 @@ import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { calendarEvents, meetingLinks } from "@mailflare/plugin-sdk/host/db/schema";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 import { authorizeCalendarRequest, calendarKeyCanSendInvitations } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
-import { sendToAttendees } from "@mailflare/plugin-sdk/host/lib/calendar/invite-delivery";
+import { sendToAttendees } from "../../../../../system/lib/calendar/invite-delivery";
 import { createCalendarInvitation } from "@mailflare/plugin-sdk/host/lib/calendar/utils";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { sendEmail } from "@mailflare/plugin-sdk/host/lib/email/send";

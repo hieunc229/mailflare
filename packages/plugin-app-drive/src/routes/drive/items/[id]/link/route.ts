@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
 import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
-import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { authorizeDrive } from "../../../../../system/lib/drive/auth";
 import { getDriveItem } from "@mailflare/plugin-sdk/host/lib/drive/access";
 import type { DriveItemParams } from "../types";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";

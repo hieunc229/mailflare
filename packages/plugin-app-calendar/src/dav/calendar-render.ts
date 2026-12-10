@@ -1,7 +1,7 @@
 import type { calendarEvents } from "@mailflare/plugin-sdk/host/db/schema";
-import { buildVevent, eventZone, type FeedEvent } from "@mailflare/plugin-sdk/host/lib/calendar/feed";
+import { buildVevent, eventZone, type FeedEvent } from "../system/lib/calendar/feed";
 import { formatIcsUtc, joinIcsLines } from "@mailflare/plugin-sdk/host/lib/calendar/ics";
-import { buildVtimezone } from "@mailflare/plugin-sdk/host/lib/calendar/vtimezone";
+import { buildVtimezone } from "../system/lib/calendar/vtimezone";
 import { feedRow, mergeCalendarBody } from "./calendar-merge";
 
 export type EventRow = typeof calendarEvents.$inferSelect;

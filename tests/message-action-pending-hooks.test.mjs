@@ -27,7 +27,7 @@ await build({
 			import { createElement } from "react";
 			import { createRoot } from "react-dom/client";
 			import { act } from "react";
-			import { useMessages } from "@/hooks/use-messages";
+			import { useMessages } from "./packages/plugin-app-email/src/system/hooks/use-messages";
 			import { useMessageCounts } from "@/hooks/use-message-counts";
 			import { defaultMessageActionHooks } from "@/lib/messages/actions/client";
 			import {

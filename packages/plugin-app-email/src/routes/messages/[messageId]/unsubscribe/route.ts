@@ -8,7 +8,7 @@ import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access
 import { getEmailAddress } from "@mailflare/plugin-sdk/host/lib/email/address";
 import { getOutboundProviderConfig, sendThroughProvider } from "@mailflare/plugin-sdk/host/lib/email/outbound-provider";
 import { extractUnsubscribeLinkFromBody, getUnsubscribeUrlFromRawR2Key, parseMailtoUnsubscribe } from "@mailflare/plugin-sdk/host/lib/email/unsubscribe";
-import { recordUnsubscribed } from "@mailflare/plugin-sdk/host/lib/promotions/subscriptions";
+import { recordUnsubscribed } from "../../../../system/lib/promotions/subscriptions";
 import { toSenderAddress } from "@mailflare/plugin-sdk/host/lib/promotions/classify-utils";
 import { createAuditLog } from "@mailflare/plugin-sdk/host/lib/mailboxes/audit";
 import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";

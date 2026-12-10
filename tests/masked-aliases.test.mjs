@@ -1,3 +1,4 @@
+import { hostAlias } from "./helpers/host-alias.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -19,7 +20,7 @@ const mocks = {
 	"@/lib/cloudflare": "export function getEnv(){return {}}",
 	"@/lib/auth/cookies": "export async function requireUser(){return globalThis.maskedAliasUser}",
 	"@/lib/mailboxes/access": "export async function getMailboxAccessLevel(){return globalThis.maskedAliasAccess} export async function listAccessibleMailboxes(){return []}",
-	"@/lib/mailboxes/settings-access": "export async function getMailboxSettingsAccess(){return {canManage:true}}",
+	"./packages/plugin-app-email/src/system/lib/mailboxes/settings-access": "export async function getMailboxSettingsAccess(){return {canManage:true}}",
 	"@/lib/cloudflare-api": `export async function ensureEmailRoutingRuleToWorker(env,zoneId,address){(globalThis.ensuredRoutes??=[]).push(address)}
 		export async function deleteEmailRoutingRuleForAddress(env,zoneId,address){(globalThis.deletedRoutes??=[]).push(address)}`,
 };
@@ -42,9 +43,10 @@ await build({
 	format: "esm",
 	packages: "external",
 	alias: { "@": join(project, "src") },
-	plugins: [{
+	plugins: [hostAlias, {
 		name: "test-mocks",
 		setup(builder) {
+			builder.onResolve({ filter: /system\/lib\/mailboxes\/settings-access$/ }, () => ({ path: "./packages/plugin-app-email/src/system/lib/mailboxes/settings-access", namespace: "mock" }));
 			builder.onResolve({ filter: /^(next\/server|@\/db|@\/lib\/(cloudflare|auth\/cookies|mailboxes\/access|mailboxes\/settings-access|cloudflare-api|apps\/gate))$/ }, (args) => ({ path: args.path, namespace: "mock" }));
 			builder.onLoad({ filter: /.*/, namespace: "mock" }, (args) => ({ contents: mocks[args.path], loader: "js" }));
 		},

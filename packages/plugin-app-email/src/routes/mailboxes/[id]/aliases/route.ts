@@ -8,7 +8,7 @@ import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { deleteEmailRoutingRuleForAddress, ensureEmailRoutingRuleToWorker } from "@mailflare/plugin-sdk/host/lib/cloudflare-api";
 import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
 import { findAllDomainsMailboxFor } from "@mailflare/plugin-sdk/host/lib/mailboxes/domain-addresses";
-import { getMailboxSettingsAccess } from "@mailflare/plugin-sdk/host/lib/mailboxes/settings-access";
+import { getMailboxSettingsAccess } from "../../../../system/lib/mailboxes/settings-access";
 import { normalizeRecipientLocalPart } from "@mailflare/plugin-sdk/host/lib/email/recipient-address";
 import { mailboxAliasBodySchema, updateMailboxAliasSchema } from "@mailflare/plugin-sdk/host/lib/validators";
 import type { MailboxRouteParams } from "@mailflare/plugin-sdk/host/app/api/mailboxes/[id]/types";

@@ -18,7 +18,7 @@ await build({
 			export { transferAccountData } from "./src/lib/accounts/deletion.ts";
 			export { activeTools, registerPluginMcpTools } from "./src/lib/tools/registry.ts";
 			export { loadDavArea } from "./src/lib/dav/area.ts";
-			export { availableBookingSlots } from "./src/lib/booking/availability.ts";
+			export { availableBookingSlots } from "./packages/plugin-app-booking/src/system/lib/booking/availability.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "app-registers-entry.ts",

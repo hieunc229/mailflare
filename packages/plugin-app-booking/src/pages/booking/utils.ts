@@ -7,7 +7,7 @@ import type { BookingTimeRange } from "@mailflare/plugin-sdk/host/lib/booking/ty
 import { DEFAULT_FOLDER_COLOR } from "@mailflare/plugin-sdk/host/lib/folders/colors";
 import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
 import { slugifyBookingName } from "@mailflare/plugin-sdk/host/lib/booking/utils";
-import { parseBookingHostIds } from "@mailflare/plugin-sdk/host/lib/booking/hosts";
+import { parseBookingHostIds } from "../../system/lib/booking/hosts";
 
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 

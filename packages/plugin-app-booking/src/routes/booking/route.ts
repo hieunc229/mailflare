@@ -9,11 +9,11 @@ import { parseBookingEventInput } from "@mailflare/plugin-sdk/host/lib/booking/u
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
 import { ensureBookingUsername } from "@mailflare/plugin-sdk/host/lib/booking/username";
-import { validBookingHostIds } from "@mailflare/plugin-sdk/host/lib/booking/hosts";
+import { validBookingHostIds } from "../../system/lib/booking/hosts";
 import { getLicenseEntitlements } from "@mailflare/plugin-sdk/host/lib/licenses/service";
 import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
-import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-templates";
-import { parseConfirmationTemplateInput } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-utils";
+import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "../../system/lib/booking/confirmation-templates";
+import { parseConfirmationTemplateInput } from "../../system/lib/booking/confirmation-utils";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function getHandler(request: Request) {

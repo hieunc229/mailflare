@@ -6,16 +6,16 @@ import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-prov
 import { AuthGuard } from "@mailflare/plugin-sdk/host/components/auth/auth-guard";
 import { ComposeProvider } from "@mailflare/plugin-sdk/host/components/compose/compose-context";
 import { FloatingComposer } from "@mailflare/plugin-sdk/host/components/compose/floating-composer";
-import { MailSearchInput } from "@mailflare/plugin-sdk/host/components/mail-search/mail-search-input";
+import { MailSearchInput } from "../../system/components/mail-search/mail-search-input";
 import { MailSearchProvider } from "@mailflare/plugin-sdk/host/components/mail-search/mail-search-context";
 import { MailboxProvider } from "@mailflare/plugin-sdk/host/components/mailbox-provider";
 import { MailboxSelector } from "@mailflare/plugin-sdk/host/components/mailbox-selector";
 import { AgentPanel } from "@mailflare/plugin-sdk/host/components/agent/agent-panel";
 import { AssistantButton } from "@mailflare/plugin-sdk/host/components/agent/use-assistant-panel";
 import { AssistantOpenContext } from "@mailflare/plugin-sdk/host/components/agent/assistant-open-state";
-import { DnsSkippedBanner } from "@mailflare/plugin-sdk/host/components/dns-skipped-banner";
+import { DnsSkippedBanner } from "../../system/components/dns-skipped-banner";
 import { LicenseIndicator } from "@mailflare/plugin-sdk/host/components/license-indicator";
-import { DashboardNav } from "@mailflare/plugin-sdk/host/components/dashboard-nav";
+import { DashboardNav } from "../../system/components/dashboard-nav";
 import { SidebarProvider } from "@mailflare/plugin-sdk/host/components/sidebar-state";
 import { SidebarAside, MobileMenuButton } from "@mailflare/plugin-sdk/host/components/sidebar-aside";
 import { SidebarResizeBoundary } from "@mailflare/plugin-sdk/host/components/sidebar-resize-boundary";
@@ -25,10 +25,10 @@ import { usePathname } from "next/navigation";
 import { useDashboardState } from "@mailflare/plugin-sdk/host/app/(dashboard)/dashboard-state";
 import { useAssistantAvailability } from "@mailflare/plugin-sdk/host/app/(dashboard)/use-assistant-availability";
 import { RouteTitle } from "@mailflare/plugin-sdk/host/components/route-title";
-import { useAppBadge } from "@mailflare/plugin-sdk/host/hooks/use-app-badge";
-import { UndoToasts } from "@mailflare/plugin-sdk/host/components/messages/undo-toasts";
+import { useAppBadge } from "../../system/hooks/use-app-badge";
+import { UndoToasts } from "../../system/components/messages/undo-toasts";
 import { AppToaster } from "@mailflare/plugin-sdk/host/components/app-toaster";
-import { PromotionToast } from "@mailflare/plugin-sdk/host/components/messages/promotion-toast";
+import { PromotionToast } from "../../system/components/messages/promotion-toast";
 import { SettingsModal } from "@mailflare/plugin-sdk/host/components/settings/settings-modal";
 
 export default function DashboardLayout({

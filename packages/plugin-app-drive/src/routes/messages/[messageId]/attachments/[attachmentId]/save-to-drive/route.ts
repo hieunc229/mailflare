@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { driveItems } from "@mailflare/plugin-sdk/host/db/schema";
 import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
-import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { authorizeDrive } from "../../../../../../system/lib/drive/auth";
 import { toDriveItemDtos } from "@mailflare/plugin-sdk/host/lib/drive/access";
 import { getDriveStorageLimit, getDriveStorageUsed } from "@mailflare/plugin-sdk/host/lib/drive/storage";
 import { DRIVE_MAX_FILE_BYTES, normalizeDriveName } from "@mailflare/plugin-sdk/host/lib/drive/utils";

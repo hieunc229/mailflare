@@ -1,7 +1,7 @@
-import { buildVevent, validTimeZone, type FeedEvent } from "@mailflare/plugin-sdk/host/lib/calendar/feed";
+import { buildVevent, validTimeZone, type FeedEvent } from "../system/lib/calendar/feed";
 import { escapeIcsText, formatIcsUtc, joinIcsLines } from "@mailflare/plugin-sdk/host/lib/calendar/ics";
 import { parseIcsDate, parseProperty } from "@mailflare/plugin-sdk/host/lib/calendar/invite";
-import { buildVtimezone } from "@mailflare/plugin-sdk/host/lib/calendar/vtimezone";
+import { buildVtimezone } from "../system/lib/calendar/vtimezone";
 import { parseExcludedOccurrences } from "@mailflare/plugin-sdk/host/lib/calendar/recurrence";
 import type { CalendarResource, EventRow } from "./calendar-render";
 import { firstProp, readComponent, type Component } from "@mailflare/plugin-sdk/host/lib/dav/content-lines";

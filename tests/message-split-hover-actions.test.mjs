@@ -1,3 +1,4 @@
+import { hostAlias } from "./helpers/host-alias.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -120,7 +121,7 @@ export function MessageActionMenuLabel({ children }) { return React.createElemen
 await build({
 	stdin: {
 		contents: `
-			export { MessageListRowActions } from "./src/components/messages/message-list-row-actions.tsx";
+			export { MessageListRowActions } from "./packages/plugin-app-email/src/system/components/messages/message-list-row-actions.tsx";
 		`,
 		resolveDir: root,
 		sourcefile: "message-row-actions-entry.tsx",
@@ -133,14 +134,14 @@ await build({
 	jsx: "automatic",
 	packages: "external",
 	alias: { "@": join(root, "src") },
-	plugins: [{
+	plugins: [hostAlias, {
 		name: "message-row-actions-stubs",
 		setup(b) {
 			b.onResolve({ filter: /.*/ }, (args) => {
 				if (args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
 				if (args.path === "@/components/language-provider") return { path: "language", namespace: "test-stub" };
 				if (args.path === "@/components/icons") return { path: "icons", namespace: "test-stub" };
-				if (args.path === "@/components/message-actions/action-menu") return { path: "action-menu", namespace: "test-stub" };
+				if (args.path === "./packages/plugin-app-email/src/system/components/message-actions/action-menu") return { path: "action-menu", namespace: "test-stub" };
 				if (args.path === "@/lib/time/utils") return { path: "time", namespace: "test-stub" };
 				if (args.path === "./message-list-row-actions-utils") return { path: "row-actions-utils", namespace: "test-stub" };
 				if (args.path === "./unsubscribe-button") return { path: "unsubscribe", namespace: "test-stub" };
@@ -483,7 +484,7 @@ export function useMessageCounts() {
   };
 }
 `],
-	["@/hooks/use-messages", `
+	["./packages/plugin-app-email/src/system/hooks/use-messages", `
 export function useMessages() {
   return {
     messages: globalThis.__testMessages,
@@ -494,18 +495,18 @@ export function useMessages() {
   };
 }
 `],
-	["@/components/follow-ups/due-follow-ups", `export function DueFollowUps() { return null; }`],
+	["./packages/plugin-app-email/src/system/components/follow-ups/due-follow-ups", `export function DueFollowUps() { return null; }`],
 	["@/components/messages/use-conversation-view", `export function useConversationView() { return [globalThis.__grouped === true, () => {}]; }`],
 	["@/components/messages/message-open-status", `
 export function OpenedIndicator() { return null; }
 `],
-	["@/components/messages/message-notes-popover", `
+	["./packages/plugin-app-email/src/system/components/messages/message-notes-popover", `
 export function MessageNotesPopover() { return null; }
 export function NoteBadge() { return null; }
 `],
-	["@/components/messages/bulk-message-toolbar", `export function BulkMessageToolbar() { return null; }`],
-	["@/components/messages/message-list-refresh-button", `export function MessageListRefreshButton() { return null; }`],
-	["@/components/messages/message-list-row-actions", `
+	["./packages/plugin-app-email/src/system/components/messages/bulk-message-toolbar", `export function BulkMessageToolbar() { return null; }`],
+	["./packages/plugin-app-email/src/system/components/messages/message-list-refresh-button", `export function MessageListRefreshButton() { return null; }`],
+	["./packages/plugin-app-email/src/system/components/messages/message-list-row-actions", `
 import React from "react";
 export function MessageListRowActions({ message, onAction, onSnoozeChange, compact, active }) {
   globalThis.__rowSnoozeCallbacks[message.id] = onSnoozeChange;
@@ -524,26 +525,26 @@ export function MessageListRowActions({ message, onAction, onSnoozeChange, compa
   );
 }
 `],
-	["@/components/messages/message-navigation", `
+	["./packages/plugin-app-email/src/system/components/messages/message-navigation", `
 export function useMessageNavigation() {
   return { onNavigate() {}, prefetch() {}, prefetchNow() {}, cancelPrefetch() {} };
 }
 `],
-	["@/components/messages/message-detail-navigation-utils", `export function rememberOpenedUnreadMessage() {}`],
-	["@/components/messages/swipeable-row", `
+	["./packages/plugin-app-email/src/system/components/messages/message-detail-navigation-utils", `export function rememberOpenedUnreadMessage() {}`],
+	["./packages/plugin-app-email/src/system/components/messages/swipeable-row", `
 export function SwipeableRow({ children }) { return children; }
 `],
 ]);
 
 const relativeMocks = new Map([
-	["./bulk-message-toolbar", "@/components/messages/bulk-message-toolbar"],
-	["./message-detail-navigation-utils", "@/components/messages/message-detail-navigation-utils"],
-	["./message-list-refresh-button", "@/components/messages/message-list-refresh-button"],
-	["./message-list-row-actions", "@/components/messages/message-list-row-actions"],
-	["./message-navigation", "@/components/messages/message-navigation"],
-	["./message-notes-popover", "@/components/messages/message-notes-popover"],
+	["./bulk-message-toolbar", "./packages/plugin-app-email/src/system/components/messages/bulk-message-toolbar"],
+	["./message-detail-navigation-utils", "./packages/plugin-app-email/src/system/components/messages/message-detail-navigation-utils"],
+	["./message-list-refresh-button", "./packages/plugin-app-email/src/system/components/messages/message-list-refresh-button"],
+	["./message-list-row-actions", "./packages/plugin-app-email/src/system/components/messages/message-list-row-actions"],
+	["./message-navigation", "./packages/plugin-app-email/src/system/components/messages/message-navigation"],
+	["./message-notes-popover", "./packages/plugin-app-email/src/system/components/messages/message-notes-popover"],
 	["./message-open-status", "@/components/messages/message-open-status"],
-	["./swipeable-row", "@/components/messages/swipeable-row"],
+	["./swipeable-row", "./packages/plugin-app-email/src/system/components/messages/swipeable-row"],
 	["./use-conversation-view", "@/components/messages/use-conversation-view"],
 ]);
 
@@ -551,8 +552,8 @@ await build({
 	stdin: {
 		contents: `
 			import React from "react";
-			import { MessageFolderPage } from "./src/components/messages/message-folder-page.tsx";
-			import { inboxFolderConfig, snoozedFolderConfig, starredFolderConfig, archivedFolderConfig, spamFolderConfig, trashFolderConfig, sentFolderConfig } from "./src/components/messages/message-folder-configs.ts";
+			import { MessageFolderPage } from "./packages/plugin-app-email/src/system/components/messages/message-folder-page.tsx";
+			import { inboxFolderConfig, snoozedFolderConfig, starredFolderConfig, archivedFolderConfig, spamFolderConfig, trashFolderConfig, sentFolderConfig } from "./packages/plugin-app-email/src/system/components/messages/message-folder-configs.ts";
 			export { MessageFolderPage, inboxFolderConfig, snoozedFolderConfig, starredFolderConfig, archivedFolderConfig, spamFolderConfig, trashFolderConfig, sentFolderConfig };
 		`,
 		resolveDir: root,

@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
-import { calendarService } from "@mailflare/plugin-sdk/host/lib/booking/calendar-service";
-import { cancelReservation, listReservations } from "@mailflare/plugin-sdk/host/lib/booking/reservations";
+import { calendarService } from "../../../system/lib/booking/calendar-service";
+import { cancelReservation, listReservations } from "../../../system/lib/booking/reservations";
 import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 

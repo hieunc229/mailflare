@@ -14,7 +14,7 @@ export default definePlugin({
 	capabilities: [],
 	registers: {
 		"app.jobs": [
-			{ id: "drive-trash-retention", name: "Drive trash retention", schedule: "daily", run: async ({ env, now }) => (await import("@mailflare/plugin-sdk/host/lib/drive/retention")).runDriveTrashRetention(env as CloudflareEnv, now) },
+			{ id: "drive-trash-retention", name: "Drive trash retention", schedule: "daily", run: async ({ env, now }) => (await import("./system/lib/drive/retention")).runDriveTrashRetention(env as CloudflareEnv, now) },
 		],
 		"data.cleanup": [{ id: "drive-objects", run: async ({ env }) => (await import("@mailflare/plugin-sdk/host/lib/accounts/app-cleanup")).cleanupAllDriveData(env as CloudflareEnv) }],
 		"account.events": [

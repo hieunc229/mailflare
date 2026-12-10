@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { CalendarDays, ChevronDown, Clock3, Mail, MapPin, MoreHorizontal, Plus, Trash2, UserRound } from "@mailflare/plugin-sdk/host/components/icons";
-import { BOOKING_TEMPLATE_PLACEHOLDERS, CONFIRMATION_BODY_MAX, CONFIRMATION_SUBJECT_MAX, DEFAULT_CONFIRMATION_BODY, DEFAULT_CONFIRMATION_SUBJECT } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-utils";
+import { BOOKING_TEMPLATE_PLACEHOLDERS, CONFIRMATION_BODY_MAX, CONFIRMATION_SUBJECT_MAX, DEFAULT_CONFIRMATION_BODY, DEFAULT_CONFIRMATION_SUBJECT } from "../../system/lib/booking/confirmation-utils";
 import clsx from "clsx";
 import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
 import { folderColorKeys } from "@mailflare/plugin-sdk/host/lib/folders/color-keys";

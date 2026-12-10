@@ -5,7 +5,7 @@ import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
 import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
-import { createZipStream } from "@mailflare/plugin-sdk/host/lib/zip";
+import { createZipStream } from "../../../../system/lib/zip";
 import { assessStoredAttachment } from "@mailflare/plugin-sdk/host/lib/email/attachments";
 import { getAttachmentContentDisposition } from "@mailflare/plugin-sdk/host/app/api/messages/[messageId]/attachments/[attachmentId]/utils";
 import { attachmentsZipName } from "./utils";

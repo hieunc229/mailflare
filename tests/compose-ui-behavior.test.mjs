@@ -51,7 +51,7 @@ test("submitting the new-template dialog does not submit the surrounding compose
 });
 
 test("notes popover closes on Escape inside it, but not from a dialog opened over it", async (t) => {
-	const { MessageNotesPopover } = await loadComponent("src/components/messages/message-notes-popover.tsx", {
+	const { MessageNotesPopover } = await loadComponent("packages/plugin-app-email/src/system/components/messages/message-notes-popover.tsx", {
 		"@/components/icons": `export function Note() { return null; }`,
 		"@/components/language-provider": language,
 		"./conversation-notes-context": `
@@ -81,7 +81,7 @@ export function NotesBody() { return React.createElement("input", { "data-note-i
 
 test("bulk bar asks before deleting forever and does nothing when declined", async (t) => {
 	globalThis.__bulk = { calls: [], confirmed: [], answer: false };
-	const { BulkMessageActionBar } = await loadComponent("src/components/messages/bulk-message-action-bar.tsx", {
+	const { BulkMessageActionBar } = await loadComponent("packages/plugin-app-email/src/system/components/messages/bulk-message-action-bar.tsx", {
 		"@/components/language-provider": language,
 		"@/components/ui/confirm-dialog": `export async function confirmDestructive(text) { globalThis.__bulk.confirmed.push(text); return globalThis.__bulk.answer; }`,
 		"./bulk-message-toolbar": `

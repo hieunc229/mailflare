@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
-import { ensureImportFolders, findEditableFolders } from "@mailflare/plugin-sdk/host/lib/drive/import-store";
+import { authorizeDrive } from "../../../../system/lib/drive/auth";
+import { ensureImportFolders, findEditableFolders } from "../../../../system/lib/drive/import-store";
 import { folderPrefixes, MAX_IMPORT_FOLDERS } from "@mailflare/plugin-sdk/host/lib/drive/import-utils";
 import { DRIVE_MAX_DEPTH } from "@mailflare/plugin-sdk/host/lib/drive/utils";
 import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";

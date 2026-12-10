@@ -7,13 +7,13 @@ import { newId } from "@mailflare/plugin-sdk/host/lib/ids";
 import { normalizeTimeZone, zonedDateFields } from "@mailflare/plugin-sdk/host/lib/time/utils";
 import { normalizeCalendarColor } from "@mailflare/plugin-sdk/host/lib/calendar/colors";
 import { listEventOverrides } from "@mailflare/plugin-sdk/host/lib/calendar/invite-store";
-import { chunkIds } from "@mailflare/plugin-sdk/host/lib/calendar/chunks";
+import { chunkIds } from "../system/lib/calendar/chunks";
 import { DEFAULT_REPEAT_DAYS, normalizeCalendarRepeatDays, normalizeRepeatInterval, normalizeRepeatWeek, normalizeRepeatWeekday, parseCalendarOccurrenceId } from "@mailflare/plugin-sdk/host/lib/calendar/recurrence";
-import { CUSTOM_DAY_LOCKED, editedTimeZone, keepsCustomRepeat, repeatForToolUpdate, shiftCustomSeries } from "@mailflare/plugin-sdk/host/lib/calendar/repeat-fields";
-import { deleteSeriesRows, shiftOverrides } from "@mailflare/plugin-sdk/host/lib/calendar/series-rows";
+import { CUSTOM_DAY_LOCKED, editedTimeZone, keepsCustomRepeat, repeatForToolUpdate, shiftCustomSeries } from "../system/lib/calendar/repeat-fields";
+import { deleteSeriesRows, shiftOverrides } from "../system/lib/calendar/series-rows";
 import { expandToolEvents } from "@mailflare/plugin-sdk/host/lib/calendar/tool-occurrences";
-import { createCalendarConfirmation, needsCalendarConfirmation } from "@mailflare/plugin-sdk/host/lib/calendar/confirmation";
-import type { CalendarToolContext, CalendarToolName } from "@mailflare/plugin-sdk/host/lib/calendar/tool-types";
+import { createCalendarConfirmation, needsCalendarConfirmation } from "../system/lib/calendar/confirmation";
+import type { CalendarToolContext, CalendarToolName } from "../system/lib/calendar/tool-types";
 
 const id = z.string().min(1).max(160);
 const instant = z.string().datetime({ offset: true });

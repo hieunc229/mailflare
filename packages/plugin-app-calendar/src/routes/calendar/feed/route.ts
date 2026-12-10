@@ -4,8 +4,8 @@ import { calendarEventOverrides, calendarEvents } from "@mailflare/plugin-sdk/ho
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { authenticateApiKeyValue } from "@mailflare/plugin-sdk/host/lib/api/key-auth";
 import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
-import { buildCalendarFeed, type FeedOccurrenceOverride } from "@mailflare/plugin-sdk/host/lib/calendar/feed";
-import { chunkIds } from "@mailflare/plugin-sdk/host/lib/calendar/chunks";
+import { buildCalendarFeed, type FeedOccurrenceOverride } from "../../../system/lib/calendar/feed";
+import { chunkIds } from "../../../system/lib/calendar/chunks";
 import { isOffCalendarResponse } from "@mailflare/plugin-sdk/host/lib/calendar/response-status";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 

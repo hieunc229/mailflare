@@ -4,7 +4,7 @@ import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { messages } from "@mailflare/plugin-sdk/host/db/schema";
 import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
-import { permanentlyDeleteMessages } from "@mailflare/plugin-sdk/host/lib/email/permanent-delete";
+import { permanentlyDeleteMessages } from "../../../system/lib/email/permanent-delete";
 import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
 import { isPermanentDeleteFolder } from "../bulk/utils";
 import type { EmptyFolderPayload } from "@mailflare/plugin-sdk/host/app/api/messages/empty/types";

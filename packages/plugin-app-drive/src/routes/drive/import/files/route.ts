@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
-import { findEditableFolders, planImportFiles } from "@mailflare/plugin-sdk/host/lib/drive/import-store";
-import type { ImportFileOutcome } from "@mailflare/plugin-sdk/host/lib/drive/import-store-types";
+import { authorizeDrive } from "../../../../system/lib/drive/auth";
+import { findEditableFolders, planImportFiles } from "../../../../system/lib/drive/import-store";
+import type { ImportFileOutcome } from "../../../../system/lib/drive/import-store-types";
 import { RequestBodyTooLargeError } from "@mailflare/plugin-sdk/host/lib/http/errors";
 import { readJsonBody } from "@mailflare/plugin-sdk/host/lib/http/request";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";

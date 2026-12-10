@@ -5,8 +5,8 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import clsx from "clsx";
 import { Check, ListFilter } from "@mailflare/plugin-sdk/host/components/icons";
 import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
-import { DRIVE_CATEGORIES } from "@mailflare/plugin-sdk/host/lib/drive/category-names";
-import type { DriveCategory } from "@mailflare/plugin-sdk/host/lib/drive/category-names";
+import { DRIVE_CATEGORIES } from "../../system/lib/drive/category-names";
+import type { DriveCategory } from "../../system/lib/drive/category-names";
 
 /** Multi-select filter by kind of file (photos, videos, documents, others). */
 export function DriveTypeFilter({ value: applied, onChange }: { value: DriveCategory[]; onChange: (next: DriveCategory[]) => void }) {

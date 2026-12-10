@@ -9,7 +9,7 @@ import { DRIVE_MAX_PARTS } from "@mailflare/plugin-sdk/host/lib/drive/utils";
 import { MAX_ATTACHMENT_COUNT, listMessageAttachments, sanitizeFilename } from "@mailflare/plugin-sdk/host/lib/email/attachments";
 import { ATTACHMENT_PART_BYTES, outgoingSizeError } from "@mailflare/plugin-sdk/host/lib/email/attachment-limits";
 import { getOutboundAttachmentMaxMb } from "@mailflare/plugin-sdk/host/lib/email/attachment-policy";
-import { newAttachmentUpload, saveAttachmentUpload } from "@mailflare/plugin-sdk/host/lib/email/attachment-uploads";
+import { newAttachmentUpload, saveAttachmentUpload } from "../../../../../system/lib/email/attachment-uploads";
 import { userOwnsDraft } from "../../../utils";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 

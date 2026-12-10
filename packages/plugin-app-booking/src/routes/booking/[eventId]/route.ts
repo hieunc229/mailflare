@@ -9,10 +9,10 @@ import { parseBookingEventInput } from "@mailflare/plugin-sdk/host/lib/booking/u
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
 import type { BookingEventRouteContext } from "./types";
-import { validBookingHostIds } from "@mailflare/plugin-sdk/host/lib/booking/hosts";
+import { validBookingHostIds } from "../../../system/lib/booking/hosts";
 import { getLicenseEntitlements } from "@mailflare/plugin-sdk/host/lib/licenses/service";
-import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-templates";
-import { parseConfirmationTemplateInput } from "@mailflare/plugin-sdk/host/lib/booking/confirmation-utils";
+import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "../../../system/lib/booking/confirmation-templates";
+import { parseConfirmationTemplateInput } from "../../../system/lib/booking/confirmation-utils";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
 async function patchHandler(request: Request, { params }: BookingEventRouteContext) {

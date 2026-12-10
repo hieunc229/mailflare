@@ -4,7 +4,7 @@ import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { mailboxes, users } from "@mailflare/plugin-sdk/host/db/schema";
 import { requireUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
-import { getMailboxSettingsAccess } from "@mailflare/plugin-sdk/host/lib/mailboxes/settings-access";
+import { getMailboxSettingsAccess } from "../../../system/lib/mailboxes/settings-access";
 import { getProtectedMailboxId, PRIMARY_MAILBOX_DELETE_ERROR } from "@mailflare/plugin-sdk/host/lib/mailboxes/primary-mailbox";
 import { ensureMailboxDomainRouting, removeMailboxDomainRouting } from "@mailflare/plugin-sdk/host/lib/mailboxes/domain-addresses";
 import { isPrimaryMailbox, tracksAccountIdentity } from "@mailflare/plugin-sdk/host/lib/profile/identity-utils";

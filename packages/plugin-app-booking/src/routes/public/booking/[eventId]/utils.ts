@@ -4,7 +4,7 @@ import { bookingEvents, users } from "@mailflare/plugin-sdk/host/db/schema";
 import { parseBookingTimeRanges, parseBookingWeekdays } from "@mailflare/plugin-sdk/host/lib/booking/utils";
 import type { BookingEventRecord } from "@mailflare/plugin-sdk/host/lib/booking/types";
 import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
-import { parseBookingHostIds } from "@mailflare/plugin-sdk/host/lib/booking/hosts";
+import { parseBookingHostIds } from "../../../../system/lib/booking/hosts";
 
 export function parseBookingGuestEmails(value: unknown, bookerEmail: string): string[] | null {
 	if (value === undefined || value === "") return [];

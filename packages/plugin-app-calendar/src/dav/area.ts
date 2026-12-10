@@ -1,5 +1,5 @@
 import { and } from "drizzle-orm";
-import { validTimeZone } from "@mailflare/plugin-sdk/host/lib/calendar/feed";
+import { validTimeZone } from "../system/lib/calendar/feed";
 import { calendarCollectionId, etagSeqs } from "@mailflare/plugin-sdk/host/lib/dav/changes";
 import { collectionPath, etagOf, memberResponse, type DavContext, type Member } from "@mailflare/plugin-sdk/host/lib/dav/collections";
 import { el, NS, streamMultistatus } from "@mailflare/plugin-sdk/host/lib/dav/common";

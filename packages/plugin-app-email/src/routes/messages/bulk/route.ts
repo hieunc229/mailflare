@@ -8,7 +8,7 @@ import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { getMailboxAccessLevel } from "@mailflare/plugin-sdk/host/lib/mailboxes/access";
 import { isOthersDraft } from "@mailflare/plugin-sdk/host/lib/email/draft-access";
 import { createAuditLogs } from "@mailflare/plugin-sdk/host/lib/mailboxes/audit";
-import { permanentlyDeleteMessages } from "@mailflare/plugin-sdk/host/lib/email/permanent-delete";
+import { permanentlyDeleteMessages } from "../../../system/lib/email/permanent-delete";
 import { applySpamFeedback } from "@mailflare/plugin-sdk/host/lib/spam/feedback";
 import type { BulkMessagePayload } from "@mailflare/plugin-sdk/host/app/api/messages/bulk/types";
 import {

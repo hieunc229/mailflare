@@ -1,6 +1,6 @@
-import { authorizeDrive } from "@mailflare/plugin-sdk/host/lib/drive/auth";
+import { authorizeDrive } from "../../../../../system/lib/drive/auth";
 import { getDriveItem, getDriveRole } from "@mailflare/plugin-sdk/host/lib/drive/access";
-import { streamDriveFile } from "@mailflare/plugin-sdk/host/lib/drive/content";
+import { streamDriveFile } from "../../../../../system/lib/drive/content";
 import type { DriveItemParams } from "../types";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 

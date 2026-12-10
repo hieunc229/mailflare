@@ -5,7 +5,7 @@ import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
 import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@mailflare/plugin-sdk/host/lib/auth/origin";
 import { calendarAccessError } from "@mailflare/plugin-sdk/host/lib/calendar/api-auth";
-import { readCalendarConfirmation } from "@mailflare/plugin-sdk/host/lib/calendar/confirmation";
+import { readCalendarConfirmation } from "../../../system/lib/calendar/confirmation";
 import { runCalendarTool } from "../../../tools/calendar-tools";
 import { appGate } from "@mailflare/plugin-sdk/host/lib/apps/gate";
 
