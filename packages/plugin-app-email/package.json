@@ -48,7 +48,6 @@
       "spam_reputation",
       "spam_token_stats"
     ],
-    "cleanupBlocked": "The mail data of this app cannot be removed yet: the rest of Mailflare still reads mailboxes and messages. Turn the app off to keep the data.",
     "app": {
       "href": "/inbox",
       "labelKey": "navigation.inbox",
@@ -92,7 +91,8 @@
       }
     ],
     "sdk": "^1.0.0",
-    "isolated": true
+    "isolated": true,
+    "dataRemoval": "empty"
   },
   "dependencies": {
     "@mailflare/plugin-sdk": "*"

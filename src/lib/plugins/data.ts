@@ -4,7 +4,7 @@ import { dialectOf, quoteIdentifier } from "@/db/introspect";
 import { pluginRecords } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
 import { auditPluginChange, PluginChangeError } from "./admin";
-import { cleanupRefusal, dropOwnedFunctions, dropOwnedTables, forgetPluginMigrations } from "./data-utils";
+import { cleanupRefusal, dropOwnedFunctions, dropOwnedTables, emptyOwnedTables, forgetPluginMigrations } from "./data-utils";
 import { clearSharedSyncRows } from "./shared-sync";
 import { findPlugin } from "./host";
 import type { CatalogPlugin } from "./list-types";
@@ -59,6 +59,20 @@ export async function describePluginData(env: CloudflareEnv, id: string): Promis
  * Removes an app's tables, its migration records and its plugin records. Only while the app is off and nothing that
  * needs it is on. Refuses for an app whose data other code still reads (`cleanupBlocked`).
  */
+/** Email: every row goes, the tables stay (core and Calendar keep foreign keys into them), so nothing outside the app can hit a missing table. */
+async function emptyAppData(env: CloudflareEnv, actor: { userId: string; surface: string }, id: string, entry: CatalogPlugin, before: PluginDataSummary): Promise<PluginDataSummary & { dropped: string[] }> {
+	const { emptied, remaining, failed } = await emptyOwnedTables(env.DB, entry.tables ?? []);
+	await getDb(env).delete(pluginRecords).where(eq(pluginRecords.pluginId, id));
+	await clearSharedSyncRows(env, id);
+	await auditPluginChange(env, actor.userId, "cleanup", { pluginId: id, surface: actor.surface, emptied, remaining, failed: [...failed.keys()] });
+	if (failed.size) {
+		const first = [...failed.entries()][0];
+		throw new PluginChangeError(`Could not empty ${[...failed.keys()].join(", ")}: ${first[1] instanceof Error ? first[1].message : "database error"}. The rest was removed; try again after fixing this.`, 409);
+	}
+	if (remaining.length) throw new PluginChangeError(`Not finished: ${remaining.join(", ")} still hold rows. Run "Remove data" again to continue.`, 409);
+	return { ...before, tables: before.tables.map((table) => ({ ...table, rows: 0 })), dropped: [] };
+}
+
 export async function cleanupPluginData(env: CloudflareEnv, actor: { userId: string; surface: string }, id: string): Promise<PluginDataSummary & { dropped: string[] }> {
 	const entry = entryOf(id);
 	if (!entry?.tables?.length) throw new PluginChangeError("This plugin keeps no data of its own", 404);
@@ -74,6 +88,7 @@ export async function cleanupPluginData(env: CloudflareEnv, actor: { userId: str
 			throw new PluginChangeError(`Could not remove the stored files (${task.id}): ${error instanceof Error ? error.message : "unknown error"}. Nothing was dropped; try again.`, 409);
 		}
 	}
+	if (entry.dataRemoval === "empty") return emptyAppData(env, actor, id, entry, before);
 	const { dropped, failed } = await dropOwnedTables(db, entry.tables);
 	await dropOwnedFunctions(db, entry.functions ?? []);
 	// With any table gone the baseline has to run again (it repairs a half-removed set).

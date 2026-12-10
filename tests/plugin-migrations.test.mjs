@@ -153,7 +153,31 @@ test("cleanup refuses while the app is on, and for Email", () => {
 	// An app that is not in the build cannot run, so it counts as off.
 	assert.equal(lib.cleanupRefusal(calendar, available, { built: () => false, on: () => true }), null);
 	const email = catalogJson.available.find((plugin) => plugin.id === "app-email");
-	assert.match(lib.cleanupRefusal(email, catalogJson.available, { built: () => true, on: () => false }), /cannot be removed yet/);
+	// Email's data can be removed once it is off: every row goes, the tables stay (other tables hold foreign keys into them).
+	assert.equal(lib.cleanupRefusal(email, catalogJson.available, { built: () => true, on: () => false }), null);
+	assert.match(lib.cleanupRefusal(email, catalogJson.available, { built: () => true, on: (id) => id === "app-email" }), /Turn Email off first/);
+	assert.equal(email.dataRemoval, "empty");
+});
+
+test("emptying keeps the tables, clears every row in chunks and lets foreign keys from other tables go with them", async () => {
+	const { sqlite, db } = database();
+	sqlite.exec("PRAGMA foreign_keys = ON; CREATE TABLE parent (id text PRIMARY KEY); CREATE TABLE child (id text PRIMARY KEY, parent_id text REFERENCES parent(id) ON DELETE cascade); CREATE TABLE outside (id text PRIMARY KEY, parent_id text REFERENCES parent(id) ON DELETE set null);");
+	for (let index = 0; index < 1200; index += 1) sqlite.prepare("INSERT INTO parent (id) VALUES (?)").run(`p${index}`);
+	sqlite.prepare("INSERT INTO child (id, parent_id) VALUES ('c1', 'p1')").run();
+	sqlite.prepare("INSERT INTO outside (id, parent_id) VALUES ('o1', 'p2')").run();
+	// Listed child-last on purpose: the first pass may be refused or cascade, a later one finishes.
+	const result = await lib.emptyOwnedTables(db, ["parent", "child"]);
+	assert.equal(result.failed.size, 0);
+	assert.deepEqual(result.remaining, []);
+	assert.equal(sqlite.prepare("SELECT COUNT(*) AS c FROM parent").get().c, 0);
+	assert.equal(sqlite.prepare("SELECT COUNT(*) AS c FROM child").get().c, 0);
+	assert.deepEqual({ ...sqlite.prepare("SELECT id, parent_id FROM outside").get() }, { id: "o1", parent_id: null });
+	// A small budget stops early and says what is left; running again finishes.
+	for (let index = 0; index < 1200; index += 1) sqlite.prepare("INSERT INTO parent (id) VALUES (?)").run(`q${index}`);
+	const partial = await lib.emptyOwnedTables(db, ["parent"], 2);
+	assert.deepEqual(partial.remaining, ["parent"]);
+	assert.ok(sqlite.prepare("SELECT COUNT(*) AS c FROM parent").get().c > 0);
+	assert.deepEqual((await lib.emptyOwnedTables(db, ["parent"])).remaining, []);
 });
 
 test("cleanup drops the tables and the ledger rows, and a reinstall runs the baseline again", async () => {

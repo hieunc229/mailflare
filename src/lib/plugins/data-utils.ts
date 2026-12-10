@@ -33,6 +33,56 @@ export async function dropOwnedTables(db: D1Database, tables: string[]): Promise
 	return { dropped, failed };
 }
 
+const CHUNK_ROWS = 500;
+
+/**
+ * Deletes every row of the tables, a chunk at a time (D1 and PostgreSQL bound a statement's work), and keeps the tables.
+ * A table whose delete is refused (a foreign key from a table not yet emptied) is tried again after the others, until
+ * nothing more can go. `budget` caps the number of statements so one request stays within a Worker's limits; rows left
+ * when it runs out are reported, and running it again continues.
+ */
+export async function emptyOwnedTables(db: D1Database, tables: string[], budget = 600): Promise<{ emptied: string[]; remaining: string[]; failed: Map<string, unknown> }> {
+	const dialect = dialectOf(db);
+	const quote = (name: string) => quoteIdentifier(dialect, name);
+	const chunkSql = (table: string) =>
+		dialect === "mysql" ? `DELETE FROM ${quote(table)} LIMIT ${CHUNK_ROWS}`
+		: dialect === "postgres" ? `DELETE FROM ${quote(table)} WHERE ctid IN (SELECT ctid FROM ${quote(table)} LIMIT ${CHUNK_ROWS})`
+		: `DELETE FROM ${quote(table)} WHERE rowid IN (SELECT rowid FROM ${quote(table)} LIMIT ${CHUNK_ROWS})`;
+	let pending = [...tables];
+	const emptied: string[] = [];
+	let failed = new Map<string, unknown>();
+	let statements = 0;
+	while (pending.length && statements < budget) {
+		failed = new Map();
+		const left: string[] = [];
+		let progress = false;
+		for (const table of pending) {
+			try {
+				for (;;) {
+					if (statements >= budget) throw new BudgetExhausted();
+					statements += 1;
+					if (!(await db.prepare(chunkSql(table)).run()).meta.changes) break;
+				}
+				emptied.push(table);
+				progress = true;
+			} catch (error) {
+				if (!(error instanceof BudgetExhausted) && isMissingTableError(error)) {
+					emptied.push(table);
+					progress = true;
+				} else {
+					if (!(error instanceof BudgetExhausted)) failed.set(table, error);
+					left.push(table);
+				}
+			}
+		}
+		pending = left;
+		if (!progress) break;
+	}
+	return { emptied, remaining: pending, failed };
+}
+
+class BudgetExhausted extends Error {}
+
 /** PostgreSQL keeps trigger functions after their tables are gone. */
 export async function dropOwnedFunctions(db: D1Database, names: string[]): Promise<void> {
 	if (dialectOf(db) !== "postgres") return;

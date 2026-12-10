@@ -57,6 +57,8 @@ export type CatalogPlugin = {
 	functions?: string[];
 	/** When set, "Remove data" is refused with this text. */
 	cleanupBlocked?: string;
+	/** `empty`: "Remove data" deletes every row and keeps the (empty) tables, because the rest of Mailflare holds foreign keys into them. Default: the tables are dropped. */
+	dataRemoval?: "drop" | "empty";
 };
 
 export type PluginCatalog = { buildId: string; coreVersion: string; preset: string | null; included: string[]; available: CatalogPlugin[] };

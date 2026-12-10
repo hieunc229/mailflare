@@ -3,6 +3,7 @@
  * (insert/select/update, returning, onConflict*, raw sql, batch), the triggers and search.
  * Run with `npm run db:smoke -- <DATABASE_URL> [driver]`; PGlite needs no server (`pglite://memory`).
  */
+import { auditLogs } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { createDb } from "@/db";
 import { bookingEvents, users, domains, mailboxes, messages, calendarEvents, contacts, contactDetails, davCalendarObjects, davCards, davCollections, folders, jmapChanges, appSettings, webhooks, spamTokenStats, spamReputation, mailboxPromotionSettings, emailSuppressions, domainDeliverability } from "@/db/schema";
@@ -34,7 +35,7 @@ import { assertDomainRemovable, assertMxChangeAllowed } from "@/lib/deliverabili
 import { serveMtaStsPolicy } from "@/lib/deliverability/mta-sts-serve";
 import { gzipSync } from "node:zlib";
 import { listTableNames } from "@/db/introspect";
-import { dropOwnedFunctions, dropOwnedTables, forgetPluginMigrations } from "@/lib/plugins/data-utils";
+import { dropOwnedFunctions, dropOwnedTables, emptyOwnedTables, forgetPluginMigrations } from "@/lib/plugins/data-utils";
 import { applyPluginMigrations, getPendingPluginMigrations } from "@/lib/plugins/migrations";
 import catalogJson from "@/plugins/catalog.json";
 
@@ -422,6 +423,32 @@ check("seed rows present", settings?.appName === "Mailflare");
 await db.delete(users).where(eq(users.id, userId));
 const remaining = await db.all<{ n: number }>(sql`SELECT count(*) AS n FROM messages WHERE user_id = ${userId}`);
 check("cascade delete", Number(remaining[0].n) === 0);
+
+// Email's data removed (every row, tables kept) while core tables still point at it (audit_logs holds a mailbox and a message id).
+{
+	const email = (catalogJson as unknown as { available: { id: string; tables?: string[]; dataRemoval?: string }[] }).available.find((plugin) => plugin.id === "app-email")!;
+	check("email removes data by emptying the tables", email.dataRemoval === "empty");
+	const userId2 = `usr_rm_${stamp}`;
+	await db.insert(users).values({ id: userId2, email: `rm${stamp}@example.com`, passwordHash: "x", name: "R" });
+	await db.insert(domains).values({ id: `dom_rm_${stamp}`, userId: userId2, hostname: `rm${stamp}.example.com`, zoneId: "z" });
+	await db.insert(mailboxes).values({ id: `mbx_rm_${stamp}`, userId: userId2, domainId: `dom_rm_${stamp}`, localPart: "me" });
+	await db.insert(messages).values({ id: `msg_rm_${stamp}`, userId: userId2, mailboxId: `mbx_rm_${stamp}`, direction: "inbound", fromAddr: "x@y.z", toAddr: "me@example.com", subject: "Gone soon", textBody: "bye" });
+	await db.insert(calendarEvents).values({ id: `cal_rm_${stamp}`, userId: userId2, mailboxId: `mbx_rm_${stamp}`, title: "Stays", startsAt: new Date(), endsAt: new Date() });
+	await db.insert(auditLogs).values({ id: `aud_rm_${stamp}`, actorUserId: userId2, mailboxId: `mbx_rm_${stamp}`, messageId: `msg_rm_${stamp}`, action: "test" });
+	const result = await emptyOwnedTables(d1, email.tables!);
+	check("email data emptied: every table done, none failed", result.failed.size === 0 && result.remaining.length === 0 && result.emptied.length === email.tables!.length);
+	const afterEmpty = await listTableNames(d1);
+	check("the tables stay, so nothing outside the app meets a missing table", email.tables!.every((table) => afterEmpty.has(table)));
+	check("no mail rows are left", Number((await db.all<{ n: number }>(sql`SELECT count(*) AS n FROM messages`))[0].n) === 0 && Number((await db.all<{ n: number }>(sql`SELECT count(*) AS n FROM mailboxes`))[0].n) === 0);
+	const [audit] = await db.select().from(auditLogs).where(eq(auditLogs.id, `aud_rm_${stamp}`));
+	check("core rows that pointed at it stay, without the pointer", audit?.action === "test" && audit.mailboxId === null && audit.messageId === null);
+	const [event] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, `cal_rm_${stamp}`));
+	check("calendar events stay, without a mailbox", event?.title === "Stays" && event.mailboxId === null);
+	check("accounts and domains are untouched by the removal", (await db.select().from(users).where(eq(users.id, userId2))).length === 1 && (await db.select().from(domains).where(eq(domains.id, `dom_rm_${stamp}`))).length === 1);
+	await db.insert(mailboxes).values({ id: `mbx_rm2_${stamp}`, userId: userId2, domainId: `dom_rm_${stamp}`, localPart: "again" });
+	check("the app works again straight away (no reinstall step)", (await db.select().from(mailboxes).where(eq(mailboxes.id, `mbx_rm2_${stamp}`))).length === 1);
+	await db.delete(users).where(eq(users.id, userId2));
+}
 
 await external.sqlExecutor.close?.();
 const failed = checks.filter(([, ok]) => !ok);

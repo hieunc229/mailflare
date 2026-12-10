@@ -24,6 +24,7 @@ export default definePlugin({
 			{ id: "raw-mail-sweep", name: "Raw mail sweep", schedule: "daily", run: async ({ env, now }) => (await import("./system/lib/email/raw-sweeper")).sweepOrphanedRawMail(env as CloudflareEnv, now) },
 			{ id: "jmap-query-cache-prune", name: "JMAP query cache prune", schedule: "daily", run: async ({ env, now }) => (await import("./jmap/query-cache-store")).pruneJmapQueryCache(env as CloudflareEnv, now) },
 		],
+		"data.cleanup": [{ id: "email-files", run: async ({ env }) => (await import("./system/lib/email/data-cleanup")).removeAllMailFiles(env as CloudflareEnv) }],
 		"account.events": [
 			{ id: "mail-data", event: "user.deleted", handler: async ({ env, userId }) => (await import("@mailflare/plugin-sdk/host/lib/accounts/app-cleanup")).cleanupEmailData(env as CloudflareEnv, userId) },
 		],
