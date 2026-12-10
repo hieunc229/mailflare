@@ -5,6 +5,7 @@ import { pluginRecords } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
 import { auditPluginChange, PluginChangeError } from "./admin";
 import { cleanupRefusal, dropOwnedFunctions, dropOwnedTables, forgetPluginMigrations } from "./data-utils";
+import { clearSharedSyncRows } from "./shared-sync";
 import { findPlugin } from "./host";
 import type { CatalogPlugin } from "./list-types";
 import { getPluginStates, isEnabledIn } from "./state";
@@ -80,6 +81,7 @@ export async function cleanupPluginData(env: CloudflareEnv, actor: { userId: str
 		await forgetPluginMigrations(db, id);
 		await getDb(env).delete(pluginRecords).where(eq(pluginRecords.pluginId, id));
 	}
+	if (dropped.length) await clearSharedSyncRows(env, id);
 	await auditPluginChange(env, actor.userId, "cleanup", { pluginId: id, surface: actor.surface, dropped, failed: [...failed.keys()] });
 	if (failed.size) {
 		const first = [...failed.entries()][0];

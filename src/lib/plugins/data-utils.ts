@@ -47,3 +47,12 @@ export async function forgetPluginMigrations(db: D1Database, pluginId: string): 
 		if (!isMissingTableError(error)) throw error;
 	}
 }
+
+/**
+ * Rows an app keeps in tables the system owns (the DAV change log and collections), which "Remove data" clears with
+ * the app's own tables. After it, a phone that was syncing starts again from an empty collection with a new epoch.
+ */
+export const SHARED_SYNC_ROWS: Record<string, { collectionPrefix: string; kind: "calendar" | "addressbook" }> = {
+	"app-calendar": { collectionPrefix: "cal:", kind: "calendar" },
+	"app-contacts": { collectionPrefix: "card:", kind: "addressbook" },
+};
