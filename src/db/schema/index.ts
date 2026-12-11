@@ -91,8 +91,8 @@ export const domains = sqliteTable(
 			.default("pending"),
 		routingStatus: text("routing_status"),
 		sendingSubdomainTag: text("sending_subdomain_tag"),
-		sendingProvider: text("sending_provider", { enum: ["none", "cloudflare", "resend", "ses"] }).notNull().default("none"),
-		receivingProvider: text("receiving_provider", { enum: ["none", "cloudflare", "resend", "ses"] }).notNull().default("cloudflare"),
+		sendingProvider: text("sending_provider", { enum: ["none", "cloudflare", "resend", "ses", "smtp"] }).notNull().default("none"),
+		receivingProvider: text("receiving_provider", { enum: ["none", "cloudflare", "resend", "ses", "imap"] }).notNull().default("cloudflare"),
 		sendingRequested: bool("sending_requested").notNull().default(false),
 		sendingEnabled: bool("sending_enabled").notNull().default(false),
 		routingEnabled: bool("routing_enabled").notNull().default(false),
@@ -1272,6 +1272,32 @@ export const bookingConfirmationTemplates = sqliteTable("booking_confirmation_te
 	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
 });
 
+/**
+ * A booking a guest made on a public page, kept by Booking itself so it works without Calendar. One row per host
+ * (`group_id` ties the rows of one booking together). Taking a time is one conditional insert over these rows, so
+ * two guests cannot both win; a cancelled row no longer blocks. The event link is cleared if the event is deleted,
+ * the name is kept so the list still reads.
+ */
+export const bookings = sqliteTable(
+	"bookings",
+	{
+		id: text("id").primaryKey(),
+		groupId: text("group_id").notNull(),
+		eventId: text("event_id").references(() => bookingEvents.id, { onDelete: "set null" }),
+		eventName: text("event_name").notNull().default(""),
+		hostId: text("host_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+		startsAt: timestamp("starts_at").notNull(),
+		endsAt: timestamp("ends_at").notNull(),
+		guestName: text("guest_name").notNull(),
+		guestEmail: text("guest_email").notNull(),
+		otherGuests: text("other_guests").notNull().default("[]"),
+		notes: text("notes").notNull().default(""),
+		status: text("status", { enum: ["confirmed", "cancelled"] }).notNull().default("confirmed"),
+		createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+	},
+	(t) => [index("bookings_host_time_idx").on(t.hostId, t.startsAt), index("bookings_group_idx").on(t.groupId)],
+);
+
 export const routingRules = sqliteTable(
 	"routing_rules",
 	{
@@ -1638,7 +1664,7 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Per-user Drive storage cap in bytes; null means unlimited. */
 	driveStorageLimitBytes: integer("drive_storage_limit_bytes"),
 	resendApiKey: text("resend_api_key"),
-	/** JSON: AWS access key, secret and region (see src/lib/aws/config.ts). */
+	/** JSON: AWS access key, secret and region (see packages/plugin-email-ses/src/config.ts). */
 	awsConfig: text("aws_config"),
 	/** JSON: the shared SES inbound resources Mailflare created (bucket, topic, rule set, webhook token). */
 	sesReceiving: text("ses_receiving"),
@@ -1661,7 +1687,7 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Run the update workflow and apply pending migrations automatically (cron). Off by default. */
 	autoUpdate: bool("auto_update").notNull().default(false),
 	/** Release version the cron last dispatched, so it does not dispatch the same one every five minutes. */
-	/** "release": update on a new package.json version; "commit": update on any new upstream commit. */
+	/** "release": update when the source repository publishes a new release; "commit": update on any new upstream commit. */
 	autoUpdateChannel: text("auto_update_channel", { enum: ["release", "commit"] }).notNull().default("release"),
 	autoUpdateDispatchedVersion: text("auto_update_dispatched_version"),
 	/** Largest encoded message (MB) sent with its files attached; bigger files go as download cards. */
@@ -1681,7 +1707,7 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Resend webhook for email.bounced and email.complained; separate from the receiving webhook above. */
 	resendEventsWebhookId: text("resend_events_webhook_id"),
 	resendEventsWebhookSecret: text("resend_events_webhook_secret"),
-	/** JSON: the SNS topic, URL token and SES identities that feed bounces and complaints (see src/lib/deliverability/ses-feed.ts). */
+	/** JSON: the SNS topic, URL token and SES identities that feed bounces and complaints (see packages/plugin-email-ses/src/feed.ts). */
 	sesFeedback: text("ses_feedback"),
 	updatedAt: timestamp("updated_at")
 		.notNull()
@@ -1926,6 +1952,60 @@ export const importJobs = sqliteTable("import_jobs", {
 	finishedAt: timestamp("finished_at"),
 }, (t) => [index("import_jobs_user_idx").on(t.userId, t.createdAt), index("import_jobs_status_idx").on(t.status, t.updatedAt)]);
 
+/** Runtime state of a plugin: whether it runs, and the admin's explicit wish to have it in or out of the build. */
+export const pluginStates = sqliteTable("plugin_states", {
+	pluginId: text("plugin_id").primaryKey(),
+	enabled: bool("enabled").notNull().default(true),
+	/** The version whose install hook last ran. */
+	installedVersion: text("installed_version"),
+	choice: text("choice", { enum: ["install", "remove"] }),
+	choiceBy: text("choice_by"),
+	choiceSurface: text("choice_surface"),
+	choiceAt: timestamp("choice_at"),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
+/** Generic storage for plugins that do not need their own tables. `id` is `<plugin>/<collection>/<record>`. */
+export const pluginRecords = sqliteTable("plugin_records", {
+	id: text("id").primaryKey(),
+	pluginId: text("plugin_id").notNull(),
+	collection: text("collection").notNull(),
+	recordId: text("record_id").notNull(),
+	data: text("data").notNull(),
+	indexKey: text("index_key"),
+	sortValue: integer("sort_value"),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [
+	index("plugin_records_key_idx").on(t.pluginId, t.collection, t.indexKey, t.sortValue),
+	index("plugin_records_sort_idx").on(t.pluginId, t.collection, t.sortValue),
+]);
+
+/**
+ * A video room made for a calendar event by the Calls app. `request_id` is chosen by the caller and survives
+ * retries, so asking again after a time-out finds this row instead of making a second room. `event_id` is not a
+ * foreign key: the room stays readable (and can be cancelled again) if its event is gone.
+ */
+export const meetingLinks = sqliteTable("meeting_links", {
+	id: text("id").primaryKey(),
+	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+	eventId: text("event_id").notNull(),
+	requestId: text("request_id").notNull(),
+	provider: text("provider").notNull(),
+	providerRoomId: text("provider_room_id"),
+	joinUrl: text("join_url"),
+	status: text("status", { enum: ["pending", "ready", "failed", "cancelled"] }).notNull().default("pending"),
+	error: text("error"),
+	/** The event's invitations wait for the room: set when creating it failed, cleared once they went out. */
+	invitesHeld: bool("invites_held").notNull().default(false),
+	startsAt: timestamp("starts_at").notNull(),
+	endsAt: timestamp("ends_at").notNull(),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [
+	uniqueIndex("meeting_links_request_idx").on(t.userId, t.requestId),
+	index("meeting_links_event_idx").on(t.eventId),
+]);
+
 export const schema = {
 	users,
 	domains,
@@ -1970,6 +2050,9 @@ export const schema = {
 	agentConversations,
 	agentChatMessages,
 	mcpCredentials,
+	pluginStates,
+	pluginRecords,
+	meetingLinks,
 	agentJobs,
 	agentDraftMetadata,
 	agentSendApprovals,

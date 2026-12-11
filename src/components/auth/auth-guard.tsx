@@ -37,7 +37,7 @@ export function AuthGuard({ children, mode = "protected", requireMailbox, requir
 				const data = response;
 				if (data.user?.id) saveUserTimeZonePreference(data.user.id, data.user.timeZone ?? null);
 				if (mode === "public") {
-					if (!allowAuthenticated) router.replace("/inbox");
+					if (!allowAuthenticated) router.replace("/");
 					return;
 				}
 
@@ -47,12 +47,12 @@ export function AuthGuard({ children, mode = "protected", requireMailbox, requir
 				}
 
 				if (pathname === "/setup" && data.isSetup === true) {
-					router.replace("/inbox");
+					router.replace("/");
 					return;
 				}
 
 				if (requireRole && data.user?.role !== requireRole) {
-					router.replace("/inbox");
+					router.replace("/");
 					return;
 				}
 
@@ -63,7 +63,7 @@ export function AuthGuard({ children, mode = "protected", requireMailbox, requir
 
 				if ((requireFeature === "calendar" && data.user?.calendarEnabled === false)
 					|| (requireFeature === "drive" && data.user?.driveEnabled === false)) {
-					router.replace("/inbox");
+					router.replace("/");
 					return;
 				}
 

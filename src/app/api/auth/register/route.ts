@@ -18,6 +18,8 @@ import { readJsonBody } from "@/lib/http/request";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import { getDomainProvisioningError } from "@/lib/domains/errors";
+import { runAccountSetup } from "@/lib/registers/account-setup";
+import { isAppAvailable } from "@/lib/apps/availability";
 import { ensureBookingUsername } from "@/lib/booking/username";
 
 export async function POST(request: Request) {
@@ -86,40 +88,67 @@ export async function POST(request: Request) {
 	// abort registration (an unmigrated schema, a dead D1 binding) also stop the
 	// domain row from ever being written, which is exactly when the orphaned zone
 	// config would go unnoticed.
-	let changes: DomainProvisioningChanges | null = null;
-	try {
-		await ensureBookingUsername(env, userId, email);
-		const added = await addDomainForUser(env, userId, domainName, {
-			enableRouting: true,
-			enableSending: firstRunParsed.data.enableSending ?? true,
-			replaceMxRecords: firstRunParsed.data.replaceMxRecords,
-			skipDns: firstRunParsed.data.skipDns,
-		});
-		const domain = added.domain;
-		changes = added.changes;
-		// No Worker route where this installation cannot receive through Cloudflare.
-		if (domain.receivingProvider !== "none") {
-			await ensureEmailRoutingRuleToWorker(env, domain.zoneId, email);
-			changes.createdAddressRules.push(email);
-		}
-		const mailboxId = newId("mbx");
-		await db.insert(mailboxes).values({
-			id: mailboxId,
-			userId,
-			domainId: domain.id,
-			localPart: username,
-			displayName: name,
-		});
-		await ensureMailboxDomainRouting(env, db, { id: mailboxId, domainId: domain.id, localPart: username, useAllDomains: true });
-	} catch (err) {
-		if (changes) await rollbackDomainProvisioning(env, changes);
+	const state: { changes: DomainProvisioningChanges | null; domain?: Awaited<ReturnType<typeof addDomainForUser>>["domain"] } = { changes: null };
+	const setup = await runAccountSetup(
+		[
+			{
+				owner: "app-booking",
+				id: "booking-username",
+				run: async () => {
+					await ensureBookingUsername(env, userId, email);
+				},
+			},
+			{
+				owner: "core",
+				id: "domain",
+				run: async () => {
+					const added = await addDomainForUser(env, userId, domainName, {
+						enableRouting: true,
+						enableSending: firstRunParsed.data.enableSending ?? true,
+						replaceMxRecords: firstRunParsed.data.replaceMxRecords,
+						skipDns: firstRunParsed.data.skipDns,
+					});
+					state.changes = added.changes;
+					state.domain = added.domain;
+				},
+				undo: async () => {
+					if (state.changes) await rollbackDomainProvisioning(env, state.changes);
+				},
+			},
+			{
+				owner: "app-email",
+				id: "personal-mailbox",
+				run: async () => {
+					// With the Email app off the account has no mailbox, and that is not an error.
+					if (!(await isAppAvailable(env, "app-email"))) return;
+					const domain = state.domain!;
+					// No Worker route where this installation cannot receive through Cloudflare.
+					if (domain.receivingProvider !== "none") {
+						await ensureEmailRoutingRuleToWorker(env, domain.zoneId, email);
+						state.changes!.createdAddressRules.push(email);
+					}
+					const mailboxId = newId("mbx");
+					await db.insert(mailboxes).values({
+						id: mailboxId,
+						userId,
+						domainId: domain.id,
+						localPart: username,
+						displayName: name,
+					});
+					await ensureMailboxDomainRouting(env, db, { id: mailboxId, domainId: domain.id, localPart: username, useAllDomains: true });
+				},
+			},
+		],
+		state,
+	);
+	if (!setup.ok) {
 		try {
 			// The domain row cascades with the user.
 			await db.delete(users).where(eq(users.id, userId));
 		} catch (cleanupError) {
 			console.warn("Failed to remove the partial user after registration failure", cleanupError);
 		}
-		const failure = getDomainProvisioningError(err, "Domain setup failed", 502);
+		const failure = getDomainProvisioningError(setup.failed!.error, "Domain setup failed", 502);
 		return NextResponse.json(
 			{ error: failure.message, code: failure.code },
 			{ status: failure.status },

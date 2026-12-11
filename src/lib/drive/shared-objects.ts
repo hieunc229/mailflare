@@ -1,6 +1,7 @@
 import { inArray } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import { driveItems, messageAttachments } from "@/db/schema";
+import { isMissingTableError } from "@/lib/database-errors";
 
 const KEY_CHUNK = 90;
 
@@ -27,10 +28,15 @@ export async function findReferencedKeys(
 	for (let index = 0; index < unique.length; index += KEY_CHUNK) {
 		const chunk = unique.slice(index, index + KEY_CHUNK);
 		// Excluded ids are dropped in memory: binding them too would pass D1's 100-parameter limit.
+		// Drive owns its table: after "Remove data" there are no Drive items, so nothing references the key from there.
 		const itemRows = await db
 			.select({ id: driveItems.id, key: driveItems.r2Key })
 			.from(driveItems)
-			.where(inArray(driveItems.r2Key, chunk));
+			.where(inArray(driveItems.r2Key, chunk))
+			.catch((error) => {
+				if (isMissingTableError(error)) return [];
+				throw error;
+			});
 		const attachmentRows = await db
 			.select({ id: messageAttachments.id, key: messageAttachments.r2Key })
 			.from(messageAttachments)

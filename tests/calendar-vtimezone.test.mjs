@@ -9,7 +9,7 @@ import { build } from "esbuild";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "mailflare-vtimezone-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
-await build({ entryPoints: [join(root, "src/lib/calendar/vtimezone.ts")], outfile: join(dir, "v.mjs"), bundle: true, platform: "node", format: "esm", tsconfig: join(root, "tsconfig.json"), logLevel: "silent" });
+await build({ entryPoints: [join(root, "packages/plugin-app-calendar/src/system/lib/calendar/vtimezone.ts")], outfile: join(dir, "v.mjs"), bundle: true, platform: "node", format: "esm", tsconfig: join(root, "tsconfig.json"), logLevel: "silent" });
 const { buildVtimezone } = await import(pathToFileURL(join(dir, "v.mjs")).href);
 
 const dates = (lines) => lines.filter((line) => line.startsWith("RDATE:")).flatMap((line) => line.slice(6).split(","));

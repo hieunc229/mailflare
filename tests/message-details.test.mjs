@@ -13,7 +13,7 @@ after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({
 	stdin: {
 		contents: [
-			`export { getOriginalSender, getReplyToEntries, getSenderWarning, hasFailingAuthenticationCheck, hasPassingAuthenticationCheck, hasSenderNameAddressMismatch, isReplyToDifferent } from "./src/components/messages/message-details-utils";`,
+			`export { getOriginalSender, getReplyToEntries, getSenderWarning, hasFailingAuthenticationCheck, hasPassingAuthenticationCheck, hasSenderNameAddressMismatch, isReplyToDifferent } from "./packages/plugin-app-email/src/system/components/messages/message-details-utils";`,
 		].join("\n"),
 		resolveDir: root,
 		loader: "ts",

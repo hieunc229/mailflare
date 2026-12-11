@@ -109,14 +109,14 @@ test("the identity write is keyed by mailbox id, not by owner and type", () => {
 });
 
 test("the mailbox routes gate the account name on the identity check", () => {
-	const detail = read("src/app/api/mailboxes/[id]/route.ts");
+	const detail = read("packages/plugin-app-email/src/routes/mailboxes/[id]/route.ts");
 	assert.match(detail, /tracksAccountIdentity\(existing, existing\.ownerEmail\) && "displayName" in parsed\.data/);
 	assert.ok(
 		!/existing\.type === "personal" && "displayName" in parsed\.data/.test(detail),
 		"PATCH must not treat every personal mailbox as the account identity",
 	);
 
-	const list = read("src/app/api/mailboxes/route.ts");
+	const list = read("packages/plugin-app-email/src/routes/mailboxes/route.ts");
 	assert.match(list, /tracksAccountIdentity\(mailbox, user\.email\)/);
 	assert.ok(
 		!/mailbox\.type === "personal"\n?\s*\? \{ displayName: user\.name/.test(list),
@@ -132,7 +132,7 @@ test("outgoing mail and message lists use the mailbox's own name", () => {
 		"every personal mailbox would send under the account owner's name",
 	);
 
-	const messages = read("src/app/api/messages/route.ts");
+	const messages = read("packages/plugin-app-email/src/routes/messages/route.ts");
 	assert.match(messages, /tracksAccountIdentity\(mailbox, user\.email\)/);
 });
 

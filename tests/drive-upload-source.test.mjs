@@ -22,7 +22,7 @@ const stubAuthClient = {
 	},
 };
 await build({
-	entryPoints: { u: join(root, "src/app/(drive)/drive-upload.ts") },
+	entryPoints: { u: join(root, "src/lib/drive-client/drive-upload.ts") },
 	outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent",
 	alias: { "@": join(root, "src") }, plugins: [stubAuthClient],
 });

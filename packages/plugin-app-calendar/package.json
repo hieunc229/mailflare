@@ -1,0 +1,53 @@
+{
+  "name": "@mailflare/plugin-app-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./routes": "./src/routes.ts",
+    "./pages": "./src/pages.tsx"
+  },
+  "mailflare": {
+    "id": "app-calendar",
+    "name": "Calendar",
+    "description": "Calendar, invitations, feeds and reminders.",
+    "kind": "app",
+    "legacy": true,
+    "defaultEnabled": true,
+    "requires": {},
+    "uses": {
+      "app-email": "^1.0.0",
+      "app-calls": "^1.0.0"
+    },
+    "mailflare": ">=0.5.0",
+    "capabilities": [],
+    "tables": [
+      "calendar_event_overrides",
+      "calendar_events",
+      "calendar_invite_tombstones",
+      "calendar_occurrence_responses",
+      "dav_calendar_objects"
+    ],
+    "app": {
+      "href": "/calendar",
+      "labelKey": "account.calendar",
+      "icon": "CalendarDays",
+      "order": 20,
+      "account": "calendarEnabled",
+      "routes": [
+        "calendar",
+        "import/calendar",
+        "agent/calendar-confirmation"
+      ],
+      "pages": [
+        "/calendar"
+      ]
+    },
+    "sdk": "^1.0.0",
+    "isolated": true
+  },
+  "dependencies": {
+    "@mailflare/plugin-sdk": "*"
+  }
+}

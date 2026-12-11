@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { AlertCircle, BellRing, ChevronUp, Eye, EyeOff, FileText, Link2, Loader2, Maximize2, Minimize2, Minus, Paperclip, Pencil, Trash2, X } from "@/components/icons";
+import { AlertCircle, BellRing, ChevronUp, FileText, Link2, Loader2, Maximize2, Minimize2, Minus, Paperclip, Pencil, Trash2, X } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,8 @@ import { SendReview } from "@/components/agent/send-review";
 import type { ReviewSnapshot } from "@/components/agent/send-review-types";
 import { useIsMobile } from "@/components/sidebar-mobile-utils";
 import { useSheetViewport } from "./use-sheet-viewport";
-import { useTrackOpens } from "./use-track-opens";
+import { ComposePluginToolbar } from "@/plugins/compose-toolbar";
+import type { ComposePluginOptions } from "@/plugins/types";
 import { FollowUpMenu } from "@/components/follow-ups/follow-up-menu";
 import { followUpOptionKey } from "@/components/follow-ups/follow-up-client-utils";
 import { formatScheduledSendTime } from "@/components/messages/scheduled-send-utils";
@@ -102,7 +103,7 @@ export function ComposeForm({
 	const [loadingDraft, setLoadingDraft] = useState(false);
 	const [deletingDraft, setDeletingDraft] = useState(false);
 	const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
-	const [trackOpens, setTrackOpens] = useTrackOpens();
+	const [pluginOptions, setPluginOptions] = useState<ComposePluginOptions>({});
 	const [followUpDays, setFollowUpDays] = useState<number | null>(null);
 	const [loadedDraftMailboxId, setLoadedDraftMailboxId] = useState<string | null>(null);
 	const [loadedDraftFrom, setLoadedDraftFrom] = useState<string | null>(null);
@@ -483,7 +484,7 @@ export function ComposeForm({
 				draftId: currentDraftId,
 				scheduledAt,
 				undoSend: true,
-				trackOpens,
+				pluginOptions,
 				followUpDays,
 			}));
 			res = await authFetch("/api/send", { method: "POST", ...prepared });
@@ -1111,21 +1112,7 @@ export function ComposeForm({
 									<Paperclip className="h-4 w-4" />
 								</button>
 							</Tooltip>
-							<Tooltip label={trackOpens ? t("compose.trackOpensOn") : t("compose.trackOpensOff")}>
-								<button
-									type="button"
-									aria-label={t("compose.trackOpens")}
-									aria-pressed={trackOpens}
-									onClick={() => setTrackOpens(!trackOpens)}
-									disabled={loading || loadingDraft}
-									className={cn(
-										"rounded-md p-1.5 hover:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
-										trackOpens ? "text-blue-600 hover:text-blue-700" : "text-neutral-500 hover:text-neutral-900",
-									)}
-								>
-									{trackOpens ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-								</button>
-							</Tooltip>
+							<ComposePluginToolbar options={pluginOptions} onChange={setPluginOptions} disabled={loading || loadingDraft} />
 							<Tooltip label={followUpDays ? t("followUp.remindOn", { when: t(followUpOptionKey(followUpDays)) }) : t("followUp.remindMe")}>
 								<FollowUpMenu
 									disabled={loading || loadingDraft}

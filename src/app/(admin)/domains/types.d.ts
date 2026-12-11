@@ -4,8 +4,8 @@ export type { DomainPlatform };
 
 export type ProviderCopy = { titleKey: import("@/lib/i18n/types").TranslationKey; descriptionKey: import("@/lib/i18n/types").TranslationKey };
 
-export type SendingProvider = "none" | "cloudflare" | "resend" | "ses";
-export type ReceivingProvider = "none" | "cloudflare" | "resend" | "ses";
+export type SendingProvider = "none" | "cloudflare" | "resend" | "ses" | "smtp";
+export type ReceivingProvider = "none" | "cloudflare" | "resend" | "ses" | "imap";
 
 export type Domain = {
 	id: string;
@@ -79,6 +79,8 @@ export type DomainDnsView = {
 export type DomainDnsCache = Record<string, { domain: Domain; dns: DomainDnsView }>;
 
 export type DomainDnsDetailsProps = {
+	/** The Email app is off: show only the domain and its status, no mail settings or records. */
+	mailOff?: boolean;
 	platform: DomainPlatform;
 	domain: Domain;
 	dns: DomainDnsView;

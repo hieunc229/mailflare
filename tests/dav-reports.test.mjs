@@ -465,7 +465,8 @@ test("a large first sync costs a handful of statements", async (t) => {
 	stats.queries = 0;
 	const text = await (await report(env, CAL, key, `<A:sync-collection ${NS}><A:sync-token/><A:sync-level>1</A:sync-level><A:prop><A:getetag/></A:prop></A:sync-collection>`, "0")).text();
 	assert.equal((text.match(/<D:getetag>/g) ?? []).length, 1500);
-	assert.ok(stats.queries <= 12, `statements: ${stats.queries}`);
+	// One of them reads the app switches (plugin_states) that gate the calendar area.
+	assert.ok(stats.queries <= 13, `statements: ${stats.queries}`);
 });
 
 test("auth comes before parsing; bodies are bounded; unknown reports are refused", async (t) => {

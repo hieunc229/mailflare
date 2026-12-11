@@ -1,7 +1,7 @@
 "use client";
 
-import { ContactsPage } from "@/components/contacts/contacts-page";
+import { AppPage } from "@/plugins/app-pages";
 
 export default function ContactsRoutePage() {
-	return <ContactsPage />;
+	return <AppPage app="app-contacts" page="contacts" />;
 }

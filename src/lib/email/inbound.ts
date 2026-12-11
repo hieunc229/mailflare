@@ -1,4 +1,6 @@
+import { isEmailAppOn } from "@/lib/apps/mail-app";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { emitAfterReceive } from "@/lib/plugins/host";
 import { getDb } from "@/db";
 import { messages, outboundJobs, users } from "@/db/schema";
 import { newId } from "@/lib/ids";
@@ -18,6 +20,7 @@ import { getMailboxAccessLevel, getMessageWithAccess } from "@/lib/mailboxes/acc
 import { listMessageAttachments, storeMessageAttachments } from "@/lib/email/attachments";
 import { getMessageThreadForAnchor } from "@/lib/email/thread-view";
 import { registerInboundInvite } from "@/lib/calendar/invite-store";
+import { isMissingTableError } from "@/lib/database-errors";
 import { inboundAttachmentLimitReason } from "@/lib/email/inbound-attachments";
 import { inboundMessageId } from "@/lib/email/inbound-id";
 import { extractUnsubscribeLinkFromBody, extractUnsubscribeUrlFromRaw, getUnsubscribeUrlFromRawR2Key } from "@/lib/email/unsubscribe";
@@ -58,6 +61,11 @@ export async function processInboundMessage(
 	payload: InboundQueueMessage,
 	options: { reportBudget?: BatchBudget } = {},
 ): Promise<void> {
+	// Mail queued before the Email app was switched off is dropped once, never retried.
+	if (!(await isEmailAppOn(env))) {
+		await env.BUCKET.delete(payload.rawR2Key).catch(() => undefined);
+		return;
+	}
 	const db = getDb(env);
 	// DMARC aggregate reports bypass mailboxes entirely (see report-address.ts); they are parsed into stats and discarded.
 	const reportTarget = await matchReportAddress(env, payload.to);
@@ -251,7 +259,12 @@ export async function processInboundMessage(
 		if (!inserted.length) return;
 		await storeMessageAttachments(env, messageId, parsed.attachments);
 		if (status !== "spam" && status !== "trash") {
-			await registerInboundInvite(env, { userId: decision.mailbox.userId, mailboxId: decision.mailbox.mailboxId, messageId, senderAddress: fromAddr, attachments: parsed.attachments });
+			try {
+				await registerInboundInvite(env, { userId: decision.mailbox.userId, mailboxId: decision.mailbox.mailboxId, messageId, senderAddress: fromAddr, attachments: parsed.attachments });
+			} catch (error) {
+				// Calendar owns the invitation tables; after its data was removed an invitation is just a message.
+				if (!isMissingTableError(error)) throw error;
+			}
 		}
 		if (spamAnalysis) {
 			try {
@@ -270,6 +283,8 @@ export async function processInboundMessage(
 		await db.delete(messages).where(eq(messages.id, messageId));
 		throw error;
 	}
+
+	await emitAfterReceive(env, { messageId, mailboxId: decision.mailbox.mailboxId });
 
 	// A returned message is still delivered to the mailbox; recording its failed recipients is best effort.
 	try {

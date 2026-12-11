@@ -22,6 +22,7 @@ import {
 import type { DomainItemCardProps } from "./types";
 import { defaultReceivingCopy } from "./platform-utils";
 import { useProviderChecks } from "./use-provider-checks";
+import { useVisibleApps } from "@/plugins/use-visible-apps";
 
 const menuItemClass = "flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-neutral-700 outline-none hover:bg-neutral-100 focus:bg-neutral-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
 
@@ -68,6 +69,9 @@ export default function DomainItemCard({
   const { t } = useLanguage();
   const auth = dns?.auth;
   const provider = useProviderChecks(item);
+  // Without the Email app a domain is only a domain: no mail badges, checks or settings. Unknown counts as on.
+  const apps = useVisibleApps();
+  const mailOff = apps !== null && !apps.some((app) => app.id === "app-email");
   // Off Workers, or on a manual zone, only the published MX says whether mail can arrive.
   const byMx = platform.runtime !== "cloudflare" || item.zoneId === "manual";
   const routingOk = byMx ? auth?.mx === "ok" : item.routingEnabled;
@@ -127,7 +131,7 @@ export default function DomainItemCard({
               <StatusIcon ok={item.status === "active"} className="h-3 w-3" />
               {item.status === "active" ? t("dns.status.active") : item.status === "pending" ? t("dns.status.pending") : item.status}
             </Badge>
-            {item.receivingProvider === "cloudflare" ? (
+            {mailOff ? null : item.receivingProvider === "cloudflare" ? (
               <Badge
                 variant={routingOk ? "success" : "warning"}
                 className="gap-1"
@@ -145,7 +149,7 @@ export default function DomainItemCard({
                 {t("domains.badge.receivingVia", { provider: item.receivingProvider === "ses" ? "Amazon SES" : "Resend" })}
               </Badge>
             )}
-            {item.sendingProvider === "resend" || item.sendingProvider === "ses" ? (
+            {mailOff ? null : item.sendingProvider === "resend" || item.sendingProvider === "ses" ? (
               <Badge variant={statusVariant(provider.sendingReady)} className="gap-1">
                 {provider.sendingReady !== null && <StatusIcon ok={provider.sendingReady} className="h-3 w-3" />}
                 {t("domains.badge.sendingVia", { provider: item.sendingProvider === "ses" ? "Amazon SES" : "Resend" })}
@@ -166,7 +170,7 @@ export default function DomainItemCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            {rowChecks.map((check, index) => (
+            {(mailOff ? [] : rowChecks).map((check, index) => (
               <Fragment key={check.id}>
                 {index > 0 && <span className="text-neutral-300">|</span>}
                 <span className="flex items-center gap-1 text-neutral-500" title={check.title}>
@@ -199,6 +203,7 @@ export default function DomainItemCard({
           <DomainDnsDetails
             domain={item}
             dns={dnsDetails}
+            mailOff={mailOff}
             platform={platform}
             onRecheck={() => onRecheckAll(item.id)}
             recheckVersion={recheckVersion}

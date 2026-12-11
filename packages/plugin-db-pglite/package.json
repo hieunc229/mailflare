@@ -1,0 +1,32 @@
+{
+	"name": "@mailflare/plugin-db-pglite",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./driver": "./src/driver.ts"
+	},
+	"mailflare": {
+		"id": "db-pglite",
+		"name": "PGlite",
+		"description": "In-process PostgreSQL for the self-hosted server.",
+		"kind": "database",
+		"driver": "pglite",
+		"legacy": true,
+		"requires": [],
+		"mailflare": ">=0.1.0",
+		"capabilities": []
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*"
+	},
+	"peerDependencies": {
+		"@electric-sql/pglite": "^0.5.11"
+	},
+	"peerDependenciesMeta": {
+		"@electric-sql/pglite": {
+			"optional": true
+		}
+	}
+}

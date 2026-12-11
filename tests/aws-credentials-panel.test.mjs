@@ -89,7 +89,7 @@ await build({
 
 const { renderPanel, requestJson, ApiError } = await import(pathToFileURL(outfile).href);
 const en = JSON.parse(readFileSync(join(root, "src/lib/i18n/en.json"), "utf8"));
-const AWS_IAM_POLICY_SOURCE = readFileSync(join(root, "src/lib/aws/validate.ts"), "utf8");
+const AWS_IAM_POLICY_SOURCE = readFileSync(join(root, "packages/plugin-email-ses/src/validate.ts"), "utf8");
 
 /** Answers the panel's calls from a queue of canned responses, recording what it was asked. */
 function stubApi(responses) {
@@ -165,7 +165,7 @@ test("a successful save keeps the credentials row and drops the refusal block", 
 });
 
 test("the admin API answers a refused save with the policy it tells the admin to attach", async () => {
-	const route = readFileSync(join(root, "src/app/api/admin/aws/route.ts"), "utf8");
+	const route = readFileSync(join(root, "packages/plugin-email-ses/src/routes.ts"), "utf8");
 	const refusal = route.slice(route.indexOf("!report.sending && !report.receiving"));
 	assert.match(refusal, /policy: AWS_IAM_POLICY/, "the 400 body carries the policy");
 	assert.match(AWS_IAM_POLICY_SOURCE, /export const AWS_IAM_POLICY = \{/, "the policy the route sends is the one validate.ts defines");

@@ -1,5 +1,5 @@
 import { contentTypeForName, folderPrefixes, MAX_IMPORT_FOLDERS, NESTED_TOO_DEEPLY } from "../drive/import-utils";
-import type { DriveUploadSource } from "@/app/(drive)/drive-upload";
+import type { DriveUploadSource } from "@/lib/drive-client/drive-upload";
 import type { DriveFile } from "./takeout-data-types";
 import type { DrivePostResult, DriveRunDeps, DriveRunSettings, DriveRunSummary } from "./takeout-drive-types";
 import { createZipPartReader, openZipEntry } from "./zip-utils";

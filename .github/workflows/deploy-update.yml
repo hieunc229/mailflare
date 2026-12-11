@@ -15,7 +15,7 @@ jobs:
   update:
     runs-on: ubuntu-latest
     env:
-      UPDATE_SOURCE_REPOSITORY: ${{ vars.UPDATE_SOURCE_REPOSITORY || 'hieunc229/mailflare' }}
+      UPDATE_SOURCE_REPOSITORY: ${{ vars.UPDATE_SOURCE_REPOSITORY || 'coworkinc/mailflare' }}
 
     steps:
       - name: Check update token
@@ -72,7 +72,16 @@ jobs:
 
           # Keep the installation repository's commit history while replacing
           # its complete tracked tree with the target upstream tree.
+          # The config file is the installation's own (which plugins are built, and at which release); upstream's copy is
+          # only a starting point, so the replacement would overwrite it. Keep the installation's copy across the update.
+          if git cat-file -e "HEAD:mailflare.config.json" 2>/dev/null; then
+            git show "HEAD:mailflare.config.json" > "${RUNNER_TEMP}/mailflare.config.json"
+          fi
           git read-tree --reset -u "${upstream_ref}"
+          if [ -f "${RUNNER_TEMP}/mailflare.config.json" ]; then
+            cp "${RUNNER_TEMP}/mailflare.config.json" mailflare.config.json
+            git add mailflare.config.json
+          fi
           if git diff --cached --quiet; then
             echo "Repository is already up to date."
             exit 0

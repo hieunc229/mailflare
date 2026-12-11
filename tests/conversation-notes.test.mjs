@@ -55,10 +55,10 @@ const mcpMocks = {
 		}
 		export const createMcpHandler = (factory) => factory();
 	`,
-	"@/lib/agent/tools": `export const EMAIL_TOOL_NAMES = []; export const emailToolDescriptions = { edit_draft: "" }; export const emailToolSchemas = { edit_draft: { shape: {} } }; export const runEmailTool = () => { throw new Error("not under test"); };`,
+	"@/lib/agent/tools": `export const ownMessage = () => {}; export const requireAccess = () => {}; export const EMAIL_TOOL_NAMES = []; export const emailToolDescriptions = { edit_draft: "" }; export const emailToolSchemas = { edit_draft: { shape: {} } }; export const runEmailTool = () => { throw new Error("not under test"); };`,
 	"@/lib/agent/edit-draft": `export const editAgentDraft = () => { throw new Error("not under test"); };`,
 	"@/lib/agent/approvals/utils": `export const requestAgentSend = () => { throw new Error("not under test"); }; export const getAgentSendRequest = () => { throw new Error("not under test"); }; export const confirmAgentSend = () => { throw new Error("not under test"); };`,
-	"@/lib/email/scheduled": `export const cancelScheduledSend = () => { throw new Error("not under test"); }; export const getScheduledTime = () => { throw new Error("not under test"); };`,
+	"@/lib/email/scheduled": `export const scheduledMessageCondition = () => undefined; export const cancelScheduledSend = () => { throw new Error("not under test"); }; export const getScheduledTime = () => { throw new Error("not under test"); };`,
 	"@/lib/calendar/tools": `export const CALENDAR_TOOL_NAMES = []; export const calendarToolDescriptions = {}; export const calendarToolSchemas = {}; export const calendarToolScope = () => "mcp:calendar-read"; export const runCalendarTool = () => { throw new Error("not under test"); };`,
 	"./admin-tools": `export const registerAdminMcpTools = () => {};`,
 };
@@ -276,7 +276,7 @@ test("an MCP key with only mcp:read can list notes but cannot write them", async
 	addMessage("m1");
 	const own = await conversation(owner, "m1");
 	const note = await notes.addConversationNote(db, own, owner.id, { html: "<p>x</p>" });
-	const server = mcp.createMailflareMcpHandler(env, { keyId: "key", user: reader, scopes: ["mcp:read"], mailboxIds: ["support"] }, "http://localhost", "");
+	const server = await mcp.createMailflareMcpHandler(env, { keyId: "key", user: reader, scopes: ["mcp:read"], mailboxIds: ["support"] }, "http://localhost", "");
 	const call = async (name, args) => {
 		const result = await server.tools.get(name)(args);
 		return { data: JSON.parse(result.content[0].text), isError: !!result.isError };

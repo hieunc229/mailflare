@@ -12,7 +12,7 @@ import { getDatabaseConfig } from "@/db/with-database";
 import { openExternalDatabase } from "@/db/external";
 import { applyPendingMigrations } from "@/lib/migrations/service";
 import { requestAgentSend } from "@/lib/agent/approvals/utils";
-import { approveAgentSend } from "@/lib/mcp/approve-send";
+import { approveAgentSend } from "../packages/plugin-app-email/src/tools/approve-send";
 import type { McpPrincipal } from "@/lib/mcp/types";
 
 const checks: Array<[string, boolean]> = [];

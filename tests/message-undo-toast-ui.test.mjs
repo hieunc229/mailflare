@@ -30,7 +30,7 @@ await build({
 			import { createRoot } from "react-dom/client";
 			import { act } from "react";
 			import { LanguageProvider } from "@/components/language-provider";
-			import { UndoToasts } from "@/components/messages/undo-toasts";
+			import { UndoToasts } from "./packages/plugin-app-email/src/system/components/messages/undo-toasts";
 			import * as store from "@/lib/messages/actions/undo-store";
 			export { MessageActionRequestError } from "@/lib/messages/actions/client";
 			export { act };
@@ -205,7 +205,7 @@ test("live regions stay mounted while empty and applied actions announce politel
 	assert.ok(card.querySelector(`#${describedBy}`));
 });
 
-test("the stack anchors at the bottom left, clears the mobile compose button and is keyboard reachable", async (t) => {
+test("the stack sits at the top on phones, at the bottom left on desktop, and is keyboard reachable", async (t) => {
 	const app = await mount(t);
 	await act(async () => show());
 	await ui.flush();
@@ -216,8 +216,10 @@ test("the stack anchors at the bottom left, clears the mobile compose button and
 	const classes = region.className;
 	assert.match(classes, /z-30/);
 	assert.match(classes, /md:\[inset-inline-start:1\.5rem\]/);
-	assert.match(classes, /bottom-\[max\(5rem/);
-	assert.match(classes, /env\(safe-area-inset-bottom/);
+	// Phones: full width under the status bar, above the compose button and the open dialogs. Desktop: bottom left.
+	assert.match(classes, /top-\[max\(0\.75rem,env\(safe-area-inset-top/);
+	assert.match(classes, /max-md:z-\[500\]/);
+	assert.match(classes, /md:bottom-6/);
 
 	const close = app.container.querySelector('button[aria-label="Dismiss"]');
 	assert.match(close.className, /h-6/);

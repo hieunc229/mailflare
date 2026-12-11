@@ -1,0 +1,42 @@
+# Apps and plugins
+
+Mailflare is made of **apps** (Email, Calendar, Booking, Drive, Contacts, Calls) and **plugins** (mail providers, database and storage drivers, read receipts). An administrator can switch an app off without breaking the others.
+
+## Admin → Plugins
+
+Only the primary administrator manages this page.
+
+| Action | What it does |
+| --- | --- |
+| Switch off / on | Hides the app and stops its jobs. Its data stays. Switching on runs its pending database migrations. |
+| Remove | Takes the app out of the next build. If it still has data, you must first remove the data or choose **Remove, keep data**. |
+| Remove, keep data | The app goes, its tables stay. Installing it again finds the data. |
+| Remove data | Drops the app's tables and stored files after you type its name. Only while the app is off and nothing that needs it is on. It also clears the app's phone-sync records (CalDAV for Calendar, CardDAV for Contacts), so a phone starts again from an empty list. |
+
+Refused with a reason: switching off or removing the last app that is on, an app another app needs, a provider that a domain still uses, the last mail provider that can send. **Remove data** is not available for Email yet.
+
+## Admin → System
+
+Lists every app and plugin with its version, whether it fits this Mailflare, whether an update exists, and the checks it runs (what is missing and how to fix it).
+
+## Email app and mail providers are different
+
+- A **mail provider** (Cloudflare, Resend, Amazon SES, SMTP) sends mail. Every build has at least one that can send.
+- The **Email app** is mailboxes, inbox, composer and JMAP. It is optional.
+
+With the Email app **off**:
+
+- Signing up creates the account with no mailbox.
+- Mail sent to your domains is refused once (Cloudflare Email Routing, SMTP) or dropped (Resend, SES, IMAP). Nothing is retried.
+- A domain shows only its name and status. Switch Email on to set up sending, receiving and mail records.
+- The assistant and MCP offer no mail tools, and JMAP answers 404.
+- Calendar sends no invitations and Booking sends no mail. Guests already on an event stay.
+- Password reset mail still works, but only from **`SYSTEM_EMAIL_FROM`** (or `CF_`, `RESEND_`, `SES_`, `SMTP_SYSTEM_EMAIL_FROM` for one provider). Without Email there are no mailboxes to guess a sender from, so Admin → System shows it as missing until you set it.
+
+## Where people land after sign-in
+
+The inbox when Email is on for the account; otherwise the first app that is on for it, in menu order; otherwise a small page that says no app is available and offers sign out. The installed web app opens `/` and follows the same rule.
+
+## Booking without Calendar
+
+Booking keeps its own list of bookings. Without Calendar a host can still share a page and see who booked, and two guests cannot take the same time. See [Booking pages](usage/booking.md).

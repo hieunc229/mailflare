@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const bundleDirectory = mkdtempSync(join(root, "node_modules", "mailflare-read-tracking-bundle-"));
 await build({
 	stdin: {
-		contents: `export * from "./src/lib/tracking/open-tracking-utils.ts";`,
+		contents: `export * from "./packages/plugin-tracking/src/pixel-utils.ts";`,
 		resolveDir: root,
 		sourcefile: "read-tracking-test-entry.ts",
 	},

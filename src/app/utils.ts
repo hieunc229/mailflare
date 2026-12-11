@@ -60,7 +60,7 @@ export const deliverySignals = [
 
 export function getHomeActions(isLoggedIn: boolean): HomeAction[] {
 	if (isLoggedIn) {
-		return [{ href: "/inbox", labelKey: "home.dashboard", variant: "default" }];
+		return [{ href: "/", labelKey: "home.dashboard", variant: "default" }];
 	}
 
 	return [

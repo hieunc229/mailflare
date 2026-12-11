@@ -6,11 +6,11 @@ import { useEffect, useState } from "react";
 import { loadComposePreferences, updateComposePreferences } from "@/components/compose/compose-preferences-utils";
 import { useLanguage } from "@/components/language-provider";
 import { Select } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { DEFAULT_UNDO_SEND_SECONDS, UNDO_SEND_OPTIONS, parseUndoSendSeconds } from "@/lib/compose/compose-utils";
 import type { ComposePreferences } from "@/lib/compose/types";
+import { PluginSlot } from "@/plugins/plugin-slot";
 
-/** Account-wide composer defaults; each message can still change the read receipt in the composer. */
+/** Account-wide composer defaults. */
 export function ComposeDefaultsSettings() {
 	const { t } = useLanguage();
 	const [preferences, setPreferences] = useState<ComposePreferences>({ trackOpensDefault: false, undoSendSeconds: DEFAULT_UNDO_SEND_SECONDS });
@@ -51,14 +51,7 @@ export function ComposeDefaultsSettings() {
 
 	return (
 		<div>
-			<SettingRow label={t("settings.compose.trackOpensTitle")} description={t("settings.compose.trackOpensDescription")} info={t("settings.compose.trackOpensDescriptionInfo")}>
-				{loading ? <div className="flex md:justify-end"><Skeleton className="h-6 w-11 rounded-full" /></div> : <Switch
-					checked={preferences.trackOpensDefault}
-					disabled={loading || saving}
-					onCheckedChange={(trackOpensDefault) => change({ trackOpensDefault })}
-					aria-label={t("settings.compose.trackOpensTitle")}
-				/>}
-			</SettingRow>
+			<PluginSlot name="settings.compose" />
 			<SettingRow label={t("settings.compose.undoTitle")} htmlFor="compose-undo-send" description={t("settings.compose.undoDescription")}>
 				{loading ? <div className="flex md:justify-end"><Skeleton className="h-9 w-32" /></div> : <Select
 					id="compose-undo-send"

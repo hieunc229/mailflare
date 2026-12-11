@@ -1,3 +1,7 @@
-import Page from "@/app/(dashboard)/inbox/[messageId]/page";
+"use client";
 
-export default Page;
+import { AppPage } from "@/plugins/app-pages";
+
+export default function Page(props: Record<string, unknown>) {
+	return <AppPage app="app-email" page="labels/[labelId]/[messageId]" {...props} />;
+}

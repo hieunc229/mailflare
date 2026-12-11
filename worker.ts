@@ -1,15 +1,14 @@
 import { withDatabase } from "./src/db/with-database";
 import { withStorage } from "./src/lib/storage";
 import vinextHandler from "vinext/server/fetch-handler";
-import {
-	processInboundMessage,
-	storeRawToR2,
-	type InboundQueueMessage,
-} from "./src/lib/email/inbound";
+import { processInboundMessage } from "./src/lib/email/inbound";
+import { handleIncomingMail } from "./src/lib/email/incoming-handler";
+import { findMailConnector } from "./src/lib/mail-connectors/registry";
 import { processOutboundQueue, type OutboundQueueMessage } from "./src/lib/email/send";
 import {
 	isImportJobMessage,
 	isInboundQueueMessage,
+	isPluginJobMessage,
 	isWebhookRetryMessage,
 	settleInboundFailure,
 	withD1BookmarkCookie,
@@ -17,20 +16,14 @@ import {
 } from "./worker-utils";
 import { runWithD1Session } from "./src/lib/d1-session-context";
 import { processImportJob } from "./src/lib/import/jobs";
+import { processPluginJob } from "./src/lib/plugins/host";
 import { autoUpdateJob } from "./src/lib/scheduled/auto-update-job";
 import { dailyJobs, frequentJobs, runScheduledJob } from "./src/lib/scheduled/jobs";
 import { processWebhookRetry, type WebhookRetryMessage } from "./src/lib/email/webhooks";
-import { resolveIncomingMail, forwardMessage } from "./src/lib/email/incoming";
 import { createBatchBudget } from "./src/lib/deliverability/ingest";
 import { getUserAndSessionId } from "./src/lib/auth/session";
 import { getSessionTokenFromRequest } from "./src/lib/realtime/utils";
-import { inboundAttachmentLimitReasonFromRaw } from "./src/lib/email/inbound-attachments";
 import { hasValidSessionMutationOrigin } from "./src/lib/auth/origin";
-import {
-	getAccountForwardingDestination,
-	isForwardedMarkerValid,
-	MAILFLARE_FORWARDED_HEADER,
-} from "./src/lib/email/account-forwarding";
 import { processAgentDraftJob } from "./src/lib/agent/jobs/utils";
 import { handleDavRequest, isDavPath } from "./src/lib/dav/handler";
 import { guardMtaStsHost, isMtaStsHost } from "./src/lib/deliverability/mta-sts";
@@ -81,60 +74,11 @@ export default {
 
 	async email(message: ForwardableEmailMessage, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
 		const env = withDatabase(withStorage(rawEnv));
-		try {
-			if (message.rawSize > 25 * 1024 * 1024) {
-				message.setReject("Message rejected: raw email exceeds the 25 MiB receiving limit. Send a download link instead.");
-				return;
-			}
-			// Domain routing rules are resolved here rather than in the queue because reject and
-			// forward can only be actioned on the live ForwardableEmailMessage.
-			const headerMap = Object.fromEntries(message.headers);
-			const alreadyForwarded = await isForwardedMarkerValid(env, message.headers.get(MAILFLARE_FORWARDED_HEADER), headerMap);
-			const decision = await resolveIncomingMail(env, message.from, message.to, {
-				subject: message.headers.get("subject"),
-				from: message.headers.get("from"),
-				alreadyForwarded,
-				all: headerMap,
-			});
-
-			if (decision?.action === "reject") {
-				message.setReject(decision.rejectReason ?? "Message rejected by routing rule");
-				return;
-			}
-			const raw = await new Response(message.raw).arrayBuffer();
-			const attachmentLimitReason = await inboundAttachmentLimitReasonFromRaw(raw);
-			if (attachmentLimitReason) {
-				message.setReject(attachmentLimitReason);
-				return;
-			}
-
-			if (decision?.action === "forward" && decision.forwardTo) {
-				const forwarded = await forwardMessage(env, message, decision.forwardTo);
-				// A forward rule drops the message unless it was explicitly asked to keep a copy.
-				// If the forward itself failed we still store it, so mail is never silently lost.
-				if (forwarded && !decision.keepCopy) return;
-			}
-
-			// Report mail is never forwarded, by a rule or by the account's forwarding address.
-			if (!alreadyForwarded && decision?.action !== "report") {
-				const forwardingDestination = await getAccountForwardingDestination(env, message.to);
-				if (forwardingDestination) {
-					await forwardMessage(env, message, forwardingDestination);
-				}
-			}
-			const rawR2Key = await storeRawToR2(env, message.from, message.to, raw);
-			const payload: InboundQueueMessage = {
-				from: message.from,
-				to: message.to,
-				rawR2Key,
-				headers: headerMap,
-			};
-			await env.INBOUND_QUEUE.send(payload);
-		} catch (err) {
-			console.error("Inbound enqueue failed", err);
-			// setReject bounces permanently; throwing is a temporary SMTP failure, so the sender retries.
-			throw err;
-		}
+		// Cloudflare Email Routing hands mail over here; the Cloudflare connector adapts the live message and core decides
+		// what happens to it. Throwing is a temporary failure, so mail the build cannot take yet is retried by the sender.
+		const inbound = findMailConnector("cloudflare")?.inbound;
+		if (!inbound) throw new Error("The Cloudflare Email connector is not in this build. Install \"email-cloudflare\" on Admin → Plugins and redeploy.");
+		await handleIncomingMail(env, inbound.adapt(message));
 	},
 
 	async queue(batch: MessageBatch, rawEnv: CloudflareEnv): Promise<void> {
@@ -151,6 +95,8 @@ export default {
 					await processWebhookRetry(env, msg.body as WebhookRetryMessage);
 				} else if (isImportJobMessage(msg.body)) {
 					await processImportJob(env, { ...msg.body, attempt: msg.attempts });
+				} else if (isPluginJobMessage(msg.body)) {
+					await processPluginJob(env, msg.body);
 				} else if (typeof msg.body === "object" && msg.body !== null && (msg.body as { kind?: unknown }).kind === "email.scheduled") {
 					await processOutboundQueue(env, msg.body as OutboundQueueMessage);
 				} else {

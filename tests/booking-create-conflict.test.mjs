@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "mailflare-booking-create-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 await build({
-	entryPoints: { create: join(root, "src/lib/booking/create.ts") }, outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent",
+	entryPoints: { create: join(root, "packages/plugin-app-calendar/src/system/lib/calendar/booking-service.ts") }, outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent",
 	alias: { "@": join(root, "src") }, external: ["better-sqlite3", "pg", "postgres", "mysql2", "@neondatabase/serverless", "@planetscale/database", "@libsql/client", "@electric-sql/pglite", "bun:sqlite", "cloudflare:workers"],
 	plugins: [{ name: "db", setup(b) {
 		b.onResolve({ filter: /^@\/db$/ }, () => ({ path: "db", namespace: "mock" }));

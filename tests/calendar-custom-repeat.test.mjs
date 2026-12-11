@@ -12,12 +12,12 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 await build({
 	entryPoints: {
 		tools: join(root, "src/lib/calendar/tool-occurrences.ts"),
-		ui: join(root, "src/app/(calendar)/calendar/utils.ts"),
-		avail: join(root, "src/lib/booking/availability.ts"),
+		ui: join(root, "packages/plugin-app-calendar/src/pages/(calendar)/calendar/utils.ts"),
+		avail: join(root, "packages/plugin-app-calendar/src/system/lib/calendar/booking-service.ts"),
 		status: join(root, "src/lib/calendar/response-status.ts"),
-		fields: join(root, "src/lib/calendar/repeat-fields.ts"),
+		fields: join(root, "packages/plugin-app-calendar/src/system/lib/calendar/repeat-fields.ts"),
 		store: join(root, "src/lib/calendar/invite-store.ts"),
-		feed: join(root, "src/lib/calendar/feed.ts"),
+		feed: join(root, "packages/plugin-app-calendar/src/system/lib/calendar/feed.ts"),
 		invite: join(root, "src/lib/calendar/utils.ts"),
 	},
 	outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent", alias: { "@": join(root, "src") },

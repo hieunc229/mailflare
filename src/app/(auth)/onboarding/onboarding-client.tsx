@@ -137,7 +137,7 @@ export function OnboardingClient() {
 				setError(data.error ?? t("onboarding.createMailboxFailed"));
 				return;
 			}
-			router.push("/inbox");
+			router.push("/");
 		} catch {
 			setError(t("auth.serverUnreachable"));
 		} finally {

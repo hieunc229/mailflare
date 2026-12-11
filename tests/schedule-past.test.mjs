@@ -11,7 +11,7 @@ await build({
 	stdin: {
 		contents: `
 			export { isPastSchedule as isPastPick } from "./src/components/compose/schedule-send-utils.ts";
-			export { isPastSchedule as isPastRequest } from "./src/app/api/send/utils.ts";
+			export { isPastSchedule as isPastRequest } from "./packages/plugin-app-email/src/routes/send/utils.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "schedule-test-entry.ts",

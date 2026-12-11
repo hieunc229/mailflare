@@ -20,7 +20,8 @@ export async function completeLogin(
 	const response = NextResponse.json({
 		ok: true,
 		token,
-		redirect: "/inbox",
+		// "/" lands on the inbox, or on the first app when Email is off.
+		redirect: "/",
 		...options.body,
 	});
 	response.headers.set("Cache-Control", "no-store");

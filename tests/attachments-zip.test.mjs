@@ -13,7 +13,7 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 await build({
 	stdin: {
 		contents: `
-			export { crc32, createZipStream, uniqueZipNames } from "./src/lib/zip";
+			export { crc32, createZipStream, uniqueZipNames } from "./packages/plugin-app-email/src/system/lib/zip";
 			export { locateZipDirectory, inspectZipDirectory } from "./src/lib/email/attachment-risk";
 		`,
 		resolveDir: root,

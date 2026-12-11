@@ -8,7 +8,10 @@ const designSystemMigrated = [
   "src/components/message-actions/message-actions.tsx",
   "src/components/message-actions/message-reply-bar.tsx",
   "src/components/messages/bulk-message-toolbar.tsx",
-  "src/design-system/patterns/**"
+  "src/design-system/patterns/**",
+  "src/app/**/plugins/page.tsx",
+  "src/plugins/**",
+  "packages/**"
 ];
 
 function designSystemRules(level: "off" | "warn" | "error") {
@@ -182,6 +185,7 @@ const lintConfig = {
     ...designSystemRules("warn")
   },
   "ignorePatterns": [
+    "packages/plugin-sdk/src/host/**",
     ".next/**",
     ".next-node/**",
     ".vinext/**",
@@ -198,6 +202,21 @@ const lintConfig = {
   "overrides": [
     {
       "files": designSystemMigrated,
+      "rules": designSystemRules("error")
+    },
+    {
+      // Screens moved out of src/app into the app packages keep the level they had there (warnings, as before the move).
+      "files": ["packages/plugin-app-*/src/pages/**", "packages/plugin-app-*/src/components/**", "packages/plugin-app-*/src/routes/**", "packages/plugin-app-*/src/system/**"],
+      "rules": designSystemRules("warn")
+    },
+    {
+      // Files that were migrated before they moved into an app package stay strict.
+      "files": [
+        "packages/plugin-app-*/src/system/components/messages/message-source-dialog.tsx",
+        "packages/plugin-app-*/src/system/components/message-actions/message-actions.tsx",
+        "packages/plugin-app-*/src/system/components/message-actions/message-reply-bar.tsx",
+        "packages/plugin-app-*/src/system/components/messages/bulk-message-toolbar.tsx"
+      ],
       "rules": designSystemRules("error")
     },
     {

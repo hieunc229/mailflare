@@ -50,7 +50,7 @@ await build({
 	stdin: {
 		contents: `
 			import React from "react";
-			import { useMessages } from "./src/hooks/use-messages.ts";
+			import { useMessages } from "./packages/plugin-app-email/src/system/hooks/use-messages.ts";
 			import {
 				clearMessageClientState, fetchMessageList, peekMessageList,
 			} from "./src/hooks/utils.ts";

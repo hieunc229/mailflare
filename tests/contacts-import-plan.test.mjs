@@ -10,7 +10,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "mailflare-contact-plan-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 await build({
-	entryPoints: { p: join(root, "src/lib/contacts/import-store-utils.ts") },
+	entryPoints: { p: join(root, "packages/plugin-app-contacts/src/system/lib/contacts/import-store-utils.ts") },
 	outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent",
 	alias: { "@": join(root, "src") },
 });

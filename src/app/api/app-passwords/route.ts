@@ -16,7 +16,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { authError } from "@/lib/http/auth-error";
 import { readJsonBody } from "@/lib/http/request";
 import { newId } from "@/lib/ids";
-import { jmapSessionUrl } from "@/lib/jmap/session";
+import { jmapSessionUrl } from "@/lib/email/jmap-shared";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { appPasswordCreateSchema } from "@/lib/validators";
 

@@ -7,6 +7,8 @@ export type ProviderStateKind =
 	| "ses-sending-view"
 	| "resend-receiving-view"
 	| "ses-receiving-view"
+	| "smtp-sending-view"
+	| "imap-receiving-view"
 	| "aws-report";
 
 export type ProviderStateOptions = { recheck?: boolean };

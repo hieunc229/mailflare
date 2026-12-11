@@ -6,6 +6,8 @@ export const ADMIN_KEY_PERMISSIONS: { value: AdminApiKeyScope; labelKey: Transla
 	{ value: "accounts", labelKey: "adminKeys.perm.accounts", descriptionKey: "adminKeys.perm.accountsDesc" },
 	{ value: "mailboxes", labelKey: "adminKeys.perm.mailboxes", descriptionKey: "adminKeys.perm.mailboxesDesc" },
 	{ value: "storage", labelKey: "adminKeys.perm.storage", descriptionKey: "adminKeys.perm.storageDesc" },
+	{ value: "plugins", labelKey: "adminKeys.perm.plugins", descriptionKey: "adminKeys.perm.pluginsDesc" },
+	{ value: "backups", labelKey: "adminKeys.perm.backups", descriptionKey: "adminKeys.perm.backupsDesc" },
 ];
 
 export function parseApiKeyScopes(scopes: string): string[] {

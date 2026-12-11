@@ -13,7 +13,7 @@ await build({
 	stdin: {
 		contents: `
 			export { messageMatchesFolder, getListMembershipContext } from "./src/lib/messages/list-membership.ts";
-			export { getEmptyPageOffset } from "./src/components/messages/page-offset.ts";
+			export { getEmptyPageOffset } from "./packages/plugin-app-email/src/system/components/messages/page-offset.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "membership-entry.ts",

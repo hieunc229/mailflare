@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "mailflare-series-rows-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 await build({
-	entryPoints: { rows: join(root, "src/lib/calendar/series-rows.ts") }, outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent",
+	entryPoints: { rows: join(root, "packages/plugin-app-calendar/src/system/lib/calendar/series-rows.ts") }, outdir: dir, outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", logLevel: "silent",
 	alias: { "@": join(root, "src") }, external: ["better-sqlite3", "pg", "postgres", "mysql2", "@neondatabase/serverless", "@planetscale/database", "@libsql/client", "@electric-sql/pglite", "bun:sqlite", "cloudflare:workers"],
 });
 const { deleteSeriesRows, deleteOverridesFrom, shiftOverrides, splitSeriesRows } = await import(pathToFileURL(join(dir, "rows.mjs")).href);

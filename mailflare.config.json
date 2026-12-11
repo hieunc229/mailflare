@@ -1,0 +1,24 @@
+{
+	"plugins": {
+		"app-booking": "1.0.0",
+		"app-calendar": "1.0.0",
+		"app-calls": "1.0.0",
+		"app-contacts": "1.0.0",
+		"app-drive": "1.0.0",
+		"app-email": "1.0.0",
+		"calls-cloudflare": "1.0.0",
+		"db-d1": "1.0.0",
+		"db-libsql": "1.0.0",
+		"db-mysql": "1.0.0",
+		"db-neon": "1.0.0",
+		"db-pglite": "1.0.0",
+		"db-planetscale": "1.0.0",
+		"db-postgres": "1.0.0",
+		"db-postgres-js": "1.0.0",
+		"email-cloudflare": "1.0.0",
+		"email-resend": "1.0.0",
+		"email-ses": "1.0.0",
+		"storage-r2": "1.0.0",
+		"tracking": "1.0.0"
+	}
+}

@@ -1,0 +1,51 @@
+{
+  "name": "@mailflare/plugin-app-booking",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./routes": "./src/routes.ts",
+    "./pages": "./src/pages.tsx"
+  },
+  "mailflare": {
+    "id": "app-booking",
+    "name": "Booking",
+    "description": "Public booking pages and availability.",
+    "kind": "app",
+    "legacy": true,
+    "defaultEnabled": true,
+    "requires": {},
+    "uses": {
+      "app-calendar": "^1.0.0"
+    },
+    "mailflare": ">=0.5.0",
+    "capabilities": [],
+    "tables": [
+      "booking_confirmation_templates",
+      "booking_events",
+      "bookings"
+    ],
+    "app": {
+      "href": "/booking",
+      "labelKey": "calendar.bookings",
+      "icon": "CalendarClock",
+      "order": 30,
+      "account": "calendarEnabled",
+      "routes": [
+        "booking",
+        "public/booking"
+      ],
+      "pages": [
+        "/booking",
+        "/book",
+        "/c"
+      ]
+    },
+    "sdk": "^1.0.0",
+    "isolated": true
+  },
+  "dependencies": {
+    "@mailflare/plugin-sdk": "*"
+  }
+}

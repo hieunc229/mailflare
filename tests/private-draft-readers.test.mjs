@@ -16,9 +16,9 @@ const mocks = {
 };
 const { app, newDatabase } = await loadApp("private-draft-readers", `
 	export { getMessageThreadForUser } from "./src/lib/email/thread-view.ts";
-	export { listDriveAttachments } from "./src/lib/drive/attachments.ts";
+	export { listDriveAttachments } from "./packages/plugin-app-drive/src/system/lib/drive/attachments.ts";
 	export { processAgentDraftJob } from "./src/lib/agent/jobs/utils.ts";
-	export * as list from "./src/app/api/messages/route.ts";
+	export * as list from "./packages/plugin-app-email/src/routes/messages/route.ts";
 `, { mocks });
 
 const seed = `${sharedMailboxSeed("send_on_behalf")}

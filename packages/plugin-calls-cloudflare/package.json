@@ -1,0 +1,33 @@
+{
+	"name": "@mailflare/plugin-calls-cloudflare",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./video": "./src/video.ts",
+		"./pages": "./src/pages.tsx"
+	},
+	"mailflare": {
+		"id": "calls-cloudflare",
+		"name": "Cloudflare Realtime",
+		"description": "Calls on Cloudflare RealtimeKit: video or voice only. Guests join from a Mailflare page, no account needed.",
+		"kind": "provider",
+		"legacy": false,
+		"requires": {
+			"app-calls": "^1.0.0"
+		},
+		"mailflare": ">=0.5.0",
+		"capabilities": [
+			"env",
+			"http"
+		]
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*",
+		"@cloudflare/realtimekit": "^2.2.0"
+	},
+	"peerDependencies": {
+		"react": "*"
+	}
+}

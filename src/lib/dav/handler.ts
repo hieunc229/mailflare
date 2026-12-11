@@ -3,14 +3,9 @@ import { getDb } from "@/db";
 import { domains, mailboxAliases, mailboxes } from "@/db/schema";
 import { authenticateAppPasswordRequest } from "@/lib/auth/app-passwords";
 import { getSecurityHeaders } from "@/lib/security/headers";
-import { loadCalendarByNames } from "./calendar-store";
-import { deleteCalendarResource, putCalendarResource } from "./calendar-write";
-import { deleteCard, putCard } from "./card-write";
-import { loadCardBodies, loadCardMetaByNames } from "./card-store";
-import { calendarMember, cardMember, collectionIdFor, collectionProperties, collectionPath, memberResponse, propfindCollection, type Area, type DavContext } from "./collections";
+import { davArea, loadDavArea } from "./area";
+import { collectionIdFor, collectionProperties, collectionPath, memberResponse, propfindCollection, type Area, type DavContext } from "./collections";
 import { BASE_HEADERS, collection, el, etagListed, etagMatches, href, NS, precondition, readXmlBody, selectProps, text, wantedProps, XML_HEADERS, type Property } from "./common";
-import { etagSeqs } from "./changes";
-import { ensureSeeded } from "./contact-seed";
 import { handleReport } from "./reports";
 import { getDavSwitches } from "./settings";
 import type { DavElement } from "./xml";
@@ -139,21 +134,9 @@ async function withinWriteBudget(env: CloudflareEnv, userId: string): Promise<bo
 
 /** GET and HEAD of one resource: the stored body or its generated text, with its ETag. */
 async function getResource(area: Area, ctx: DavContext, name: string, request: Request): Promise<Response> {
-	const cid = collectionIdFor(area, ctx.userId);
-	let body: string;
-	let member;
-	if (area === "calendars") {
-		const [resource] = await loadCalendarByNames(ctx.env, ctx.userId, [name]);
-		if (!resource) return text(404, "Not found");
-		member = calendarMember(resource, await etagSeqs(ctx.env, cid, [resource.id]), ctx.timeZone);
-		body = member.body!();
-	} else {
-		const [meta] = await loadCardMetaByNames(ctx.env, ctx.userId, [name]);
-		const [card] = meta ? await loadCardBodies(ctx.env, ctx.userId, [meta]) : [];
-		if (!card) return text(404, "Not found");
-		member = cardMember(card, await etagSeqs(ctx.env, cid, [card.id]));
-		body = card.body;
-	}
+	const member = await davArea(area).load(ctx, name);
+	if (!member) return text(404, "Not found");
+	const body = member.body!();
 	const headers = { ...BASE_HEADERS, ETag: member.etag, "Last-Modified": member.lastModified.toUTCString() };
 	const ifMatch = request.headers.get("If-Match");
 	if (ifMatch && !etagMatches(ifMatch, member.etag)) return text(412, "Precondition failed", headers);
@@ -205,8 +188,11 @@ async function route(request: Request, env: CloudflareEnv): Promise<Response | n
 	if (request.method === "MKCALENDAR" || request.method === "MKCOL") return text(403, "Collections cannot be created");
 	const target = locate(pathname, auth.userId);
 	if (!target) return text(404, "Not found");
-	if ("area" in target && target.area === "calendars" && !switches.calendar) return text(404, "Not found");
-	if ("area" in target && target.area === "addressbooks" && !switches.contacts) return text(404, "Not found");
+	// Phone sync follows the apps: a switched-off or missing Calendar or Contacts answers as if it did not exist.
+	if ("area" in target && target.area) {
+		const on = target.area === "calendars" ? switches.calendar : switches.contacts;
+		if (!on || !(await loadDavArea(env, target.area))) return text(404, "Not found");
+	}
 	if ("area" in target && target.area === "calendars" && !auth.user.calendarEnabled) return text(403, "Calendar is turned off for this account");
 	if (target.kind === "bad-name") return text(400, "Invalid resource name");
 
@@ -214,7 +200,7 @@ async function route(request: Request, env: CloudflareEnv): Promise<Response | n
 	const ctx: DavContext = { env, userId: auth.userId, email: auth.user.email, name: auth.user.name, timeZone: auth.user.timeZone ?? null, origin: url.origin };
 
 	// A read of the address book brings the user's manual contacts along as cards (spec 8.4): one bounded step, the cron continues. A PUT or DELETE seeds nothing.
-	if ("area" in target && target.area === "addressbooks" && ["PROPFIND", "REPORT", "GET"].includes(request.method)) await ensureSeeded(env, auth.userId);
+	if ("area" in target && target.area && ["PROPFIND", "REPORT", "GET"].includes(request.method)) await davArea(target.area).beforeRead?.(env, auth.userId);
 
 	if ((request.method === "GET" || request.method === "HEAD") && target.kind === "resource") return getResource(target.area, ctx, target.name, request);
 
@@ -233,8 +219,8 @@ async function route(request: Request, env: CloudflareEnv): Promise<Response | n
 		if (target.kind !== "resource") return text(405, "Method not allowed", { Allow: ALLOW });
 		if (!(await withinWriteBudget(env, auth.userId))) return text(503, "Too many requests", { "Retry-After": "30" });
 		const put = request.method === "PUT";
-		if (target.area === "addressbooks") return put ? putCard(ctx, target.name, request) : deleteCard(ctx, target.name, request);
-		return put ? putCalendarResource(ctx, target.name, request, () => userAddresses(env, user)) : deleteCalendarResource(ctx, target.name, request);
+		const adapter = davArea(target.area);
+		return put ? adapter.put(ctx, target.name, request, { addresses: () => userAddresses(env, user) }) : adapter.remove(ctx, target.name, request);
 	}
 
 	if (request.method !== "PROPFIND") return text(405, "Method not allowed", { Allow: ALLOW });
@@ -260,15 +246,7 @@ async function route(request: Request, env: CloudflareEnv): Promise<Response | n
 
 /** PROPFIND on one resource (Depth 0 or 1 alike: it has no children). */
 async function propfindResource(ctx: DavContext, target: { area: Area; name: string }, wanted: DavElement | undefined): Promise<Response> {
-	const cid = collectionIdFor(target.area, ctx.userId);
-	let member;
-	if (target.area === "calendars") {
-		const [resource] = await loadCalendarByNames(ctx.env, ctx.userId, [target.name]);
-		member = resource && calendarMember(resource, await etagSeqs(ctx.env, cid, [resource.id]), ctx.timeZone);
-	} else {
-		const [meta] = await loadCardMetaByNames(ctx.env, ctx.userId, [target.name]);
-		member = meta && cardMember(meta, await etagSeqs(ctx.env, cid, [meta.id]));
-	}
+	const member = await davArea(target.area).loadMeta(ctx, target.name);
 	if (!member) return text(404, "Not found");
 	return new Response(multistatus([await memberResponse(target.area, ctx, member, wanted)]), { status: 207, headers: XML_HEADERS });
 }

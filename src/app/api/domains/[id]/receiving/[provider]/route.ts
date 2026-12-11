@@ -4,18 +4,16 @@ import { getEnv } from "@/lib/cloudflare";
 import { requireUser } from "@/lib/auth/cookies";
 import { canManageDomains } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { getAwsConfig } from "@/lib/aws/config";
-import { getSesReceivingView } from "@/lib/aws/ses-receiving";
 import { getDomainForUser } from "@/lib/domains/service";
 import { setupReceiving } from "@/lib/domains/receiving";
 import { MxConflictError } from "@/lib/domains/receiving-dns";
-import { getResendReceivingView } from "@/lib/domains/resend-receiving";
+import { mailConnector } from "@/lib/mail-connectors/registry";
 import { clearProviderStates, readProviderState } from "@/lib/domains/provider-state";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
 
 type Params = { params: Promise<{ id: string; provider: string }> };
 const noStore = { "Cache-Control": "no-store" };
-const providerSchema = z.enum(["cloudflare", "resend", "ses"]);
+const providerSchema = z.enum(["cloudflare", "resend", "ses", "imap"]);
 
 const originOf = (env: CloudflareEnv, request: Request) => env.APP_URL?.trim() || new URL(request.url).origin;
 
@@ -30,11 +28,11 @@ export async function GET(request: Request, { params }: Params) {
 	if (!provider.success || provider.data === "cloudflare") return NextResponse.json({ error: "Unknown provider" }, { status: 400 });
 	const options = { recheck: new URL(request.url).searchParams.get("recheck") === "true" };
 	try {
-		if (provider.data === "ses") {
-			if (!(await getAwsConfig(env))) return NextResponse.json({ credentials: false, view: null }, { headers: noStore });
-			return NextResponse.json({ credentials: true, view: await readProviderState(env, domain, "ses-receiving-view", () => getSesReceivingView(env, domain), options) }, { headers: noStore });
-		}
-		return NextResponse.json({ credentials: true, view: await readProviderState(env, domain, "resend-receiving-view", () => getResendReceivingView(env, domain, originOf(env, request)), options) }, { headers: noStore });
+		const { connector, host } = mailConnector(env, provider.data);
+		// A saved answer must not outlive removed credentials.
+		if (provider.data === "ses" && !(await connector.queries.configured(host))) return NextResponse.json({ credentials: false, view: null }, { headers: noStore });
+		const view = await readProviderState(env, domain, `${provider.data}-receiving-view`, () => connector.receiving.view(host, domain, originOf(env, request)), options);
+		return NextResponse.json({ credentials: true, view }, { headers: noStore });
 	} catch (error) {
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Could not reach the provider" }, { status: 502 });
 	}

@@ -1,16 +1,8 @@
 "use client";
 
-import { promotionsFolderConfig } from "@/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
+import type { ReactNode } from "react";
+import { AppLayout } from "@/plugins/app-pages";
 
-export default function PromotionsLayout({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return (
-		<MessageSplitLayout config={promotionsFolderConfig}>
-			{children}
-		</MessageSplitLayout>
-	);
+export default function Layout({ children }: { children: ReactNode }) {
+	return <AppLayout app="app-email" layout="promotions/layout">{children}</AppLayout>;
 }

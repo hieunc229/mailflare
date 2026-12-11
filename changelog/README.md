@@ -4,6 +4,7 @@ One file per version, newest first. Dates are the day `package.json` was bumped 
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| [0.6.0](0.6.0.md) | 2026-12-11 | Apps and plugins, Email off, per-app backup and restore, plugin releases, Calls on Cloudflare |
 | [0.5.8](0.5.8.md) | 2026-12-09 | CalDAV/CardDAV sync, labels, new settings, Assistant tools, large files, speed-ups |
 | [0.5.7](0.5.7.md) | 2026-11-29 | Security fixes, design system and new message list |
 | [0.5.6](0.5.6.md) | 2026-11-28 | Vercel, Promotions, Takeout imports, deliverability tools, masked aliases, security fixes |

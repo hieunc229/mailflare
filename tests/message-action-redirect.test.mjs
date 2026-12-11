@@ -11,7 +11,7 @@ after(() => rmSync(directory, { recursive: true, force: true }));
 await build({
 	stdin: {
 		contents: `export { getMessageActionRedirect } from "./src/components/message-actions/utils.ts";
-export { getAutoAdvanceId } from "./src/components/messages/message-detail-navigation-utils.ts";`,
+export { getAutoAdvanceId } from "./packages/plugin-app-email/src/system/components/messages/message-detail-navigation-utils.ts";`,
 		resolveDir: root,
 		sourcefile: "message-action-redirect-entry.ts",
 	},

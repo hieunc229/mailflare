@@ -1,6 +1,7 @@
+import { hostAlias } from "./helpers/host-alias.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test, { after } from "node:test";
 import { build } from "esbuild";
@@ -54,7 +55,7 @@ export function useRouter() {
 }
 export function useParams() { return {}; }
 `],
-	["@/app/(dashboard)/inbox/[messageId]/page", `
+	["./packages/plugin-app-email/src/system/components/messages/message-detail-page", `
 import React from "react";
 import { usePathname } from "next/navigation";
 export default function MessageDetailPage() {
@@ -86,7 +87,7 @@ export function useSelectedMailbox() {
   return globalThis.__testMailboxState;
 }
 `],
-	["@/hooks/use-messages", `
+	["./packages/plugin-app-email/src/system/hooks/use-messages", `
 export function useMessages(folder, mailboxId, filters) {
   return globalThis.__testMessageList(filters);
 }
@@ -115,7 +116,7 @@ export function useIsSingleColumnViewport() { return globalThis.__testIsDesktop 
 	["@/components/messages/use-conversation-view", `
 export function useConversationView() { return [true, () => {}]; }
 `],
-	["@/components/follow-ups/due-follow-ups", `
+	["./packages/plugin-app-email/src/system/components/follow-ups/due-follow-ups", `
 export function DueFollowUps() { return null; }
 `],
 ]);
@@ -133,8 +134,8 @@ await build({
 	stdin: {
 		contents: `
 			import React from "react";
-			import { MessageSplitLayout } from "./src/components/messages/message-split-layout.tsx";
-			import { inboxFolderConfig } from "./src/components/messages/message-folder-configs.ts";
+			import { MessageSplitLayout } from "./packages/plugin-app-email/src/system/components/messages/message-split-layout.tsx";
+			import { inboxFolderConfig } from "./packages/plugin-app-email/src/system/components/messages/message-folder-configs.ts";
 
 			export function Harness() {
 				return React.createElement(MessageSplitLayout, { config: inboxFolderConfig });
@@ -151,12 +152,13 @@ await build({
 	jsx: "automatic",
 	packages: "external",
 	alias: { "@": join(root, "src") },
-	plugins: [{
+	plugins: [hostAlias, {
 		name: "message-selection-test-stubs",
 		setup(b) {
 			b.onResolve({ filter: /.*/ }, (args) => {
-				if (mock.has(args.path)) return { path: args.path, namespace: "test-stub" };
-				if (["./message-detail-navigation", "./message-navigation", "./message-list-row-actions", "./swipeable-row", "./use-two-column-reading"].includes(args.path)) {
+				const key = args.path.startsWith(".") && args.importer ? `./${relative(root, join(dirname(args.importer), args.path))}` : args.path;
+				if (mock.has(key)) return { path: key, namespace: "test-stub" };
+				if (/(^\.|components\/messages|components)\/(message-detail-navigation|message-navigation|message-list-row-actions|swipeable-row|use-two-column-reading)$/.test(args.path) && !/message-detail-page\.tsx$/.test(args.importer ?? "")) {
 					return { path: "relative-stub", namespace: "test-relative-stub" };
 				}
 				return undefined;

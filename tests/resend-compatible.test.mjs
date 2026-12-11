@@ -10,42 +10,21 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(join(tmpdir(), "mailflare-resend-compat-"));
 after(() => rmSync(outDir, { recursive: true, force: true }));
 
-// The send path only needs the env it is given; the database is stubbed.
-const mocks = {
-	"@/db": "export function getDb(){throw new Error('no database in this test');}",
-	"@/db/schema": "export const appSettings={};export const domains={};",
-};
-
-await build({
-	entryPoints: [join(root, "src/lib/email/outbound-provider.ts")],
-	outfile: join(outDir, "outbound-provider.mjs"),
-	bundle: true,
-	platform: "node",
-	format: "esm",
-	target: "node22",
-	logLevel: "silent",
-	alias: { "@": join(root, "src") },
-	plugins: [{
-		name: "mock-send-deps",
-		setup(builder) {
-			const names = Object.keys(mocks).map((name) => name.replace(/[/.-]/g, "\\$&")).join("|");
-			builder.onResolve({ filter: new RegExp(`^(${names})$`) }, (args) => ({ path: args.path, namespace: "mock" }));
-			builder.onLoad({ filter: /.*/, namespace: "mock" }, (args) => ({ contents: mocks[args.path], loader: "js" }));
-		},
-	}],
-});
-const { sendThroughProvider } = await import(pathToFileURL(join(outDir, "outbound-provider.mjs")).href);
-await build({
-	entryPoints: [join(root, "src/lib/email/resend-api.ts")],
-	outfile: join(outDir, "resend-api.mjs"),
-	bundle: true,
-	platform: "node",
-	format: "esm",
-	target: "node22",
-	logLevel: "silent",
-	alias: { "@": join(root, "src") },
-});
-const resendApi = await import(pathToFileURL(join(outDir, "resend-api.mjs")).href);
+async function load(entry, name) {
+	await build({
+		entryPoints: [join(root, entry)],
+		outfile: join(outDir, `${name}.mjs`),
+		bundle: true,
+		platform: "node",
+		format: "esm",
+		target: "node22",
+		logLevel: "silent",
+		tsconfig: join(root, "tsconfig.json"),
+	});
+	return import(pathToFileURL(join(outDir, `${name}.mjs`)).href);
+}
+const { sendWithResend } = await load("packages/plugin-email-resend/src/send.ts", "send");
+const resendApi = await load("packages/plugin-email-resend/src/api.ts", "resend-api");
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -65,7 +44,7 @@ function mockProvider(...reads) {
 const sent = (messageId) => ({ message_id: messageId, last_event: "sent" });
 
 const message = { from: "Me <me@example.com>", to: ["you@example.net"], subject: "Hi", text: "t", html: "<p>t</p>", headers: { "In-Reply-To": "<x@example.net>" } };
-const send = (env = {}) => sendThroughProvider(env, { provider: "resend", apiKey: "re_test" }, message);
+const send = (env = {}) => sendWithResend({ apiKey: "re_test", env }, message);
 
 test("by default the Resend send goes to api.resend.com with our own Message-ID", async () => {
 	const calls = mockProvider();
@@ -114,7 +93,7 @@ test("a queued send's placeholder Message-ID is not used; the ID after it leaves
 test("RESEND_OMIT_HEADERS leaves the listed headers out, matching names case-insensitively", async () => {
 	const calls = mockProvider();
 	const autoMessage = { ...message, headers: { ...message.headers, "Auto-Submitted": "auto-generated", "X-Auto-Response-Suppress": "All" } };
-	await sendThroughProvider({ RESEND_OMIT_HEADERS: " auto-submitted , " }, { provider: "resend", apiKey: "re_test" }, autoMessage);
+	await sendWithResend({ apiKey: "re_test", env: { RESEND_OMIT_HEADERS: " auto-submitted , " } }, autoMessage);
 	assert.equal(calls[0].body.headers["Auto-Submitted"], undefined);
 	assert.equal(calls[0].body.headers["X-Auto-Response-Suppress"], "All");
 	assert.equal(calls[0].body.headers["In-Reply-To"], "<x@example.net>");

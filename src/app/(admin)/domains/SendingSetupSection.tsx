@@ -9,6 +9,7 @@ import { requestJson } from "./api";
 import ProviderSection from "./ProviderSection";
 import ResendDomainSection from "./ResendDomainSection";
 import SesSendingConfig from "./SesSendingConfig";
+import EnvProviderStatus from "./EnvProviderStatus";
 import { canSendByDefault, defaultSendingCopy } from "./platform-utils";
 import type { Domain, DomainPlatform, SendingProvider } from "./types";
 
@@ -19,6 +20,7 @@ const OPTIONS: { id: Option; titleKey: TranslationKey; descriptionKey: Translati
 	{ id: "cloudflare", titleKey: "domains.opt.cfEmail", descriptionKey: "domains.opt.cfSendDesc" },
 	{ id: "resend", titleKey: "domains.providerResend", descriptionKey: "domains.opt.resendSendDesc" },
 	{ id: "ses", titleKey: "domains.providerSes", descriptionKey: "domains.opt.sesSendDesc" },
+	{ id: "smtp", titleKey: "domains.providerSmtp", descriptionKey: "domains.opt.smtpServerSendDesc" },
 ];
 
 type Props = {
@@ -38,9 +40,10 @@ type PresenceResponse = Partial<Present> & { resendStatus?: string | null; sesVe
 export default function SendingSetupSection({ domain, platform, onChange, busy, message, cloudflareConfig, cloudflareOk }: Props) {
 	const { t } = useLanguage();
 	const queryClient = useQueryClient();
-	const [present, setPresent] = useState<Present>({ cloudflare: null, resend: null, ses: null });
+	const [present, setPresent] = useState<Present>({ cloudflare: null, resend: null, ses: null, smtp: null });
 	const [resendStatus, setResendStatus] = useState<string | null>(null);
 	const [sesStatus, setSesStatus] = useState<string | null>(null);
+	const [smtpOk, setSmtpOk] = useState<boolean | null>(null);
 	const [reload, setReload] = useState(0);
 	const [removing, setRemoving] = useState<Option | null>(null);
 	const [error, setError] = useState("");
@@ -50,11 +53,11 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 		requestJson<PresenceResponse>(`/api/domains/${domain.id}/sending`, "GET")
 			.then((data) => {
 				if (!active) return;
-				setPresent({ cloudflare: data.cloudflare ?? null, resend: data.resend ?? null, ses: data.ses ?? null });
+				setPresent({ cloudflare: data.cloudflare ?? null, resend: data.resend ?? null, ses: data.ses ?? null, smtp: null });
 				setResendStatus(data.resendStatus ?? null);
 				setSesStatus(data.sesVerified === null || data.sesVerified === undefined ? null : data.sesVerified ? "verified" : "pending");
 			})
-			.catch(() => { if (active) setPresent({ cloudflare: null, resend: null, ses: null }); });
+			.catch(() => { if (active) setPresent({ cloudflare: null, resend: null, ses: null, smtp: null }); });
 		return () => { active = false; };
 	}, [domain.id, domain.sendingProvider, reload]);
 
@@ -79,6 +82,7 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 	const okFor = (option: Option): boolean | null =>
 		option === "cloudflare" ? cloudflareOk
 		: option === "resend" ? (resendStatus === null ? null : resendStatus === "verified")
+		: option === "smtp" ? smtpOk
 		: (sesStatus === null ? null : sesStatus === "verified");
 
 	const selected = OPTIONS.find((option) => option.id === domain.sendingProvider)?.id;
@@ -109,6 +113,7 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 			{selected === "cloudflare" ? cloudflareConfig
 				: selected === "resend" ? <ResendDomainSection key={domain.id} domainId={domain.id} hostname={domain.hostname} onStatus={setResendStatus} />
 				: selected === "ses" ? <SesSendingConfig key={domain.id} domainId={domain.id} hostname={domain.hostname} onStatus={setSesStatus} />
+				: selected === "smtp" ? <EnvProviderStatus key={domain.id} url={`/api/domains/${domain.id}/smtp-check`} hint={t("domains.smtpServerHint")} onStatus={setSmtpOk} />
 				: null}
 		</ProviderSection>
 	);

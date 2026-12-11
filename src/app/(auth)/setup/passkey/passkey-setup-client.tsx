@@ -68,7 +68,7 @@ export function PasskeySetupClient({ token }: { token: string }) {
 				setError(authErrorText(result.data.code, t, "authError.passkeyInvalid"));
 				return;
 			}
-			router.replace(result.data.redirect ?? "/inbox");
+			router.replace(result.data.redirect ?? "/");
 			router.refresh();
 		} catch (err) {
 			if (isPasskeyCancellation(err)) setError(t("authError.passkeyCancelled"));

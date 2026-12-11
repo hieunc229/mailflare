@@ -43,7 +43,10 @@ export async function loadComponent(sourceFile, stubs = {}) {
 			name: "dom-component-stubs",
 			setup(b) {
 				b.onResolve({ filter: /.*/ }, (args) => {
-					const key = Object.keys(stubs).find((specifier) => specifier === args.path);
+					// Apps reach system code as `@mailflare/plugin-sdk/host/<path>` (= `@/<path>`), and a sibling that stayed in core is
+					// imported that way too, so `@/x` stubs match the host form and `./x` stubs match its basename.
+					const canonical = args.path.startsWith("@mailflare/plugin-sdk/host/") ? `@/${args.path.slice("@mailflare/plugin-sdk/host/".length)}` : args.path;
+					const key = Object.keys(stubs).find((specifier) => specifier === args.path || specifier === canonical || (specifier.startsWith("./") && canonical !== args.path && canonical.endsWith(specifier.slice(1))));
 					if (key) return { path: key, namespace: "dom-stub" };
 					return undefined;
 				});

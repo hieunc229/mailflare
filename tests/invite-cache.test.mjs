@@ -9,7 +9,7 @@ const project = join(dirname(fileURLToPath(import.meta.url)), "..");
 const temporary = mkdtempSync(join(project, "node_modules", "invite-cache-test-"));
 const target = join(temporary, "cache.mjs");
 await build({
-	entryPoints: [join(project, "src/lib/calendar/invite-cache.ts")], outfile: target,
+	entryPoints: [join(project, "packages/plugin-app-email/src/system/lib/calendar/invite-cache.ts")], outfile: target,
 	bundle: true, platform: "node", format: "esm", packages: "external", logLevel: "silent",
 	plugins: [{ name: "test-auth", setup(builder) {
 		builder.onResolve({ filter: /^@\/lib\/auth\/client$/ }, () => ({ path: "auth", namespace: "mock" }));

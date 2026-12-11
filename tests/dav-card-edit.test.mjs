@@ -12,8 +12,8 @@ after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({
 	stdin: {
 		contents: `
-			export { buildCard, renameCard, removeCardEmail, isBareCard } from "./src/lib/dav/card-edit.ts";
-			export { parseCard } from "./src/lib/dav/card-parse.ts";
+			export { buildCard, renameCard, removeCardEmail, isBareCard } from "./packages/plugin-app-contacts/src/dav/card-edit.ts";
+			export { parseCard } from "./packages/plugin-app-contacts/src/dav/card-parse.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "dav-card-edit-entry.ts",

@@ -13,6 +13,8 @@ await build({
 	entryPoints: {
 		utils: join(root, "worker-utils.ts"),
 		context: join(root, "src/lib/d1-session-context.ts"),
+		// The D1 connector holds the cookie and session rules; worker-utils only delegates to it.
+		connector: join(root, "packages/plugin-db-d1/src/platform.ts"),
 	},
 	outdir: outDir,
 	outExtension: { ".js": ".mjs" },
@@ -26,9 +28,9 @@ await build({
 });
 
 const { runWithD1Session, getD1Session } = await import(pathToFileURL(join(outDir, "context.mjs")).href);
-const { D1_SESSION_COOKIE, shouldUseD1Session, d1SessionBookmark, withD1ReadSession, withD1BookmarkCookie } = await import(
-	pathToFileURL(join(outDir, "utils.mjs")).href
-);
+const { withD1ReadSession, withD1BookmarkCookie } = await import(pathToFileURL(join(outDir, "utils.mjs")).href);
+const { D1_SESSION_COOKIE, shouldUseD1Session, d1SessionBookmark } = await import(pathToFileURL(join(outDir, "connector.mjs")).href);
+
 
 // getDatabaseConfig falls back to process.env; make sure a developer's DATABASE_URL cannot leak in.
 const savedEnv = { DATABASE_URL: process.env.DATABASE_URL, DATABASE_DRIVER: process.env.DATABASE_DRIVER };

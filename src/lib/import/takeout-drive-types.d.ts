@@ -1,4 +1,4 @@
-import type { DriveUploadSource } from "@/app/(drive)/drive-upload";
+import type { DriveUploadSource } from "@/lib/drive-client/drive-upload";
 
 export type DriveRunSettings = {
 	/** The folder to import into; null is the top of My Drive. Ignored when `newFolderName` is set. */

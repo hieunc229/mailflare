@@ -1,0 +1,25 @@
+{
+	"name": "@mailflare/plugin-db-mysql",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./driver": "./src/driver.ts"
+	},
+	"mailflare": {
+		"id": "db-mysql",
+		"name": "MySQL",
+		"description": "MySQL, MariaDB, TiDB and Aurora.",
+		"kind": "database",
+		"driver": "mysql2",
+		"legacy": true,
+		"requires": [],
+		"mailflare": ">=0.1.0",
+		"capabilities": []
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*",
+		"mysql2": "^3.24.6"
+	}
+}

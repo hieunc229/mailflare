@@ -40,7 +40,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
   const runningRef = useRef(false);
 
   const finish = useCallback((redirect?: string) => {
-    router.replace(redirect ?? "/inbox");
+    router.replace(redirect ?? "/");
     router.refresh();
   }, [router]);
 

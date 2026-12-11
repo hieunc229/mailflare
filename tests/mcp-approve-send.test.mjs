@@ -10,7 +10,7 @@ const { app, newDatabase } = await loadApp("mcp-approve-send", `export { createM
 		export class McpServer { constructor() { this.tools = new Map(); } registerTool(name, config, handler) { this.tools.set(name, handler); } }
 		export const createMcpHandler = (factory) => factory();
 	`,
-	"@/lib/agent/tools": `export const EMAIL_TOOL_NAMES = []; export const emailToolDescriptions = { edit_draft: "" }; export const emailToolSchemas = { edit_draft: { shape: {} } }; export const runEmailTool = () => { throw new Error("not under test"); };`,
+	"@/lib/agent/tools": `export const ownMessage = () => {}; export const requireAccess = () => {}; export const EMAIL_TOOL_NAMES = []; export const emailToolDescriptions = { edit_draft: "" }; export const emailToolSchemas = { edit_draft: { shape: {} } }; export const runEmailTool = () => { throw new Error("not under test"); };`,
 	"@/lib/agent/edit-draft": `export const editAgentDraft = () => { throw new Error("not under test"); };`,
 	"@/lib/calendar/tools": `export const CALENDAR_TOOL_NAMES = []; export const calendarToolDescriptions = {}; export const calendarToolSchemas = {}; export const calendarToolScope = () => "mcp:calendar-read"; export const runCalendarTool = () => { throw new Error("not under test"); };`,
 	"./admin-tools": `export const registerAdminMcpTools = () => {};`,
@@ -38,7 +38,7 @@ async function setUp(t, seedSql = seed) {
 	const deliveries = [];
 	env.OUTBOUND_QUEUE = { send: (message) => deliveries.push(message) };
 	const call = async (principalValue, approvalId) => {
-		const server = app.createMailflareMcpHandler(env, principalValue, "https://mailflare.test", "");
+		const server = await app.createMailflareMcpHandler(env, principalValue, "https://mailflare.test", "");
 		const result = await server.tools.get("approve_send")({ mailboxId: "mb-owner", approvalId });
 		return { isError: !!result.isError, data: JSON.parse(result.content[0].text) };
 	};
@@ -147,7 +147,9 @@ test("MySQL refuses approve_send, and the same approval still works on SQLite", 
 		DB: { config: { dialect: "mysql" }, createDrizzle: () => { drizzleCalls += 1; return app.getDb({ DB: env.DB }); } },
 		OUTBOUND_QUEUE: { send: () => { throw new Error("no delivery expected"); } },
 	};
-	const server = app.createMailflareMcpHandler(mysqlEnv, principal(), "https://mailflare.test", "");
+	const server = await app.createMailflareMcpHandler(mysqlEnv, principal(), "https://mailflare.test", "");
+	// Listing the tools reads which plugins are on; the count below is about the call itself.
+	drizzleCalls = 0;
 	const refusal = await server.tools.get("approve_send")({ mailboxId: "mb-owner", approvalId: "ap-mine" });
 	const data = JSON.parse(refusal.content[0].text);
 	assert.equal(refusal.isError, true);

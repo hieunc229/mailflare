@@ -38,8 +38,8 @@ export type Message = {
 	senderAddress?: string | null;
 	/** When a scheduled send will go out; set on rows in the Scheduled list. */
 	scheduledAt?: string | null;
-	/** Opens counted by the read-receipt pixel; absent when the message was sent without one. */
-	openCount?: number;
+	/** Extra fields per plugin id, added by the message list. */
+	plugins?: Record<string, Record<string, unknown>>;
 	/** Notes on the conversation, with the text of the latest ones; absent when it has none. */
 	/** Carries a calendar invitation; set by the message list only. */
 	hasInvite?: boolean;

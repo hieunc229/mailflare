@@ -1,0 +1,34 @@
+{
+	"name": "@mailflare/plugin-tracking",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./ui": "./src/ui.tsx"
+	},
+	"mailflare": {
+		"id": "tracking",
+		"name": "Read receipts",
+		"description": "See when a sent message is opened, with a tracking pixel.",
+		"kind": "feature",
+		"legacy": true,
+		"requires": {
+			"app-email": "^1.0.0"
+		},
+		"mailflare": ">=0.1.0",
+		"capabilities": [
+			"tables",
+			"env",
+			"messages:read",
+			"domains:read",
+			"email:transformHtml"
+		]
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*"
+	},
+	"peerDependencies": {
+		"react": "*"
+	}
+}

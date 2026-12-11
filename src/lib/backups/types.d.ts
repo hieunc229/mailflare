@@ -1,9 +1,15 @@
 export type BackupScheduleType = "daily" | "weekly" | "monthly";
 export type BackupTableGroupId = "accounts" | "mail" | "automation" | "assistant" | "drive" | "system";
 
-export type DatabaseBackupTable = "users" | "domains" | "primary_domain" | "domain_tracking_hosts" | "email_suppressions" | "domain_deliverability" | "mailboxes" | "mailbox_access" | "contacts" | "contact_details" | "dav_collections" | "dav_cards" | "folders" | "conversation_labels" | "mailbox_promotion_settings" | "mailbox_sender_preferences" | "api_keys" | "messages" | "message_attachments" | "shared_attachment_links" | "outbound_jobs" | "message_tracking" | "message_opens" | "follow_ups" | "conversation_notes" | "user_compose_preferences" | "routing_rules" | "webhooks" | "webhook_deliveries" | "sessions" | "audit_logs" | "backup_settings" | "backups" | "app_settings" | "deliverability_reports" | "dmarc_daily_stats" | "tls_daily_stats" | "deliverability_alerts" | "license_settings" | "email_templates" | "calendar_events" | "dav_calendar_objects" | "calendar_event_overrides" | "calendar_occurrence_responses" | "calendar_invite_tombstones" | "booking_events" | "booking_confirmation_templates" | "auto_reply_deliveries" | "spam_token_stats" | "spam_reputation" | "spam_feedback" | "mailbox_aliases" | "password_reset_tokens" | "mfa_recovery_codes" | "login_challenges" | "passkey_credentials" | "mailbox_agent_settings" | "agent_conversations" | "agent_chat_messages" | "mcp_credentials" | "agent_jobs" | "agent_draft_metadata" | "agent_send_approvals" | "mcp_key_mailboxes" | "ai_usage" | "drive_items" | "drive_upload_parts" | "drive_shares";
+/** A table name. Which tables exist comes from the system list and each app's `mailflare.tables` (`tables.ts`). */
+export type DatabaseBackupTable = string;
 export type DatabaseRecord = Record<string, string | number | null>;
-export type DatabaseBackupDocument = { format: "mailflare-database-backup"; version: 1 | 2; createdAt: string; includedTables?: DatabaseBackupTable[]; tables: Partial<Record<DatabaseBackupTable, DatabaseRecord[]>>; };
+export type BackupHeaderPlugin = { id: string; version: string; enabled: boolean; migration: string | null };
+/** What made the backup. Missing in backups from before it was written: their versions are unknown. */
+export type BackupHeader = { mailflare: string; plugins: BackupHeaderPlugin[] };
+/** Object-storage keys an app's rows refer to. `keys` stops at `limit`; `count` is the real number. */
+export type BackupFileKeys = { count: number; keys: string[]; truncated: boolean };
+export type DatabaseBackupDocument = { format: "mailflare-database-backup"; version: 1 | 2; createdAt: string; header?: BackupHeader; /** Set when the document holds one app's tables only. */ scope?: { app: string }; files?: Record<string, BackupFileKeys>; includedTables?: DatabaseBackupTable[]; tables: Partial<Record<DatabaseBackupTable, DatabaseRecord[]>>; };
 
 
 export type RestoreOptions = {
@@ -11,6 +17,14 @@ export type RestoreOptions = {
 	now?: Date;
 	maxQueries?: number;
 	onSafetyBackup?: (key: string) => Promise<void>;
+	/** Tables left out of the restore (an app the admin chose to skip). */
+	skipTables?: string[];
+	/** Restore only these tables (one app's section); the rest of the database is untouched. */
+	onlyTables?: string[];
+	/** Drop columns of the backup that this database does not have, in every table. */
+	dropUnknownColumns?: boolean;
+	/** Keep this installation's plugin on/off states, except these ids, whose state comes from the backup. */
+	keepStates?: { useBackup: string[] };
 };
 
 export type RestoreResult = { safetyBackupKey: string };

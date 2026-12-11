@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApp, sharedMailboxSeed } from "./helpers/real-db.mjs";
 
-const { app, newDatabase } = await loadApp("jmap-write-gate", `export { emailSet } from "./src/lib/jmap/emails.ts";`);
+const { app, newDatabase } = await loadApp("jmap-write-gate", `export { emailSet } from "./packages/plugin-app-email/src/jmap/emails.ts";`);
 
 const messages = `
 	INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, status, read, private_draft, created_at) VALUES

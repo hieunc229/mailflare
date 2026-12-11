@@ -19,18 +19,18 @@ async function bundle(entry, outfile) {
 		format: "esm",
 		target: "node22",
 		logLevel: "silent",
-		alias: { "@": join(root, "src") },
+		tsconfig: join(root, "tsconfig.json"),
 	});
 	return import(pathToFileURL(join(outDir, outfile)).href);
 }
 
 const sigv4 = await bundle("src/lib/aws/sigv4.ts", "sigv4.mjs");
 const xml = await bundle("src/lib/aws/xml.ts", "xml.mjs");
-const notification = await bundle("src/lib/aws/ses-notification.ts", "notification.mjs");
-const svix = await bundle("src/lib/email/svix.ts", "svix.mjs");
-const config = await bundle("src/lib/aws/config.ts", "config.mjs").catch(() => null);
-const validate = await bundle("src/lib/aws/validate.ts", "validate.mjs");
-const sesLib = await bundle("src/lib/aws/ses.ts", "ses.mjs");
+const notification = await bundle("packages/plugin-email-ses/src/notification.ts", "notification.mjs");
+const svix = await bundle("packages/plugin-email-resend/src/svix.ts", "svix.mjs");
+const config = await bundle("packages/plugin-email-ses/src/config.ts", "config.mjs").catch(() => null);
+const validate = await bundle("packages/plugin-email-ses/src/validate.ts", "validate.mjs");
+const sesLib = await bundle("packages/plugin-email-ses/src/ses.ts", "ses.mjs");
 
 test("SigV4 matches the AWS get-vanilla test vector", async () => {
 	const headers = await sigv4.signAwsRequest({

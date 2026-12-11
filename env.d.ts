@@ -20,11 +20,14 @@ interface CloudflareEnv {
 	AI_API_KEY?: string;
 	/** Encrypts saved MCP tokens (at least 16 characters). Without it they are stored in plain text after a warning. */
 	MCP_ENCRYPTION_KEY?: string;
+	/** Encrypts secret plugin settings (at least 16 characters); falls back to MCP_ENCRYPTION_KEY. */
+	PLUGIN_ENCRYPTION_KEY?: string;
 	// The outbound queue also carries webhook retries and import job chunks so that scheduled redelivery needs no extra binding.
 	OUTBOUND_QUEUE: Queue<
 		| import("./src/lib/email/send").OutboundQueueMessage
 		| import("./src/lib/email/webhooks").WebhookRetryMessage
 		| import("./src/lib/import/jobs-types").ImportJobMessage
+		| import("./src/lib/plugins/jobs-types").PluginJobMessage
 	>;
 	ASSETS: Fetcher;
 	IMAGES: ImagesBinding;
@@ -87,6 +90,16 @@ interface CloudflareEnv {
 	INBOUND_REQUIRE_SIGNED_HEADERS?: string;
 	/** Cloudflare account id, needed for the Email Sending REST API off Workers. */
 	CF_ACCOUNT_ID?: string;
+	/** Token for Cloudflare calls (RealtimeKit), with the Realtime permission. Falls back to `CF_TOKEN`. */
+	CF_VIDEO_TOKEN?: string;
+	/** The RealtimeKit app (Cloudflare dashboard -> Realtime -> RealtimeKit) that holds the meetings. */
+	CF_VIDEO_APP_ID?: string;
+	/** The RealtimeKit preset guests get; the first participant preset of the app when empty. */
+	CF_VIDEO_PRESET?: string;
+	/** A RealtimeKit preset without video, for voice-only calls. */
+	CF_CALL_PRESET?: string;
+	/** Signs call join links; falls back to the video token. */
+	CF_VIDEO_SECRET?: string;
 	/** Public origin of this install (https://mail.example.com) when it sits behind a proxy. */
 	APP_URL?: string;
 	/** Node runtime only: set when a reverse proxy terminates TLS, so x-forwarded-proto is trusted. */

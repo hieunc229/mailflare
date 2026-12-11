@@ -1,0 +1,62 @@
+import type { CalendarRepeat } from "@mailflare/plugin-sdk/host/lib/calendar/types";
+
+export type CalendarEvent = {
+  id: string;
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  location: string;
+  attendees: string;
+  color: string;
+  repeat: CalendarRepeat;
+  repeatDays: string;
+  repeatAnchorDay: number | null;
+  repeatUntil: string | null;
+  /** A whole-day event: starts at midnight of its first day and ends at midnight after its last. */
+  allDay?: boolean;
+  /** Step between recurrences: every N days/weeks/months/years. */
+  repeatInterval?: number | null;
+  /** Weekday (0-6) and week (1-5, -1 = last) of an nth-weekday monthly repeat. */
+  repeatWeekday?: number | null;
+  repeatWeek?: number | null;
+  /** RFC 5545 rule of a custom repeat (set in another app); present exactly when `repeat` is "custom". */
+  rrule?: string | null;
+  excludedOccurrences: string;
+  reminderMinutes?: number | null;
+  timeZone?: string | null;
+  seriesStartsAt?: string;
+  /** Set on events created from an emailed invitation: needs-action (pending), tentative or accepted. */
+  responseStatus?: string | null;
+  inviteMessageId?: string | null;
+  /** JSON map of guest address to accepted, tentative or declined. */
+  attendeeResponses?: string | null;
+};
+
+export type CalendarView = "month" | "week" | "day";
+
+export type CalendarEventTimes = { startsAt: Date; endsAt: Date };
+
+export type EventGroup = {
+  key: string;
+  label: string;
+  events: CalendarEvent[];
+};
+
+export type EventDragPreview = {
+  eventId: string;
+  day: Date;
+  startsAt: Date;
+  endsAt: Date;
+};
+
+export type EventResizeEdge = "start" | "end";
+
+export type EventResizeSession = {
+  event: CalendarEvent;
+  day: Date;
+  edge: EventResizeEdge;
+  columnTop: number;
+  pointerY: number;
+  moved: boolean;
+};

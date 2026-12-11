@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+
+const root = join(import.meta.dirname, "..");
+const surface = JSON.parse(readFileSync(join(root, "packages/plugin-sdk/host-surface.json"), "utf8"));
+const apps = readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-"));
+const walk = (dir) => readdirSync(dir).flatMap((name) => { const path = join(dir, name); return statSync(path).isDirectory() ? walk(path) : /\.(ts|tsx)$/.test(name) ? [path] : []; });
+
+test("every app is isolated and imports no core code directly", () => {
+	for (const app of apps) {
+		const manifest = JSON.parse(readFileSync(join(root, "packages", app, "package.json"), "utf8")).mailflare;
+		assert.equal(manifest.isolated, true, `${app} is not marked isolated`);
+		for (const file of walk(join(root, "packages", app, "src"))) assert.doesNotMatch(readFileSync(file, "utf8"), /(?:from\s+|import\(\s*|import\s+)["']@\//, `${file} imports core directly`);
+	}
+});
+
+test("every module apps use is on the host surface, and every listed module has its facade", () => {
+	const listed = new Set(surface);
+	for (const app of apps) for (const file of walk(join(root, "packages", app, "src"))) for (const [, path] of readFileSync(file, "utf8").matchAll(/["']@mailflare\/plugin-sdk\/host\/([^"']+)["']/g)) assert.ok(listed.has(path), `${path} (used by ${file}) is not in host-surface.json`);
+	for (const path of surface) assert.ok(existsSync(join(root, "packages/plugin-sdk/src/host", `${path}.ts`)), `facade for ${path} is missing; run node scripts/generate-sdk-host.mjs`);
+});

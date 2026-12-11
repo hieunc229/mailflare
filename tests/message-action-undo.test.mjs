@@ -486,22 +486,22 @@ test("all message entry points use the shared action layer and keep undirected r
 	const read = (path) => readFileSync(join(root, path), "utf8");
 	assert.match(read("src/components/messages/utils.ts"), /performMessageAction/);
 	assert.match(read("src/components/message-actions/utils.ts"), /performMessageAction/);
-	assert.match(read("src/components/dashboard-nav-utils.ts"), /performMessageAction/);
-	assert.match(read("src/components/messages/message-list-row-actions-utils.ts"), /performMessageAction/);
+	assert.match(read("packages/plugin-app-email/src/system/components/dashboard-nav-utils.ts"), /performMessageAction/);
+	assert.match(read("packages/plugin-app-email/src/system/components/messages/message-list-row-actions-utils.ts"), /performMessageAction/);
 	for (const path of [
-		"src/components/messages/bulk-message-action-bar.tsx",
-		"src/components/message-actions/message-actions.tsx",
-		"src/components/messages/thread-message-actions.tsx",
+		"packages/plugin-app-email/src/system/components/messages/bulk-message-action-bar.tsx",
+		"packages/plugin-app-email/src/system/components/message-actions/message-actions.tsx",
+		"packages/plugin-app-email/src/system/components/messages/thread-message-actions.tsx",
 	]) {
 		assert.match(read(path), /run(Bulk|Single)MessageAction/);
 	}
 	// Opening a message and expanding a thread are not explicit read toasts.
-	assert.match(read("src/components/mark-read.ts"), /\/read`/);
-	assert.doesNotMatch(read("src/components/mark-read.ts"), /undo-store|performMessageAction/);
-	assert.match(read("src/components/messages/conversation-thread.tsx"), /runSingleMessageAction\(message\.id, "read", \{ undo: false \}\)/);
+	assert.match(read("packages/plugin-app-email/src/system/components/mark-read.ts"), /\/read`/);
+	assert.doesNotMatch(read("packages/plugin-app-email/src/system/components/mark-read.ts"), /undo-store|performMessageAction/);
+	assert.match(read("packages/plugin-app-email/src/system/components/messages/conversation-thread.tsx"), /runSingleMessageAction\(message\.id, "read", \{ undo: false \}\)/);
 	// Block and unsubscribe outcomes are not offered as message undo.
-	assert.match(read("src/components/message-actions/message-actions.tsx"), /runSingleMessageAction\(messageId, "trash", \{ undo: false \}\)/);
+	assert.match(read("packages/plugin-app-email/src/system/components/message-actions/message-actions.tsx"), /runSingleMessageAction\(messageId, "trash", \{ undo: false \}\)/);
 	// Undo lives in its own toast stack, not the single-slot compose notice.
-	assert.match(read("src/app/(dashboard)/layout.tsx"), /<UndoToasts \/>/);
-	assert.doesNotMatch(read("src/components/messages/undo-toasts.tsx"), /compose-context|useCompose/);
+	assert.match(read("packages/plugin-app-email/src/pages/(dashboard)/layout.tsx"), /<UndoToasts \/>/);
+	assert.doesNotMatch(read("packages/plugin-app-email/src/system/components/messages/undo-toasts.tsx"), /compose-context|useCompose/);
 });

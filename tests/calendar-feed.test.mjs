@@ -9,7 +9,7 @@ import { build } from "esbuild";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "mailflare-calendar-feed-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
-await build({ entryPoints: [join(root, "src/lib/calendar/feed.ts")], outfile: join(dir, "f.mjs"), bundle: true, platform: "node", format: "esm", logLevel: "silent" });
+await build({ entryPoints: [join(root, "packages/plugin-app-calendar/src/system/lib/calendar/feed.ts")], outfile: join(dir, "f.mjs"), bundle: true, platform: "node", format: "esm", logLevel: "silent" });
 const { buildCalendarFeed, buildVevent, foldIcsLine } = await import(pathToFileURL(join(dir, "f.mjs")).href);
 
 const base = { id: "evt_1", title: "Standup, daily", description: "", location: "", repeat: "none", repeatDays: "[]", repeatAnchorDay: null, repeatUntil: null, excludedOccurrences: "[]", timeZone: null, attendees: "[]", startsAt: new Date("2026-11-02T17:00:00Z"), endsAt: new Date("2026-11-02T17:30:00Z") };

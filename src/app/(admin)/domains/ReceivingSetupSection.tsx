@@ -7,6 +7,7 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { requestJson } from "./api";
 import ProviderSection from "./ProviderSection";
 import ReceivingProviderConfig from "./ReceivingProviderConfig";
+import EnvProviderStatus from "./EnvProviderStatus";
 import { canReceiveByDefault, defaultReceivingCopy } from "./platform-utils";
 import type { Domain, DomainPlatform, ReceivingProvider } from "./types";
 
@@ -17,6 +18,7 @@ const OPTIONS: { id: Option; titleKey: TranslationKey; descriptionKey: Translati
 	{ id: "cloudflare", titleKey: "domains.opt.cfRouting", descriptionKey: "domains.opt.cfRoutingDesc" },
 	{ id: "resend", titleKey: "domains.providerResend", descriptionKey: "domains.opt.resendReceiveDesc" },
 	{ id: "ses", titleKey: "domains.providerSes", descriptionKey: "domains.opt.sesReceiveDesc" },
+	{ id: "imap", titleKey: "domains.providerImap", descriptionKey: "domains.opt.imapReceiveDesc" },
 ];
 
 type Props = {
@@ -32,8 +34,8 @@ type Props = {
 
 export default function ReceivingSetupSection({ domain, platform, onChange, busy, message, cloudflareConfig, cloudflareOk }: Props) {
 	const { t } = useLanguage();
-	const [present, setPresent] = useState<Present>({ cloudflare: null, resend: null, ses: null });
-	const [ready, setReady] = useState<Record<"resend" | "ses", boolean | null>>({ resend: null, ses: null });
+	const [present, setPresent] = useState<Present>({ cloudflare: null, resend: null, ses: null, imap: null });
+	const [ready, setReady] = useState<Record<"resend" | "ses" | "imap", boolean | null>>({ resend: null, ses: null, imap: null });
 	const [reload, setReload] = useState(0);
 	const [removing, setRemoving] = useState<Option | null>(null);
 	const [error, setError] = useState("");
@@ -41,8 +43,8 @@ export default function ReceivingSetupSection({ domain, platform, onChange, busy
 	useEffect(() => {
 		let active = true;
 		requestJson<Present>(`/api/domains/${domain.id}/receiving`, "GET")
-			.then((data) => { if (active) setPresent({ cloudflare: data.cloudflare ?? null, resend: data.resend ?? null, ses: data.ses ?? null }); })
-			.catch(() => { if (active) setPresent({ cloudflare: null, resend: null, ses: null }); });
+			.then((data) => { if (active) setPresent({ cloudflare: data.cloudflare ?? null, resend: data.resend ?? null, ses: data.ses ?? null, imap: data.imap ?? null }); })
+			.catch(() => { if (active) setPresent({ cloudflare: null, resend: null, ses: null, imap: null }); });
 		return () => { active = false; };
 	}, [domain.id, domain.receivingProvider, reload]);
 
@@ -84,6 +86,7 @@ export default function ReceivingSetupSection({ domain, platform, onChange, busy
 			}))}
 		>
 			{selected === "cloudflare" ? cloudflareConfig
+				: selected === "imap" ? <EnvProviderStatus key="imap" url={`/api/domains/${domain.id}/imap-check`} hint={t("domains.imapHint")} onStatus={(value) => setReady((current) => current.imap === value ? current : { ...current, imap: value })} />
 				: selected ? <ReceivingProviderConfig key={selected} domainId={domain.id} provider={selected} onReady={(value) => setReady((current) => current[selected] === value ? current : { ...current, [selected]: value })} />
 				: null}
 		</ProviderSection>

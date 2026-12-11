@@ -1,3 +1,4 @@
+import { EMAIL_APP_OFF_REASON, isEmailAppOn } from "@/lib/apps/mail-app";
 import { forwardedMarker, getAccountForwardingDestination, isForwardedMarkerValid, MAILFLARE_FORWARDED_HEADER } from "@/lib/email/account-forwarding";
 import { resolveIncomingMail } from "@/lib/email/incoming";
 import { inboundStorageKey } from "@/lib/email/inbound-id";
@@ -11,6 +12,10 @@ import type { IntakeActions, IntakeInput, IntakeResult } from "@/lib/email/intak
  * callbacks, then store the raw MIME and enqueue it for parsing.
  */
 export async function intakeIncomingMail(env: CloudflareEnv, input: IntakeInput, actions: IntakeActions): Promise<IntakeResult> {
+	if (!(await isEmailAppOn(env))) {
+		await actions.reject?.(EMAIL_APP_OFF_REASON);
+		return { action: "reject", reason: EMAIL_APP_OFF_REASON };
+	}
 	const alreadyForwarded = await isForwardedMarkerValid(env, input.headers[MAILFLARE_FORWARDED_HEADER.toLowerCase()] ?? input.headers[MAILFLARE_FORWARDED_HEADER], input.headers);
 	const marker = { [MAILFLARE_FORWARDED_HEADER]: await forwardedMarker(env, input.headers) };
 	const decision = await resolveIncomingMail(env, input.from, input.to, {

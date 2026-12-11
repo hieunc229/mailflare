@@ -41,7 +41,7 @@ await build({
 	stdin: {
 		contents: `
 			import React from "react";
-			import { useMessages } from "./src/hooks/use-messages.ts";
+			import { useMessages } from "./packages/plugin-app-email/src/system/hooks/use-messages.ts";
 			import { clearMessageListCache } from "./src/hooks/utils.ts";
 			import { clearKnownMessageFieldsForTests } from "./src/lib/messages/field-store.ts";
 

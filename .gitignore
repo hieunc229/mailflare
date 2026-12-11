@@ -70,3 +70,19 @@ skills-lock.json
 
 # Written for the length of `npm run build:vercel` by scripts/build-vercel.mjs
 /src/pages/
+
+# Written by scripts/resolve-plugins.mjs before every build
+/src/plugins/generated.ts
+src/plugins/generated-db.ts
+src/plugins/generated-mail.ts
+src/plugins/generated-platform.ts
+src/plugins/generated-video.ts
+/src/plugins/generated-ui.tsx
+/src/plugins/catalog.json
+/src/plugins/generated-app-routes.ts
+/src/plugins/generated-app-pages.tsx
+/src/plugins/generated-migrations.json
+/external
+
+# The installation's own config: committed once as a starting point, then ignored so an update never replaces edits to it
+/mailflare.config.json

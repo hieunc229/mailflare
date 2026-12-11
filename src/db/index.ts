@@ -1,11 +1,13 @@
-import { drizzle } from "drizzle-orm/d1";
+import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { d1Connector } from "@/lib/platform/registry";
 import { schema } from "@/db/schema";
 import { isExternalDatabase } from "./external";
 
-export type AppDatabase = ReturnType<typeof createD1Db>;
+export type AppDatabase = DrizzleD1Database<typeof schema>;
 
-function createD1Db(d1: D1Database) {
-	return drizzle(d1, { schema });
+/** The D1 adapter comes from the D1 connector, which the build must include. */
+function createD1Db(d1: D1Database): AppDatabase {
+	return d1Connector().createDrizzle(d1, schema) as AppDatabase;
 }
 
 /**

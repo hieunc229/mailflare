@@ -10,7 +10,7 @@ const project = join(dirname(fileURLToPath(import.meta.url)), "..");
 const directory = mkdtempSync(join(project, "node_modules", "drive-cache-test-"));
 after(() => rmSync(directory, { recursive: true, force: true }));
 await build({
-	entryPoints: [join(project, "src/app/(drive)/drive-cache.ts")],
+	entryPoints: [join(project, "packages/plugin-app-drive/src/pages/(drive)/drive-cache.ts")],
 	outfile: join(directory, "drive-cache.mjs"), bundle: true, platform: "node", format: "esm", logLevel: "silent",
 	plugins: [{ name: "mock-auth", setup(builder) {
 		builder.onResolve({ filter: /^@\/lib\/auth\/client$/ }, () => ({ path: "auth", namespace: "mock" }));

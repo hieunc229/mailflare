@@ -44,7 +44,7 @@ await build({
 			import { createElement } from "react";
 			import { createRoot } from "react-dom/client";
 			import { act } from "react";
-			import { useSendViewStatus } from "@/components/messages/use-send-view-status";
+			import { useSendViewStatus } from "./packages/plugin-app-email/src/system/components/messages/use-send-view-status";
 
 			async function flushTurns() {
 				for (let turn = 0; turn < 3; turn++) {

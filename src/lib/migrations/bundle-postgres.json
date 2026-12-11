@@ -701,6 +701,24 @@
         "DROP INDEX IF EXISTS \"messages_thread_idx\";",
         "CREATE INDEX \"messages_thread_idx\" ON \"messages\" USING btree (\"mailbox_id\",\"thread_id\",\"id\");"
       ]
+    },
+    {
+      "name": "0044_add_plugins.sql",
+      "statements": [
+        "CREATE TABLE \"plugin_states\" (\n\t\"plugin_id\" text PRIMARY KEY NOT NULL,\n\t\"enabled\" boolean DEFAULT true NOT NULL,\n\t\"installed_version\" text,\n\t\"choice\" text,\n\t\"choice_by\" text,\n\t\"choice_surface\" text,\n\t\"choice_at\" bigint,\n\t\"updated_at\" bigint NOT NULL\n);",
+        "CREATE TABLE \"plugin_records\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"plugin_id\" text NOT NULL,\n\t\"collection\" text NOT NULL,\n\t\"record_id\" text NOT NULL,\n\t\"data\" text NOT NULL,\n\t\"index_key\" text,\n\t\"sort_value\" bigint,\n\t\"updated_at\" bigint NOT NULL\n);",
+        "CREATE INDEX \"plugin_records_key_idx\" ON \"plugin_records\" USING btree (\"plugin_id\",\"collection\",\"index_key\",\"sort_value\");",
+        "CREATE INDEX \"plugin_records_sort_idx\" ON \"plugin_records\" USING btree (\"plugin_id\",\"collection\",\"sort_value\");"
+      ]
+    },
+    {
+      "name": "0045_add_meeting_links.sql",
+      "statements": [
+        "CREATE TABLE \"meeting_links\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"user_id\" text NOT NULL,\n\t\"event_id\" text NOT NULL,\n\t\"request_id\" text NOT NULL,\n\t\"provider\" text NOT NULL,\n\t\"provider_room_id\" text,\n\t\"join_url\" text,\n\t\"status\" text DEFAULT 'pending' NOT NULL,\n\t\"error\" text,\n\t\"invites_held\" boolean DEFAULT false NOT NULL,\n\t\"starts_at\" bigint NOT NULL,\n\t\"ends_at\" bigint NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"updated_at\" bigint NOT NULL\n);",
+        "ALTER TABLE \"meeting_links\" ADD CONSTRAINT \"meeting_links_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "CREATE UNIQUE INDEX \"meeting_links_request_idx\" ON \"meeting_links\" USING btree (\"user_id\",\"request_id\");",
+        "CREATE INDEX \"meeting_links_event_idx\" ON \"meeting_links\" USING btree (\"event_id\");"
+      ]
     }
   ]
 }

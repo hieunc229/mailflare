@@ -76,7 +76,7 @@ test("readJsonBody and readFormDataBody enforce the cap on undeclared lengths", 
 
 test("the public inbound routes read their bodies through the capped reader", async () => {
 	const { readFileSync } = await import("node:fs");
-	for (const file of ["src/app/api/inbound/route.ts", "src/app/api/inbound/resend/route.ts"]) {
+	for (const file of ["src/app/api/inbound/route.ts", "packages/plugin-email-resend/src/inbound.ts"]) {
 		const source = readFileSync(join(root, file), "utf8");
 		assert.match(source, /readRawBody\(request/, file);
 		assert.doesNotMatch(source, /request\.(arrayBuffer|text|json)\(\)/, file);

@@ -1,9 +1,8 @@
 "use client";
 
-import { redirect, usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { AppLayout } from "@/plugins/app-pages";
 
-/** Folders were renamed to labels. Old links land on the same list. */
-export default function CustomFolderLayout(_props: { children: React.ReactNode }) {
-	const pathname = usePathname();
-	redirect(pathname.replace(/^\/folders(?=\/)/, "/labels"));
+export default function Layout({ children }: { children: ReactNode }) {
+	return <AppLayout app="app-email" layout="folders/[folderId]/layout">{children}</AppLayout>;
 }

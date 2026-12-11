@@ -1,16 +1,8 @@
 "use client";
 
-import { trashFolderConfig } from "@/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
+import type { ReactNode } from "react";
+import { AppLayout } from "@/plugins/app-pages";
 
-export default function TrashLayout({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return (
-		<MessageSplitLayout config={trashFolderConfig}>
-			{children}
-		</MessageSplitLayout>
-	);
+export default function Layout({ children }: { children: ReactNode }) {
+	return <AppLayout app="app-email" layout="trash/layout">{children}</AppLayout>;
 }

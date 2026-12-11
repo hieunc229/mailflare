@@ -40,6 +40,7 @@ export const sendEmailSchema = z.object({
 	scheduledAt: z.string().datetime().optional(),
 	undoSend: z.boolean().optional(),
 	trackOpens: z.boolean().optional(),
+	pluginOptions: z.record(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/), z.record(z.string().max(64), z.union([z.string().max(1000), z.number(), z.boolean(), z.null()]))).optional(),
 	followUpDays: z.number().int().min(1).max(MAX_FOLLOW_UP_DAYS).optional(),
 	attachments: z
 		.array(
@@ -100,9 +101,9 @@ export const addDomainSchema = z.object({
 	/** Record the domain without adding or checking DNS; a warning shows until it is confirmed. */
 	skipDns: z.boolean().optional(),
 	/** Which service sends mail for the domain; derived from `enableSending` when omitted. */
-	sendingProvider: z.enum(["none", "cloudflare", "resend", "ses"]).optional(),
+	sendingProvider: z.enum(["none", "cloudflare", "resend", "ses", "smtp"]).optional(),
 	/** Which service receives mail for the domain; Cloudflare Email Routing when omitted. */
-	receivingProvider: z.enum(["none", "cloudflare", "resend", "ses"]).optional(),
+	receivingProvider: z.enum(["none", "cloudflare", "resend", "ses", "imap"]).optional(),
 });
 
 export const loginSchema = z.object({

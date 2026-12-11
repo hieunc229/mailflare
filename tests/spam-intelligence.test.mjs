@@ -18,7 +18,7 @@ await build({
 			`export { extractSenderIp, isLookalikeDomain, registrableDomain } from "./src/lib/spam/domain-utils";`,
 			`export { ExternalSpamIntelligenceProvider } from "./src/lib/spam/providers/external";`,
 			`export { readSesTrace } from "./src/lib/email/provider-trace";`,
-			`export { parseSesNotification } from "./src/lib/aws/ses-notification";`,
+			`export { parseSesNotification } from "./packages/plugin-email-ses/src/notification";`,
 			`export { getSpamIntelligenceConfig } from "./src/lib/spam/settings";`,
 			`export { formatBrandLines, parseBrandLines } from "./src/app/(admin)/spam-filter/utils";`,
 		].join("\n"),

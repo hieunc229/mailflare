@@ -1,0 +1,25 @@
+{
+	"name": "@mailflare/plugin-db-postgres-js",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./driver": "./src/driver.ts"
+	},
+	"mailflare": {
+		"id": "db-postgres-js",
+		"name": "PostgreSQL (postgres.js)",
+		"description": "PostgreSQL through the postgres.js driver.",
+		"kind": "database",
+		"driver": "postgres-js",
+		"legacy": true,
+		"requires": [],
+		"mailflare": ">=0.1.0",
+		"capabilities": []
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*",
+		"postgres": "^3.4.9"
+	}
+}

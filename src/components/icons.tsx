@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import {
 	ArchiveIcon as PhosphorArchiveIcon,
+	PuzzlePieceIcon,
 	ArrowBendDoubleUpLeftIcon,
 	ArrowBendUpLeftIcon,
 	ArrowBendUpRightIcon,
@@ -248,6 +249,8 @@ export const Inbox = createIcon(TrayIcon, "Inbox");
 export const Info = createIcon(InfoIcon, "Info");
 export const Italic = createIcon(TextItalicIcon, "Italic");
 export const KeyRound = createIcon(KeyIcon, "KeyRound");
+export const Puzzle = createIcon(PuzzlePieceIcon, "Puzzle");
+export const Video = createIcon(VideoCameraIcon, "Video");
 export const Keyboard = createIcon(KeyboardIcon, "Keyboard");
 export const Link2 = createIcon(LinkSimpleIcon, "Link2");
 export const List = createIcon(ListBulletsIcon, "List");

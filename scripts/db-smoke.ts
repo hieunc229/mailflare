@@ -3,25 +3,28 @@
  * (insert/select/update, returning, onConflict*, raw sql, batch), the triggers and search.
  * Run with `npm run db:smoke -- <DATABASE_URL> [driver]`; PGlite needs no server (`pglite://memory`).
  */
+import { auditLogs } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { createDb } from "@/db";
-import { users, domains, mailboxes, messages, calendarEvents, contacts, contactDetails, davCalendarObjects, davCards, davCollections, folders, jmapChanges, appSettings, webhooks, spamTokenStats, spamReputation, mailboxPromotionSettings, emailSuppressions, domainDeliverability } from "@/db/schema";
+import { bookingEvents, users, domains, mailboxes, messages, calendarEvents, contacts, contactDetails, davCalendarObjects, davCards, davCollections, folders, jmapChanges, appSettings, webhooks, spamTokenStats, spamReputation, mailboxPromotionSettings, emailSuppressions, domainDeliverability } from "@/db/schema";
 import { getDatabaseConfig } from "@/db/with-database";
 import { openExternalDatabase } from "@/db/external";
 import { staleGuard } from "@/lib/dav/writes";
-import { mirrorCardStatements } from "@/lib/dav/contact-mirror";
-import { seedStep } from "@/lib/dav/contact-seed";
+import { mirrorCardStatements } from "../packages/plugin-app-contacts/src/dav/contact-mirror";
+import { seedStep } from "../packages/plugin-app-contacts/src/dav/contact-seed";
 import { applyPendingMigrations, getMigrationStatus } from "@/lib/migrations/service";
 import { buildSearchConditions } from "@/lib/search/conditions";
-import { createBookedCalendarEvents } from "@/lib/booking/create";
-import { importCalendarGroups } from "@/lib/calendar/import-store";
-import { importContacts } from "@/lib/contacts/import-store";
+import { cancelReservation, claimReservation, listReservations, reservationBusyChecker } from "../packages/plugin-app-booking/src/system/lib/booking/reservations";
+import { createBookedCalendarEvents } from "../packages/plugin-app-calendar/src/system/lib/calendar/booking-service";
+import { importCalendarGroups } from "../packages/plugin-app-calendar/src/system/lib/calendar/import-store";
+import { importContacts } from "../packages/plugin-app-contacts/src/system/lib/contacts/import-store";
 import { exportDatabaseRecords, restoreDatabaseRecords } from "@/lib/backups/export";
+import { restoreWithChoices } from "@/lib/backups/restore-service";
 import { getSearchIndexStatus } from "@/lib/search/index-admin";
 import { recordReputationObservation } from "@/lib/spam/repository";
 import { isUniqueConstraintError } from "@/lib/database-errors";
-import { listSubscriptions } from "@/lib/promotions/subscriptions";
-import { runPromotionsBackfill, selectBackfillCandidates } from "@/lib/promotions/backfill";
+import { listSubscriptions } from "../packages/plugin-app-email/src/system/lib/promotions/subscriptions";
+import { runPromotionsBackfill, selectBackfillCandidates } from "../packages/plugin-app-email/src/system/lib/promotions/backfill";
 import { recordSuppression } from "@/lib/deliverability/suppression";
 import { ingestReportMail } from "@/lib/deliverability/ingest";
 import { runDeliverabilityDaily } from "@/lib/deliverability/daily";
@@ -31,6 +34,10 @@ import { markMtaStsVerified, updateMtaSts, type MtaStsDeps } from "@/lib/deliver
 import { assertDomainRemovable, assertMxChangeAllowed } from "@/lib/deliverability/mta-sts-guard";
 import { serveMtaStsPolicy } from "@/lib/deliverability/mta-sts-serve";
 import { gzipSync } from "node:zlib";
+import { listTableNames } from "@/db/introspect";
+import { dropOwnedFunctions, dropOwnedTables, emptyOwnedTables, forgetPluginMigrations } from "@/lib/plugins/data-utils";
+import { applyPluginMigrations, getPendingPluginMigrations } from "@/lib/plugins/migrations";
+import catalogJson from "@/plugins/catalog.json";
 
 const [url, driver] = process.argv.slice(2);
 if (!url) throw new Error("usage: db-smoke <DATABASE_URL> [driver]");
@@ -49,6 +56,28 @@ console.log(`dialect=${config.dialect} driver=${config.driver}`);
 const applied = await applyPendingMigrations(d1);
 check("migrations apply", applied.ready && applied.applied.length > 0);
 check("migrations idempotent", (await applyPendingMigrations(d1)).applied.length === 0 && (await getMigrationStatus(d1)).ready);
+
+// App-owned tables: the baseline was recorded (the core history made the tables), "Remove data" drops them and a
+// reinstall recreates them from the app's own migration files. Runs here, on empty tables, before the rest uses them.
+{
+	// An app that gained a table after its baseline (Booking) creates it from its numbered file.
+	await applyPluginMigrations(d1, config.dialect);
+	const apps = (catalogJson as unknown as { available: { id: string; tables?: string[]; functions?: string[] }[] }).available.filter((plugin) => plugin.tables?.length);
+	for (const app of apps.filter((plugin) => ["app-booking", "app-calendar", "app-contacts", "app-drive"].includes(plugin.id))) {
+		const dialect = config.dialect;
+		const present = async () => app.tables!.filter((table) => !(listed.has(table)));
+		let listed = await listTableNames(d1);
+		check(`${app.id} baseline recorded, tables present`, (await present()).length === 0 && (await getPendingPluginMigrations(d1, dialect)).every((name) => !name.includes(app.id)));
+		const { dropped, failed } = await dropOwnedTables(d1, app.tables!);
+		await dropOwnedFunctions(d1, app.functions ?? []);
+		await forgetPluginMigrations(d1, app.id);
+		listed = await listTableNames(d1);
+		check(`${app.id} data removed`, failed.size === 0 && dropped.length === app.tables!.length && app.tables!.every((table) => !listed.has(table)));
+		check(`${app.id} reinstall runs the baseline`, (await applyPluginMigrations(d1, dialect, { only: app.id })).includes(`plugin:${app.id}/0000_baseline`));
+		listed = await listTableNames(d1);
+		check(`${app.id} tables are back`, (await present()).length === 0);
+	}
+}
 
 const db = createDb(d1);
 const stamp = Date.now();
@@ -119,6 +148,21 @@ const startsAt = new Date(Date.now() + 86_400_000).toISOString();
 const endsAt = new Date(Date.now() + 86_400_000 + 1_800_000).toISOString();
 check("booking inserts", (await createBookedCalendarEvents(env, event, "Guest", "g@example.com", startsAt, endsAt)) === true);
 check("booking refuses a busy slot", (await createBookedCalendarEvents(env, event, "Guest", "g@example.com", startsAt, endsAt)) === false);
+
+// Booking's own list: one conditional insert per claim, so the second claim for the same time loses; cancelling frees it.
+{
+	const bookingEvent = { id: `bev_${stamp}`, name: "Intro", hostIds: [userId] };
+	await db.insert(bookingEvents).values({ id: bookingEvent.id, userId, name: "Intro", slug: `intro-${stamp}`, durationMinutes: 30 } as never);
+	const when = [new Date(Date.now() + 3 * 86_400_000).toISOString(), new Date(Date.now() + 3 * 86_400_000 + 1_800_000).toISOString()] as const;
+	const first = await claimReservation(env, bookingEvent, { name: "Guest", email: "g@example.com" }, ...when);
+	check("booking claim takes a time", !!first);
+	check("booking claim refuses a taken time", (await claimReservation(env, bookingEvent, { name: "Other", email: "o@example.com" }, ...when)) === null);
+	const [row] = await listReservations(env, userId);
+	check("booking list shows the row", row?.guestEmail === "g@example.com" && row.status === "confirmed");
+	check("booking busy checker sees it", (await reservationBusyChecker(env, [userId], new Date(), new Date(Date.now() + 5 * 86_400_000)))(new Date(when[0]), new Date(when[1])) === true);
+	check("booking cancel", (await cancelReservation(env, userId, row.id))?.id === row.id);
+	check("booking claim works again after cancel", !!(await claimReservation(env, bookingEvent, { name: "Other", email: "o@example.com" }, ...when)));
+}
 
 const importGroups = Array.from({ length: 9 }, (_, n) => ["BEGIN:VEVENT", `UID:smoke-${n}@google.com`, "DTSTART:20261104T090000Z", "RRULE:FREQ=DAILY", `SUMMARY:Imported ${n}`, "END:VEVENT"].join("\r\n"));
 const importInput = { userId, userZone: "UTC", ownAddresses: [], color: "#16a34a", reminders: true, skipDeclined: true, groups: importGroups };
@@ -292,6 +336,7 @@ check("backfill claims, classifies and saves", backfilled.claimed && late.catego
 // An aggregate row that exists when the backup is taken: dmarc_daily_stats has a serial id that must not be backed up.
 reportObjects.set("raw4", reportMime(`r4_${stamp}`));
 await ingestReportMail(reportEnv, reportTarget, { rawR2Key: "raw4", authenticated: true, from: "r@google.com" }, { lookupPtr: async () => null });
+await db.insert(bookingEvents).values({ id: `bevs_${stamp}`, userId, name: "Intro", slug: `section-${stamp}`, durationMinutes: 30 } as never);
 const backup = await exportDatabaseRecords(d1);
 const exported = JSON.parse(new TextDecoder().decode(backup)) as { tables: Record<string, Array<Record<string, unknown>>> };
 check("backup leaves out the serial id of dmarc_daily_stats", exported.tables.dmarc_daily_stats.length >= 2 && exported.tables.dmarc_daily_stats.every((row) => !("id" in row)));
@@ -299,6 +344,18 @@ check("backup exports portable values", exported.tables.users.every((row) => typ
 await restoreDatabaseRecords(d1, backup.buffer.slice(backup.byteOffset, backup.byteOffset + backup.byteLength) as ArrayBuffer, { bucket: { put: async () => ({ size: 0 }) } as unknown as R2Bucket });
 const [afterRestore] = await db.select({ subject: messages.subject, starred: messages.starred, createdAt: messages.createdAt }).from(messages).where(eq(messages.id, `msg_${stamp}`));
 check("backup restores", afterRestore?.subject === "Quarterly Report" && afterRestore.starred === false && afterRestore.createdAt instanceof Date);
+
+// Stage B: the backup names what made it, restores one app's section alone, and a conflict is never answered silently.
+const exportedWhole = JSON.parse(new TextDecoder().decode(backup)) as { header?: { mailflare: string; plugins: { id: string; enabled: boolean }[] }; files?: unknown };
+check("backup header names the version and every plugin", typeof exportedWhole.header?.mailflare === "string" && exportedWhole.header.plugins.some((plugin) => plugin.id === "app-booking") && typeof exportedWhole.files === "object");
+const sectionEnv = { DB: d1, BUCKET: { put: async () => ({ size: 0 }), head: async () => null } } as unknown as CloudflareEnv;
+await db.update(bookingEvents).set({ name: "Changed after backup" }).where(eq(bookingEvents.id, `bevs_${stamp}`));
+await db.update(users).set({ name: "Renamed after backup" }).where(eq(users.id, userId));
+await restoreWithChoices(sectionEnv, backup.buffer.slice(backup.byteOffset, backup.byteOffset + backup.byteLength) as ArrayBuffer, { onlyApp: "app-booking" });
+const [sectionBooking] = await db.select({ name: bookingEvents.name }).from(bookingEvents).where(eq(bookingEvents.id, `bevs_${stamp}`));
+const [sectionUser] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId));
+check("restoring one app brings back its rows and leaves accounts alone", sectionBooking?.name === "Intro" && sectionUser?.name === "Renamed after backup");
+await db.update(users).set({ name: "A" }).where(eq(users.id, userId));
 
 const davAfterRestore = await db.all<{ n: number }>(sql`SELECT count(*) AS n FROM dav_cards WHERE id = ${`card_${stamp}`}`);
 check("backup restores dav cards and collections", Number(davAfterRestore[0].n) === 1 && exported.tables.dav_cards.length === 1 && exported.tables.dav_collections.length === 1 && !("dav_changes" in exported.tables));
@@ -366,6 +423,32 @@ check("seed rows present", settings?.appName === "Mailflare");
 await db.delete(users).where(eq(users.id, userId));
 const remaining = await db.all<{ n: number }>(sql`SELECT count(*) AS n FROM messages WHERE user_id = ${userId}`);
 check("cascade delete", Number(remaining[0].n) === 0);
+
+// Email's data removed (every row, tables kept) while core tables still point at it (audit_logs holds a mailbox and a message id).
+{
+	const email = (catalogJson as unknown as { available: { id: string; tables?: string[]; dataRemoval?: string }[] }).available.find((plugin) => plugin.id === "app-email")!;
+	check("email removes data by emptying the tables", email.dataRemoval === "empty");
+	const userId2 = `usr_rm_${stamp}`;
+	await db.insert(users).values({ id: userId2, email: `rm${stamp}@example.com`, passwordHash: "x", name: "R" });
+	await db.insert(domains).values({ id: `dom_rm_${stamp}`, userId: userId2, hostname: `rm${stamp}.example.com`, zoneId: "z" });
+	await db.insert(mailboxes).values({ id: `mbx_rm_${stamp}`, userId: userId2, domainId: `dom_rm_${stamp}`, localPart: "me" });
+	await db.insert(messages).values({ id: `msg_rm_${stamp}`, userId: userId2, mailboxId: `mbx_rm_${stamp}`, direction: "inbound", fromAddr: "x@y.z", toAddr: "me@example.com", subject: "Gone soon", textBody: "bye" });
+	await db.insert(calendarEvents).values({ id: `cal_rm_${stamp}`, userId: userId2, mailboxId: `mbx_rm_${stamp}`, title: "Stays", startsAt: new Date(), endsAt: new Date() });
+	await db.insert(auditLogs).values({ id: `aud_rm_${stamp}`, actorUserId: userId2, mailboxId: `mbx_rm_${stamp}`, messageId: `msg_rm_${stamp}`, action: "test" });
+	const result = await emptyOwnedTables(d1, email.tables!);
+	check("email data emptied: every table done, none failed", result.failed.size === 0 && result.remaining.length === 0 && result.emptied.length === email.tables!.length);
+	const afterEmpty = await listTableNames(d1);
+	check("the tables stay, so nothing outside the app meets a missing table", email.tables!.every((table) => afterEmpty.has(table)));
+	check("no mail rows are left", Number((await db.all<{ n: number }>(sql`SELECT count(*) AS n FROM messages`))[0].n) === 0 && Number((await db.all<{ n: number }>(sql`SELECT count(*) AS n FROM mailboxes`))[0].n) === 0);
+	const [audit] = await db.select().from(auditLogs).where(eq(auditLogs.id, `aud_rm_${stamp}`));
+	check("core rows that pointed at it stay, without the pointer", audit?.action === "test" && audit.mailboxId === null && audit.messageId === null);
+	const [event] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, `cal_rm_${stamp}`));
+	check("calendar events stay, without a mailbox", event?.title === "Stays" && event.mailboxId === null);
+	check("accounts and domains are untouched by the removal", (await db.select().from(users).where(eq(users.id, userId2))).length === 1 && (await db.select().from(domains).where(eq(domains.id, `dom_rm_${stamp}`))).length === 1);
+	await db.insert(mailboxes).values({ id: `mbx_rm2_${stamp}`, userId: userId2, domainId: `dom_rm_${stamp}`, localPart: "again" });
+	check("the app works again straight away (no reinstall step)", (await db.select().from(mailboxes).where(eq(mailboxes.id, `mbx_rm2_${stamp}`))).length === 1);
+	await db.delete(users).where(eq(users.id, userId2));
+}
 
 await external.sqlExecutor.close?.();
 const failed = checks.filter(([, ok]) => !ok);

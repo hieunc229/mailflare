@@ -14,8 +14,7 @@ const mocks = {
 	"@/db": "const q={from(){return q;},where(){return q;},limit(){return Promise.resolve(globalThis.__settingsRows??[]);}};export function getDb(){return {select(){return q;},insert(){return {values(){return {onConflictDoUpdate(){return Promise.resolve();}}}}}}}",
 	"@/lib/cloudflare-dns": "export async function createDnsRecord(){}export async function deleteDnsRecord(){}export async function listDnsRecords(){return [];}export async function listMxRecords(){return [];}",
 	"@/lib/domains/provision": "export const isManualZone=(z)=>z==='manual';export const shouldBindEmailCatchAllToWorker=()=>false;",
-	"@/lib/email/outbound-provider": "export async function getResendKeyStatus(){return globalThis.__resendKey??{configured:false,apiKey:null};}export async function getResendClient(){return {apiKey:'re_test',baseUrl:'https://api.resend.com'};}",
-	"@/lib/email/resend-api": `export class ResendRestrictedKeyError extends Error{}
+	"./api": `export class ResendRestrictedKeyError extends Error{}
 		export function resendClient(_env, apiKey){return {apiKey,baseUrl:"https://api.resend.com"};}
 		export async function findResendDomain(){return globalThis.__resendDomain??null;}
 		export async function getResendDomain(){return globalThis.__resendDomain??null;}
@@ -31,7 +30,7 @@ await build({
 		contents: `
 			export { hasMx, hasMxMatching, isInboundSmtpMx } from "./src/lib/domains/receiving-dns.ts";
 			export { auditDomainDns } from "./src/lib/domains/dns-audit.ts";
-			export { getResendReceivingView } from "./src/lib/domains/resend-receiving.ts";
+			export { getResendReceivingView } from "./packages/plugin-email-resend/src/receiving.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "dns-test-entry.ts",
@@ -93,7 +92,14 @@ function stubResend(records, status = "pending") {
 	globalThis.__settingsRows = [{ secret: "whsec_test" }];
 }
 
-const mxStep = async () => (await getResendReceivingView({}, manualDomain, "https://app.example.com")).steps.find((step) => step.key === "mx");
+// The connector reaches settings and DNS only through its host.
+const resendHost = () => ({
+	env: {},
+	settings: { get: async () => ({ resendApiKey: globalThis.__resendKey?.apiKey ?? null, resendWebhookSecret: globalThis.__settingsRows?.[0]?.secret ?? null }) },
+	dns: { isManaged: () => false, hasMx: (domain, content) => hasMx({}, domain, content), hasMxMatching: (domain, matches) => hasMxMatching({}, domain, matches) },
+});
+
+const mxStep = async () => (await getResendReceivingView(resendHost(), manualDomain, "https://app.example.com")).steps.find((step) => step.key === "mx");
 
 test("a manual zone's MX is read from public DNS", async () => {
 	answerDns({ "example.com|MX": ["10 inbound-smtp.ap-northeast-1.amazonaws.com."] });

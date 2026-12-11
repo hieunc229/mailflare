@@ -10,7 +10,7 @@ const temp = mkdtempSync(join(root, "node_modules", "mailflare-promotion-counts-
 after(() => rmSync(temp, { recursive: true, force: true }));
 await build({
 	stdin: {
-		contents: `export { activePromotionModes, applyPromotionCounts, buildMessageCounts, createEmptyFolderCounts } from "./src/app/api/messages/counts/utils.ts";`,
+		contents: `export { activePromotionModes, applyPromotionCounts, buildMessageCounts, createEmptyFolderCounts } from "./packages/plugin-app-email/src/routes/messages/counts/utils.ts";`,
 		resolveDir: root,
 		sourcefile: "promotion-counts-entry.ts",
 		loader: "ts",

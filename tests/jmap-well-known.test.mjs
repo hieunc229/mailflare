@@ -4,6 +4,7 @@ import { loadApp } from "./helpers/real-db.mjs";
 
 // /.well-known/jmap answers every method a client may send to the URL it was given, always as JSON.
 const mocks = {
+	"@/lib/apps/gate": "export const appGate = (_id, handler) => handler;",
 	"@/lib/cloudflare": "export function getEnv(){return globalThis.jmapEnv}",
 	"@/lib/api/key-auth": `
 		export async function authenticateApiRequest(env, request){ return request.headers.get("Authorization") === "Bearer good" ? { userId: "u1", email: "u1@example.com", user: { id: "u1", email: "u1@example.com", role: "user" }, scopes: ["jmap"], mailboxIds: null, keyId: "k" } : null }
@@ -11,8 +12,8 @@ const mocks = {
 		export async function authenticateApiKeyValue(){ return null }`,
 };
 const { app, newDatabase } = await loadApp("jmap-well-known", `
-	export * as wellKnown from "./src/app/.well-known/jmap/route.ts";
-	export { jmapSessionUrl } from "./src/lib/jmap/session.ts";
+	export * as wellKnown from "./packages/plugin-app-email/src/routes/well-known/jmap/route.ts";
+	export { jmapSessionUrl } from "./packages/plugin-app-email/src/jmap/session.ts";
 `, { mocks });
 
 const URL_ = "https://mail.example.com/.well-known/jmap";

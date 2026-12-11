@@ -10,8 +10,8 @@ const mocks = {
 	"@/lib/auth/cookies": "export async function getCurrentUser(){return globalThis.ixUser}",
 };
 const { app, newDatabase } = await loadApp("private-draft-indexes", `
-	export * as counts from "./src/app/api/messages/counts/route.ts";
-	export * as navigation from "./src/app/api/messages/navigation/route.ts";
+	export * as counts from "./packages/plugin-app-email/src/routes/messages/counts/route.ts";
+	export * as navigation from "./packages/plugin-app-email/src/routes/messages/navigation/route.ts";
 	export { draftsVisibleTo } from "./src/lib/email/draft-access.ts";
 	export { messages } from "./src/db/schema/index.ts";
 `, { mocks });

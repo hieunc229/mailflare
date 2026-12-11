@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(join(root, "tests", ".tmp-dav-parse-"));
 after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({
-	stdin: { contents: `export { parseCalendarObject, MAX_VEVENTS } from "./src/lib/dav/calendar-parse.ts"; export { readComponent, unfoldLines } from "./src/lib/dav/content-lines.ts";`, resolveDir: root, sourcefile: "entry.ts" },
+	stdin: { contents: `export { parseCalendarObject, MAX_VEVENTS } from "./packages/plugin-app-calendar/src/dav/calendar-parse.ts"; export { readComponent, unfoldLines } from "./src/lib/dav/content-lines.ts";`, resolveDir: root, sourcefile: "entry.ts" },
 	outfile: join(outDir, "entry.mjs"),
 	bundle: true,
 	platform: "node",

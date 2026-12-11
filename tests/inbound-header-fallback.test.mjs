@@ -21,7 +21,7 @@ await build({
 		contents: `
 			export * as route from "./src/app/api/inbound/route.ts";
 			export { intakeProviderMail } from "./src/lib/email/provider-intake.ts";
-			export { parseSesNotification } from "./src/lib/aws/ses-notification.ts";
+			export { parseSesNotification } from "./packages/plugin-email-ses/src/notification.ts";
 			export { signInbound } from "./src/lib/email/intake-signature.ts";
 		`,
 		resolveDir: root,

@@ -20,6 +20,15 @@
 			}
 		],
 		"paths": {
+			"@mailflare/plugin-*/ui": ["./packages/plugin-*/src/ui"],
+			"@mailflare/plugin-*/driver": ["./packages/plugin-*/src/driver"],
+			"@mailflare/plugin-*/mail": ["./packages/plugin-*/src/mail"],
+			"@mailflare/plugin-*/platform": ["./packages/plugin-*/src/platform"],
+			"@mailflare/plugin-sdk/host/*": ["./packages/plugin-sdk/src/host/*"],
+			"@mailflare/plugin-sdk/aws": ["./packages/plugin-sdk/src/aws"],
+			"@mailflare/plugin-app-*/routes": ["./packages/plugin-app-*/src/routes"],
+			"@mailflare/plugin-app-*/pages": ["./packages/plugin-app-*/src/pages"],
+			"@mailflare/plugin-*": ["./packages/plugin-*/src/index"],
 			"@/*": ["./src/*"]
 		},
 		"types": [

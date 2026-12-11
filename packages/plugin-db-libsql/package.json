@@ -1,0 +1,25 @@
+{
+	"name": "@mailflare/plugin-db-libsql",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./driver": "./src/driver.ts"
+	},
+	"mailflare": {
+		"id": "db-libsql",
+		"name": "libSQL / Turso",
+		"description": "libSQL and Turso databases.",
+		"kind": "database",
+		"driver": "libsql",
+		"legacy": true,
+		"requires": [],
+		"mailflare": ">=0.1.0",
+		"capabilities": []
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*",
+		"@libsql/client": "^0.18.0"
+	}
+}

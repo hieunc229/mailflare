@@ -11,15 +11,17 @@ const app = join(root, "src/app");
 
 // NavItem calls useMailSearch(), which previously threw outside MailSearchProvider. Every
 // sidebar built from NavItem therefore needs the provider above it in its layout.
-const navComponents = readdirSync(components)
-	.filter((file) => file.endsWith(".tsx"))
-	.map((file) => readFileSync(join(components, file), "utf8"))
-	.filter((source) => /import\s*\{[^}]*\bNavItem\b[^}]*\}\s*from\s*"\.\/components-nav"/.test(source))
+// Components live in src/components or, when only one app uses them, in that app's package (src/system/components).
+const componentDirs = [components, ...readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-")).map((name) => join(root, "packages", name, "src", "system", "components"))].filter((dir) => { try { readdirSync(dir); return true; } catch { return false; } });
+const navComponents = componentDirs.flatMap((dir) => readdirSync(dir).filter((file) => file.endsWith(".tsx")).map((file) => readFileSync(join(dir, file), "utf8")))
+	.filter((source) => /import\s*\{[^}]*\bNavItem\b[^}]*\}\s*from\s*"(?:\.\/|[^"]*\/)components-nav"/.test(source))
 	.flatMap((source) => [...source.matchAll(/export function (\w+)/g)].map((match) => match[1]));
 
-const layouts = readdirSync(app, { withFileTypes: true })
+// Route group layouts live in src/app, or in an app's package (packages/plugin-app-*/src/pages).
+const groupRoots = [app, ...readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-")).map((name) => join(root, "packages", name, "src", "pages"))].filter((dir) => { try { readdirSync(dir); return true; } catch { return false; } });
+const layouts = groupRoots.flatMap((dir) => readdirSync(dir, { withFileTypes: true })
 	.filter((entry) => entry.isDirectory() && /^\(.+\)$/.test(entry.name))
-	.map((entry) => join(app, entry.name, "layout.tsx"))
+	.map((entry) => join(dir, entry.name, "layout.tsx")))
 	.flatMap((path) => {
 		try {
 			return [{ path, source: readFileSync(path, "utf8") }];

@@ -1,0 +1,55 @@
+{
+  "name": "@mailflare/plugin-app-drive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./routes": "./src/routes.ts",
+    "./pages": "./src/pages.tsx"
+  },
+  "mailflare": {
+    "id": "app-drive",
+    "name": "Drive",
+    "description": "Files, folders, sharing and previews.",
+    "kind": "app",
+    "legacy": true,
+    "defaultEnabled": true,
+    "requires": {},
+    "uses": {},
+    "mailflare": ">=0.5.0",
+    "capabilities": [],
+    "tables": [
+      "drive_items",
+      "drive_shares",
+      "drive_upload_parts"
+    ],
+    "app": {
+      "href": "/drive",
+      "labelKey": "account.drive",
+      "icon": "HardDrive",
+      "order": 40,
+      "account": "driveEnabled",
+      "routes": [
+        "drive",
+        "shared-files",
+        "messages/[messageId]/attachments/[attachmentId]/save-to-drive"
+      ],
+      "pages": [
+        "/drive",
+        "/d"
+      ]
+    },
+    "files": [
+      {
+        "table": "drive_items",
+        "column": "r2_key"
+      }
+    ],
+    "sdk": "^1.0.0",
+    "isolated": true
+  },
+  "dependencies": {
+    "@mailflare/plugin-sdk": "*"
+  }
+}

@@ -13,7 +13,7 @@ await build({
 		contents: `
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
-			export { createBookedCalendarEvents } from "./src/lib/booking/create.ts";
+			export { createBookedCalendarEvents } from "./packages/plugin-app-calendar/src/system/lib/calendar/booking-service.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "booking-create-entry.ts",

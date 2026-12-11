@@ -309,6 +309,20 @@
       "when": 1796004398183,
       "tag": "0043_starred_and_thread_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796004399183,
+      "tag": "0044_add_plugins",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796004400183,
+      "tag": "0045_add_meeting_links",
+      "breakpoints": true
     }
   ]
 }

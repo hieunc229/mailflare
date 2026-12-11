@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DELEGATE, as, call, loadRoutes, request, seed } from "./promotions-route-harness.mjs";
 
-const m = await loadRoutes("promotions-mode-api", `export * as route from "./src/app/api/mailboxes/[id]/promotions/route.ts";`);
+const m = await loadRoutes("promotions-mode-api", `export * as route from "./packages/plugin-app-email/src/routes/mailboxes/[id]/promotions/route.ts";`);
 const get = (id) => call(m.route.GET, request(`/api/mailboxes/${id}/promotions`), { id });
 const put = (id, body, options) => call(m.route.PUT, request(`/api/mailboxes/${id}/promotions`, { method: "PUT", body, ...options }), { id });
 const row = (database, id = "a") => database.db.prepare("SELECT * FROM mailbox_promotion_settings WHERE mailbox_id = ?").get(id);

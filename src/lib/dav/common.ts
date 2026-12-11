@@ -133,3 +133,7 @@ export async function* inChunks<T>(items: T[], size: number, make: (chunk: T[]) 
 export const etagListed = (header: string, etag: string) => header.split(",").some((item) => item.trim() === "*" || item.trim().replace(/^W\//, "") === etag);
 /** `If-Match` compares strongly (RFC 9110 13.1.1): a weak validator never matches. */
 export const etagMatches = (header: string, etag: string) => header.split(",").some((item) => item.trim() === "*" || item.trim() === etag);
+
+/** Resources a collection lists at most (more is a 507), and how many rows one listing statement reads. */
+export const MAX_LISTED = 20_000;
+export const LIST_PAGE = 1000;

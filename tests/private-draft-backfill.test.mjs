@@ -9,7 +9,7 @@ import { loadApp, sharedMailboxSeed } from "./helpers/real-db.mjs";
 // every draft, and outbound mail in Trash, Archive or the inbox that was never submitted for sending.
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { app } = await loadApp("private-draft-backfill", `
-	export { currentChangeScope, emailChangesSince } from "./src/lib/jmap/changes.ts";
+	export { currentChangeScope, emailChangesSince } from "./packages/plugin-app-email/src/jmap/changes.ts";
 `);
 const staging = mkdtempSync(join(root, "node_modules", "private-draft-backfill-migrations-"));
 after(() => rmSync(staging, { recursive: true, force: true }));

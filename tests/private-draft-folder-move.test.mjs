@@ -5,8 +5,8 @@ import { loadApp, sharedMailboxSeed } from "./helpers/real-db.mjs";
 // A private draft the author moves between folders over JMAP must stay private: a folder move
 // is not a send. Only an explicit "sent" (a real send, or the author marking it sent) releases it.
 const { app, newDatabase } = await loadApp("private-draft-folder-move", `
-	export { emailSet, emailGet } from "./src/lib/jmap/emails.ts";
-	export { encodeMailboxRef } from "./src/lib/jmap/ids.ts";
+	export { emailSet, emailGet } from "./packages/plugin-app-email/src/jmap/emails.ts";
+	export { encodeMailboxRef } from "./packages/plugin-app-email/src/jmap/ids.ts";
 `);
 const seed = `${sharedMailboxSeed("read_only")}
 	UPDATE mailbox_access SET permission = 'full_access' WHERE user_id = 'author';

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApp, sharedMailboxSeed } from "./helpers/real-db.mjs";
 
-const { app, newDatabase } = await loadApp("contacts-seen-like", `export { addressesSeenInMailbox } from "./src/app/api/contacts/utils.ts";`);
+const { app, newDatabase } = await loadApp("contacts-seen-like", `export { addressesSeenInMailbox } from "./packages/plugin-app-contacts/src/routes/utils.ts";`);
 
 test("an address containing a LIKE wildcard is matched literally", async (t) => {
 	const { db } = await newDatabase(t, `${sharedMailboxSeed("read_only")}

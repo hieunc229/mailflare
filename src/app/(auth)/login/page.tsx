@@ -1,3 +1,4 @@
+import { getLandingPath } from "@/lib/apps/landing";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AuthGuard } from "@/components/auth/auth-guard";
@@ -17,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 	if (!(await hasAdminAccount(env))) redirect("/setup");
 	const cookieStore = await cookies();
 	const user = await getUserFromSession(env, cookieStore.get(SESSION_COOKIE)?.value);
-	if (user && !user.disabled && !adding) redirect("/inbox");
+	if (user && !user.disabled && !adding) redirect(await getLandingPath(env, user));
 
 	return (
 		<AuthGuard mode="public" allowAuthenticated={adding}>

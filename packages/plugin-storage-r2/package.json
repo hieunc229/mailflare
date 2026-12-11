@@ -1,0 +1,23 @@
+{
+	"name": "@mailflare/plugin-storage-r2",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./platform": "./src/platform.ts"
+	},
+	"mailflare": {
+		"id": "storage-r2",
+		"name": "Cloudflare R2",
+		"description": "Object storage in an R2 bucket bound to the Worker.",
+		"kind": "provider",
+		"legacy": true,
+		"requires": [],
+		"mailflare": ">=0.1.0",
+		"capabilities": []
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*"
+	}
+}

@@ -28,8 +28,8 @@ export function buildSendFormData(input: {
 	scheduledAt?: Date | null;
 	/** Hold the send briefly so it can be cancelled. */
 	undoSend?: boolean;
-	/** Add a read-receipt pixel to the sent message. */
-	trackOpens?: boolean;
+	/** Each plugin's options for this message. */
+	pluginOptions?: Record<string, Record<string, unknown>>;
 	/** Remind the sender after this many days without a reply. */
 	followUpDays?: number | null;
 }): FormData {
@@ -48,7 +48,7 @@ export function buildSendFormData(input: {
 	if (input.draftId) form.set("draftId", input.draftId);
 	if (input.scheduledAt) form.set("scheduledAt", input.scheduledAt.toISOString());
 	else if (input.undoSend) form.set("undoSend", "true");
-	if (input.trackOpens) form.set("trackOpens", "true");
+	if (input.pluginOptions && Object.keys(input.pluginOptions).length) form.set("pluginOptions", JSON.stringify(input.pluginOptions));
 	if (input.followUpDays) form.set("followUpDays", String(input.followUpDays));
 	for (const attachment of input.attachments) {
 		form.append("attachments", attachment.file);

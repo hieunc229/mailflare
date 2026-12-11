@@ -1,16 +1,8 @@
 "use client";
 
-import { scheduledFolderConfig } from "@/components/messages/message-folder-configs";
-import { MessageSplitLayout } from "@/components/messages/message-split-layout";
+import type { ReactNode } from "react";
+import { AppLayout } from "@/plugins/app-pages";
 
-export default function ScheduledLayout({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return (
-		<MessageSplitLayout config={scheduledFolderConfig}>
-			{children}
-		</MessageSplitLayout>
-	);
+export default function Layout({ children }: { children: ReactNode }) {
+	return <AppLayout app="app-email" layout="scheduled/layout">{children}</AppLayout>;
 }
