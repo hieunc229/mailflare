@@ -1,0 +1,25 @@
+{
+	"name": "@mailflare/plugin-calls-jitsi",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./video": "./src/video.ts"
+	},
+	"mailflare": {
+		"id": "calls-jitsi",
+		"name": "Jitsi Meet",
+		"description": "Video rooms on Jitsi Meet, the public meet.jit.si or your own server. No account or key needed.",
+		"kind": "provider",
+		"legacy": false,
+		"requires": {
+			"app-calls": "^1.0.0"
+		},
+		"mailflare": ">=0.5.0",
+		"capabilities": []
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*"
+	}
+}

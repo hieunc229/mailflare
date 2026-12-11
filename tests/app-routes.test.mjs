@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test, { after } from "node:test";
@@ -30,7 +31,7 @@ await build({
 	bundle: true, platform: "node", format: "esm", target: "node24",
 	tsconfig: join(root, "tsconfig.json"), packages: "external",
 	alias: { "next/headers": "next/headers.js", "next/server": "next/server.js", "cloudflare:workers": "./server/runtime/cloudflare-workers.ts" },
-	plugins: [{ name: "video-stub", setup: (b) => b.onResolve({ filter: /generated-video$/ }, () => ({ path: join(root, "tests/fixtures/video-providers.ts") })) }],
+	plugins: [{ name: "video-stub", setup: (b) => b.onResolve({ filter: /generated-video$/ }, () => ({ path: join(root, "tests/fixtures/call-providers.ts") })) }],
 	logLevel: "silent",
 });
 const m = await import(pathToFileURL(join(directory, "entry.mjs")).href);
@@ -93,21 +94,21 @@ test("the admin can turn an app off and on; only the last app and things others 
 test("switching on an app that arrives off keeps it off until chosen, even after an install choice", async (t) => {
 	const { env, get } = await fixture(t);
 	const actor = { userId: "u1", surface: "test" };
-	await m.changePlugin(env, actor, "app-video-calls", "install");
+	await m.changePlugin(env, actor, "app-calls", "install");
 	const ids = async () => (await (await get(m.pluginsRoute, "/api/plugins")).json()).enabled;
-	assert.ok(!(await ids()).includes("app-video-calls"), "an install choice alone does not switch it on");
-	await m.changePlugin(env, actor, "app-video-calls", "enable");
-	assert.ok((await ids()).includes("app-video-calls"));
+	assert.ok(!(await ids()).includes("app-calls"), "an install choice alone does not switch it on");
+	await m.changePlugin(env, actor, "app-calls", "enable");
+	assert.ok((await ids()).includes("app-calls"));
 });
 
 test("the system overview lists every item with its status and versions", async (t) => {
 	const { env } = await fixture(t);
 	const overview = await m.getSystemOverview(env);
-	assert.equal(overview.systemVersion, "0.5.8");
+	assert.equal(overview.systemVersion, JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
 	const email = overview.items.find((item) => item.id === "app-email");
 	assert.equal(email.kind, "app");
 	assert.equal(email.enabled, true);
-	assert.equal(overview.items.find((item) => item.id === "app-video-calls").enabled, false);
+	assert.equal(overview.items.find((item) => item.id === "app-calls").enabled, false);
 	assert.ok(overview.items.every((item) => item.compatibility.ok), "the real packages work together");
 	assert.ok(overview.system.checks.some((check) => check.id === "system-mail"));
 	assert.ok(overview.system.checks.some((check) => check.id === "migrations"));

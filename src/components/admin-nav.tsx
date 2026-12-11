@@ -17,7 +17,6 @@ import {
   ShieldCheck,
   ShieldAlert,
   Server,
-  Video,
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { matchesAdminSearch } from "./admin-search-utils";
@@ -69,7 +68,6 @@ const sections: { id?: string; labelKey?: TranslationKey; links: AdminNavLink[] 
       { href: "/api-keys", labelKey: "admin.nav.apiKeys", icon: KeyRound, permission: "primary" },
       { href: "/plugins", labelKey: "admin.nav.plugins", icon: Puzzle, permission: "primary" },
       { href: "/system", labelKey: "admin.nav.system", icon: Server, permission: "primary" },
-      { href: "/video-calls", labelKey: "videoCalls.title", icon: Video, permission: "primary" },
       { href: "/activity", labelKey: "admin.nav.activity", icon: Activity, permission: "primary" },
       { href: "/backups", labelKey: "admin.nav.backups", icon: DatabaseBackup, permission: "primary" },
     ],

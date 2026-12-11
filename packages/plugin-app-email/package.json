@@ -50,7 +50,7 @@
     ],
     "app": {
       "href": "/inbox",
-      "labelKey": "navigation.inbox",
+      "labelKey": "apps.email",
       "icon": "Inbox",
       "order": 10,
       "routes": [

@@ -123,9 +123,13 @@ test("message page count scales with bytes, not rows", async () => {
 });
 
 test("a large message table stays far below D1's 1000 queries per invocation", async () => {
+	// One query per table is the floor and grows with the schema, so compare with an empty database instead of a fixed number.
+	const empty = [];
+	await writeDatabaseBackup(d1(database(0), empty), bucket(), "k", [], { pageBytes: 4 * 1024 * 1024, indexRows: 2000 });
 	const log = [];
 	await writeDatabaseBackup(d1(bodiesDatabase(5000, 50), log), bucket(), "k", [], { pageBytes: 4 * 1024 * 1024, indexRows: 2000 });
-	assert.ok(log.length < 80, `queries: ${log.length}`);
+	assert.ok(log.length - empty.length < 20, `5000 messages cost ${log.length - empty.length} more queries than none (${empty.length} -> ${log.length})`);
+	assert.ok(log.length < 200, `queries: ${log.length}`);
 });
 
 test("one message larger than the page budget is read alone and kept", async () => {

@@ -90,6 +90,16 @@ interface CloudflareEnv {
 	INBOUND_REQUIRE_SIGNED_HEADERS?: string;
 	/** Cloudflare account id, needed for the Email Sending REST API off Workers. */
 	CF_ACCOUNT_ID?: string;
+	/** Token for Cloudflare calls (RealtimeKit), with the Realtime permission. Falls back to `CF_TOKEN`. */
+	CF_VIDEO_TOKEN?: string;
+	/** The RealtimeKit app (Cloudflare dashboard -> Realtime -> RealtimeKit) that holds the meetings. */
+	CF_VIDEO_APP_ID?: string;
+	/** The RealtimeKit preset guests get; the first participant preset of the app when empty. */
+	CF_VIDEO_PRESET?: string;
+	/** A RealtimeKit preset without video, for voice-only calls. */
+	CF_CALL_PRESET?: string;
+	/** Signs call join links; falls back to the video token. */
+	CF_VIDEO_SECRET?: string;
 	/** Public origin of this install (https://mail.example.com) when it sits behind a proxy. */
 	APP_URL?: string;
 	/** Node runtime only: set when a reverse proxy terminates TLS, so x-forwarded-proto is trusted. */

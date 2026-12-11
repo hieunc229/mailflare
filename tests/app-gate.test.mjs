@@ -38,16 +38,16 @@ const catalog = [
 	{ id: "app-email", kind: "app", requires: [], app: { href: "/inbox", labelKey: "a", icon: "Inbox", order: 10, routes: [], pages: [] } },
 	{ id: "app-calendar", kind: "app", requires: [], app: { href: "/calendar", labelKey: "b", icon: "C", order: 20, account: "calendarEnabled", routes: ["calendar"], pages: [] } },
 	{ id: "app-booking", kind: "app", requires: ["app-calendar", "app-email"], app: { href: "/booking", labelKey: "c", icon: "B", order: 30, account: "calendarEnabled", routes: ["booking"], pages: [] } },
-	{ id: "app-video-calls", kind: "app", requires: [], defaultEnabled: false },
+	{ id: "app-calls", kind: "app", requires: [], defaultEnabled: false },
 	{ id: "tracking", kind: "feature", requires: ["app-email"] },
 ];
-const built = new Set(["app-email", "app-calendar", "app-booking", "app-video-calls", "tracking"]);
+const built = new Set(["app-email", "app-calendar", "app-booking", "app-calls", "tracking"]);
 
 test("an app is available when built, on, and everything it requires is available", () => {
 	const states = new Map();
 	assert.equal(isAppOn(catalog, built, states, "app-booking"), true);
-	assert.equal(isAppOn(catalog, built, states, "app-video-calls"), false, "a new app arrives off");
-	assert.equal(isAppOn(catalog, built, new Map([["app-video-calls", { enabled: true }]]), "app-video-calls"), true);
+	assert.equal(isAppOn(catalog, built, states, "app-calls"), false, "a new app arrives off");
+	assert.equal(isAppOn(catalog, built, new Map([["app-calls", { enabled: true }]]), "app-calls"), true);
 	assert.equal(isAppOn(catalog, built, new Map([["app-calendar", { enabled: false }]]), "app-booking"), false, "Booking needs Calendar");
 	assert.equal(isAppOn(catalog, new Set(["app-email", "app-booking"]), states, "app-booking"), false, "Calendar is not in the build");
 	assert.equal(isAppOn(catalog, built, states, "tracking"), false, "only apps");
@@ -74,7 +74,7 @@ test("apps cannot claim the same address or a system route", () => {
 test("the real catalog is valid", () => {
 	const real = JSON.parse(readFileSync(join(root, "src/plugins/catalog.json"), "utf8")).available;
 	assert.doesNotThrow(() => validateCatalog(real));
-	assert.deepEqual(real.filter((plugin) => plugin.kind === "app").map((plugin) => plugin.id).sort(), ["app-booking", "app-calendar", "app-contacts", "app-drive", "app-email", "app-video-calls"]);
+	assert.deepEqual(real.filter((plugin) => plugin.kind === "app").map((plugin) => plugin.id).sort(), ["app-booking", "app-calendar", "app-contacts", "app-drive", "app-email", "app-calls"]);
 });
 
 test("core reaches an app's code only through the generated registry, and every route and screen has a thin entry", () => {

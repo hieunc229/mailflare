@@ -1,0 +1,28 @@
+{
+	"en": {
+		"join.title": "Join the call",
+		"join.name": "Your name",
+		"join.namePlaceholder": "How should others see you?",
+		"join.button": "Join",
+		"join.joining": "Joining…",
+		"join.invalid": "This call link is not valid. Ask the organizer for a new one.",
+		"join.failed": "The call could not be started. Try again in a moment.",
+		"join.hint": "Your browser will ask to use your camera and microphone.",
+		"join.left": "You left the call",
+		"join.rejoin": "Rejoin",
+		"join.lastOut": "You were the last one here, so this room is being deleted…",
+		"join.deleteFailed": "The room could not be deleted. Try again.",
+		"settings.title": "Cloudflare app",
+		"settings.help": "Meetings are held in a RealtimeKit app on your Cloudflare account. Choose one, or make a new one.",
+		"settings.choose": "App",
+		"settings.none": "No app chosen",
+		"settings.create": "Create a new app",
+		"settings.name": "Name of the new app",
+		"settings.namePlaceholder": "Mailflare",
+		"settings.createButton": "Create app",
+		"settings.creating": "Creating…",
+		"settings.saved": "Saved.",
+		"settings.fromEnv": "The app is set by the CF_VIDEO_APP_ID variable. Remove it to choose here.",
+		"settings.loading": "Looking for your apps…"
+	}
+}

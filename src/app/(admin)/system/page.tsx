@@ -2,7 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLanguage } from "@/components/language-provider";
+import Link from "next/link";
 import { useState } from "react";
+import { hasAppScreen } from "@/plugins/app-pages";
 import { Alert, Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, List, ListRow, PageHeader, SectionHeading, SkeletonRows } from "@/design-system";
 import { ConflictScreen } from "@/components/conflicts/conflict-screen";
 import type { SystemItem } from "@/lib/system/types";
@@ -46,6 +48,11 @@ function ItemRow({ item, onChoose }: { item: SystemItem; onChoose: (choice: Choo
 			</div>
 			<div className="shrink-0 text-right text-sm text-fg-muted">
 				<p>{t("plugins.version", { version: item.version })}</p>
+				{item.kind === "app" && item.inBuild && hasAppScreen(item.id, "settings") && (
+					<Button asChild size="sm" variant="outline" className="mt-1">
+						<Link href={`/system/${item.id}`}>{t("system.app.settings")}</Link>
+					</Button>
+				)}
 				{item.update?.available && (
 					<p className="text-fg">
 						{t("system.updateAvailable", { version: item.update.available })}

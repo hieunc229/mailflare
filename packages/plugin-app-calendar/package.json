@@ -18,7 +18,7 @@
     "requires": {},
     "uses": {
       "app-email": "^1.0.0",
-      "app-video-calls": "^1.0.0"
+      "app-calls": "^1.0.0"
     },
     "mailflare": ">=0.5.0",
     "capabilities": [],

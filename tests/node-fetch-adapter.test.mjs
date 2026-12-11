@@ -71,19 +71,30 @@ test("HEAD and an empty 204 stream back without a body", async () => {
 });
 
 const { Agent, request: httpRequest } = await import("node:http");
-/** Big enough that the kernel buffers cannot swallow it, so the server really leaves bytes unread. */
-const BIG = Buffer.alloc(4 * 1024 * 1024, "a");
+/** The size a client announces for a body it has not finished sending. */
+const BIG = 4 * 1024 * 1024;
 
-/** One request on a shared keep-alive agent; resolves with the status and the socket it used. */
+/**
+ * One request on a shared keep-alive agent; resolves with the status and the socket it used. With `body: BIG` the
+ * request announces a 4 MB body and sends none of it, so the server answers with the body still to come. Sending the
+ * bytes would make the result a race: a server that closes with unread bytes makes the OS reset the connection, and
+ * the client can lose the answer before reading it.
+ */
 function send(agent, base, { method = "PROPFIND", path = "/dav/", body, timeout = 3000 } = {}) {
 	return new Promise((resolve, reject) => {
-		const req = httpRequest(`${base}${path}`, { agent, method, timeout }, (res) => {
+		const unfinished = body === BIG;
+		const headers = unfinished ? { "content-length": String(BIG) } : undefined;
+		const req = httpRequest(`${base}${path}`, { agent, method, timeout, headers }, (res) => {
 			res.resume();
-			res.on("end", () => resolve({ status: res.statusCode, connection: res.headers.connection, socket: req.socket }));
+			res.on("end", () => {
+				resolve({ status: res.statusCode, connection: res.headers.connection, socket: req.socket });
+				if (unfinished) req.destroy();
+			});
 		});
 		req.on("timeout", () => req.destroy(new Error("request hung")));
-		req.on("error", reject);
-		req.end(body);
+		req.on("error", (error) => { if (!req.res) reject(error); });
+		if (unfinished) req.flushHeaders();
+		else req.end(body);
 	});
 }
 

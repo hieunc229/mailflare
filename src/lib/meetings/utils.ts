@@ -1,4 +1,4 @@
-/** Pure rules of the meetings service (implementations/APP-PLUGINS.md, "Calendar -> Video Calls"). */
+/** Pure rules of the meetings service (implementations/APP-PLUGINS.md, "Calendar -> Calls"). */
 
 export const MEETING_REQUEST_ID = /^[A-Za-z0-9_-]{8,100}$/;
 

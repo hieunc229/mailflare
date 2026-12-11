@@ -5,6 +5,8 @@
 		"app-contacts",
 		"app-drive",
 		"app-email",
+		"app-calls",
+		"calls-cloudflare",
 		"db-d1",
 		"db-libsql",
 		"db-mysql",

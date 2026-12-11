@@ -27,7 +27,7 @@ await build({
 	bundle: true, platform: "node", format: "esm", target: "node24",
 	tsconfig: join(root, "tsconfig.json"), packages: "external",
 	alias: { "next/headers": "next/headers.js", "next/server": "next/server.js", "cloudflare:workers": "./server/runtime/cloudflare-workers.ts" },
-	plugins: [{ name: "video-stub", setup: (b) => b.onResolve({ filter: /generated-video$/ }, () => ({ path: join(root, "tests/fixtures/video-providers.ts") })) }],
+	plugins: [{ name: "video-stub", setup: (b) => b.onResolve({ filter: /generated-video$/ }, () => ({ path: join(root, "tests/fixtures/call-providers.ts") })) }],
 	logLevel: "silent",
 });
 const m = await import(pathToFileURL(join(directory, "entry.mjs")).href);

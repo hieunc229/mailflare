@@ -1,6 +1,6 @@
 # Mailflare apps as plugins
 
-Plan for the `plugin-impl` branch. The five existing app-menu entries become first-party app plugins. An installation with all five should feel like today's Mailflare. Video Calls is a sixth app and the first new provider of a service another app can request.
+Plan for the `plugin-impl` branch. The five existing app-menu entries become first-party app plugins. An installation with all five should feel like today's Mailflare. Calls is a sixth app and the first new provider of a service another app can request.
 
 **Status (2026-12-11):** steps 1a to 5 of the [migration sequence](#migration-sequence) are built and committed (`fa31a591`); Email (step 6) is packaged but core still reads its tables. What is left is in [Plan to finish](#plan-to-finish): Stage A (ship this branch), Stage B (backup and restore), Stage C (plugins released on their own). The implementation log is [PLUGINS-IMPL.md](PLUGINS-IMPL.md).
 
@@ -25,7 +25,7 @@ This rule overrides everything else in this plan. If a step cannot meet it, the 
 
 - All five current apps are `legacy: true`, so the first update includes them on installations that still build without a list file the old way.
 - **Apps are never removed automatically.** `legacy` only protects the first update; after that the usage check decides, and it could drop an unused app (Drive leaving the menu). So the usage check never drops an app that an existing installation already has. Only an admin removes an app, after the blockers in [Upgrades](#upgrades-rollback-and-release-criteria). Features and connectors keep today's usage rule.
-- **In the build is not the same as turned on.** New apps (Video Calls) may be in a build, for example through the `full` preset that Docker uses, but arrive **off**. An admin turns them on. A manifest states this with a default state (`defaultEnabled: false`); the five current apps default to on, as they are today. Providers have no switch: they stay idle until selected (see [Plugin kinds](#plugin-kinds)).
+- **In the build is not the same as turned on.** New apps (Calls) may be in a build, for example through the `full` preset that Docker uses, but arrive **off**. An admin turns them on. A manifest states this with a default state (`defaultEnabled: false`); the five current apps default to on, as they are today. Providers have no switch: they stay idle until selected (see [Plugin kinds](#plugin-kinds)).
 - **Being in a build never runs anything.** A plugin's install step, migrations and jobs run only once it is turned on (or, for a provider, selected). An item that is built but off or idle changes no data.
 - **The database is the source of truth for admin choices.** `plugin_states` already stores each install, remove and on/off choice with who made it and when. `mailflare.config.json` is only a copy that tells the build what to include; the five-minute sync rewrites it from the database. [Plugin sync](../src/lib/plugins/sync.ts)
 - **A missing list file builds `full`, not `legacy`.** The self-update drops the file, so the next build has no list until the sync writes it back. Building `legacy` there would hide a non-legacy app the admin installed and bring back a legacy app the admin removed, for a few minutes. Building `full` includes everything, and the runtime availability check reads `plugin_states`, so users see exactly the admin's choices: removed or switched-off items stay hidden, new items stay off. The sync then writes the list and the next build drops the extras. Installations without `GITHUB_UPDATE_TOKEN` never get a list file, so they keep building `full` (today they keep `legacy`); the runtime check still shows only what is on. **Override past decision** (approved by the owner, 2026-12-10): PLUGINS-IMPL.md "Self-update and the list file" says that build uses `legacy`.
@@ -68,7 +68,7 @@ Everything depends only on the layer below it.
 | Layer | What it is | Depends on |
 | --- | --- | --- |
 | System | Always present, not an app | Nothing above it. It needs exactly one database and one storage, supplied by connectors that plug into it |
-| Apps | Email, Calendar, Booking, Drive, Contacts, Video Calls | The system, and optionally other apps |
+| Apps | Email, Calendar, Booking, Drive, Contacts, Calls | The system, and optionally other apps |
 | Plugins | Connectors and features that extend an app or the system | The app or the system they extend |
 
 Rules:
@@ -95,7 +95,7 @@ Rules:
 | `app-booking` | Booking editor, public booking pages, availability, confirmation templates, the list of bookings and the notice to the host | Public guests keep exactly their current booking authority. Works without Calendar (see [Booking without Calendar](#booking-without-calendar)) |
 | `app-drive` | Drive, uploads, folders, sharing, previews, trash, imports, public file links | Email attachments visible in Drive, save from the reader, existing object keys, permissions, resumable uploads |
 | `app-contacts` | Address book, recipient lookup, contact imports, CardDAV address-book operations | Mailbox-scoped suggestions, learned contacts and display names. Mail filtering still honors saved blocks and sender relationships when Contacts is absent |
-| `app-video-calls` (new) | Meeting rooms, the `meetings` service, video provider settings and credentials | Video providers are `provider` plugins that require it |
+| `app-calls` (new) | Meeting rooms, the `meetings` service, video provider settings and credentials | Video providers are `provider` plugins that require it |
 
 Conversation notes travel with Email. A user still opens Booking from Calendar or the app menu. [Current app menu](../src/components/apps-menu.tsx) · [Contacts behavior](../docs/usage/contacts.md) · [Booking behavior](../docs/usage/booking.md)
 
@@ -108,9 +108,9 @@ Conversation notes travel with Email. A user still opens Booking from Calendar o
 | `tracking` | `app-email` | |
 | `db-*`, `storage-*` | (serve the system) | |
 | `app-email` | | `app-contacts` (recipient lookup), `app-drive` (save attachments) |
-| `app-calendar` | | `app-email` (send invitations from a mailbox, RSVP), `app-video-calls` (meeting links) |
+| `app-calendar` | | `app-email` (send invitations from a mailbox, RSVP), `app-calls` (meeting links) |
 | `app-booking` | | `app-calendar` (busy times, events on the host's calendar), `app-email` (confirmation from the host's mailbox) |
-| `app-drive`, `app-contacts`, `app-video-calls` | | |
+| `app-drive`, `app-contacts`, `app-calls` | | |
 
 Without Email, Calendar keeps events and sends no invitations (owner, 2026-12-11). Without Calendar, Booking keeps its own list of bookings. The rule that a build has at least one sending provider is enforced by the resolver (`hasSendingProvider` in `scripts/resolve-plugins-utils.mjs`) and by Admin → Plugins, not as a dependency of Email.
 
@@ -130,7 +130,7 @@ Two guests racing for the same time must not both win, with or without Calendar:
 
 ### Package names
 
-Follow the existing `plugin-<type>-<service>` pattern: `packages/plugin-app-email`, `plugin-app-calendar`, `plugin-app-booking`, `plugin-app-drive`, `plugin-app-contacts`, `plugin-app-video-calls`. The plugin id drops `plugin-` (`app-email`).
+Follow the existing `plugin-<type>-<service>` pattern: `packages/plugin-app-email`, `plugin-app-calendar`, `plugin-app-booking`, `plugin-app-drive`, `plugin-app-contacts`, `plugin-app-calls`. The plugin id drops `plugin-` (`app-email`).
 
 ### Plugin kinds
 
@@ -140,13 +140,13 @@ Every package states its `kind`. The kind decides which layer it extends and how
 | --- | --- | --- | --- | --- |
 | `app` | `app-email`, `app-calendar`, `app-drive` | The system | Yes, Email included. New apps start off | Never removed automatically. An admin's removal is blocked while it serves public links, has dependents, has unfinished jobs, or holds data someone is entitled to use |
 | `feature` | `tracking` | An app | Yes | Its usage detector reports use |
-| `provider` | `email-*`, `storage-r2`, `db-d1` (system), video providers (Video Calls) | An app or the system | No. Turned on by being **selected** in the owner's settings | A domain, variable or saved credential still uses it |
+| `provider` | `email-*`, `storage-r2`, `db-d1` (system), video providers (Calls) | An app or the system | No. Turned on by being **selected** in the owner's settings | A domain, variable or saved credential still uses it |
 | `database` | `db-postgres`, `db-mysql`, `db-libsql` | The system | No | It is the active driver |
 
 - The package name's type matches what it extends: `app-*` for apps, `email-*` for Email providers, `db-*` and `storage-*` for system providers. A feature has no type (`tracking`).
 - Each kind has its own explicit rules in the resolver and the admin host. Today the admin host treats every non-feature as a connector; that must change before `app` exists (step 1a).
 - The check page groups items by kind.
-- **Providers are turned on by selection, not by a switch.** A provider's own manifest says which app or system service it serves. It does nothing until an admin selects it there and gives it credentials, as mail providers work today (Domains → sending provider). A video provider is in the build, idle, until an admin picks it in Video Calls settings. `defaultEnabled` applies to apps and features only.
+- **Providers are turned on by selection, not by a switch.** A provider's own manifest says which app or system service it serves. It does nothing until an admin selects it there and gives it credentials, as mail providers work today (Domains → sending provider). A video provider is in the build, idle, until an admin picks it in Admin → System → Calls. `defaultEnabled` applies to apps and features only.
 
 ### Required
 
@@ -161,7 +161,7 @@ Some things must always be present. The resolver fails the build when one is mis
 | At least one app | The last app that is on cannot be switched off or removed | New |
 | A landing app per account | Every account can open at least one app, or gets a system landing page | **Not built**: sign-in, `/`, setup and the installed web app still go to `/inbox` (see [Plan to finish](#plan-to-finish)) |
 | Mail provider that sends | At least one of `email-cloudflare`, `email-resend`, `email-ses`, `email-smtp` in every build. The Email app is not required | Forced by the build (`hasSendingProvider`) |
-| Dependencies | An item cannot be switched off or removed while something that requires it is on (`tracking` → Email, `video-*` → Video Calls) | The admin host protects enabled dependents |
+| Dependencies | An item cannot be switched off or removed while something that requires it is on (`tracking` → Email, `video-*` → Calls) | The admin host protects enabled dependents |
 | Providers in use | A provider selected by a domain, variable or saved credential stays (for example `email-cloudflare` while a domain receives through Cloudflare) | Enforced |
 | Last sending provider | Cannot be removed (decided: stays a block, not a warning) | Enforced |
 
@@ -205,7 +205,7 @@ This generalizes the existing UI slots (`compose.toolbar`, `message.reader.panel
 | Email | Composer toolbar | `tracking`, Calendar (insert availability) |
 | Email | Reader panels and attachment actions | `tracking`, Drive (save to Drive), Calendar (RSVP) |
 | Email | Mail providers | `email-*` connectors |
-| Calendar | Event extras | Video Calls (add video link) |
+| Calendar | Event extras | Calls (add video link) |
 
 **Domains.** The domain page shows Email's entries inline in its existing lists (DNS records, settings). There is no separate "Mail" section. Without Email, a domain shows only the domain and its basic DNS. Email's DNS writes still go through the system's DNS service, including the single MX owner check (`publishMx`, `MX_CONFLICT`).
 
@@ -306,7 +306,7 @@ Plugins and apps do not stay inside Mailflare (owner, 2026-12-11). Each has its 
 
 **Rollback of Mailflare itself.** When the running build is older than the version that last ran a plugin's install step, Admin → System shows a warning and the install step does not run again.
 
-**What this needs first: apps may only use the plugin SDK.** A plugin released on its own cannot reach into Mailflare's own code, because that code changes between releases without notice. Today the apps do: imports of `@/…` core files from each package (2026-12-11 count): Email 637, Calendar 210, Drive 195, Contacts 131, Booking 111; Video Calls, Tracking and the mail providers have none. Much of Calendar's and Booking's logic also still sits in core (`src/lib/calendar`, `src/lib/booking`). So:
+**What this needs first: apps may only use the plugin SDK.** A plugin released on its own cannot reach into Mailflare's own code, because that code changes between releases without notice. Today the apps do: imports of `@/…` core files from each package (2026-12-11 count): Email 637, Calendar 210, Drive 195, Contacts 131, Booking 111; Calls, Tracking and the mail providers have none. Much of Calendar's and Booking's logic also still sits in core (`src/lib/calendar`, `src/lib/booking`). So:
 - Everything an app needs from the system goes through `@mailflare/plugin-sdk`, which has its own version; an app states the SDK range it works with.
 - App logic moves out of `src/lib` into its package; core keeps only what the system owns.
 - Apps never import each other; a soft link is a versioned service (`calendar.v1`) or a register entry, checked for null.
@@ -347,13 +347,13 @@ Backups stay a system service. What changes:
 | Need | Mechanism | Example |
 | --- | --- | --- |
 | An app cannot work without another | `requires` | Booking requires Calendar and Email. The resolver validates the build and the admin host protects an enabled dependent |
-| An app works better with another | `uses`, plus a register entry or service the app checks before showing the action | Calendar shows **Add video call** only when Video Calls is available |
+| An app works better with another | `uses`, plus a register entry or service the app checks before showing the action | Calendar shows **Add video call** only when Calls is available |
 | A caller needs an answer to finish an action | A typed, versioned service declared by provider and consumer, resolved by the host | Calendar asks for a meeting link; Booking asks Calendar to claim a slot for all hosts in one operation; Calendar asks Email to send an invitation |
 | Others may react to finished work | Existing hooks, or a queued job when delivery needs retries | Account notices such as `user.deleted`, optional enrichment after mail delivery |
 
 Put service input, output and error types in the SDK, and the implementation in the provider app. Resolve only compatible providers that are enabled and authorized for the operation. Pass the actor, mailbox and credential scope derived by the host; the provider checks resource ownership. Jobs carry a narrow system identity, public booking a booking-specific grant: a public request never gets a host user's general send or calendar authority. For soft dependencies, check availability before showing the action and handle the provider disappearing between showing and saving. Start with one meeting provider; if several qualify later, require an explicit choice and save it with the meeting.
 
-**Calendar → Video Calls.** First contract: `meetings.v1.ensureLink({ eventRef, startsAt, endsAt, requestId }) → { meetingId, joinUrl }`. Calendar owns the event and its reference to the meeting. Video Calls owns room creation and provider credentials.
+**Calendar → Calls.** First contract: `meetings.v1.ensureLink({ eventRef, startsAt, endsAt, requestId }) → { meetingId, joinUrl }`. Calendar owns the event and its reference to the meeting. Calls owns room creation and provider credentials.
 
 1. A user with event-write permission chooses **Add video call**. Calendar runs its existing attendee, mailbox and suppression checks before creating anything external.
 2. Save the event and a pending meeting request together, with a stable event ID and request ID that survive retries. A retry after a timeout must return the same room, even if the provider already created it.
@@ -365,7 +365,7 @@ Put service input, output and error types in the SDK, and the implementation in 
 
 Every step's condition for moving on also includes the [existing-install test](#existing-installations-must-not-break).
 
-**Status (2026-12-10):** 1a to 1f, 2, 3 and 5 are built (`fa31a591`); their conditions for moving on were checked by tests and a dev-server run, not yet by the existing-install test. Step 4 (Video Calls, Jitsi) is built and parked: off by default, never tried with a real room. Step 6 (Email) is packaged (routes, screens, JMAP, tools, tables claimed) but core still reads its tables, so Email's data cannot be removed. The landing app needed before Email can be switched off is not built. The rest is in [Plan to finish](#plan-to-finish).
+**Status (2026-12-10):** 1a to 1f, 2, 3 and 5 are built (`fa31a591`); their conditions for moving on were checked by tests and a dev-server run, not yet by the existing-install test. Step 4 (Calls, Jitsi) is built and parked: off by default, never tried with a real room. Step 6 (Email) is packaged (routes, screens, JMAP, tools, tables claimed) but core still reads its tables, so Email's data cannot be removed. The landing app needed before Email can be switched off is not built. The rest is in [Plan to finish](#plan-to-finish).
 
 | Step | Deliverable | Condition for moving on |
 | --- | --- | --- |
@@ -377,7 +377,7 @@ Every step's condition for moving on also includes the [existing-install test](#
 | 1f. System mail | `SYSTEM_EMAIL_FROM` and per-provider variables, system mail senders register, today's guess kept as fallback | Reset mail still arrives on an installation with no new variable set, and from the configured address once set. A provider never reads another provider's variable |
 | 2. Contacts pilot | Move Contacts UI, lookup and import. Split CardDAV address-book handling behind its existing dispatcher. Give Email a scoped lookup and keep delivery-critical relationship data reachable | Mail still sends to a typed address without Contacts. Shared-mailbox suggestions, blocks, spam scoring and CardDAV behave as before |
 | 3. Calendar and Booking | Move event operations, RSVP, feeds, reminders and CalDAV. Register calendar tools with existing confirmation rules. Extract Booking with Calendar availability and atomic reservation | Public `/book/…` and `/c/…` links work. Two guests racing for a slot cannot both win. Co-host checks, recurrence and confirmation to the booker only survive |
-| 4. Video Calls slice | Meeting contract and one provider, connected to event creation, invites and editing | Calendar works with the provider present, absent or disabled. A timeout and resubmission give one event and one room. Each attendee gets one invitation |
+| 4. Calls slice | Meeting contract and one provider, connected to event creation, invites and editing | Calendar works with the provider present, absent or disabled. A timeout and resubmission give one event and one room. Each attendee gets one invitation |
 | 5. Drive | Move Drive UI, file handlers, imports, public shares and retention. Expose permission-checked attachment and save operations | `/d/…` links and resumable uploads work. Deleting an attachment or Drive item keeps a blob the other app still references, including when either app is absent |
 | 6. Email | Move mailboxes, transport, routing, deliverability, inbox, composer, reader, mail settings and JMAP behind the app. Domain mail settings and records move into the domain registers; mailbox creation moves to the account setup register. Audit imports from the shell, mobile, assistant, JMAP and transport entry points. Keep Tracking's slots and hooks | Existing users keep `/inbox`, shortcuts, draft privacy, sends, inbound delivery and JMAP sync. The domain page shows the same records and settings. Signup still creates the personal mailbox |
 
@@ -418,7 +418,7 @@ Contacts is the pilot because its page is already a thin wrapper and its compose
 - **All three stages before production** (owner, 2026-12-11): Stage A, B and C in [Plan to finish](#plan-to-finish) are finished on `plugin-impl` before one pull request to `main`.
 - **One repository per plugin** (owner, 2026-12-11), each with its own tags and releases.
 - **The list file survives a self-update** (owner, 2026-12-11). **Override past decision**: PLUGINS-IMPL.md "Owner approvals" said `.github/workflows/deploy-update.yml` must not change; the owner now approves changing it to keep `mailflare.config.json`. Built in Stage C.
-- **Video Calls is optional.** Calendar works without it. If several video providers are ever installed, the user picks one per meeting and the choice is saved with it.
+- **Calls is optional.** Calendar works without it. If several video providers are ever installed, the user picks one per meeting and the choice is saved with it.
 - **The check page is Admin → System** (`/system`, primary admin).
 
 ## Open questions
@@ -477,7 +477,7 @@ Builds:
 - The `full` Worker fits the Workers Free size limit (`wrangler deploy --dry-run` shows the size).
 
 By hand, on the dev server:
-- Admin → System, Admin → Plugins (switch off and on, "Remove data", "Remove, keep data", reinstall), Admin → Video Calls, the apps menu.
+- Admin → System, Admin → Plugins (switch off and on, "Remove data", "Remove, keep data", reinstall), Admin → System → Calls (settings), the apps menu.
 - Email: send, receive, reply, forward with an attachment, search, drafts, a shared mailbox.
 - Calendar: create, invite, RSVP from the reader, a reminder. Contacts: create and edit. Drive: upload, a `/d/…` link. Booking: a `/book/…` page. A `/c/…` calendar feed.
 - The Email-off and Calendar-off cases from work items 3 and 4.
@@ -557,4 +557,4 @@ Existing-install test (see the top of this file):
 - The Stage A tests and the existing-install test are run once more on the final branch.
 - One pull request from `plugin-impl` to `main`, reviewed by the owner. Merging deploys, so it happens only with the owner's OK.
 
-**Later, not in any stage:** third-party plugins and the sandbox, video providers beyond Jitsi.
+**Later, not in any stage:** third-party plugins and the sandbox, video providers beyond Jitsi and Cloudflare Realtime (Cloudflare was added later at the owner's request, see PLUGINS-IMPL.md).

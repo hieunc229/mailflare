@@ -28,9 +28,8 @@ async function fixture(t) {
 
 test("the daily job gives the planner statistics, and the lookups find their own index", async (t) => {
 	const { env, sqlite, plan } = await fixture(t);
-	// The problem being fixed: with no statistics, neither lookup uses the index that serves it.
-	assert.doesNotMatch(plan(LOOKUPS.thread), /messages_thread_idx/);
-	assert.doesNotMatch(plan(LOOKUPS.raw), /messages_raw_r2_key_idx/);
+	// Older SQLite versions pick the wrong plan without statistics (D1 does today); newer ones guess right on their own,
+	// so the "before" plan is not asserted. What matters is the plan after the job ran.
 	const before = { folderPage: plan(LOOKUPS.folderPage), counts: plan(LOOKUPS.counts) };
 
 	assert.equal(await app.refreshPlannerStatistics(env), true);

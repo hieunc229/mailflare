@@ -1,5 +1,5 @@
 /*
- * The contract between the Video Calls app and a video provider. Video Calls owns the rooms (what is asked for,
+ * The contract between the Calls app and a video provider. Calls owns the rooms (what is asked for,
  * what was created, retries); a provider only turns a request into a room at its service.
  */
 
@@ -8,6 +8,8 @@ export type VideoHost = {
 	env: Readonly<Record<string, string | undefined>>;
 	/** Requests to the provider's own hosts. */
 	fetch: (input: string, init?: RequestInit) => Promise<Response>;
+	/** What an admin saved for this provider's plugin (its `settingsSchema`). Empty when the provider names no plugin. */
+	settings: () => Promise<Record<string, unknown>>;
 };
 
 export type VideoRoomRequest = {
@@ -16,6 +18,8 @@ export type VideoRoomRequest = {
 	title: string;
 	startsAt: Date;
 	endsAt: Date;
+	/** True when the creator turned video on; false is a call with audio only. A provider that cannot tell the two apart ignores it. */
+	video: boolean;
 };
 
 export type VideoRoom = {
@@ -29,6 +33,8 @@ export type VideoProvider = {
 	/** Stored with every meeting. Never changes once published. */
 	provider: string;
 	name: string;
+	/** The plugin that ships this provider, so Calls can read its saved settings and show its settings screen. */
+	pluginId?: string;
 	/** Environment variables reachable through `host.env`. */
 	env: string[];
 	/** Hosts reachable through `host.fetch`. */

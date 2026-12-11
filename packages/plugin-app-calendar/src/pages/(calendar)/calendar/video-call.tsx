@@ -11,7 +11,7 @@ export function useVideoCallsReady(): boolean {
 	useEffect(() => {
 		let active = true;
 		// A 404 means the app is off or not in this build: no option, no error.
-		authFetch("/api/video-calls/status")
+		authFetch("/api/calls/status")
 			.then((response) => (response.ok ? (response.json() as Promise<{ ready: boolean }>) : { ready: false }))
 			.then((body) => {
 				if (active) setReady(body.ready === true);

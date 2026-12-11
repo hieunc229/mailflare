@@ -52,7 +52,7 @@ test("an update replaces the tree but keeps the installation's plugin list and t
 	assert.equal(result.status, 0, result.stderr + result.stdout);
 	assert.equal(readFileSync(join(install, "app.txt"), "utf8"), "v2");
 	assert.equal(readFileSync(join(install, "mailflare.config.json"), "utf8"), list);
-	assert.match(git(install, "ls-files"), /mailflare\.plugins\.json/);
+	assert.match(git(install, "ls-files"), /mailflare\.config\.json/);
 	assert.match(git(install, "log", "-1", "--format=%s"), /^Update Mailflare from/);
 });
 

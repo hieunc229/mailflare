@@ -1,7 +1,7 @@
 import { hostAlias } from "./helpers/host-alias.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test, { after } from "node:test";
 import { build } from "esbuild";
@@ -141,7 +141,7 @@ await build({
 				if (args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
 				if (args.path === "@/components/language-provider") return { path: "language", namespace: "test-stub" };
 				if (args.path === "@/components/icons") return { path: "icons", namespace: "test-stub" };
-				if (args.path === "./packages/plugin-app-email/src/system/components/message-actions/action-menu") return { path: "action-menu", namespace: "test-stub" };
+				if (/(^|\/)message-actions\/action-menu$/.test(args.path)) return { path: "action-menu", namespace: "test-stub" };
 				if (args.path === "@/lib/time/utils") return { path: "time", namespace: "test-stub" };
 				if (args.path === "./message-list-row-actions-utils") return { path: "row-actions-utils", namespace: "test-stub" };
 				if (args.path === "./unsubscribe-button") return { path: "unsubscribe", namespace: "test-stub" };
@@ -495,6 +495,8 @@ export function useMessages() {
   };
 }
 `],
+	// Pulls in the plugin UI barrel (and with it the whole design system), which a list test has no use for.
+	["./packages/plugin-app-email/src/system/plugins/list-indicators", `export function PluginListIndicators() { return null; }`],
 	["./packages/plugin-app-email/src/system/components/follow-ups/due-follow-ups", `export function DueFollowUps() { return null; }`],
 	["@/components/messages/use-conversation-view", `export function useConversationView() { return [globalThis.__grouped === true, () => {}]; }`],
 	["@/components/messages/message-open-status", `
@@ -567,11 +569,13 @@ await build({
 	jsx: "automatic",
 	packages: "external",
 	alias: { "@": join(root, "src") },
-	plugins: [{
+	plugins: [hostAlias, {
 		name: "message-folder-hover-actions-stubs",
 		setup(b) {
 			b.onResolve({ filter: /.*/ }, (args) => {
-				const mockPath = pageMocks.has(args.path) ? args.path : relativeMocks.get(args.path);
+				// A relative import is matched by the file it names, so moving a module only needs its mock key to move too.
+				const named = args.path.startsWith(".") ? `./${relative(root, join(args.resolveDir, args.path)).split(sep).join("/")}` : null;
+				const mockPath = pageMocks.has(args.path) ? args.path : named && pageMocks.has(named) ? named : relativeMocks.get(args.path);
 				if (mockPath) return { path: mockPath, namespace: "test-stub" };
 				if (args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
 				if (args.path === "@/components/icons") return { path: "icons", namespace: "test-stub" };

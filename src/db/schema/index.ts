@@ -1981,7 +1981,7 @@ export const pluginRecords = sqliteTable("plugin_records", {
 ]);
 
 /**
- * A video room made for a calendar event by the Video Calls app. `request_id` is chosen by the caller and survives
+ * A video room made for a calendar event by the Calls app. `request_id` is chosen by the caller and survives
  * retries, so asking again after a time-out finds this row instead of making a second room. `event_id` is not a
  * foreign key: the room stays readable (and can be cancelled again) if its event is gone.
  */

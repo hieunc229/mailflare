@@ -14,6 +14,11 @@ export function AppPage({ app, page, ...props }: { app: string; page: string } &
 	return <Component {...props} />;
 }
 
+/** Whether the build has this screen of this app, so a link to it is only offered when it leads somewhere. */
+export function hasAppScreen(app: string, page: string): boolean {
+	return !!(appPages[app] as Record<string, Screen> | undefined)?.[page];
+}
+
 /** The frame an app's package provides around its screens; a build without the app shows the screens bare. */
 export function AppLayout({ app, layout, children }: { app: string; layout: string; children: ReactNode }) {
 	const Component = (appPages[app] as Record<string, Screen> | undefined)?.[layout];

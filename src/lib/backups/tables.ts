@@ -28,7 +28,7 @@ export function isLaterTable(table: string, owned: Set<string> = appOwnedTables(
 }
 
 /** Group an app's tables join in the backup screen (what the admin can leave out). */
-const APP_GROUP: Record<string, "accounts" | "mail" | "drive" | "system"> = { "app-email": "mail", "app-calendar": "mail", "app-booking": "mail", "app-contacts": "accounts", "app-drive": "drive", "app-video-calls": "system" };
+const APP_GROUP: Record<string, "accounts" | "mail" | "drive" | "system"> = { "app-email": "mail", "app-calendar": "mail", "app-booking": "mail", "app-contacts": "accounts", "app-drive": "drive", "app-calls": "system" };
 export function groupOfAppTable(table: string): "accounts" | "mail" | "drive" | "system" | null {
 	const owner = ownerOfTable(table);
 	return owner ? (APP_GROUP[owner] ?? "system") : null;

@@ -62,7 +62,9 @@ test("the legacy preset builds the former core features only", () => {
 
 test("presets", () => {
 	assert.deepEqual(select({ preset: "full" }).ids, ["tracking", "aws", "ses", "extra"]);
-	assert.deepEqual(select({ preset: "minimal", list: { plugins: ["extra"], pinned: {} } }).ids, ["extra"]);
+	// A preset decides the build on its own: the plugins in mailflare.config.json apply only when no preset is set.
+	assert.deepEqual(select({ preset: "minimal", list: { plugins: ["extra"], pinned: {} } }).ids, []);
+	assert.deepEqual(select({ list: { plugins: ["extra"], pinned: {} } }).ids, ["extra"]);
 	assert.throws(() => select({ preset: "bogus" }), /Unknown plugin preset/);
 });
 
@@ -171,7 +173,7 @@ const apps = [
 	{ id: "app-contacts", kind: "app", legacy: true, version: "1.0.0", requires: [] },
 	{ id: "app-calendar", kind: "app", legacy: true, version: "1.2.0", requires: [], uses: { "app-email": "^2.0.0" } },
 	{ id: "app-booking", kind: "app", legacy: true, version: "1.0.0", requires: { "app-calendar": "^1.0.0", "app-email": "^1.0.0" } },
-	{ id: "app-video-calls", kind: "app", legacy: false, version: "1.0.0", requires: [] },
+	{ id: "app-calls", kind: "app", legacy: false, version: "1.0.0", requires: [] },
 	{ id: "send-resend", kind: "provider", legacy: true, version: "1.0.0", requires: { "app-email": "^1.0.0" } },
 ];
 const selectApps = (options) => selectPlugins({ catalog: apps, coreVersion: "1.0.0", list: null, preset: undefined, ...options });
@@ -194,7 +196,11 @@ test("an app may only require other apps, and hard dependencies have no cycle", 
 
 test("a build needs an app, and the smallest build gets the first one", () => {
 	assert.deepEqual(selectApps({ preset: "minimal" }).ids, ["app-email"]);
-	assert.throws(() => selectPlugins({ catalog: apps.map((app) => ({ ...app, required: false, legacy: false })), list: { plugins: ["send-resend"], pinned: {} }, coreVersion: "1.0.0" }), /at least one app/);
+	// A provider alone is not a build: with no app the build fails (its own requirement on Email is dropped here so that rule is the one that fires).
+	const noApps = apps.map((app) => ({ ...app, required: false, legacy: false, ...(app.kind === "provider" ? { requires: [] } : {}) }));
+	assert.throws(() => selectPlugins({ catalog: noApps, list: { plugins: ["send-resend"], pinned: {} }, coreVersion: "1.0.0" }), /at least one app/);
+	// And a provider that needs the Email app fails on that first.
+	assert.throws(() => selectPlugins({ catalog: apps.map((app) => ({ ...app, required: false, legacy: false })), list: { plugins: ["send-resend"], pinned: {} }, coreVersion: "1.0.0" }), /send-resend requires app-email/);
 });
 
 test("the Email app is optional, but a build needs a mail provider that can send", () => {
@@ -233,7 +239,7 @@ test("a build names one storage", () => {
 const appCatalog = [
 	{ id: "app-email", name: "Email", kind: "app", legacy: true, required: true, requires: [] },
 	{ id: "app-drive", name: "Drive", kind: "app", legacy: true, requires: [] },
-	{ id: "app-video-calls", name: "Video Calls", kind: "app", legacy: false, defaultEnabled: false, requires: [] },
+	{ id: "app-calls", name: "Video Calls", kind: "app", legacy: false, defaultEnabled: false, requires: [] },
 	{ id: "app-booking", name: "Booking", kind: "app", legacy: true, requires: ["app-email"] },
 	{ id: "send", name: "Send", kind: "provider", legacy: true, requires: ["app-email"] },
 ];
@@ -241,7 +247,7 @@ const appCatalog = [
 test("the usage check never drops an app, new apps arrive only when installed", () => {
 	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map()), ["app-email", "app-drive", "app-booking"], "unused legacy apps stay, providers wait for use");
 	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map([["app-drive", "remove"]])), ["app-email", "app-booking"]);
-	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map([["app-video-calls", "install"]])), ["app-email", "app-drive", "app-video-calls", "app-booking"]);
+	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map([["app-calls", "install"]])), ["app-email", "app-drive", "app-calls", "app-booking"]);
 	assert.ok(wantedPlugins(appCatalog, new Map(), new Map([["app-email", "remove"]])).includes("app-email"), "a required app cannot be chosen away");
 });
 

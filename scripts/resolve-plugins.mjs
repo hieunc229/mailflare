@@ -184,7 +184,7 @@ ${platform.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.packa
 export const platformConnectors: PlatformConnector[] = [${platform.map((plugin) => identifier(plugin.id)).join(", ")}];
 `);
 	const video = selected.filter((plugin) => plugin.videoProvider);
-	writeFileSync(join(output, "generated-video.ts"), `// Written by scripts/resolve-plugins.mjs. Video providers for the Video Calls app. Server only.
+	writeFileSync(join(output, "generated-video.ts"), `// Written by scripts/resolve-plugins.mjs. Video providers for the Calls app. Server only.
 import type { VideoProvider } from "@mailflare/plugin-sdk/video";
 ${video.map((plugin) => `import ${identifier(plugin.id)} from "${plugin.package}/video";\n`).join("")}
 export const videoProviders: VideoProvider[] = [${video.map((plugin) => identifier(plugin.id)).join(", ")}];
