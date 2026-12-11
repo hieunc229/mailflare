@@ -43,7 +43,7 @@ Goal: move optional features and connectors out of the core build. A plugin is i
 | Database connectors become connector plugins | **Decided**, done |
 | Sending and receiving providers become connector plugins (same type as database connectors) | **Decided** |
 | Plugin list: a file in the installation repo, written and committed by the running app ([section 10.2](#102-automatic-upgrade-for-existing-installations)). Replaces the build-time call to the live app | **Decided** |
-| One file, `mailflare.config.json`, with one key: `plugins` (the ids to build; empty means every plugin), plus `pinned` for releases from other repositories. Replaced the earlier `mailflare.plugins.json` with `app` and `include` (owner, 2026-12-11) | **Decided** |
+| One file, `mailflare.config.json`, with one key: `plugins` (the ids to add to the existing `legacy` plugins, which are always built), plus `pinned` for releases from other repositories. Replaced the earlier `mailflare.plugins.json` with `app` and `include` (owner, 2026-12-11) | **Decided** |
 | The self-update workflow stays unchanged and does not keep the file (see [section 10.2](#102-automatic-upgrade-for-existing-installations)) | **Decided** |
 | Existing installs keep an extracted feature's plugin **only if the feature is used** (see [section 10](#10-migrating-existing-features-to-plugins)) | **Decided** |
 | Single package manager for workspaces: **npm** workspaces (`packages/*`), `yarn.lock` removed | **Decided** |
