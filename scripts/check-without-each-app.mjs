@@ -16,6 +16,7 @@ const saved = existsSync(listFile) ? readFileSync(listFile, "utf8") : null;
 const manifests = readdirSync(join(root, "packages")).map((name) => JSON.parse(readFileSync(join(root, "packages", name, "package.json"), "utf8")).mailflare).filter(Boolean);
 const apps = manifests.filter((manifest) => manifest.kind === "app").map((manifest) => manifest.id);
 const all = manifests.map((manifest) => manifest.id);
+const versions = Object.fromEntries(readdirSync(join(root, "packages")).map((name) => JSON.parse(readFileSync(join(root, "packages", name, "package.json"), "utf8"))).filter((pkg) => pkg.mailflare).map((pkg) => [pkg.mailflare.id, pkg.version]));
 /** The plugin and everything that requires it (a plugin cannot stay when what it requires is gone). */
 function withDependents(id) {
 	const gone = new Set([id]);
@@ -34,7 +35,7 @@ const run = (command, args) => spawnSync(command, args, { cwd: root, encoding: "
 let failed = 0;
 try {
 	for (const app of apps.filter((id) => !only || only.includes(id))) {
-		writeFileSync(listFile, JSON.stringify({ plugins: all.filter((id) => !withDependents(app).has(id)) }));
+		writeFileSync(listFile, JSON.stringify({ plugins: Object.fromEntries(all.filter((id) => !withDependents(app).has(id)).map((id) => [id, versions[id]])) }));
 		const steps = [["resolve", "node", ["scripts/resolve-plugins.mjs"]], ["types", "npx", ["tsc", "--noEmit"]], ...(process.argv.includes("--build") ? [["build", "npm", ["run", "build"]]] : [])];
 		let outcome = "ok";
 		for (const [name, command, args] of steps) {

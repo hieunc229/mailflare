@@ -2,8 +2,8 @@ import { isMissingTableError } from "@/lib/database-errors";
 import { isOffWorkers, isVercelRuntime } from "@/lib/runtime";
 import catalogJson from "@/plugins/catalog.json";
 import { readListFile, repositoryTarget, writeListFile } from "./github-list";
-import type { PluginCatalog, PluginListFile, PluginSyncStatus } from "./list-types";
-import { nextListFile, serializeListFile, wantedPlugins } from "./list-utils";
+import type { PluginCatalog, PluginSyncStatus } from "./list-types";
+import { nextListFile, parseListText, PLUGIN_ORGANIZATION, serializeListFile, wantedPlugins } from "./list-utils";
 import { getPluginStates } from "./state";
 import { createPluginStorage } from "./storage";
 import { detectUsage } from "./usage";
@@ -63,17 +63,16 @@ export async function syncPluginList(env: CloudflareEnv, now: Date = new Date(),
 		store(env).put("sync", "list", { signature, state, detail, checkedAt: now.toISOString() } satisfies SyncRecord);
 	try {
 		const existing = await readListFile(target, fetcher);
-		let current: PluginListFile | null = null;
+		let current: Record<string, string | null> | null = null;
 		if (existing) {
 			try {
-				current = JSON.parse(existing.text) as PluginListFile;
-				if (!Array.isArray(current.plugins)) throw new Error("plugins");
+				current = parseListText(existing.text);
 			} catch {
 				// Overwriting would lose the admin's own list.
 				throw new Error("mailflare.config.json in the repository is not valid; fix or delete it");
 			}
 		}
-		const next = serializeListFile(nextListFile(current, wanted));
+		const next = serializeListFile(nextListFile(current, wanted, catalog.available, catalog.organization ?? PLUGIN_ORGANIZATION));
 		if (existing?.text !== next) await writeListFile(target, next, existing?.sha ?? null, fetcher);
 		await save("synced", null);
 	} catch (error) {

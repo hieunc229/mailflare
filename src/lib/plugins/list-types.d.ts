@@ -61,14 +61,15 @@ export type CatalogPlugin = {
 	dataRemoval?: "drop" | "empty";
 };
 
-export type PluginCatalog = { buildId: string; coreVersion: string; preset: string | null; included: string[]; available: CatalogPlugin[] };
+export type PluginCatalog = { buildId: string; coreVersion: string; /** The GitHub account that holds plugins named without an owner. */ organization?: string; preset: string | null; included: string[]; available: CatalogPlugin[] };
 
 export type PluginUsage = { used: boolean; reason: string | null };
 
-/** `pinned`: plugins kept in their own repositories, each pinned to one exact release. */
-export type PluginPins = Record<string, { repo: string; version: string }>;
-/** `mailflare.config.json`: `plugins` are the ids to build (empty: every plugin). */
-export type PluginListFile = { plugins: string[]; pinned?: PluginPins };
+/**
+ * `mailflare.config.json`: each plugin to build at one exact version, `{ "<name>": "1.2.3" }` for the main
+ * organization's repository `<name>`, `{ "<owner>/<name>": "1.2.3" }` for another GitHub account (empty: every plugin).
+ */
+export type PluginListFile = { plugins: Record<string, string> };
 
 export type PluginSyncStatus = {
 	/** `manual`: nothing can commit the list, so changes need a redeploy by hand. */

@@ -107,6 +107,8 @@ The unchanged update workflow replaces the tracked tree, so an update would remo
 
 **Override past decision** (owner, 2026-12-11): the list file is now `mailflare.config.json` (was `mailflare.plugins.json`) and holds only `{ "plugins": [] }` (was `include` and `app.known`/`app.plugins`): `plugins` are the ids to build, empty means every plugin, unknown ids warn, and the pinned releases moved to `pinned`. `nextListFile(current, wanted)` writes `{ plugins, pinned }`. It is committed once as a starting point, then listed in `.gitignore`, so the installation's copy is its own and an update never replaces edits to it. The file stays tracked in an installation that already has it (git keeps tracking an ignored file it already tracks), so the update workflow still restores it and Admin → Plugins still commits to it.
 
+**Override past decision** (owner, 2026-12-11): the list file is now `{ "plugins": { "<name>": "1.2.3" } }`, each plugin at one exact version, replacing `{ "plugins": [ids], "pinned": { id: { repo, version } } }` (the line above and Stage C item 5). A name without an owner is the repository of that name in the main organization (`coworkinc`); `owner/name` is that GitHub account. Listed plugins that Mailflare does not ship in `packages/` are downloaded; a shipped plugin must be listed at the shipped version (two copies of one npm workspace cannot coexist), else the build stops naming both versions. The first shape (a list of ids) is still read. Plan for the move to the organization: [move.md](move.md).
+
 ## Verification
 
 | Check | Result |

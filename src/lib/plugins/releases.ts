@@ -3,10 +3,10 @@ import { dialectOf, quoteIdentifier } from "@/db/introspect";
 import { isMissingTableError } from "@/lib/database-errors";
 import { dependencyMap } from "../../../scripts/resolve-plugins-utils.mjs";
 import { readListFile, repositoryTarget, writeListFile } from "./github-list";
-import type { CatalogPlugin, PluginListFile } from "./list-types";
+import type { CatalogPlugin } from "./list-types";
 import { assessRelease, GOES_AHEAD, versionOfTag, type PluginRelease, type ReleaseAssessment, type ReleaseOptionId } from "./releases-utils";
 import { createPluginStorage } from "./storage";
-import { serializeListFile } from "./list-utils";
+import { parseListText, PLUGIN_ORGANIZATION, serializeListFile, withPluginVersion } from "./list-utils";
 import { catalog } from "./sync";
 
 export const SDK_VERSION = (sdkPackage as { version: string }).version;
@@ -106,7 +106,7 @@ export class ReleaseError extends Error {
 export type ReleaseChange = { pinned: { repo: string; version: string }; state: "committed" | "manual"; listFile: string; detail: string | null };
 
 /**
- * Pins a plugin to a release in the list file. The next build fetches exactly that release and its new migrations run
+ * Sets a plugin to a release in the list file. The next build downloads exactly that release and its new migrations run
  * after the deploy (only while the plugin is on). Refuses, changing nothing, unless the admin picked an option that goes ahead.
  */
 export async function changeReleasePin(env: CloudflareEnv, id: string, version: string, decision: ReleaseOptionId | undefined, fetcher: typeof fetch = fetch): Promise<ReleaseChange> {
@@ -115,15 +115,17 @@ export async function changeReleasePin(env: CloudflareEnv, id: string, version: 
 	if (!assessment.fits) throw new ReleaseError("This release does not fit this installation. See the options.", 409, assessment);
 	const needsAnswer = assessment.options.find((option) => GOES_AHEAD.includes(option.id));
 	if (!decision || !GOES_AHEAD.includes(decision) || !assessment.options.some((option) => option.id === decision) || !needsAnswer) throw new ReleaseError("Choose an option to go ahead.", 409, assessment);
-	const repo = catalog.available.find((plugin) => plugin.id === id)?.repository as string;
+	const plugin = catalog.available.find((candidate) => candidate.id === id) as CatalogPlugin;
+	const repo = plugin.repository as string;
 	const target = repositoryTarget(env);
-	const edit = (current: PluginListFile | null): PluginListFile => ({ plugins: current?.plugins ?? [], pinned: { ...(current?.pinned ?? {}), [id]: { repo, version } } });
+	const organization = catalog.organization ?? PLUGIN_ORGANIZATION;
+	const edit = (current: Record<string, string | null> | null) => withPluginVersion(current, plugin, version, catalog.available, organization);
 	if ("reason" in target) return { pinned: { repo, version }, state: "manual", listFile: serializeListFile(edit(null)), detail: `${target.reason}. Add this plugin entry to mailflare.config.json by hand and redeploy.` };
 	const existing = await readListFile(target, fetcher);
-	let current: PluginListFile | null = null;
+	let current: Record<string, string | null> | null = null;
 	if (existing) {
 		try {
-			current = JSON.parse(existing.text) as PluginListFile;
+			current = parseListText(existing.text);
 		} catch {
 			throw new ReleaseError("mailflare.config.json in the repository is not valid; fix or delete it", 409);
 		}

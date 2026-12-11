@@ -41,9 +41,58 @@ export function removalBlocker(id: string, available: CatalogPlugin[], usage: Ma
 	return plugin.kind !== "feature" && used?.used ? used.reason : null;
 }
 
-/** The next content of `mailflare.config.json`. The pinned releases are carried over untouched. */
-export function nextListFile(current: PluginListFile | null, wanted: string[]): PluginListFile {
-	return { plugins: [...wanted].sort(), ...(current?.pinned && Object.keys(current.pinned).length ? { pinned: current.pinned } : {}) };
+/** The main organization, for a catalog written before it carried one. Same as `PLUGIN_ORGANIZATION` in scripts/resolve-plugins-utils.mjs. */
+export const PLUGIN_ORGANIZATION = "coworkinc";
+
+/** The plugin id of a `plugins` key: `name` or `owner/name`. */
+export const listKeyId = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
+
+/** How the list names a plugin: its id when it lives in the main organization (or nowhere yet), else `owner/id`. */
+export function listKey(plugin: Pick<CatalogPlugin, "id" | "repository">, organization: string): string {
+	const owner = plugin.repository?.split("/")[0];
+	return owner && owner !== organization && plugin.repository === `${owner}/${plugin.id}` ? `${owner}/${plugin.id}` : plugin.id;
+}
+
+/**
+ * Reads `mailflare.config.json` for rewriting: `plugins` maps each name to its exact version. The first shape, a list
+ * of ids, is read with no versions (`null`), which the next write fills in. Throws on anything else, so a rewrite
+ * never loses the admin's own list.
+ */
+export function parseListText(text: string): Record<string, string | null> {
+	const data = JSON.parse(text) as { plugins?: unknown };
+	if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");
+	const value = data.plugins;
+	if (value === undefined) return {};
+	if (Array.isArray(value)) {
+		if (value.some((item) => typeof item !== "string")) throw new Error("plugins");
+		return Object.fromEntries(value.map((id: string) => [id, null]));
+	}
+	if (!value || typeof value !== "object" || Object.values(value).some((version) => typeof version !== "string")) throw new Error("plugins");
+	return value as Record<string, string>;
+}
+
+/**
+ * The next content of `mailflare.config.json`: the wanted plugins, each keeping the name and version the list
+ * already gives it, and otherwise named by `listKey` at the version this build has.
+ */
+export function nextListFile(current: Record<string, string | null> | null, wanted: string[], available: Pick<CatalogPlugin, "id" | "version" | "repository">[], organization: string): PluginListFile {
+	const existing = new Map(Object.entries(current ?? {}).map(([key, version]) => [listKeyId(key), { key, version }]));
+	const plugins: Record<string, string> = {};
+	for (const id of wanted) {
+		const plugin = available.find((candidate) => candidate.id === id);
+		const known = existing.get(id);
+		const version = known?.version ?? plugin?.version;
+		if (!version) continue;
+		plugins[known?.key ?? (plugin ? listKey(plugin, organization) : id)] = version;
+	}
+	return { plugins: Object.fromEntries(Object.entries(plugins).sort(([a], [b]) => listKeyId(a).localeCompare(listKeyId(b)))) };
+}
+
+/** The list with one plugin set to `version`, everything else unchanged. */
+export function withPluginVersion(current: Record<string, string | null> | null, plugin: Pick<CatalogPlugin, "id" | "version" | "repository">, version: string, available: Pick<CatalogPlugin, "id" | "version" | "repository">[], organization: string): PluginListFile {
+	const filled = nextListFile(current, Object.keys(current ?? {}).map(listKeyId), available, organization).plugins;
+	const key = Object.keys(filled).find((candidate) => listKeyId(candidate) === plugin.id) ?? listKey(plugin, organization);
+	return { plugins: { ...filled, [key]: version } };
 }
 
 export function serializeListFile(list: PluginListFile): string {

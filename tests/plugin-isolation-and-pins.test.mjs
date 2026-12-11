@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
-import { importViolation, parseListFile, parsePinnedPlugins, validatePins, validateSdkRanges } from "../scripts/resolve-plugins-utils.mjs";
+import { importViolation, parseListFile, parsePinnedPlugins, pluginDownloads, validateListVersions, validateSdkRanges } from "../scripts/resolve-plugins-utils.mjs";
 import { fetchPinnedPlugins } from "../scripts/fetch-plugins-utils.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "mailflare-pins-"));
@@ -26,17 +26,30 @@ test("no app imports another app, isolated or not; its own package name is fine"
 	assert.match(importViolation("@/lib/ids", { ...app, app: false }), /imports core code/);
 });
 
-test("the config file pins plugins to a repository and one exact version", () => {
-	assert.deepEqual(parseListFile(JSON.stringify({ plugins: [], pinned: { "app-x": { repo: "acme/app-x", version: "1.2.3" } } })).pinned, { "app-x": { repo: "acme/app-x", version: "1.2.3" } });
-	assert.deepEqual(parseListFile(JSON.stringify({ plugins: [] })).pinned, {});
-	for (const bad of [{ "app-x": { repo: "acme/app-x", version: "^1.2.3" } }, { "app-x": { repo: "https://evil/x", version: "1.0.0" } }, { "App X": { repo: "a/b", version: "1.0.0" } }, { "app-x": { repo: "a/b" } }, []]) assert.throws(() => parsePinnedPlugins(bad));
+test("the config file names each plugin at one exact version; no owner means the main organization", () => {
+	const { plugins, entries } = parseListFile(JSON.stringify({ plugins: { "app-x": "1.2.3", "acme/video-y": "2.0.0" } }), "org");
+	assert.deepEqual(plugins, ["app-x", "video-y"]);
+	assert.deepEqual(entries, [{ key: "app-x", id: "app-x", owner: null, repo: "org/app-x", version: "1.2.3" }, { key: "acme/video-y", id: "video-y", owner: "acme", repo: "acme/video-y", version: "2.0.0" }]);
+	assert.deepEqual(parseListFile(JSON.stringify({ plugins: {} })).plugins, []);
+	assert.deepEqual(parseListFile(JSON.stringify({ plugins: ["app-x"] })).entries, [{ key: "app-x", id: "app-x", owner: null, repo: null, version: null }], "the first shape, ids only, is still read");
+	for (const bad of [{ "app-x": "^1.2.3" }, { "app-x": "latest" }, { "App X": "1.0.0" }, { "a/b/c": "1.0.0" }, { "app-x": 1 }, { "app-x": "1.0.0", "acme/app-x": "1.0.0" }]) assert.throws(() => parseListFile(JSON.stringify({ plugins: bad })), undefined, JSON.stringify(bad));
+	for (const bad of [{ "app-x": { repo: "https://evil/x", version: "1.0.0" } }, { "app-x": { repo: "a/b" } }, []]) assert.throws(() => parsePinnedPlugins(bad));
 });
 
-test("a pin needs the fetched package at exactly that version; an SDK range must fit", () => {
+test("only plugins Mailflare does not ship are downloaded; a shipped one must be listed at the shipped version", () => {
+	const bundled = new Map([["app-email", "1.0.0"]]);
+	const { entries } = parseListFile(JSON.stringify({ plugins: { "app-email": "1.0.0", "app-x": "1.2.3", "acme/video-y": "2.0.0" } }), "org");
+	assert.deepEqual(pluginDownloads(entries, bundled), { "app-x": { repo: "org/app-x", version: "1.2.3" }, "video-y": { repo: "acme/video-y", version: "2.0.0" } });
+	assert.throws(() => pluginDownloads(parseListFile('{"plugins":{"app-email":"1.1.0"}}').entries, bundled), /asks for app-email 1\.1\.0, but this Mailflare has app-email 1\.0\.0 built in/);
+	assert.throws(() => pluginDownloads(parseListFile('{"plugins":{"acme/app-email":"1.0.0"}}').entries, bundled), /already has app-email built in/);
+	assert.deepEqual(pluginDownloads(parseListFile('{"plugins":["app-x"]}').entries, bundled), {}, "no version: nothing to download");
+});
+
+test("a listed version needs the package at exactly that version; an SDK range must fit", () => {
 	const catalog = [{ id: "app-x", version: "1.2.3", sdk: "^1.0.0" }];
-	validatePins(catalog, { "app-x": { repo: "a/b", version: "1.2.3" } });
-	assert.throws(() => validatePins(catalog, { "app-x": { repo: "a/b", version: "1.2.4" } }), /pins app-x at 1\.2\.4/);
-	assert.throws(() => validatePins(catalog, { "app-y": { repo: "a/b", version: "1.0.0" } }), /was not fetched/);
+	validateListVersions(catalog, parseListFile('{"plugins":{"app-x":"1.2.3"}}').entries);
+	assert.throws(() => validateListVersions(catalog, parseListFile('{"plugins":{"app-x":"1.2.4"}}').entries), /asks for app-x 1\.2\.4, but this build has app-x 1\.2\.3/);
+	assert.throws(() => validateListVersions(catalog, parseListFile('{"plugins":{"app-y":"1.0.0"}}').entries), /was not downloaded/);
 	validateSdkRanges(catalog, "1.4.0");
 	assert.throws(() => validateSdkRanges(catalog, "2.0.0"), /needs plugin SDK \^1\.0\.0; this build has 2\.0\.0/);
 });

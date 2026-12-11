@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(join(root, "tests", ".tmp-releases-"));
 after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({
-	stdin: { contents: 'export * from "./src/lib/plugins/releases-utils"; export { fetchPluginReleases } from "./src/lib/plugins/releases"; export { nextListFile } from "./src/lib/plugins/list-utils";', resolveDir: root, loader: "ts" },
+	stdin: { contents: 'export * from "./src/lib/plugins/releases-utils"; export { fetchPluginReleases } from "./src/lib/plugins/releases"; export { nextListFile, withPluginVersion, PLUGIN_ORGANIZATION } from "./src/lib/plugins/list-utils";', resolveDir: root, loader: "ts" },
 	outfile: join(outDir, "releases.mjs"),
 	bundle: true,
 	platform: "node",
@@ -90,8 +90,15 @@ test("releases are read from the repository: drafts and prereleases left out, ea
 	assert.equal(down.error, "The releases could not be read");
 });
 
-test("the list file keeps the pinned releases when the app rewrites it", () => {
-	const current = { plugins: ["a"], pinned: { "app-x": { repo: "acme/app-x", version: "1.1.0" } } };
-	assert.deepEqual(lib.nextListFile(current, ["app-x"]).pinned, current.pinned);
-	assert.equal("pinned" in lib.nextListFile({ plugins: [] }, ["app-x"]), false);
+test("the list file keeps each chosen version when the app rewrites it, and a release changes only its plugin", () => {
+	const catalog = [{ id: "app-x", version: "1.0.0", repository: "acme/app-x" }, { id: "app-y", version: "1.0.0" }];
+	assert.deepEqual(lib.nextListFile({ "acme/app-x": "1.1.0" }, ["app-x", "app-y"], catalog, "org").plugins, { "acme/app-x": "1.1.0", "app-y": "1.0.0" });
+	assert.deepEqual(lib.withPluginVersion({ "app-y": "1.0.0" }, catalog[0], "1.2.0", catalog, "org").plugins, { "app-y": "1.0.0", "acme/app-x": "1.2.0" });
+	assert.deepEqual(lib.withPluginVersion({ "acme/app-x": "1.1.0" }, catalog[0], "1.0.0", catalog, "org").plugins, { "acme/app-x": "1.0.0" }, "going back keeps the name");
+	assert.deepEqual(lib.withPluginVersion(null, { id: "app-z", version: "1.0.0", repository: "org/app-z" }, "1.1.0", catalog, "org").plugins, { "app-z": "1.1.0" }, "the main organization needs no owner");
+});
+
+test("the app and the build agree on the main organization", async () => {
+	const { PLUGIN_ORGANIZATION } = await import("../scripts/resolve-plugins-utils.mjs");
+	assert.equal(lib.PLUGIN_ORGANIZATION, PLUGIN_ORGANIZATION);
 });

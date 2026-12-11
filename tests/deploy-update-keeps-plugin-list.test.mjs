@@ -31,7 +31,7 @@ function scenario({ withList }) {
 	execFileSync("git", ["clone", "-q", upstream, install], { env });
 	git(install, "config", "user.name", "t");
 	git(install, "config", "user.email", "t@example.test");
-	const list = `${JSON.stringify({ plugins: [], pinned: { "app-demo": { repo: "acme/app-demo", version: "1.2.3" } } }, null, "\t")}\n`;
+	const list = `${JSON.stringify({ plugins: { "app-email": "1.0.0", "acme/app-demo": "1.2.3" } }, null, "\t")}\n`;
 	if (withList) {
 		writeFileSync(join(install, "mailflare.config.json"), list);
 		git(install, "add", "-A");
@@ -46,7 +46,7 @@ function scenario({ withList }) {
 	return { install, list, run, target };
 }
 
-test("an update replaces the tree but keeps the installation's plugin list and the pinned versions in it", () => {
+test("an update replaces the tree but keeps the installation's plugin list and the versions in it", () => {
 	const { install, list, run } = scenario({ withList: true });
 	const result = run();
 	assert.equal(result.status, 0, result.stderr + result.stdout);

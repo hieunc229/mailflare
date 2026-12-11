@@ -51,7 +51,7 @@ test("version ranges", () => {
 
 test("without a list everything is built, so nothing the admin chose can disappear", () => {
 	assert.deepEqual(select({}).ids, ["tracking", "aws", "ses", "extra"]);
-	assert.deepEqual(select({ list: { plugins: [], pinned: {} } }).ids, ["tracking", "aws", "ses", "extra"]);
+	assert.deepEqual(select({ list: { plugins: [] } }).ids, ["tracking", "aws", "ses", "extra"]);
 });
 
 test("the legacy preset builds the former core features only", () => {
@@ -63,17 +63,17 @@ test("the legacy preset builds the former core features only", () => {
 test("presets", () => {
 	assert.deepEqual(select({ preset: "full" }).ids, ["tracking", "aws", "ses", "extra"]);
 	// A preset decides the build on its own: the plugins in mailflare.config.json apply only when no preset is set.
-	assert.deepEqual(select({ preset: "minimal", list: { plugins: ["extra"], pinned: {} } }).ids, []);
-	assert.deepEqual(select({ list: { plugins: ["extra"], pinned: {} } }).ids, ["extra"]);
+	assert.deepEqual(select({ preset: "minimal", list: { plugins: ["extra"] } }).ids, []);
+	assert.deepEqual(select({ list: { plugins: ["extra"] } }).ids, ["extra"]);
 	assert.throws(() => select({ preset: "bogus" }), /Unknown plugin preset/);
 });
 
 test("a plugin list builds exactly those plugins, and an unknown id only warns", () => {
-	const list = { plugins: ["gone", "aws", "ses", "extra"], pinned: {} };
+	const list = { plugins: ["gone", "aws", "ses", "extra"] };
 	const { ids, warnings } = select({ list });
 	assert.deepEqual(ids, ["aws", "ses", "extra"]);
 	assert.equal(warnings.length, 1);
-	assert.deepEqual(select({ list: { plugins: ["typo"], pinned: {} } }).ids, []);
+	assert.deepEqual(select({ list: { plugins: ["typo"] } }).ids, []);
 });
 
 test("incompatible plugins fail the build", () => {
@@ -81,8 +81,9 @@ test("incompatible plugins fail the build", () => {
 });
 
 test("list file parsing", () => {
-	assert.deepEqual(parseListFile("{}"), { plugins: [], pinned: {} });
-	assert.deepEqual(parseListFile('{"plugins":[]}'), { plugins: [], pinned: {} });
+	assert.deepEqual(parseListFile("{}"), { plugins: [], entries: [] });
+	assert.deepEqual(parseListFile('{"plugins":{}}'), { plugins: [], entries: [] });
+	assert.deepEqual(parseListFile('{"plugins":[]}'), { plugins: [], entries: [] });
 	assert.throws(() => parseListFile("[]"));
 	assert.throws(() => parseListFile('{"plugins":"x"}'));
 });
@@ -123,12 +124,17 @@ test("removal blockers", () => {
 	assert.match(removalBlocker("nope", available, new Map(), []), /not in the catalog/);
 });
 
-test("the next list holds the wanted plugins and keeps the pinned releases", () => {
-	const pinned = { aws: { repo: "acme/aws", version: "1.0.0" } };
-	const next = nextListFile({ plugins: ["old"], pinned }, ["ses", "aws"]);
-	assert.deepEqual(next, { plugins: ["aws", "ses"], pinned });
-	assert.deepEqual(parseListFile(serializeListFile(next)).plugins, ["aws", "ses"]);
-	assert.deepEqual(nextListFile(null, ["aws"]), { plugins: ["aws"] });
+test("the next list holds the wanted plugins, each keeping its name and version", () => {
+	const catalog = [
+		{ id: "aws", version: "1.0.0" },
+		{ id: "ses", version: "1.1.0", repository: "org/ses" },
+		{ id: "video-y", version: "2.0.0", repository: "acme/video-y" },
+	];
+	const next = nextListFile({ old: "1.0.0", aws: "0.9.0" }, ["ses", "aws", "video-y"], catalog, "org");
+	assert.deepEqual(next, { plugins: { aws: "0.9.0", ses: "1.1.0", "acme/video-y": "2.0.0" } });
+	assert.deepEqual(parseListFile(serializeListFile(next), "org").plugins, ["aws", "ses", "video-y"]);
+	assert.deepEqual(nextListFile(null, ["aws"], catalog, "org"), { plugins: { aws: "1.0.0" } });
+	assert.deepEqual(nextListFile({ aws: null }, ["aws"], catalog, "org"), { plugins: { aws: "1.0.0" } }, "the first shape gets the build's versions");
 });
 
 test("the list is never committed to the source repository or without a token", () => {
@@ -198,9 +204,9 @@ test("a build needs an app, and the smallest build gets the first one", () => {
 	assert.deepEqual(selectApps({ preset: "minimal" }).ids, ["app-email"]);
 	// A provider alone is not a build: with no app the build fails (its own requirement on Email is dropped here so that rule is the one that fires).
 	const noApps = apps.map((app) => ({ ...app, required: false, legacy: false, ...(app.kind === "provider" ? { requires: [] } : {}) }));
-	assert.throws(() => selectPlugins({ catalog: noApps, list: { plugins: ["send-resend"], pinned: {} }, coreVersion: "1.0.0" }), /at least one app/);
+	assert.throws(() => selectPlugins({ catalog: noApps, list: { plugins: ["send-resend"] }, coreVersion: "1.0.0" }), /at least one app/);
 	// And a provider that needs the Email app fails on that first.
-	assert.throws(() => selectPlugins({ catalog: apps.map((app) => ({ ...app, required: false, legacy: false })), list: { plugins: ["send-resend"], pinned: {} }, coreVersion: "1.0.0" }), /send-resend requires app-email/);
+	assert.throws(() => selectPlugins({ catalog: apps.map((app) => ({ ...app, required: false, legacy: false })), list: { plugins: ["send-resend"] }, coreVersion: "1.0.0" }), /send-resend requires app-email/);
 });
 
 test("the Email app is optional, but a build needs a mail provider that can send", () => {
@@ -211,8 +217,8 @@ test("the Email app is optional, but a build needs a mail provider that can send
 		{ id: "email-imap", kind: "provider", requires: [], uses: { "app-email": "*" } },
 	];
 	// A calendar-only build works as long as a provider can send system mail.
-	assert.deepEqual(selectPlugins({ catalog, list: { plugins: ["app-calendar", "email-smtp"], pinned: {} }, coreVersion: "1.0.0" }).ids, ["app-calendar", "email-smtp"]);
-	assert.throws(() => selectPlugins({ catalog, list: { plugins: ["app-calendar", "email-imap"], pinned: {} }, coreVersion: "1.0.0" }), /at least one mail provider/);
+	assert.deepEqual(selectPlugins({ catalog, list: { plugins: ["app-calendar", "email-smtp"] }, coreVersion: "1.0.0" }).ids, ["app-calendar", "email-smtp"]);
+	assert.throws(() => selectPlugins({ catalog, list: { plugins: ["app-calendar", "email-imap"] }, coreVersion: "1.0.0" }), /at least one mail provider/);
 	assert.deepEqual(selectPlugins({ catalog, preset: "minimal", coreVersion: "1.0.0" }).ids, ["app-email", "email-smtp"]);
 });
 

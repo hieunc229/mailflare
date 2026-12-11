@@ -5,15 +5,15 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 MAILFLARE_RUNTIME=node
 
 # better-sqlite3 ships prebuilt binaries for this image; the toolchain is only
-# a fallback for platforms without one. git is for downloading plugins that
-# mailflare.config.json pins (each lives in its own repository).
+# a fallback for platforms without one. git is for downloading the plugins that
+# mailflare.config.json lists and Mailflare does not ship (each lives in its own repository).
 FROM base AS deps
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ git ca-certificates && rm -rf /var/lib/apt/lists/*
 # mailflare.config.json* is optional: the glob matches nothing when there is no list file.
 COPY package.json package-lock.json mailflare.config.json* ./
 # npm workspaces: npm ci needs every package manifest.
 COPY packages ./packages
-# Pinned plugins are downloaded into external/<id> (an npm workspace) before the install,
+# Those plugins are downloaded into external/<id> (an npm workspace) before the install,
 # so their dependencies are installed and linked like the bundled packages'.
 COPY scripts/fetch-plugins.mjs scripts/fetch-plugins-utils.mjs scripts/resolve-plugins-utils.mjs ./scripts/
 # A mirror for plugin repositories (default: github.com), for builds that cannot reach GitHub.

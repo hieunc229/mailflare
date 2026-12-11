@@ -45,26 +45,75 @@ const stringList = (value, what) => {
 	return value;
 };
 
+/** The GitHub account that holds the plugins `mailflare.config.json` names without an owner. */
+export const PLUGIN_ORGANIZATION = "coworkinc";
+
+const PLUGIN_KEY = /^(?:([\w.-]+)\/)?([a-z0-9][a-z0-9-]*)$/;
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
+
 /**
- * `mailflare.config.json`: `plugins` lists the plugin ids to build (empty or missing: every plugin); `pinned` keeps
- * plugins in their own repositories at an exact release.
+ * One entry of `plugins`: `"<name>": "<version>"` is the repository `<name>` of the main organization,
+ * `"<owner>/<name>": "<version>"` is the repository `<name>` of that GitHub account. The plugin id is `<name>`.
  */
-export function parseListFile(text) {
-	const data = JSON.parse(text);
-	if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("The config file must be a JSON object");
-	return { plugins: data.plugins === undefined ? [] : stringList(data.plugins, "plugins"), pinned: parsePinnedPlugins(data.pinned) };
+export function listEntry(key, version, organization = PLUGIN_ORGANIZATION) {
+	const match = PLUGIN_KEY.exec(key);
+	if (!match) throw new Error(`plugins: "${key}" is not a plugin name (use name or owner/name)`);
+	if (typeof version !== "string" || !EXACT_VERSION.test(version)) throw new Error(`plugins.${key} must be one exact version such as 1.2.3`);
+	return { key, id: match[2], owner: match[1] ?? null, repo: `${match[1] ?? organization}/${match[2]}`, version };
 }
 
-/** `pinned`: a plugin kept in its own repository, pinned to an exact release: `{ "<id>": { "repo": "owner/name", "version": "1.2.3" } }`. */
+/**
+ * `mailflare.config.json`: `{ "plugins": { "<name>": "1.2.3" } }`, each plugin at one exact version (empty or
+ * missing: every plugin Mailflare ships, at the version it ships). Returns the plugin ids (`plugins`) and the entries.
+ * The first shape, a list of ids without versions, is still read: each plugin at the version Mailflare ships.
+ */
+export function parseListFile(text, organization = PLUGIN_ORGANIZATION) {
+	const data = JSON.parse(text);
+	if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("The config file must be a JSON object");
+	const value = data.plugins;
+	let entries;
+	if (value === undefined) entries = [];
+	else if (Array.isArray(value)) entries = stringList(value, "plugins").map((id) => ({ key: id, id, owner: null, repo: null, version: null }));
+	else if (value && typeof value === "object") entries = Object.entries(value).map(([key, version]) => listEntry(key, version, organization));
+	else throw new Error("plugins must map each plugin to its version, for example { \"app-email\": \"1.0.0\" }");
+	const seen = new Set();
+	for (const entry of entries) {
+		if (seen.has(entry.id)) throw new Error(`plugins names ${entry.id} twice`);
+		seen.add(entry.id);
+	}
+	return { plugins: entries.map((entry) => entry.id), entries };
+}
+
+/**
+ * Which plugins the build downloads: every listed plugin Mailflare does not ship in `packages/`. A shipped plugin is
+ * used from `packages/`, so the list must name it at the shipped version and without an owner: two copies of one
+ * plugin cannot be installed side by side. `bundled` maps the shipped plugin ids to their versions.
+ */
+export function pluginDownloads(entries, bundled) {
+	const downloads = {};
+	for (const entry of entries) {
+		if (!entry.version) continue;
+		const shipped = bundled.get(entry.id);
+		if (shipped !== undefined) {
+			if (entry.owner) throw new Error(`mailflare.config.json takes ${entry.id} from ${entry.repo}, but this Mailflare already has ${entry.id} built in; list it as "${entry.id}"`);
+			if (shipped !== entry.version) throw new Error(`mailflare.config.json asks for ${entry.id} ${entry.version}, but this Mailflare has ${entry.id} ${shipped} built in; set it to "${shipped}", or update Mailflare to a release that has ${entry.version}`);
+			continue;
+		}
+		downloads[entry.id] = { repo: entry.repo, version: entry.version };
+	}
+	return downloads;
+}
+
+/** Downloads as `{ "<id>": { "repo": "owner/name", "version": "1.2.3" } }`, checked before anything is cloned. */
 export function parsePinnedPlugins(value) {
 	if (value === undefined) return {};
-	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("pinned must map a plugin id to its repository and version");
+	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("downloads must map a plugin id to its repository and version");
 	const result = {};
 	for (const [id, pin] of Object.entries(value)) {
-		if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`pinned: "${id}" is not a plugin id`);
-		if (!pin || typeof pin !== "object" || typeof pin.repo !== "string" || typeof pin.version !== "string") throw new Error(`pinned.${id} needs a repo and a version`);
-		if (!/^[\w.-]+\/[\w.-]+$/.test(pin.repo)) throw new Error(`pinned.${id}.repo must be owner/repository`);
-		if (!/^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(pin.version)) throw new Error(`pinned.${id}.version must be one exact version such as 1.2.3`);
+		if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`"${id}" is not a plugin id`);
+		if (!pin || typeof pin !== "object" || typeof pin.repo !== "string" || typeof pin.version !== "string") throw new Error(`${id} needs a repository and a version`);
+		if (!/^[\w.-]+\/[\w.-]+$/.test(pin.repo)) throw new Error(`${id}: the repository must be owner/repository`);
+		if (!EXACT_VERSION.test(pin.version)) throw new Error(`${id} must be one exact version such as 1.2.3`);
 		result[id] = { repo: pin.repo, version: pin.version };
 	}
 	return result;
@@ -284,12 +333,13 @@ export function storageRequired(env) {
 	return "storage-r2";
 }
 
-/** A pinned plugin must be present, at exactly the pinned version (the fetch step puts it there). */
-export function validatePins(catalog, pins) {
-	for (const [id, pin] of Object.entries(pins ?? {})) {
-		const found = catalog.find((plugin) => plugin.id === id);
-		if (!found) throw new Error(`mailflare.config.json pins ${id} (${pin.repo} ${pin.version}), but it was not fetched; run "node scripts/fetch-plugins.mjs"`);
-		if (found.version !== pin.version) throw new Error(`mailflare.config.json pins ${id} at ${pin.version}, but the fetched package is ${found.version}`);
+/** Every plugin the list names with a version must be present at exactly that version (shipped, or put there by the fetch step). */
+export function validateListVersions(catalog, entries) {
+	for (const entry of entries ?? []) {
+		if (!entry.version) continue;
+		const found = catalog.find((plugin) => plugin.id === entry.id);
+		if (!found) throw new Error(`mailflare.config.json asks for ${entry.id} ${entry.version} (${entry.repo}), but it was not downloaded; run "node scripts/fetch-plugins.mjs"`);
+		if (found.version !== entry.version) throw new Error(`mailflare.config.json asks for ${entry.id} ${entry.version}, but this build has ${entry.id} ${found.version}`);
 	}
 }
 

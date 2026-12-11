@@ -26,20 +26,30 @@ An app never imports another app. It talks to others through services (`getServi
 
 ## Install a release
 
-`mailflare.config.json` names the plugin, its repository and the exact version:
+`mailflare.config.json` lists every plugin to build, each at one exact version:
 
 ```json
 {
-	"plugins": [],
-	"pinned": { "app-example": { "repo": "acme/mailflare-app-example", "version": "1.2.0" } }
+	"plugins": {
+		"app-email": "1.0.0",
+		"app-example": "1.2.0",
+		"acme/app-other": "2.0.1"
+	}
 }
 ```
 
-The build runs `node scripts/fetch-plugins.mjs`, which clones tag `v1.2.0` into `external/app-example` (a workspace like `packages/*`), removes anything no longer pinned, and leaves what already matches. Run `npm install` afterwards when it reports a change. A plugin id that exists in both `packages/` and the list is an error: unpin it or remove the bundled copy.
+- A name without an owner (`app-example`) is the repository of that name in the main organization (`coworkinc`).
+- `owner/name` (`acme/app-other`) is the repository `name` on that GitHub account. The plugin id is `name`.
+- Versions are exact (`1.2.0`), never a range or `latest`.
+- An empty list (`{}`) or no file builds every plugin Mailflare ships, at the version it ships.
+
+The build runs `node scripts/fetch-plugins.mjs`, which downloads every listed plugin Mailflare does not ship in `packages/`: it clones tag `v<version>` into `external/<id>` (a workspace like `packages/*`), removes what is no longer listed, and leaves what already matches. Run `npm install` afterwards when it reports a change. If the source cannot be reached or the release is not there, the build stops.
+
+A plugin Mailflare ships in `packages/` is used from there, so the list must name it without an owner and at the shipped version. Another version stops the build with both versions named, because two copies of one plugin cannot be installed side by side.
 
 ### Docker
 
-`docker build` downloads the pinned plugins itself, so the list file is all you change. The image build installs `git`, runs the download before `npm install` (so a plugin's own dependencies are installed and linked), and ships `external/` in the final image. With no list file or no pins, nothing is downloaded and the image is the same as before. `external/` on your computer is not copied into the image (`.dockerignore`): the image always follows the pins. If a build cannot reach GitHub, point it at a mirror that holds `<owner>/<repository>.git`:
+`docker build` downloads the listed plugins itself, so the list file is all you change. The image build installs `git`, runs the download before `npm install` (so a plugin's own dependencies are installed and linked), and ships `external/` in the final image. When every listed plugin ships with Mailflare, nothing is downloaded and the image is the same as before. `external/` on your computer is not copied into the image (`.dockerignore`): the image always follows the list. If a build cannot reach GitHub, point it at a mirror that holds `<owner>/<repository>.git`:
 
 ```bash
 docker build --build-arg MAILFLARE_PLUGIN_REPOSITORY_BASE=https://git.example.com .
@@ -55,4 +65,4 @@ The "update available" line on Admin → System follows the same rule: it counts
 - **Go back**: choose an older release. Migrations only add, so an older release can usually read newer data. If the plugin applied a migration the older release does not know, a warning says so and offers: stay, go back anyway (the newer columns stay and are ignored), restore a backup made on that version, or cancel. There are no undo migrations.
 - **Rollback of Mailflare itself**: when the running build is older than the version that last ran a plugin's install step, Admin → System shows a warning and the install step does not run again.
 
-`.github/workflows/deploy-update.yml` keeps `mailflare.config.json` when an installation updates from upstream, so pinned versions survive.
+`.github/workflows/deploy-update.yml` keeps `mailflare.config.json` when an installation updates from upstream, so the chosen versions survive.
