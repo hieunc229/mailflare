@@ -1,8 +1,8 @@
 /** Reads and commits the plugin list file in the installation repository. */
 const API = "https://api.github.com";
 export const LIST_PATH = "mailflare.config.json";
-/** The source repository: an app deployed from it must never commit its own plugin list there. */
-const UPSTREAM_REPOSITORY = "hieunc229/mailflare";
+/** The source repository, under its current and former name: an app deployed from it must never commit its own plugin list there. */
+const UPSTREAM_REPOSITORIES = ["coworkinc/mailflare", "hieunc229/mailflare"];
 
 export type RepositoryTarget = { token: string; repository: string; ref: string | null };
 
@@ -11,7 +11,7 @@ export function repositoryTarget(env: CloudflareEnv): RepositoryTarget | { reaso
 	const repository = env.GITHUB_UPDATE_REPO?.trim();
 	if (!token || !repository) return { reason: "Set GITHUB_UPDATE_TOKEN and GITHUB_UPDATE_REPO so Mailflare can update the plugin list" };
 	if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) return { reason: "GITHUB_UPDATE_REPO must be owner/repository" };
-	if (repository.toLowerCase() === UPSTREAM_REPOSITORY) return { reason: "The plugin list is not committed to the Mailflare source repository" };
+	if (UPSTREAM_REPOSITORIES.includes(repository.toLowerCase())) return { reason: "The plugin list is not committed to the Mailflare source repository" };
 	return { token, repository, ref: env.GITHUB_UPDATE_REF?.trim() || null };
 }
 

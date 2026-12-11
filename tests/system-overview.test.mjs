@@ -69,10 +69,10 @@ test("upstream reading uses GitHub releases, not the branch, and sends nothing a
 	const urls = [];
 	const fetcher = async (url, init) => {
 		urls.push([url, init]);
-		if (url === "https://api.github.com/repos/hieunc229/mailflare/releases/latest") return Response.json({ tag_name: "v0.6.0" });
+		if (url === "https://api.github.com/repos/coworkinc/mailflare/releases/latest") return Response.json({ tag_name: "v0.6.0" });
 		if (url === "https://api.github.com/repos/acme/mailflare-fancy/releases/latest") return Response.json({ tag_name: "v2.1.0" });
 		if (url === "https://api.github.com/repos/acme/mailflare-liar/releases/latest") return Response.json({ tag_name: "v3.0.0" });
-		if (url === "https://raw.githubusercontent.com/hieunc229/mailflare/v0.6.0/packages/plugin-app-email/package.json") return Response.json({ version: "1.1.0", mailflare: { mailflare: "^0.6.0", requires: ["app-x"] } });
+		if (url === "https://raw.githubusercontent.com/coworkinc/mailflare/v0.6.0/packages/plugin-app-email/package.json") return Response.json({ version: "1.1.0", mailflare: { mailflare: "^0.6.0", requires: ["app-x"] } });
 		if (url === "https://raw.githubusercontent.com/acme/mailflare-fancy/v2.1.0/package.json") return Response.json({ version: "2.1.0", mailflare: { mailflare: ">=0.5.0" } });
 		if (url === "https://raw.githubusercontent.com/acme/mailflare-liar/v3.0.0/package.json") return Response.json({ version: "2.9.0", mailflare: {} });
 		return new Response("nope", { status: 404 });

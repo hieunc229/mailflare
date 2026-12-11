@@ -140,6 +140,7 @@ test("the next list holds the wanted plugins, each keeping its name and version"
 test("the list is never committed to the source repository or without a token", () => {
 	assert.ok("reason" in repositoryTarget({}));
 	assert.ok("reason" in repositoryTarget({ GITHUB_UPDATE_TOKEN: "t", GITHUB_UPDATE_REPO: "HieuNC229/mailflare" }));
+	assert.ok("reason" in repositoryTarget({ GITHUB_UPDATE_TOKEN: "t", GITHUB_UPDATE_REPO: "CoworkInc/mailflare" }));
 	assert.ok("reason" in repositoryTarget({ GITHUB_UPDATE_TOKEN: "t", GITHUB_UPDATE_REPO: "a/b/c" }));
 	assert.equal(repositoryTarget({ GITHUB_UPDATE_TOKEN: "t", GITHUB_UPDATE_REPO: "me/mail" }).repository, "me/mail");
 });
