@@ -37,6 +37,14 @@ An app never imports another app. It talks to others through services (`getServi
 
 The build runs `node scripts/fetch-plugins.mjs`, which clones tag `v1.2.0` into `external/app-example` (a workspace like `packages/*`), removes anything no longer pinned, and leaves what already matches. Run `npm install` afterwards when it reports a change. A plugin id that exists in both `packages/` and the list is an error: unpin it or remove the bundled copy.
 
+### Docker
+
+`docker build` downloads the pinned plugins itself, so the list file is all you change. The image build installs `git`, runs the download before `npm install` (so a plugin's own dependencies are installed and linked), and ships `external/` in the final image. With no list file or no pins, nothing is downloaded and the image is the same as before. `external/` on your computer is not copied into the image (`.dockerignore`): the image always follows the pins. If a build cannot reach GitHub, point it at a mirror that holds `<owner>/<repository>.git`:
+
+```bash
+docker build --build-arg MAILFLARE_PLUGIN_REPOSITORY_BASE=https://git.example.com .
+```
+
 ## Upgrade and go back (Admin → System)
 
 Once a day, and on **Check for updates**, Mailflare reads each plugin's published releases (public data; nothing about the installation is sent). A plugin with a `repository` lists its releases with **Fits** or **Does not fit**.

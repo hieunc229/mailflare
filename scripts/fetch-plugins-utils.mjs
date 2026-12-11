@@ -7,7 +7,7 @@ import { parsePinnedPlugins } from "./resolve-plugins-utils.mjs";
 const MARKER = ".mailflare-source.json";
 
 /** Where a pinned plugin's repository is cloned from. `owner/name` is GitHub; a local path or URL is for tests and mirrors. */
-export const repositoryUrl = (repo, base = process.env.MAILFLARE_PLUGIN_REPOSITORY_BASE) => `${(base ?? "https://github.com").replace(/\/$/, "")}/${repo}.git`;
+export const repositoryUrl = (repo, base = process.env.MAILFLARE_PLUGIN_REPOSITORY_BASE) => `${(base || "https://github.com").replace(/\/$/, "")}/${repo}.git`;
 
 /**
  * Makes `external/` hold exactly the plugins the list file pins, each at its release tag `v<version>`: clones what is

@@ -92,7 +92,7 @@ Last updated: 2026-12-10 (session 4). Branch: `plugin-impl`, last commit `fa31a5
 | SDK | `./ui` re-exports core design-system and a few client helpers by relative path, so it builds only inside this repo |
 | Database connectors | Only the library loaders moved; executors and dialect logic stay in core. Connectors cannot be disabled, only removed from a build, never the active one. D1 is a platform connector (above) |
 | List sync | Runs on Workers and Vercel, not on the self-hosted server |
-| Docker | `full` preset |
+| Docker | `full` preset. Pinned plugins are downloaded in the `deps` stage (git installed) before `npm install`, and `external/` is copied to the runtime image; host `external/` is ignored by `.dockerignore`. Image build with a pinned plugin: see Release checks |
 | Rollout order | Database connectors done before mail providers |
 | Mail connector shape | One connector with `sending`, `receiving`, `routes` and `queries` instead of separate `SendingConnector` and `ReceivingConnector` |
 | Mail secrets | **Not moved.** They stay in `app_settings`; no data migration, rollback stays safe |
