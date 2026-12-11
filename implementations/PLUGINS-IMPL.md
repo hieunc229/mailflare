@@ -105,6 +105,8 @@ Last updated: 2026-12-10 (session 4). Branch: `plugin-impl`, last commit `fa31a5
 
 The unchanged update workflow replaces the tracked tree, so an update removes `mailflare.plugins.json`, including the admin's `include` list. That build uses `full` (changed from `legacy`, approved by the owner on 2026-12-10; see APP-PLUGINS.md), and the runtime check shows only what the admin turned on; then the app writes the file again: one extra build per update. Installations without `GITHUB_UPDATE_TOKEN` keep building `full`.
 
+**Override past decision** (owner, 2026-12-11): `mailflare.plugins.json` is committed once as a starting point listing every plugin, then listed in `.gitignore`, so the installation's copy is its own and an update never replaces edits to it. The file stays tracked in an installation that already has it (git keeps tracking an ignored file it already tracks), so the update workflow still restores it and Admin → Plugins still commits to it.
+
 ## Verification
 
 | Check | Result |
