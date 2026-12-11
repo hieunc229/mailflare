@@ -5,14 +5,20 @@ export const MAX_SOURCE_AVATAR_SIZE = 10 * 1024 * 1024;
 
 function canvasBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
 	return new Promise((resolve, reject) => {
+		// WebKit does not support WebP encoding and falls back to PNG. Use the
+		// type the browser actually produced instead of rejecting the upload.
 		canvas.toBlob((blob) => {
-			if (!blob || blob.type !== "image/webp") {
+			if (!blob || (blob.type !== "image/webp" && blob.type !== "image/png")) {
 				reject(new Error("Unable to process this image"));
 				return;
 			}
 			resolve(blob);
 		}, "image/webp", quality);
 	});
+}
+
+function avatarFileName(prefix: string, blob: Blob): string {
+	return `${prefix}.${blob.type === "image/png" ? "png" : "webp"}`;
 }
 
 async function resizeAvatar(image: ImageBitmap, maxEdge: number, quality: number): Promise<Blob> {
@@ -42,8 +48,8 @@ export async function appendOptimizedAvatar(form: FormData, source: File): Promi
 			resizeAvatar(image, FULL_AVATAR_EDGE, 0.85),
 			resizeAvatar(image, PREVIEW_AVATAR_EDGE, 0.7),
 		]);
-		form.set("file", full, "avatar.webp");
-		form.set("preview", preview, "avatar-preview.webp");
+		form.set("file", full, avatarFileName("avatar", full));
+		form.set("preview", preview, avatarFileName("avatar-preview", preview));
 	} finally {
 		image.close();
 	}
