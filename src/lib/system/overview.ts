@@ -8,7 +8,7 @@ import type { CheckRow, SystemItem, SystemOverview } from "./types";
 import { assessRelease, rollbackWarning } from "@/lib/plugins/releases-utils";
 import { newestAppliedMigration, readReleases, refreshReleases, releasePlugins, SDK_VERSION } from "@/lib/plugins/releases";
 import { readUpstream, refreshUpstream, type UpstreamSnapshot } from "./upstream";
-import { checkCompatibility, updateStatus } from "./versions";
+import { checkCompatibility, isNewer, updateStatus } from "./versions";
 
 async function releasesOf(plugin: (typeof catalog.available)[number], snapshot: Awaited<ReturnType<typeof readReleases>>, db: D1Database): Promise<SystemItem["releases"]> {
 	const saved = snapshot?.plugins[plugin.id];
@@ -73,7 +73,7 @@ export async function getSystemOverview(env: CloudflareEnv, options: { refresh?:
 		compatibility: { ok: true, problems: [] },
 		releases: null,
 		rollbackWarning: null,
-		update: upstream?.systemVersion && upstream.systemVersion !== catalog.coreVersion ? { available: upstream.systemVersion, after: [] } : upstream ? { available: null, after: [] } : null,
+		update: upstream?.systemVersion && isNewer(upstream.systemVersion, catalog.coreVersion) ? { available: upstream.systemVersion, after: [] } : upstream ? { available: null, after: [] } : null,
 	};
 	return { systemVersion: catalog.coreVersion, system, items, updatesCheckedAt: upstream?.checkedAt ?? null };
 }

@@ -41,6 +41,8 @@ The build runs `node scripts/fetch-plugins.mjs`, which clones tag `v1.2.0` into 
 
 Once a day, and on **Check for updates**, Mailflare reads each plugin's published releases (public data; nothing about the installation is sent). A plugin with a `repository` lists its releases with **Fits** or **Does not fit**.
 
+The "update available" line on Admin → System follows the same rule: it counts only versions that were published as a GitHub release. Mailflare, and every app or plugin that lives in the Mailflare repository, is compared with the newest release of that repository (the version in each package's `package.json` at that release's tag). A plugin with its own `repository` is compared with its newest release. A version that is only on a branch is not offered, and a repository with no release shows no update.
+
 - **Upgrade**: choose a release. If it needs a newer Mailflare, SDK or plugin, the screen names both sides and offers to update that first, or cancel. Otherwise choosing it writes the exact version to `mailflare.config.json`; the next build fetches it and its new migrations run after the deploy, while the plugin is on. Without `GITHUB_UPDATE_TOKEN` the screen shows the entry to add by hand.
 - **Go back**: choose an older release. Migrations only add, so an older release can usually read newer data. If the plugin applied a migration the older release does not know, a warning says so and offers: stay, go back anyway (the newer columns stay and are ignored), restore a backup made on that version, or cancel. There are no undo migrations.
 - **Rollback of Mailflare itself**: when the running build is older than the version that last ran a plugin's install step, Admin → System shows a warning and the install step does not run again.

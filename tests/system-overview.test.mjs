@@ -65,16 +65,37 @@ test("the worst status wins", () => {
 	assert.equal(worstStatus([{ status: "warning" }, { status: "missing" }, { status: "ok" }]), "missing");
 });
 
-test("upstream reading sends nothing about the installation and skips what it cannot read", async () => {
+test("upstream reading uses GitHub releases, not the branch, and sends nothing about the installation", async () => {
 	const urls = [];
 	const fetcher = async (url, init) => {
 		urls.push([url, init]);
-		if (url.endsWith("/package.json") && !url.includes("/packages/")) return Response.json({ version: "0.6.0" });
-		if (url.includes("plugin-app-email")) return Response.json({ version: "1.1.0", mailflare: { mailflare: "^0.6.0", requires: ["app-x"] } });
+		if (url === "https://api.github.com/repos/hieunc229/mailflare/releases/latest") return Response.json({ tag_name: "v0.6.0" });
+		if (url === "https://api.github.com/repos/acme/mailflare-fancy/releases/latest") return Response.json({ tag_name: "v2.1.0" });
+		if (url === "https://api.github.com/repos/acme/mailflare-liar/releases/latest") return Response.json({ tag_name: "v3.0.0" });
+		if (url === "https://raw.githubusercontent.com/hieunc229/mailflare/v0.6.0/packages/plugin-app-email/package.json") return Response.json({ version: "1.1.0", mailflare: { mailflare: "^0.6.0", requires: ["app-x"] } });
+		if (url === "https://raw.githubusercontent.com/acme/mailflare-fancy/v2.1.0/package.json") return Response.json({ version: "2.1.0", mailflare: { mailflare: ">=0.5.0" } });
+		if (url === "https://raw.githubusercontent.com/acme/mailflare-liar/v3.0.0/package.json") return Response.json({ version: "2.9.0", mailflare: {} });
 		return new Response("nope", { status: 404 });
 	};
-	const snapshot = await fetchUpstream([{ id: "app-email", package: "plugin-app-email" }, { id: "gone", package: "plugin-gone" }, { id: "nopackage" }], new Date("2026-12-10T00:00:00Z"), fetcher);
-	assert.equal(snapshot.systemVersion, "0.6.0");
-	assert.deepEqual(snapshot.items, [{ id: "app-email", version: "1.1.0", mailflare: "^0.6.0", requires: { "app-x": "*" } }]);
-	assert.ok(urls.every(([url, init]) => url.startsWith("https://raw.githubusercontent.com/") && !init.body && !JSON.stringify(init.headers).includes("uthorization")));
+	const snapshot = await fetchUpstream([
+		{ id: "app-email", package: "plugin-app-email" },
+		{ id: "gone", package: "plugin-gone" },
+		{ id: "nopackage" },
+		{ id: "fancy", repository: "acme/mailflare-fancy" },
+		{ id: "liar", repository: "acme/mailflare-liar" },
+		{ id: "unreleased", repository: "acme/no-releases" },
+	], new Date("2026-12-10T00:00:00Z"), fetcher);
+	assert.equal(snapshot.systemVersion, "0.6.0", "the system version is its latest release, not main's package.json");
+	assert.deepEqual(snapshot.items, [
+		{ id: "app-email", version: "1.1.0", mailflare: "^0.6.0", requires: { "app-x": "*" } },
+		{ id: "fancy", version: "2.1.0", mailflare: ">=0.5.0", requires: {} },
+	]);
+	assert.ok(urls.every(([url]) => !url.includes("/main/")), "nothing is read from a branch");
+	assert.ok(urls.every(([url, init]) => /^https:\/\/(api\.github\.com|raw\.githubusercontent\.com)\//.test(url) && !init.body && !JSON.stringify(init.headers).includes("uthorization")));
+});
+
+test("with no release published, nothing is offered", async () => {
+	const snapshot = await fetchUpstream([{ id: "app-email", package: "plugin-app-email" }], new Date("2026-12-10T00:00:00Z"), async () => new Response("not found", { status: 404 }));
+	assert.equal(snapshot.systemVersion, null);
+	assert.deepEqual(snapshot.items, []);
 });

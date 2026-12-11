@@ -1687,7 +1687,7 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Run the update workflow and apply pending migrations automatically (cron). Off by default. */
 	autoUpdate: bool("auto_update").notNull().default(false),
 	/** Release version the cron last dispatched, so it does not dispatch the same one every five minutes. */
-	/** "release": update on a new package.json version; "commit": update on any new upstream commit. */
+	/** "release": update when the source repository publishes a new release; "commit": update on any new upstream commit. */
 	autoUpdateChannel: text("auto_update_channel", { enum: ["release", "commit"] }).notNull().default("release"),
 	autoUpdateDispatchedVersion: text("auto_update_dispatched_version"),
 	/** Largest encoded message (MB) sent with its files attached; bigger files go as download cards. */
