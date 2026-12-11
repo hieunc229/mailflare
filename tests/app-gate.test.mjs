@@ -74,7 +74,7 @@ test("apps cannot claim the same address or a system route", () => {
 test("the real catalog is valid", () => {
 	const real = JSON.parse(readFileSync(join(root, "src/plugins/catalog.json"), "utf8")).available;
 	assert.doesNotThrow(() => validateCatalog(real));
-	assert.deepEqual(real.filter((plugin) => plugin.kind === "app").map((plugin) => plugin.id).sort(), ["app-booking", "app-calendar", "app-contacts", "app-drive", "app-email", "app-calls"]);
+	assert.deepEqual(real.filter((plugin) => plugin.kind === "app").map((plugin) => plugin.id).sort(), ["app-booking", "app-calendar", "app-calls", "app-contacts", "app-drive", "app-email"]);
 });
 
 test("core reaches an app's code only through the generated registry, and every route and screen has a thin entry", () => {

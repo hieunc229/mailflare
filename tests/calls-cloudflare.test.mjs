@@ -93,7 +93,7 @@ test("provider: makes one meeting and returns a signed address on this installat
 	const voice = await provider.ensureRoom({ env, settings: async () => ({}), fetch: cloud.fetcher }, { requestId: "req-12345679", title: "Chat", startsAt: new Date(), endsAt: new Date(), video: false });
 	assert.match(voice.joinUrl, /\?m=a&s=/);
 	assert.notEqual(new URL(voice.joinUrl).searchParams.get("s"), signature, "the two modes are signed differently");
-	assert.equal(cloud.calls.length, 1);
+	assert.equal(cloud.calls.length, 2, "one meeting for each room");
 	assert.equal(cloud.calls[0].host, "api.cloudflare.com");
 	assert.equal(cloud.calls[0].headers.Authorization, "Bearer video-token");
 	assert.deepEqual(cloud.calls[0].body, { title: "Planning" });
@@ -119,13 +119,6 @@ test("provider: closing a room sends people out, turns the meeting off and toler
 	await provider.cancelRoom({ env, settings: async () => ({}), fetch: live.fetcher }, { providerRoomId: MEETING });
 	assert.deepEqual(live.calls.map((call) => `${call.method} ${call.path}`), [`POST /meetings/${MEETING}/active-session/kick-all`, `PATCH /meetings/${MEETING}`]);
 	assert.deepEqual(live.calls[1].body, { status: "INACTIVE" }, "a deleted room no longer lets anyone in");
-	const empty = fakeCloudflare({});
-	await provider.cancelRoom({ env, settings: async () => ({}), fetch: empty.fetcher }, { providerRoomId: MEETING });
-	const broken = fakeCloudflare({ [`POST /meetings/${MEETING}/active-session/kick-all`]: { status: 500, body: { success: false } } });
-	await assert.rejects(provider.cancelRoom({ env, settings: async () => ({}), fetch: broken.fetcher }, { providerRoomId: MEETING }));
-});
-	await provider.cancelRoom({ env, settings: async () => ({}), fetch: live.fetcher }, { providerRoomId: MEETING });
-	assert.equal(live.calls.length, 1);
 	const empty = fakeCloudflare({});
 	await provider.cancelRoom({ env, settings: async () => ({}), fetch: empty.fetcher }, { providerRoomId: MEETING });
 	const broken = fakeCloudflare({ [`POST /meetings/${MEETING}/active-session/kick-all`]: { status: 500, body: { success: false } } });
