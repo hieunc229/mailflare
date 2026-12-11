@@ -306,3 +306,40 @@ Not checked
 - Admin → System release screens by hand in a browser.
 - The existing-install test, repeated for Stage C.
 
+
+## Release checks
+
+Run on `plugin-impl` on 2026-12-11, before the 0.6.0 release. `main` at `027a5c8d` is merged in.
+
+### Changes made during the checks
+
+- **Docker build fixed** (`Dockerfile`, `.dockerignore`): the `deps` stage installs `git`, copies `mailflare.config.json` (optional) and the three fetch scripts, runs `node scripts/fetch-plugins.mjs` **before** the install, then `npm ci` (or `npm install` when `external/` holds a download, because the lock file may not list it). The runtime stage copies `external/`. `.dockerignore` skips the host's `external/`, so the image always follows the pins. Build arg `MAILFLARE_PLUGIN_REPOSITORY_BASE` points at a mirror. An empty value is now treated as unset (`fetch-plugins-utils.mjs`). No list file or no pins: nothing is downloaded, `external/` is an empty folder. Docs: `docs/releasing-a-plugin.md#docker`, `docs/deploy-docker.md`.
+- **Test fixes** (all branch-only breakage from the Calls work and the app list, none exists on `main`): `tests/calls-cloudflare.test.mjs` had a leftover duplicate block (syntax error, so the whole file failed to load) and a stale count (two rooms, expected one meeting); `tests/app-gate.test.mjs` expected `app-calls` last in a sorted list; 146 new English keys were missing from all 33 catalogs in `public/locales` (`tests/i18n.test.mjs`), now added as English text, which is how untranslated keys are already stored.
+- Changelog `changelog/0.6.0.md` and its row in `changelog/README.md`.
+
+### Passed
+
+- `npx tsc --noEmit`: clean. (Stale generated types in the ignored `.next/dev/types` still named the old `video-calls` routes and failed the per-app builds until deleted; that folder is rebuilt by every build.)
+- `node --test tests/*.test.mjs`: 2892 tests, 2890 pass, 0 fail. The five failures recorded in Stage A did not fail this time; they are the flaky ones. Nothing is left to compare with `main`.
+- `node scripts/generate-app-baselines.mjs --check`: passes.
+- `npm run db:smoke`: SQLite 113/113, PGlite 113/113.
+- `npm run build`, `build:node`, `build:vercel`: pass. `node scripts/check-without-each-app.mjs --build`: all six apps pass.
+- **By hand in a browser (Node build, SQLite, seed account):** Admin → Plugins: switch an app off and on (Calendar, Drive, Email, Booking); "Remove data" (Drive tables dropped, switching on again recreates them); "Remove" keeps data (Drive tables stay, "Needs redeploy", then "Install"); "Remove" on an app with rows shows the four options, "Download its data, then remove" downloaded the file and dropped Calendar's tables, reinstalling and restoring that download brought back both events. Restore preview: Everything, Booking only and Email only each shown; Email-only restore ran ("safety copy saved"). Email off: `/` opens Calendar, `/api/messages` and `/jmap/session` answer 404, the apps menu lists Calendar, Bookings, Contacts; Email and Read receipts back on afterwards. Booking with Calendar off: booking page, public page, available times and a real booking all work. Admin → System: opens, "Check for updates" runs, every app shows OK.
+- **Existing install (Node, SQLite):** built `main` and the branch, seeded on `main`, added a calendar event pair, two contacts, a Drive folder and file, a booking link and a booking, took a backup. The branch started on the same data: it applied 8 migrations (`0120_add_plugins`, `0121_add_meeting_links` and each app's baseline), every list and the file content were identical, the booking slot stayed taken, all five apps were on. Data added on the branch (event, contact, folder, booking) was visible again when `main` started on the same data. The `main` backup restored on the branch (preview shows "versions unknown", no conflicts) and the data went back to the `main` state.
+
+### Failed or not as hoped
+
+- **Lint**: `npm run lint` reports errors. `main` has 7 (the React hook rules and a test using `module`); the branch has the same 7 at their new paths, plus `EnvProviderStatus.tsx` (the same hook-rule class, moved out of the domains page) and 11 in `packages/plugin-calls-cloudflare` (design-system rules for raw buttons and palette colours, and set-state-in-effect rules) from the Calls work.
+- **A backup made on the branch is refused by `main`** with "The selected file is not a valid Mailflare backup". The cause is that the backup lists tables `main` does not have (`bookings`, `meeting_links`, `plugin_records`, `plugin_states`). Refusing is safe, but the message does not say why. `main` has no preview screen, so it cannot show the reason either.
+- **Bookings with Calendar off** shows "Could not load upcoming events." in the left column (it asks the Calendar route, which is gone). Bookings still work.
+- **Remove is greyed while data is in use** (Booking links, Contacts, Email); the buttons offered are "Remove data" and the switch. The "download first" choice appears only through "Remove" on an app with rows that is not "in use" (Calendar worked).
+- On the self-hosted server, Remove and Install show "Needs redeploy" (the list file cannot be written there); the data side works.
+
+### Not done, needs the owner
+
+- `docker build` with a pinned plugin (and without pins): the Docker daemon was not running and I was not allowed to start Docker Desktop. To prove it: make a local plugin repository (see `tests/plugin-isolation-and-pins.test.mjs`), serve it over HTTP (for example `git update-server-info` and `python3 -m http.server`), add the pin to `mailflare.config.json`, then `docker build --build-arg MAILFLARE_PLUGIN_REPOSITORY_BASE=http://host.docker.internal:<port> .`.
+- MySQL `db:smoke`: no MySQL server, and no Docker.
+- Existing-install test on Cloudflare Workers (D1) and on Vercel; `wrangler deploy` and `vercel` runs.
+- Resend and Amazon SES with real accounts (skipped on the owner's say-so).
+- Releases from a real GitHub repository: no plugin has its own `repository` yet, so Admin → System lists no plugin releases, and the update line has not been checked against the real `v0.6.0` release.
+- After the merge to `main`: publish the `v0.6.0` GitHub release, because the update check and the Docker image now go by releases.
