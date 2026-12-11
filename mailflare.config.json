@@ -1,3 +1,22 @@
 {
-	"plugins": []
+	"plugins": [
+		"app-booking",
+		"app-calendar",
+		"app-contacts",
+		"app-drive",
+		"app-email",
+		"db-d1",
+		"db-libsql",
+		"db-mysql",
+		"db-neon",
+		"db-pglite",
+		"db-planetscale",
+		"db-postgres",
+		"db-postgres-js",
+		"email-cloudflare",
+		"email-resend",
+		"email-ses",
+		"storage-r2",
+		"tracking"
+	]
 }
