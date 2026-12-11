@@ -4,7 +4,7 @@ import { databaseDrivers } from "@/plugins/generated-db";
 export async function loadDriver<T>(driver: string): Promise<T> {
 	const connector = databaseDrivers.find((candidate) => candidate.driver === driver);
 	if (!connector) {
-		throw new Error(`The database connector for "${driver}" is not in this build. Set the build variable MAILFLARE_DB_DRIVER=${driver} (or list the connector under "include" in mailflare.plugins.json) and redeploy.`);
+		throw new Error(`The database connector for "${driver}" is not in this build. Set the build variable MAILFLARE_DB_DRIVER=${driver} (or add the connector to "plugins" in mailflare.config.json) and redeploy.`);
 	}
 	return (await connector.load()) as T;
 }

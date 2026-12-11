@@ -117,15 +117,15 @@ export async function changeReleasePin(env: CloudflareEnv, id: string, version: 
 	if (!decision || !GOES_AHEAD.includes(decision) || !assessment.options.some((option) => option.id === decision) || !needsAnswer) throw new ReleaseError("Choose an option to go ahead.", 409, assessment);
 	const repo = catalog.available.find((plugin) => plugin.id === id)?.repository as string;
 	const target = repositoryTarget(env);
-	const edit = (current: PluginListFile | null): PluginListFile => ({ ...(current ?? { include: [] }), include: current?.include ?? [], plugins: { ...(current?.plugins ?? {}), [id]: { repo, version } } });
-	if ("reason" in target) return { pinned: { repo, version }, state: "manual", listFile: serializeListFile(edit(null)), detail: `${target.reason}. Add this plugin entry to mailflare.plugins.json by hand and redeploy.` };
+	const edit = (current: PluginListFile | null): PluginListFile => ({ plugins: current?.plugins ?? [], pinned: { ...(current?.pinned ?? {}), [id]: { repo, version } } });
+	if ("reason" in target) return { pinned: { repo, version }, state: "manual", listFile: serializeListFile(edit(null)), detail: `${target.reason}. Add this plugin entry to mailflare.config.json by hand and redeploy.` };
 	const existing = await readListFile(target, fetcher);
 	let current: PluginListFile | null = null;
 	if (existing) {
 		try {
 			current = JSON.parse(existing.text) as PluginListFile;
 		} catch {
-			throw new ReleaseError("mailflare.plugins.json in the repository is not valid; fix or delete it", 409);
+			throw new ReleaseError("mailflare.config.json in the repository is not valid; fix or delete it", 409);
 		}
 	}
 	const text = serializeListFile(edit(current));

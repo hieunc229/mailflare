@@ -46,26 +46,25 @@ const stringList = (value, what) => {
 };
 
 /**
- * `mailflare.plugins.json`: `include` is the admin's own list; `app` is written by the running app and says
- * which plugins it wants and which it knew about when it decided.
+ * `mailflare.config.json`: `plugins` lists the plugin ids to build (empty or missing: every plugin); `pinned` keeps
+ * plugins in their own repositories at an exact release.
  */
 export function parseListFile(text) {
 	const data = JSON.parse(text);
-	if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("The plugin list must be a JSON object");
-	const app = data.app === undefined ? null : { known: stringList(data.app.known, "app.known"), plugins: stringList(data.app.plugins, "app.plugins") };
-	return { include: stringList(data.include, "include"), app, plugins: parsePinnedPlugins(data.plugins) };
+	if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("The config file must be a JSON object");
+	return { plugins: data.plugins === undefined ? [] : stringList(data.plugins, "plugins"), pinned: parsePinnedPlugins(data.pinned) };
 }
 
-/** `plugins`: a plugin kept in its own repository, pinned to an exact release: `{ "<id>": { "repo": "owner/name", "version": "1.2.3" } }`. */
+/** `pinned`: a plugin kept in its own repository, pinned to an exact release: `{ "<id>": { "repo": "owner/name", "version": "1.2.3" } }`. */
 export function parsePinnedPlugins(value) {
 	if (value === undefined) return {};
-	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("plugins must map a plugin id to its repository and version");
+	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("pinned must map a plugin id to its repository and version");
 	const result = {};
 	for (const [id, pin] of Object.entries(value)) {
-		if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`plugins: "${id}" is not a plugin id`);
-		if (!pin || typeof pin !== "object" || typeof pin.repo !== "string" || typeof pin.version !== "string") throw new Error(`plugins.${id} needs a repo and a version`);
-		if (!/^[\w.-]+\/[\w.-]+$/.test(pin.repo)) throw new Error(`plugins.${id}.repo must be owner/repository`);
-		if (!/^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(pin.version)) throw new Error(`plugins.${id}.version must be one exact version such as 1.2.3`);
+		if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`pinned: "${id}" is not a plugin id`);
+		if (!pin || typeof pin !== "object" || typeof pin.repo !== "string" || typeof pin.version !== "string") throw new Error(`pinned.${id} needs a repo and a version`);
+		if (!/^[\w.-]+\/[\w.-]+$/.test(pin.repo)) throw new Error(`pinned.${id}.repo must be owner/repository`);
+		if (!/^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(pin.version)) throw new Error(`pinned.${id}.version must be one exact version such as 1.2.3`);
 		result[id] = { repo: pin.repo, version: pin.version };
 	}
 	return result;
@@ -187,9 +186,10 @@ function hasSendingProvider(catalog, selected) {
 /**
  * The ids to build, in catalog order, plus warnings. `catalog` is `[{ id, kind, legacy, required, requires, uses, mailflare, version }]`.
  *
- * - No readable list means every plugin (`full`): the build cannot tell what the admin chose, and the runtime
- *   check shows only what is on, so nothing the admin installed disappears and nothing removed comes back.
- * - A former core feature the app has not checked yet is kept.
+ * - No readable list, or an empty `plugins` list, means every plugin (`full`): the build cannot tell what the
+ *   admin chose, and the runtime check shows only what is on, so nothing the admin installed disappears and
+ *   nothing removed comes back.
+ * - A non-empty `plugins` list builds exactly those, plus what is required.
  * - `required` are the ids the build environment cannot do without, whatever else says.
  */
 export function selectPlugins({ catalog, list, preset, coreVersion, required = [] }) {
@@ -198,20 +198,15 @@ export function selectPlugins({ catalog, list, preset, coreVersion, required = [
 	const byId = new Map(catalog.map((plugin) => [plugin.id, plugin]));
 	const warnings = [];
 	const selected = new Set([...required, ...catalog.filter((plugin) => plugin.required).map((plugin) => plugin.id)]);
-	for (const id of list?.include ?? []) {
-		if (!byId.has(id)) throw new Error(`The plugin list includes "${id}", which is not a known plugin`);
-		selected.add(id);
-	}
 	const legacy = catalog.filter((plugin) => plugin.legacy);
-	if (preset === "full" || (!preset && !list?.app)) for (const plugin of catalog) selected.add(plugin.id);
+	if (preset === "full" || (!preset && !list?.plugins.length)) for (const plugin of catalog) selected.add(plugin.id);
 	else if (preset === "legacy") for (const plugin of legacy) selected.add(plugin.id);
 	else if (!preset) {
-		for (const id of list.app.plugins) {
+		for (const id of list.plugins) {
 			// A list written by another release may name a plugin this one does not have: that must not break the build.
 			if (byId.has(id)) selected.add(id);
-			else warnings.push(`Ignoring unknown plugin "${id}" from the app's list`);
+			else warnings.push(`Ignoring unknown plugin "${id}" from mailflare.config.json`);
 		}
-		for (const plugin of legacy) if (!list.app.known.includes(plugin.id)) selected.add(plugin.id);
 	}
 	for (const id of selected) {
 		const plugin = byId.get(id);
@@ -293,8 +288,8 @@ export function storageRequired(env) {
 export function validatePins(catalog, pins) {
 	for (const [id, pin] of Object.entries(pins ?? {})) {
 		const found = catalog.find((plugin) => plugin.id === id);
-		if (!found) throw new Error(`mailflare.plugins.json pins ${id} (${pin.repo} ${pin.version}), but it was not fetched; run "node scripts/fetch-plugins.mjs"`);
-		if (found.version !== pin.version) throw new Error(`mailflare.plugins.json pins ${id} at ${pin.version}, but the fetched package is ${found.version}`);
+		if (!found) throw new Error(`mailflare.config.json pins ${id} (${pin.repo} ${pin.version}), but it was not fetched; run "node scripts/fetch-plugins.mjs"`);
+		if (found.version !== pin.version) throw new Error(`mailflare.config.json pins ${id} at ${pin.version}, but the fetched package is ${found.version}`);
 	}
 }
 

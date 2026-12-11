@@ -67,13 +67,13 @@ export async function syncPluginList(env: CloudflareEnv, now: Date = new Date(),
 		if (existing) {
 			try {
 				current = JSON.parse(existing.text) as PluginListFile;
-				if (current.include !== undefined && !Array.isArray(current.include)) throw new Error("include");
+				if (!Array.isArray(current.plugins)) throw new Error("plugins");
 			} catch {
 				// Overwriting would lose the admin's own list.
-				throw new Error("mailflare.plugins.json in the repository is not valid; fix or delete it");
+				throw new Error("mailflare.config.json in the repository is not valid; fix or delete it");
 			}
 		}
-		const next = serializeListFile(nextListFile(current, catalog.available, wanted));
+		const next = serializeListFile(nextListFile(current, wanted));
 		if (existing?.text !== next) await writeListFile(target, next, existing?.sha ?? null, fetcher);
 		await save("synced", null);
 	} catch (error) {

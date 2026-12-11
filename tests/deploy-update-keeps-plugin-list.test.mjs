@@ -31,9 +31,9 @@ function scenario({ withList }) {
 	execFileSync("git", ["clone", "-q", upstream, install], { env });
 	git(install, "config", "user.name", "t");
 	git(install, "config", "user.email", "t@example.test");
-	const list = `${JSON.stringify({ include: [], plugins: { "app-demo": { repo: "acme/app-demo", version: "1.2.3" } } }, null, "\t")}\n`;
+	const list = `${JSON.stringify({ plugins: [], pinned: { "app-demo": { repo: "acme/app-demo", version: "1.2.3" } } }, null, "\t")}\n`;
 	if (withList) {
-		writeFileSync(join(install, "mailflare.plugins.json"), list);
+		writeFileSync(join(install, "mailflare.config.json"), list);
 		git(install, "add", "-A");
 		git(install, "commit", "-q", "-m", "installation list");
 	}
@@ -51,7 +51,7 @@ test("an update replaces the tree but keeps the installation's plugin list and t
 	const result = run();
 	assert.equal(result.status, 0, result.stderr + result.stdout);
 	assert.equal(readFileSync(join(install, "app.txt"), "utf8"), "v2");
-	assert.equal(readFileSync(join(install, "mailflare.plugins.json"), "utf8"), list);
+	assert.equal(readFileSync(join(install, "mailflare.config.json"), "utf8"), list);
 	assert.match(git(install, "ls-files"), /mailflare\.plugins\.json/);
 	assert.match(git(install, "log", "-1", "--format=%s"), /^Update Mailflare from/);
 });
@@ -71,5 +71,5 @@ test("an installation without a plugin list updates as before and does not get o
 	const result = run();
 	assert.equal(result.status, 0, result.stderr + result.stdout);
 	assert.equal(readFileSync(join(install, "app.txt"), "utf8"), "v2");
-	assert.equal(existsSync(join(install, "mailflare.plugins.json")), false);
+	assert.equal(existsSync(join(install, "mailflare.config.json")), false);
 });

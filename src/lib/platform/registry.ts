@@ -3,7 +3,7 @@ import { platformConnectors } from "@/plugins/generated-platform";
 
 export class MissingPlatformConnectorError extends Error {
 	constructor(what: string, id: string) {
-		super(`The ${what} connector is not in this build. Install "${id}" on Admin → Plugins (or list it under "include" in mailflare.plugins.json) and redeploy.`);
+		super(`The ${what} connector is not in this build. Install "${id}" on Admin → Plugins (or add it to "plugins" in mailflare.config.json) and redeploy.`);
 	}
 }
 

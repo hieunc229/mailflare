@@ -1,6 +1,6 @@
 /** Reads and commits the plugin list file in the installation repository. */
 const API = "https://api.github.com";
-export const LIST_PATH = "mailflare.plugins.json";
+export const LIST_PATH = "mailflare.config.json";
 /** The source repository: an app deployed from it must never commit its own plugin list there. */
 const UPSTREAM_REPOSITORY = "hieunc229/mailflare";
 

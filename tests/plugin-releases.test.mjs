@@ -91,7 +91,7 @@ test("releases are read from the repository: drafts and prereleases left out, ea
 });
 
 test("the list file keeps the pinned releases when the app rewrites it", () => {
-	const current = { include: ["a"], plugins: { "app-x": { repo: "acme/app-x", version: "1.1.0" } } };
-	assert.deepEqual(lib.nextListFile(current, [{ id: "app-x" }], ["app-x"]).plugins, current.plugins);
-	assert.equal("plugins" in lib.nextListFile({ include: [] }, [{ id: "app-x" }], ["app-x"]), false);
+	const current = { plugins: ["a"], pinned: { "app-x": { repo: "acme/app-x", version: "1.1.0" } } };
+	assert.deepEqual(lib.nextListFile(current, ["app-x"]).pinned, current.pinned);
+	assert.equal("pinned" in lib.nextListFile({ plugins: [] }, ["app-x"]), false);
 });

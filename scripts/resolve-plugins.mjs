@@ -3,7 +3,7 @@
  * Chooses the plugins of this build and writes `src/plugins/generated*` with static imports, so a plugin that
  * is not listed never reaches the bundle. Runs before every dev server, build and test (`db:bundle`).
  *
- * Inputs: packages/* with a "mailflare" field in package.json, `mailflare.plugins.json`, and the optional
+ * Inputs: packages/* with a "mailflare" field in package.json, `mailflare.config.json`, and the optional
  * MAILFLARE_PLUGINS_PRESET (minimal, full, legacy).
  */
 import { createHash } from "node:crypto";
@@ -131,19 +131,19 @@ async function main() {
 	validateOwnedTables(catalog, schemaTableNames(readFileSync(join(root, "src", "db", "schema", "index.ts"), "utf8")));
 	const migrationFiles = new Map(catalog.map((plugin) => [plugin.id, readMigrationFiles(plugin)]));
 	for (const plugin of catalog) checkMigrationFiles(plugin, migrationFiles.get(plugin.id));
-	const listPath = join(root, "mailflare.plugins.json");
+	const listPath = join(root, "mailflare.config.json");
 	let list = null;
 	if (existsSync(listPath)) {
 		try {
 			list = parseListFile(readFileSync(listPath, "utf8"));
 		} catch (error) {
 			// An unreadable list builds everything rather than removing a feature.
-			console.warn(`mailflare.plugins.json is unreadable, building every plugin: ${error.message}`);
+			console.warn(`mailflare.config.json is unreadable, building every plugin: ${error.message}`);
 		}
 	}
 	const coreVersion = readJson(join(root, "package.json")).version;
 	validateSdkRanges(catalog, readJson(join(packagesDir, "plugin-sdk", "package.json")).version);
-	validatePins(catalog, list?.plugins);
+	validatePins(catalog, list?.pinned);
 	const preset = process.env.MAILFLARE_PLUGINS_PRESET?.trim() || undefined;
 	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion, required: await requiredPlugins(catalog) });
 	for (const warning of warnings) console.warn(warning);

@@ -41,9 +41,9 @@ export function removalBlocker(id: string, available: CatalogPlugin[], usage: Ma
 	return plugin.kind !== "feature" && used?.used ? used.reason : null;
 }
 
-/** The next content of `mailflare.plugins.json`. The admin's `include` list and the pinned releases are carried over untouched. */
-export function nextListFile(current: PluginListFile | null, available: CatalogPlugin[], wanted: string[]): PluginListFile {
-	return { include: current?.include ?? [], ...(current?.plugins && Object.keys(current.plugins).length ? { plugins: current.plugins } : {}), app: { known: available.map((plugin) => plugin.id).sort(), plugins: [...wanted].sort() } };
+/** The next content of `mailflare.config.json`. The pinned releases are carried over untouched. */
+export function nextListFile(current: PluginListFile | null, wanted: string[]): PluginListFile {
+	return { plugins: [...wanted].sort(), ...(current?.pinned && Object.keys(current.pinned).length ? { pinned: current.pinned } : {}) };
 }
 
 export function serializeListFile(list: PluginListFile): string {

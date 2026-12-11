@@ -84,5 +84,5 @@ src/plugins/generated-video.ts
 /src/plugins/generated-migrations.json
 /external
 
-# The installation's own plugin list: committed once as a starting point, then ignored so an update never replaces edits to it
-/mailflare.plugins.json
+# The installation's own config: committed once as a starting point, then ignored so an update never replaces edits to it
+/mailflare.config.json

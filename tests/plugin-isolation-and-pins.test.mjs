@@ -26,9 +26,9 @@ test("no app imports another app, isolated or not; its own package name is fine"
 	assert.match(importViolation("@/lib/ids", { ...app, app: false }), /imports core code/);
 });
 
-test("the list file pins plugins to a repository and one exact version", () => {
-	assert.deepEqual(parseListFile(JSON.stringify({ include: [], plugins: { "app-x": { repo: "acme/app-x", version: "1.2.3" } } })).plugins, { "app-x": { repo: "acme/app-x", version: "1.2.3" } });
-	assert.deepEqual(parseListFile(JSON.stringify({ include: [] })).plugins, {});
+test("the config file pins plugins to a repository and one exact version", () => {
+	assert.deepEqual(parseListFile(JSON.stringify({ plugins: [], pinned: { "app-x": { repo: "acme/app-x", version: "1.2.3" } } })).pinned, { "app-x": { repo: "acme/app-x", version: "1.2.3" } });
+	assert.deepEqual(parseListFile(JSON.stringify({ plugins: [] })).pinned, {});
 	for (const bad of [{ "app-x": { repo: "acme/app-x", version: "^1.2.3" } }, { "app-x": { repo: "https://evil/x", version: "1.0.0" } }, { "App X": { repo: "a/b", version: "1.0.0" } }, { "app-x": { repo: "a/b" } }, []]) assert.throws(() => parsePinnedPlugins(bad));
 });
 

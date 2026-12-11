@@ -65,9 +65,10 @@ export type PluginCatalog = { buildId: string; coreVersion: string; preset: stri
 
 export type PluginUsage = { used: boolean; reason: string | null };
 
-/** `plugins`: plugins kept in their own repositories, each pinned to one exact release. */
+/** `pinned`: plugins kept in their own repositories, each pinned to one exact release. */
 export type PluginPins = Record<string, { repo: string; version: string }>;
-export type PluginListFile = { include: string[]; plugins?: PluginPins; app?: { known: string[]; plugins: string[] } };
+/** `mailflare.config.json`: `plugins` are the ids to build (empty: every plugin). */
+export type PluginListFile = { plugins: string[]; pinned?: PluginPins };
 
 export type PluginSyncStatus = {
 	/** `manual`: nothing can commit the list, so changes need a redeploy by hand. */
