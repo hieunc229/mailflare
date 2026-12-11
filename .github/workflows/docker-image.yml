@@ -3,9 +3,12 @@ name: Docker image
 # Publishes the prebuilt self-hosting image to GHCR. Each architecture builds on
 # a native runner (no QEMU), then the merge job joins them into one multi-arch tag.
 
+# Runs when a release is published, building the code of that release's tag. It can
+# also be started by hand on a branch or a tag (run it on a tag to rebuild an older
+# release); only a published, non-prerelease release moves the `latest` tag.
 on:
-  push:
-    branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -92,8 +95,15 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      - name: Read package version
-        run: echo "APP_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      # On a tag the version is the tag name without its leading v; on a branch
+      # it is the version in package.json.
+      - name: Read version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "APP_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          fi
 
       - uses: actions/download-artifact@v8
         with:
@@ -114,7 +124,7 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
             type=raw,value=${{ env.APP_VERSION }}
             type=sha,format=short,prefix=sha-
 
