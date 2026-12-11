@@ -6,11 +6,13 @@
  *   node scripts/check-without-each-app.mjs [--build]   # --build adds `npm run build` (slow)
  */
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const listFile = join(root, "mailflare.config.json");
+const saved = existsSync(listFile) ? readFileSync(listFile, "utf8") : null;
 const manifests = readdirSync(join(root, "packages")).map((name) => JSON.parse(readFileSync(join(root, "packages", name, "package.json"), "utf8")).mailflare).filter(Boolean);
 const apps = manifests.filter((manifest) => manifest.kind === "app").map((manifest) => manifest.id);
 const all = manifests.map((manifest) => manifest.id);
@@ -28,15 +30,15 @@ function withDependents(id) {
 	return gone;
 }
 const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice(7)?.split(",");
-const run = (command, args, without = []) => spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...process.env, MAILFLARE_PLUGINS_PRESET: "", MAILFLARE_PLUGINS_WITHOUT: without.join(",") } });
+const run = (command, args) => spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...process.env, MAILFLARE_PLUGINS_PRESET: "" } });
 let failed = 0;
 try {
 	for (const app of apps.filter((id) => !only || only.includes(id))) {
-		const without = [...withDependents(app)];
+		writeFileSync(listFile, JSON.stringify({ plugins: all.filter((id) => !withDependents(app).has(id)) }));
 		const steps = [["resolve", "node", ["scripts/resolve-plugins.mjs"]], ["types", "npx", ["tsc", "--noEmit"]], ...(process.argv.includes("--build") ? [["build", "npm", ["run", "build"]]] : [])];
 		let outcome = "ok";
 		for (const [name, command, args] of steps) {
-			const result = run(command, args, without);
+			const result = run(command, args);
 			if (result.status !== 0) {
 				outcome = `${name} failed: ${(result.stderr || result.stdout).trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`;
 				break;
@@ -46,6 +48,8 @@ try {
 		console.log(`without ${app}: ${outcome}`);
 	}
 } finally {
+	if (saved === null) rmSync(listFile, { force: true });
+	else writeFileSync(listFile, saved);
 	run("node", ["scripts/resolve-plugins.mjs"]);
 }
 process.exit(failed ? 1 : 0);

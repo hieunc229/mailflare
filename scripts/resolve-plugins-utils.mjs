@@ -186,27 +186,28 @@ function hasSendingProvider(catalog, selected) {
 /**
  * The ids to build, in catalog order, plus warnings. `catalog` is `[{ id, kind, legacy, required, requires, uses, mailflare, version }]`.
  *
- * - No readable list means every plugin (`full`): the build cannot tell what the admin chose, and the runtime
- *   check shows only what is on, so nothing the admin installed disappears and nothing removed comes back.
- * - A list builds the plugins existing Mailflare already has (`legacy`) plus the ids in its `plugins`.
- * - `without` drops ids last (the check that builds without each app).
+ * - No readable list, or an empty `plugins` list, means every plugin (`full`): the build cannot tell what the
+ *   admin chose, and the runtime check shows only what is on, so nothing the admin installed disappears and
+ *   nothing removed comes back.
+ * - A non-empty `plugins` list builds exactly those, plus what is required.
  * - `required` are the ids the build environment cannot do without, whatever else says.
  */
-export function selectPlugins({ catalog, list, preset, coreVersion, required = [], without = [] }) {
+export function selectPlugins({ catalog, list, preset, coreVersion, required = [] }) {
 	if (preset && !PRESETS.includes(preset)) throw new Error(`Unknown plugin preset "${preset}" (use ${PRESETS.join(", ")})`);
 	validateCatalog(catalog);
 	const byId = new Map(catalog.map((plugin) => [plugin.id, plugin]));
 	const warnings = [];
 	const selected = new Set([...required, ...catalog.filter((plugin) => plugin.required).map((plugin) => plugin.id)]);
 	const legacy = catalog.filter((plugin) => plugin.legacy);
-	for (const id of list?.plugins ?? []) {
-		// A list written by another release may name a plugin this one does not have: that must not break the build.
-		if (byId.has(id)) selected.add(id);
-		else warnings.push(`Ignoring unknown plugin "${id}" from mailflare.config.json`);
+	if (preset === "full" || (!preset && !list?.plugins.length)) for (const plugin of catalog) selected.add(plugin.id);
+	else if (preset === "legacy") for (const plugin of legacy) selected.add(plugin.id);
+	else if (!preset) {
+		for (const id of list.plugins) {
+			// A list written by another release may name a plugin this one does not have: that must not break the build.
+			if (byId.has(id)) selected.add(id);
+			else warnings.push(`Ignoring unknown plugin "${id}" from mailflare.config.json`);
+		}
 	}
-	if (preset === "full" || (!preset && !list)) for (const plugin of catalog) selected.add(plugin.id);
-	else if (preset === "legacy" || (!preset && list)) for (const plugin of legacy) selected.add(plugin.id);
-	for (const id of without) if (!byId.get(id)?.required && !required.includes(id)) selected.delete(id);
 	for (const id of selected) {
 		const plugin = byId.get(id);
 		if (plugin.mailflare && !satisfies(coreVersion, plugin.mailflare)) throw new Error(`Plugin ${id} supports Mailflare ${plugin.mailflare}, not ${coreVersion}`);

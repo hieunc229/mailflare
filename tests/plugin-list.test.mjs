@@ -51,7 +51,7 @@ test("version ranges", () => {
 
 test("without a list everything is built, so nothing the admin chose can disappear", () => {
 	assert.deepEqual(select({}).ids, ["tracking", "aws", "ses", "extra"]);
-	assert.deepEqual(select({ list: { plugins: ["aws"], pinned: {} } }).ids, ["tracking", "aws", "ses"], "a list keeps the existing plugins and adds its own");
+	assert.deepEqual(select({ list: { plugins: [], pinned: {} } }).ids, ["tracking", "aws", "ses", "extra"]);
 });
 
 test("the legacy preset builds the former core features only", () => {
@@ -66,17 +66,12 @@ test("presets", () => {
 	assert.throws(() => select({ preset: "bogus" }), /Unknown plugin preset/);
 });
 
-test("a plugin list adds to the existing plugins, and an unknown id only warns", () => {
-	const list = { plugins: ["gone", "aws", "extra"], pinned: {} };
+test("a plugin list builds exactly those plugins, and an unknown id only warns", () => {
+	const list = { plugins: ["gone", "aws", "ses", "extra"], pinned: {} };
 	const { ids, warnings } = select({ list });
-	assert.deepEqual(ids, ["tracking", "aws", "ses", "extra"]);
+	assert.deepEqual(ids, ["aws", "ses", "extra"]);
 	assert.equal(warnings.length, 1);
-	assert.throws(() => select({ list: { plugins: [], pinned: {} } }), /ses requires aws/, "the existing plugins are always built");
-});
-
-test("without drops ids last, but never a required one", () => {
-	const withRequired = [{ id: "core", required: true, requires: [] }, { id: "extra", requires: [] }];
-	assert.deepEqual(selectPlugins({ catalog: withRequired, preset: "full", coreVersion: "1.0.0", without: ["core", "extra"] }).ids, ["core"]);
+	assert.deepEqual(select({ list: { plugins: ["typo"], pinned: {} } }).ids, []);
 });
 
 test("incompatible plugins fail the build", () => {
@@ -199,7 +194,7 @@ test("an app may only require other apps, and hard dependencies have no cycle", 
 
 test("a build needs an app, and the smallest build gets the first one", () => {
 	assert.deepEqual(selectApps({ preset: "minimal" }).ids, ["app-email"]);
-	assert.throws(() => selectPlugins({ catalog: apps.map((app) => ({ ...app, required: false, legacy: false })), list: { plugins: [], pinned: {} }, coreVersion: "1.0.0" }), /at least one app/);
+	assert.throws(() => selectPlugins({ catalog: apps.map((app) => ({ ...app, required: false, legacy: false })), list: { plugins: ["send-resend"], pinned: {} }, coreVersion: "1.0.0" }), /at least one app/);
 });
 
 test("the Email app is optional, but a build needs a mail provider that can send", () => {

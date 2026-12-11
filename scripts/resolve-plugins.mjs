@@ -145,7 +145,7 @@ async function main() {
 	validateSdkRanges(catalog, readJson(join(packagesDir, "plugin-sdk", "package.json")).version);
 	validatePins(catalog, list?.pinned);
 	const preset = process.env.MAILFLARE_PLUGINS_PRESET?.trim() || undefined;
-	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion, required: await requiredPlugins(catalog), without: (process.env.MAILFLARE_PLUGINS_WITHOUT ?? "").split(",").filter(Boolean) });
+	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion, required: await requiredPlugins(catalog) });
 	for (const warning of warnings) console.warn(warning);
 	const selected = catalog.filter((plugin) => ids.includes(plugin.id));
 	for (const plugin of selected) await guardImports(plugin);
