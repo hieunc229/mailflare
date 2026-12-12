@@ -13,7 +13,6 @@
 		"description": "Voice and video calls. Start one now or add one to a calendar event.",
 		"kind": "app",
 		"legacy": false,
-		"defaultEnabled": false,
 		"requires": {},
 		"uses": {},
 		"mailflare": ">=0.5.0",
@@ -24,7 +23,7 @@
 		"app": {
 			"href": "/calls",
 			"labelKey": "videoCalls.title",
-			"icon": "Video",
+			"menu": true,
 			"order": 60,
 			"routes": [
 				"calls"

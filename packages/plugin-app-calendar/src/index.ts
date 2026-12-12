@@ -14,6 +14,7 @@ export default definePlugin({
 	capabilities: [],
 	registers: {
 		tools: async () => (await import("./tools")).calendarTools,
+		"app.badge": async (ctx) => (await import("./system/lib/calendar/badge")).waitingInvitationCount(ctx),
 		"dav.areas": [{ area: "calendars", load: async () => (await import("./dav/area")).default }],
 		// What other apps (Booking) may ask of Calendar.
 		services: {

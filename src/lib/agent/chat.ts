@@ -101,7 +101,27 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 			let response = "";
 			let stepText = "";
 			let reasoning = "";
+			// When the current stretch of thinking started and last grew.
+			let thinkingFrom = 0;
+			let thinkingTo = 0;
 			const emit = (event: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+			// Each stretch of thinking is stored on its own, so a reload shows the same blocks as the live reply.
+			const saveReasoning = async () => {
+				const content = reasoning.slice(0, 20_000);
+				const toolName = `__reasoning__:${thinkingTo - thinkingFrom}`;
+				reasoning = "";
+				if (content.trim()) await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: id, role: "tool", toolName, content });
+			};
+			// Text written before a tool call is a note about the work, not the answer.
+			const reclassify = async () => {
+				if (!stepText) return;
+				const content = stepText;
+				stepText = "";
+				response = response.slice(0, -content.length);
+				await saveReasoning();
+				await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: id, role: "tool", toolName: "__note__", content });
+				emit({ type: "reclassify", text: content });
+			};
 			emit({ type: "conversation", conversationId: id });
 			try {
 				for await (const part of result.fullStream) {
@@ -110,16 +130,16 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 						stepText += part.text;
 						emit({ type: "text", text: part.text });
 					} else if (part.type === "reasoning-delta") {
+						thinkingTo = Date.now();
+						if (!reasoning) thinkingFrom = thinkingTo;
 						reasoning += part.text;
 						emit({ type: "reasoning", text: part.text });
 					} else if (part.type === "finish-step") {
-						if (part.finishReason === "tool-calls" && stepText) {
-							response = response.slice(0, -stepText.length);
-							reasoning += stepText;
-							emit({ type: "reclassify", text: stepText });
-						}
+						if (part.finishReason === "tool-calls") await reclassify();
 						stepText = "";
 					} else if (part.type === "tool-call") {
+						await reclassify();
+						await saveReasoning();
 						emit({ type: "tool", id: part.toolCallId, name: part.toolName, state: "running", detail: mcpCallDetail(part.toolName, part.input) });
 					} else if (part.type === "tool-result") {
 						const recordId = newId("chat");
@@ -133,12 +153,12 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 						emit({ type: "error", message: agentProviderErrorMessage(part.error) });
 					}
 				}
-				if (reasoning.trim()) await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: id, role: "tool", toolName: "__reasoning__", content: reasoning.slice(0, 20_000) });
+				await saveReasoning();
 				if (response.trim()) await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: id, role: "assistant", content: response });
 				await db.update(agentConversations).set({ updatedAt: new Date() }).where(eq(agentConversations.id, id));
 				emit({ type: "done" });
 			} catch (error) {
-				if (reasoning.trim()) await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: id, role: "tool", toolName: "__reasoning__", content: reasoning.slice(0, 20_000) });
+				await saveReasoning();
 				if (response.trim()) await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: id, role: "assistant", content: response });
 				emit({ type: "error", message: agentProviderErrorMessage(error) });
 			} finally {

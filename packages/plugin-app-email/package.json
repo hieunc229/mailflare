@@ -15,7 +15,6 @@
     "kind": "app",
     "legacy": true,
     "required": false,
-    "defaultEnabled": true,
     "requires": {},
     "uses": {
       "app-contacts": "^1.0.0",
@@ -51,7 +50,7 @@
     "app": {
       "href": "/inbox",
       "labelKey": "apps.email",
-      "icon": "Inbox",
+      "menu": true,
       "order": 10,
       "routes": [
         "messages",

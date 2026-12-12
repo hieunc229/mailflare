@@ -16,13 +16,48 @@
 
 .agent-welcome-heading { display: inline-block; }
 
+/* Previous chats follow the suggestions, one after another; long lists stop queueing after a few. */
+.agent-history > * { animation: agent-welcome-enter 360ms ease-out both; animation-delay: 750ms; }
+.agent-history > :nth-child(1) { animation-delay: 400ms; }
+.agent-history > :nth-child(2) { animation-delay: 470ms; }
+.agent-history > :nth-child(3) { animation-delay: 540ms; }
+.agent-history > :nth-child(4) { animation-delay: 610ms; }
+.agent-history > :nth-child(5) { animation-delay: 680ms; }
+
 .agent-welcome-prompt:nth-child(1) { animation-delay: 100ms; }
 .agent-welcome-prompt:nth-child(2) { animation-delay: 200ms; }
 .agent-welcome-prompt:nth-child(3) { animation-delay: 300ms; }
+.agent-welcome-prompt:nth-child(4) { animation-delay: 400ms; }
+
+/* The top bar changes sideways, so it reads apart from the page moving up and down. */
+@keyframes agent-nav-from-left {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes agent-nav-from-right {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.agent-nav-left { animation: agent-nav-from-left 300ms ease-out both; }
+/* No fill after the end: a lasting transform would pin the menu inside this box. */
+.agent-nav-right { animation: agent-nav-from-right 300ms ease-out backwards; }
 
 @media (prefers-reduced-motion: reduce) {
+  .agent-nav-left,
+  .agent-nav-right,
   .agent-welcome-heading,
-  .agent-welcome-prompt {
+  .agent-welcome-prompt,
+  .agent-history > * {
     animation: none;
   }
 }
+
+/* Tables in the assistant's replies: left-aligned headings and a line under each row. */
+.message-content table { width: 100%; border-collapse: collapse; margin-bottom: 0.75rem; }
+.message-content th,
+.message-content td { padding: 0.5rem 0.75rem 0.5rem 0; text-align: left; vertical-align: top; }
+.message-content th { font-weight: 500; }
+.message-content tr { border-bottom: 1px solid var(--color-line); }
+.message-content tbody tr:last-child { border-bottom: 0; }

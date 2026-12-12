@@ -4,8 +4,10 @@ export type AppEntry = {
 	href: string;
 	/** Translation key of its name. */
 	labelKey: string;
-	/** Name of an icon from `@/components/icons`. */
-	icon: string;
+	/** An https address or an image in the package (default `icon.png`); in the built catalog, the address it is served at. */
+	icon?: string;
+	/** Listed in the app menu and on the Launcher. */
+	menu?: boolean;
 	order: number;
 	/** The per-account switch that decides whether this account may open it. */
 	account?: "calendarEnabled" | "driveEnabled";
@@ -26,8 +28,6 @@ export type CatalogPlugin = {
 	legacy: boolean;
 	/** Always in the build and never switched off or removed (Email while apps are being extracted). */
 	required?: boolean;
-	/** Apps and features only: whether it is on when nobody has chosen. Providers have no switch. */
-	defaultEnabled?: boolean;
 	/** The system versions it works with, as a range. */
 	mailflare?: string | null;
 	requires: string[];
@@ -61,7 +61,7 @@ export type CatalogPlugin = {
 	dataRemoval?: "drop" | "empty";
 };
 
-export type PluginCatalog = { buildId: string; coreVersion: string; /** The GitHub account that holds plugins named without an owner. */ organization?: string; preset: string | null; included: string[]; available: CatalogPlugin[] };
+export type PluginCatalog = { buildId: string; coreVersion: string; /** The GitHub account that holds plugins named without an owner. */ organization?: string; preset: string | null; /** The app an account opens first (`entry` in `mailflare.config.json`). */ entry?: string; included: string[]; available: CatalogPlugin[] };
 
 export type PluginUsage = { used: boolean; reason: string | null };
 
@@ -69,7 +69,7 @@ export type PluginUsage = { used: boolean; reason: string | null };
  * `mailflare.config.json`: each plugin to build at one exact version, `{ "<name>": "1.2.3" }` for the main
  * organization's repository `<name>`, `{ "<owner>/<name>": "1.2.3" }` for another GitHub account (empty: every plugin).
  */
-export type PluginListFile = { plugins: Record<string, string> };
+export type PluginListFile = { entry?: string; plugins: Record<string, string> };
 
 export type PluginSyncStatus = {
 	/** `manual`: nothing can commit the list, so changes need a redeploy by hand. */

@@ -80,8 +80,8 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 	useEffect(() => {
 		if (canComplete) return;
 		const timer = window.setInterval(() => {
-			// Quick to about 92%, then a slow creep toward 99%. Never moves backwards.
-			setProgress((current) => current >= 99 ? current : current + Math.max((92 - current) * 0.08, (99 - current) * 0.004));
+			// A fast rush to about 80%, then a slow creep toward 99% while data is still loading. Never moves backwards.
+			setProgress((current) => current >= 99 ? current : current + Math.max((85 - current) * 0.2, (99 - current) * 0.005));
 		}, 90);
 		return () => window.clearInterval(timer);
 	}, [canComplete]);
@@ -129,6 +129,7 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 				{!ready && !showInitialLoader && <div aria-hidden="true"><RouteSkeleton /></div>}
 				{ready && (
 					<div
+						data-content-hidden={contentVisible ? undefined : ""}
 						className={`min-h-dvh transition-opacity duration-300 ${contentVisible ? "opacity-100" : "opacity-0"}`}
 					>
 						{children}

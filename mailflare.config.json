@@ -1,5 +1,7 @@
 {
+	"entry": "app-launcher",
 	"plugins": {
+		"app-launcher": "1.0.0",
 		"app-booking": "1.0.0",
 		"app-calendar": "1.0.0",
 		"app-calls": "1.0.0",

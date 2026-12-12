@@ -79,7 +79,9 @@ export default function JoinScreen() {
 				if (!response.ok || !body?.authToken) throw new Error(body?.error ?? text("join.failed"));
 				// Loaded only now: the call client is large and only a guest who joins needs it.
 				const { default: RealtimeKit } = await import("@cloudflare/realtimekit");
-				const created = await RealtimeKit.init({ authToken: body.authToken, defaults: { audio: false, video: false } });
+				const created = await RealtimeKit.init({ authToken: body.authToken, defaults: { audio: false, video: false },
+					// Without this the client plays nobody: other people's microphones arrive but make no sound.
+					modules: { experimentalAudioPlayback: true } });
 				current.current = created;
 				setVideo(body.video === true);
 				setClient(created);
@@ -92,7 +94,23 @@ export default function JoinScreen() {
 	}, [text]);
 
 	// Leaves the call when the page goes away, so the guest does not stay in the room as a ghost.
-	useEffect(() => () => void current.current?.leave().catch(() => undefined), []);
+	// Closing the tab or reloading does not unmount anything, so `pagehide` is needed for those.
+	useEffect(() => {
+		const leaveRoom = () => {
+			if (current.current?.self.roomJoined) void current.current.leave().catch(() => undefined);
+		};
+		// A page brought back by the Back button has already left, so it starts over.
+		const restart = (event: PageTransitionEvent) => {
+			if (event.persisted) window.location.reload();
+		};
+		window.addEventListener("pagehide", leaveRoom);
+		window.addEventListener("pageshow", restart);
+		return () => {
+			window.removeEventListener("pagehide", leaveRoom);
+			window.removeEventListener("pageshow", restart);
+			leaveRoom();
+		};
+	}, []);
 
 	async function join() {
 		setPhase("joining");

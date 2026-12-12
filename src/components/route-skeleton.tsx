@@ -88,6 +88,8 @@ const MAIL_PREFIXES = ["/inbox", "/promotions", "/sent", "/drafts", "/starred", 
 /** Placeholder shown while auth resolves, shaped like the page being opened so the layout does not jump. */
 export function RouteSkeleton() {
 	const pathname = usePathname() ?? "";
+	// The launcher shows nothing until it is ready.
+	if (pathname === "/launch") return null;
 	if (pathname === "/calendar" || pathname.startsWith("/calendar/")) return <CalendarSkeleton />;
 	if (MAIL_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) return <MailSkeleton />;
 	return <GenericSkeleton />;

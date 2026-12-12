@@ -14,7 +14,6 @@
     "description": "Calendar, invitations, feeds and reminders.",
     "kind": "app",
     "legacy": true,
-    "defaultEnabled": true,
     "requires": {},
     "uses": {
       "app-email": "^1.0.0",
@@ -32,7 +31,7 @@
     "app": {
       "href": "/calendar",
       "labelKey": "account.calendar",
-      "icon": "CalendarDays",
+      "menu": true,
       "order": 20,
       "account": "calendarEnabled",
       "routes": [

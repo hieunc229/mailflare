@@ -3,16 +3,14 @@ import { dialectOf, quoteIdentifier } from "@/db/introspect";
 import { isMissingTableError } from "@/lib/database-errors";
 import catalogJson from "@/plugins/catalog.json";
 import type { PluginCatalog } from "./list-types";
-import { enabledByDefault } from "./list-utils";
 
 const catalog = catalogJson as unknown as PluginCatalog;
-const defaults = new Map(catalog.available.map((plugin) => [plugin.id, enabledByDefault(plugin)]));
 
 export { appOwnedTables, ownerOfTable } from "./owned-tables-utils";
 
 /**
- * Ids (of `ids`, default every plugin) that are switched off: the saved choice, else the default. Reads the table
- * itself so it works from migrations and backups; a database without it means every plugin has its default.
+ * Ids (of `ids`, default every plugin) that are switched off: the saved choice, else on. Reads the table
+ * itself so it works from migrations and backups; a database without it means every plugin is on.
  */
 export async function switchedOffPlugins(db: D1Database, dialect: DatabaseDialect = dialectOf(db), ids: string[] = catalog.available.map((plugin) => plugin.id)): Promise<Set<string>> {
 	let saved = new Map<string, boolean>();
@@ -22,7 +20,7 @@ export async function switchedOffPlugins(db: D1Database, dialect: DatabaseDialec
 	} catch (error) {
 		if (!isMissingTableError(error)) throw error;
 	}
-	return new Set(ids.filter((id) => !(saved.get(id) ?? defaults.get(id) ?? true)));
+	return new Set(ids.filter((id) => !(saved.get(id) ?? true)));
 }
 
 /**

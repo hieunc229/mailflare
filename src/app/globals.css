@@ -606,3 +606,28 @@ button {
 	border-top-width: 0;
 	padding-top: 0;
 }
+
+/* The launcher's grid of apps grows into place as one piece. */
+@keyframes launcher-grid-enter {
+	from { opacity: 0; transform: scale(0.92); }
+	to { opacity: 1; transform: scale(1); }
+}
+.launcher-grid { animation: launcher-grid-enter 320ms ease-out 100ms backwards; }
+
+/* The message box rises in last, after the top bar and the icons have started. */
+@keyframes launcher-box-enter {
+	from { opacity: 0; transform: translateY(24px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+.launcher-box { animation: launcher-box-enter 360ms ease-out 300ms backwards; }
+
+/* Behind the splash the entrances hold their first frame. */
+[data-content-hidden] .launcher-grid,
+[data-content-hidden] .launcher-box,
+[data-content-hidden] .agent-nav-left,
+[data-content-hidden] .agent-nav-right { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+	.launcher-grid,
+	.launcher-box { animation: none; }
+}

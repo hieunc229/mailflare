@@ -12,6 +12,8 @@ export type MailboxSelectorUser = {
 
 export type MailboxSelectorProps = {
 	initialUser?: MailboxSelectorUser;
+	/** Leaves out the apps menu, for a page that already lists the apps. */
+	hideApps?: boolean;
 };
 
 export type AccountAvatarProps = {

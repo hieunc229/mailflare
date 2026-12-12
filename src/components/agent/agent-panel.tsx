@@ -4,7 +4,8 @@ import "./style.css"
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, HelpCircle, ListChecks, LoaderCircle, Maximize2, Minimize2, Paperclip, Pause, PauseCircle, PenLine, Plus, Send, Server, Settings2, Sparkles, Square, Trash2, X } from "@/components/icons";
+import { createPortal } from "react-dom";
+import { ArrowLeft, HelpCircle, ListChecks, Maximize2, MessageCircle, Minimize2, Pause, PauseCircle, Plus, Send, Server, Settings2, Sparkles, Square, Trash2, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { authFetch } from "@/lib/auth/client";
 import { getUserTimeZone } from "@/lib/time/utils";
@@ -12,7 +13,8 @@ import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { useCompose } from "@/components/compose/compose-context";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { IconButton, Input } from "@/design-system";
+import { Dialog, DialogContent, DialogTitle, IconButton, Input, Tooltip } from "@/design-system";
+import { cn } from "@/lib/utils";
 import { ChatFileChips } from "./chat-file-chips";
 import { addChatFiles, CHAT_FILE_ACCEPT } from "./chat-files";
 import type { AgentChatFile } from "@/lib/agent/types";
@@ -29,10 +31,10 @@ import { writeAlwaysSaveMcp } from "@/components/settings/mcp-preferences-utils"
 import { hasMcpRequest, hideSecrets, looksLikeSecret, parseMcpText } from "@/lib/agent/mcp/parse-utils";
 import type { McpTemporaryServer } from "@/lib/agent/mcp/types";
 import type { McpApprovalChoice, AgentConversation, AgentConversationsResponse, AgentErrorResponse, AgentEvent, AgentHistoryResponse, AgentJob, AgentJobsResponse, AgentMessage, AgentPanelProps, AgentPanelView, AgentSettings, AgentSettingsResponse, QueuedAgentMessage } from "./types";
-import { activeAgentTool, activeAgentToolLabel, agentActionProposal, appendAgentReasoning, consumeAgentStream, editQueuedAgentMessage, enqueueAgentMessage, groupAgentMessages, isAgentScrollAtBottom, markAgentDraftSent, normalizeAgentHistory, readAgentConversationId, removeQueuedAgentMessage, resizeAgentInput, saveAgentConversationId, shouldSubmitAgentInput, steerQueuedAgentMessage, uniqueAgentDraftActions } from "./utils";
+import { agentActionProposal, appendAgentReasoning, consumeAgentStream, editQueuedAgentMessage, enqueueAgentMessage, groupAgentMessages, isAgentScrollAtBottom, markAgentDraftSent, moveAgentTextToNote, normalizeAgentHistory, readAgentConversationId, removeQueuedAgentMessage, resizeAgentInput, saveAgentConversationId, shouldSubmitAgentInput, steerQueuedAgentMessage, uniqueAgentDraftActions } from "./utils";
 import { Select } from "@/components/ui/select";
 
-export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentPanelProps) {
+export function AgentPanel({ open, fullSize, onClose, onToggleFullSize, variant = "panel", collapsed = false, headerSlot }: AgentPanelProps) {
 	const { t } = useLanguage();
 	const { selectedMailbox } = useSelectedMailbox();
 	const pathname = usePathname();
@@ -82,25 +84,35 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 	const openEmailIdRef = useRef<string | null>(null);
 	const welcomePrompts = [
 		...(selectedMessageId ? [
-			{ label: t("agent.welcome.reply"), detail: t("agent.welcome.replyDetail"), prompt: `Read the thread containing email ${selectedMessageId} and draft a reply.`, icon: PenLine },
 			{ label: t("agent.welcome.actionsThis"), detail: t("agent.welcome.actionsThisDetail"), prompt: `Read the thread containing email ${selectedMessageId} and list the action items.`, icon: ListChecks },
 		] : [
-			{ label: t("agent.welcome.reply"), detail: t("agent.welcome.replyDetail"), prompt: "Read my latest email and draft a reply.", icon: PenLine },
 			{ label: t("agent.welcome.actions"), detail: t("agent.welcome.actionsDetail"), prompt: "Find action items in my recent email.", icon: ListChecks },
 		]),
 		{ label: t("agent.welcome.mcp"), detail: t("agent.welcome.mcpDetail"), prompt: "List my MCP servers and what their tools can do. If none are connected, explain how to add one.", icon: Server },
 		{ label: t("agent.welcome.howTo"), detail: t("agent.welcome.howToDetail"), prompt: "How do I add a passkey in Mailflare?", icon: HelpCircle },
 	];
 
+	// On the page the message box floats over the chat, so the chat keeps this much room under its last line.
+	const [dockHeight, setDockHeight] = useState(0);
+	const dockRef = useCallback((node: HTMLDivElement | null) => {
+		if (!node) return;
+		const observer = new ResizeObserver(() => setDockHeight(node.offsetHeight));
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, []);
+
+	const columnRef = useRef<HTMLDivElement | null>(null);
 	const viewRef = useRef(view);
 	useEffect(() => { viewRef.current = view; }, [view]);
 	// Background refreshes must not overwrite unsaved edits while the settings form is open.
+	// A collapsed panel is only the message box: it needs the settings, not the chats or the jobs.
+	const collapsedRef = useRef(collapsed);
 	const refresh = useCallback(async (replaceSettings = false) => {
 		if (!mailboxId) return;
 		const [settingsResponse, conversationsResponse, jobsResponse] = await Promise.all([
 			authFetch(`/api/agent/settings?mailboxId=${encodeURIComponent(mailboxId)}`),
-			authFetch(`/api/agent/conversations?mailboxId=${encodeURIComponent(mailboxId)}`),
-			authFetch(`/api/agent/jobs?mailboxId=${encodeURIComponent(mailboxId)}`),
+			collapsedRef.current ? null : authFetch(`/api/agent/conversations?mailboxId=${encodeURIComponent(mailboxId)}`),
+			collapsedRef.current ? null : authFetch(`/api/agent/jobs?mailboxId=${encodeURIComponent(mailboxId)}`),
 		]);
 		if (!settingsResponse.ok) {
 			const data = await settingsResponse.json().catch(() => ({})) as AgentErrorResponse;
@@ -116,9 +128,16 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 			setAutoReplyEnabled(data.autoReplyEnabled);
 			setReviewers(data.reviewers ?? []);
 		}
-		if (conversationsResponse.ok) setConversations(((await conversationsResponse.json()) as AgentConversationsResponse).conversations ?? []);
-		if (jobsResponse.ok) setJobs(((await jobsResponse.json()) as AgentJobsResponse).jobs ?? []);
+		if (conversationsResponse?.ok) setConversations(((await conversationsResponse.json()) as AgentConversationsResponse).conversations ?? []);
+		if (jobsResponse?.ok) setJobs(((await jobsResponse.json()) as AgentJobsResponse).jobs ?? []);
 	}, [mailboxId, t]);
+
+	// Opening the box fetches what was skipped. Kept above the loading effect so the ref is current when it runs.
+	useEffect(() => {
+		const opened = collapsedRef.current && !collapsed;
+		collapsedRef.current = collapsed;
+		if (opened && open) void refresh().catch(() => undefined);
+	}, [collapsed, open, refresh]);
 
 	// Queued messages send later, so they read the email that is open at that moment.
 	useEffect(() => { openEmailIdRef.current = selectedMessageId; }, [selectedMessageId]);
@@ -144,7 +163,8 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 		if (menuRef.current) menuRef.current.open = false;
 		setError(null);
 		void refresh(true).catch(() => { if (!cancelled) setError(t("agent.panel.settingsLoadFailed")); });
-		const savedId = readAgentConversationId(mailboxId);
+		// The full page starts on its home screen, with the earlier chats listed there.
+		const savedId = variant === "page" ? null : readAgentConversationId(mailboxId);
 		selectedConversationRef.current = savedId;
 		setLoadingConversation(Boolean(savedId));
 		if (savedId) void authFetch(`/api/agent/conversations/${encodeURIComponent(savedId)}?mailboxId=${encodeURIComponent(mailboxId)}`).then(async (response) => {
@@ -158,7 +178,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 			if (!cancelled && selectedConversationRef.current === savedId) setLoadingConversation(false);
 		});
 		return () => { cancelled = true; abort.current?.abort(); };
-	}, [mailboxId, open, refresh, setTemporaryMcp, setFiles]);
+	}, [mailboxId, open, variant, refresh, setTemporaryMcp, setFiles]);
 
 	useEffect(() => {
 		const closeMenu = (event: PointerEvent) => {
@@ -179,7 +199,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 	useLayoutEffect(() => {
 		const container = chatScrollRef.current;
 		if (container && stickToBottomRef.current) container.scrollTop = container.scrollHeight;
-	}, [messages, busy, loadingConversation, view, fullSize]);
+	}, [messages, busy, loadingConversation, view, fullSize, collapsed, dockHeight]);
 
 	useEffect(() => {
 		function onDraft(event: Event) {
@@ -191,7 +211,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 	}, [mailboxId, open, refresh]);
 
 	useEffect(() => {
-		if (!open) return;
+		if (!open || collapsed) return;
 		// A hidden tab does not poll; it catches up as soon as it is looked at again.
 		const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 30_000);
 		const onVisibilityChange = () => { if (!document.hidden) void refresh(); };
@@ -200,7 +220,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 			window.clearInterval(timer);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 		};
-	}, [open, refresh]);
+	}, [open, collapsed, refresh]);
 
 	async function selectConversation(id: string) {
 		if (!mailboxId) return;
@@ -231,6 +251,28 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 		} finally {
 			if (selectedConversationRef.current === id) setLoadingConversation(false);
 		}
+	}
+
+	function startNewChat() {
+		abort.current?.abort();
+		abort.current = null;
+		runningRef.current = false;
+		queueGenerationRef.current += 1;
+		queuedMessagesRef.current = [];
+		setQueuedMessages([]);
+		setBusy(false);
+		selectedConversationRef.current = null;
+		setTemporaryMcp([]); setFiles([]);
+		resumeRef.current = false;
+		stickToBottomRef.current = true;
+		if (mailboxId) saveAgentConversationId(mailboxId, null);
+		setConversationId(null);
+		setMessages([]);
+		setLoadingConversation(false);
+		setInput("");
+		setError(null);
+		setView("chat");
+		if (menuRef.current) menuRef.current.open = false;
 	}
 
 	async function deleteConversation(id: string) {
@@ -290,14 +332,14 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 				if (event.type === "conversation") { selectedConversationRef.current = event.conversationId; saveAgentConversationId(mailboxId, event.conversationId); setConversationId(event.conversationId); }
 				if (event.type === "text") setMessages((current) => current.map((item) => item.id === assistantMessageId ? { ...item, content: item.content + event.text } : item));
 				if (event.type === "reasoning") setMessages((current) => appendAgentReasoning(current, assistantMessageId, event.text));
-				if (event.type === "reclassify") setMessages((current) => appendAgentReasoning(current, assistantMessageId, event.text, true));
+				if (event.type === "reclassify") setMessages((current) => moveAgentTextToNote(current, assistantMessageId, event.text));
 				if (event.type === "tool") {
 					const toolId = `${assistantMessageId}:tool:${event.id}`;
 					const content = event.state === "running" ? "" : typeof event.result === "string" ? event.result : JSON.stringify(event.result) ?? "";
 					const toolState = event.state === "running" ? "running" : event.state === "failed" ? "failed" : "used";
 					setMessages((current) => current.some((item) => item.id === toolId) ? current.map((item) => item.id === toolId ? { ...item, toolState, content, recordId: event.recordId } : item) : [...current, { id: toolId, role: "tool", toolName: event.name, toolState, content, recordId: event.recordId, detail: event.detail }]);
 				}
-				if (event.type === "error") { streamErrored = true; setError(event.message); }
+				if (event.type === "error") { streamErrored = true; setMessages((current) => current.map((item) => item.id === assistantMessageId ? { ...item, error: event.message } : item)); }
 			});
 			if (generation === queueGenerationRef.current) {
 				setMessages((current) => current.map((item) => item.id === assistantMessageId ? { ...item, pending: false, durationMs: Date.now() - startedAt, createdAt: new Date().toISOString() } : item));
@@ -305,14 +347,13 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 			}
 		} catch (cause) {
 			if (generation !== queueGenerationRef.current) return;
-			if (!accepted) {
+			// A request the user stopped before the server took it leaves no trace.
+			if (!accepted && controller.signal.aborted) {
 				setMessages((current) => current.filter((item) => item.id !== userMessageId && item.id !== assistantMessageId));
-				if (!controller.signal.aborted && generation === queueGenerationRef.current) {
-					if (queued) { queuedMessagesRef.current = [queued, ...queuedMessagesRef.current]; setQueuedMessages(queuedMessagesRef.current); }
-					else if (!resume) setInput((current) => current || text);
-				}
-			} else setMessages((current) => current.map((item) => item.id === assistantMessageId ? { ...item, pending: false, durationMs: Date.now() - startedAt, createdAt: new Date().toISOString() } : item));
-			if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : t("agent.panel.failed"));
+			} else {
+				const failure = controller.signal.aborted ? undefined : cause instanceof Error ? cause.message : t("agent.panel.failed");
+				setMessages((current) => current.map((item) => item.id === assistantMessageId ? { ...item, pending: false, error: failure, durationMs: Date.now() - startedAt, createdAt: new Date().toISOString() } : item));
+			}
 			streamErrored = !controller.signal.aborted;
 		} finally {
 			if (abort.current !== controller) return;
@@ -454,39 +495,23 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 	}
 
 	const draftActions = uniqueAgentDraftActions(messages);
-	const activeTool = busy ? activeAgentTool(messages) : null;
-	return <section id="email-assistant-panel" className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-3xl border border-neutral-200/70 bg-white text-neutral-900 shadow-xl shadow-neutral-300/30 max-md:rounded-b-none max-md:border-0 max-md:shadow-none" aria-label={t("agent.panel.label")}>
-		<header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-neutral-100 pl-4 pr-2">
-			<div className="flex min-w-0 items-center gap-2.5">{view === "settings" ? <button type="button" className="-ml-2 rounded-full p-2 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" onClick={() => setView("chat")} aria-label={t("agent.panel.backToAssistant")} title={t("agent.panel.backToAssistant")}><ArrowLeft size={18} /></button> : <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />}<div className="min-w-0"><strong className="block truncate text-sm font-semibold">{view === "settings" ? t("agent.panel.settings") : t("agent.panel.assistant")}</strong></div></div>
-			<div className="flex shrink-0 items-center gap-0.5"><details ref={menuRef} className="relative"><summary className={`list-none cursor-pointer rounded-full p-2 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden ${view === "settings" ? "text-blue-700" : "text-neutral-600 hover:text-neutral-900"}`} aria-label={t("agent.panel.menuLabel")}><Settings2 size={18} /></summary><div className="absolute -right-16 top-full z-30 mt-2 flex w-72 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 text-sm shadow-xl"><button type="button" className="flex items-center gap-2 px-4 py-2 text-left text-neutral-800 hover:bg-neutral-50" onClick={() => { abort.current?.abort(); abort.current = null; runningRef.current = false; queueGenerationRef.current += 1; queuedMessagesRef.current = []; setQueuedMessages([]); setBusy(false); selectedConversationRef.current = null; setTemporaryMcp([]); setFiles([]); resumeRef.current = false; stickToBottomRef.current = true; if (mailboxId) saveAgentConversationId(mailboxId, null); setConversationId(null); setMessages([]); setLoadingConversation(false); setInput(""); setView("chat"); menuRef.current!.open = false; }}><Plus size={16} /> {t("agent.panel.newChat")}</button><div className="mx-3 my-2 border-t border-neutral-100" />{conversations.length ? <><p className="px-4 pb-1 text-xs font-medium text-neutral-500">{t("agent.panel.previousChats")}</p><div className="max-h-64 overflow-y-auto">{conversations.map((item) => <div key={item.id} className={`group flex items-center hover:bg-neutral-50 ${conversationId === item.id ? "bg-blue-50 text-blue-700" : "text-neutral-700"}`}><button type="button" className="min-w-0 flex-1 truncate py-2 pl-4 pr-2 text-left" onClick={() => void selectConversation(item.id)}>{item.title}</button><button type="button" className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-600 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" aria-label={t("agent.panel.deleteChatLabel", { title: item.title })} title={t("agent.panel.deleteChat")} disabled={deletingConversationId !== null} onClick={() => void deleteConversation(item.id)}><Trash2 size={15} /></button></div>)}</div></> : <p className="px-4 py-3 text-neutral-500">{t("agent.panel.noChats")}</p>}<div className="mx-3 my-2 border-t border-neutral-100" /><button type="button" className="flex items-center gap-2 px-4 py-2 text-left text-neutral-800 hover:bg-neutral-50" onClick={() => { setView((current) => current === "settings" ? "chat" : "settings"); menuRef.current!.open = false; }}><Settings2 size={16} /> {view === "settings" ? t("agent.panel.backToChat") : t("agent.panel.settings")}</button></div></details><button type="button" className="rounded-full p-2 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" onClick={onToggleFullSize} aria-label={fullSize ? t("agent.panel.exitFull") : t("agent.panel.expandFull")} aria-pressed={fullSize} title={fullSize ? t("agent.panel.exitFullTitle") : t("agent.panel.fullTitle")}>{fullSize ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button type="button" className="rounded-full p-2 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" onClick={onClose} aria-label={t("agent.panel.close")}><X size={18} /></button></div>
-		</header>
-		{error && <p role="alert" className="mx-4 mt-3 break-words rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-		{view === "chat" && <>
-			<div ref={chatScrollRef} onScroll={(event) => { stickToBottomRef.current = isAgentScrollAtBottom(event.currentTarget); }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 text-sm sm:px-5">
-				<div className="mx-auto max-w-3xl space-y-5">
-					{settings && !providerConfigured && <p className="rounded-2xl border border-amber-100 bg-amber-50 p-3 text-amber-800">{t("agent.panel.configureProvider")}</p>}
-					{loadingConversation && <ConversationSkeleton />}
-					{!loadingConversation && messages.length === 0 && settings && <div className="pt-3"><label className="agent-welcome-heading mt-1 font-medium leading-tight text-neutral-800">{t("agent.panel.welcome")}</label><div className="mt-7 space-y-2">{welcomePrompts.map((item) => { const Icon = item.icon; return <button key={item.label} type="button" className="agent-welcome-prompt flex w-full items-center gap-3 rounded-2xl bg-[#f0f3f9] px-3 py-3 text-left transition-colors hover:bg-[#e6ecf6] disabled:cursor-not-allowed disabled:opacity-50" disabled={!providerConfigured || busy} onClick={() => void submitMessage(item.prompt)}><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-neutral-800"><Icon size={18} /></span><span className="min-w-0"><span className="block font-medium text-neutral-800">{item.label}</span><span className="block text-xs text-neutral-500">{item.detail}</span></span></button>; })}</div></div>}
-					{groupAgentMessages(messages).map((turn) => <AgentTurnView key={turn.id} turn={turn} draftActions={draftActions} onOpenDraft={openDraftComposer} onApproveDraft={(draftId, revision) => void startDraftReview(draftId, revision)} onApproveAction={(item, choice) => void confirmAction(item, choice)} onUpdateItem={(id, content) => setMessages((current) => current.map((message) => message.id === id ? { ...message, content } : message))} approvingId={approvingId} />)}
-					{jobs.filter((job) => job.status === "completed" && job.draftId).slice(0, 5).map((job) => <div key={job.id} className="rounded-2xl border border-neutral-200 bg-white p-3"><p>{t("agent.panel.autoDraftReady")}</p><div className="mt-2 flex gap-3 text-blue-700"><button type="button" onClick={() => openDraftComposer(job.draftId!)}>{t("agent.panel.openDraft")}</button><button type="button" disabled={busy} onClick={() => void submitMessage(`Read the thread containing email ${job.sourceMessageId} and draft another reply. Preserve the existing draft.`)}>{t("agent.panel.regenerate")}</button><button type="button" className="text-red-600" onClick={() => void discardJobDraft(job.draftId!)}>{t("agent.panel.discard")}</button></div></div>)}
-				</div>
-			</div>
-			<QueuedAgentMessages messages={queuedMessages} running={busy} onRemove={(id) => { queuedMessagesRef.current = removeQueuedAgentMessage(queuedMessagesRef.current, id); setQueuedMessages(queuedMessagesRef.current); }} onEdit={(id, text) => { queuedMessagesRef.current = editQueuedAgentMessage(queuedMessagesRef.current, id, text); setQueuedMessages(queuedMessagesRef.current); }} onSteer={(id) => { queuedMessagesRef.current = steerQueuedAgentMessage(queuedMessagesRef.current, id); setQueuedMessages(queuedMessagesRef.current); if (runningRef.current) abort.current?.abort(); else { const [next, ...remaining] = queuedMessagesRef.current; if (next) { queuedMessagesRef.current = remaining; setQueuedMessages(remaining); void send(next.text, next); } } }} />
-			{busy && <div role="status" aria-live="polite" className="mx-auto w-full max-w-3xl space-y-1 px-5 py-2 text-sm text-neutral-500">
-				{activeTool && <div className="flex items-center gap-2"><LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" /><span>{activeAgentToolLabel(activeTool.toolName, t)}{activeTool.detail ? ` — ${activeTool.detail}` : ""}</span></div>}
-				<div className="flex items-center gap-2"><LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" /><span>{t("agent.panel.working")}</span></div>
-			</div>}
-			<McpPendingServers servers={temporaryMcp} busy={savingMcp || busy} onSave={(server, always) => void saveTemporaryMcp(server, always)} onRemove={(server) => setTemporaryMcp(temporaryMcpRef.current.filter((item) => item.id !== server.id))} />
-			<ChatFileChips files={files} onRemove={(name) => setFiles(filesRef.current.filter((file) => file.name !== name))} />
-			<form className="relative mx-auto w-full max-w-3xl pb-2 px-3" onSubmit={(event) => { event.preventDefault(); void submitMessage(input); }}><textarea ref={inputRef} rows={1} className="block w-full resize-none rounded-4xl bg-blue-100/40 px-4 py-3 pr-28 text-sm leading-5 outline-none focus:border-blue-300 disabled:opacity-50" value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (!shouldSubmitAgentInput(event)) return; event.preventDefault(); if ((input.trim() || files.length) && settings && providerConfigured && !loadingConversation) event.currentTarget.form?.requestSubmit(); }} placeholder={t("agent.panel.promptPlaceholder")} name="message" disabled={!settings || !providerConfigured || loadingConversation} />
-				<div className="absolute bottom-3.5 right-4 flex justify-end gap-2">
-					<Input ref={fileInputRef} type="file" multiple accept={CHAT_FILE_ACCEPT} className="hidden" onChange={(event) => { const picked = Array.from(event.target.files ?? []); event.target.value = ""; if (picked.length) void attachFiles(picked); }} />
-					<IconButton className="p-1.5" aria-label={t("agent.files.attach")} title={t("agent.files.attach")} disabled={!settings || !providerConfigured || loadingConversation} onClick={() => fileInputRef.current?.click()}><Paperclip size={18} /></IconButton>
-					{busy ? <Button type="button" variant="ghost" size="sm" onClick={() => abort.current?.abort()} className="bg-neutral-500/10 text-neutral-500 rounded-full" aria-label={t("agent.panel.stop")} title={t("agent.panel.stop")}><Pause size={16} /></Button> : <Button type="submit" variant="ghost" size="sm" disabled={(!input.trim() && !files.length) || !settings || !providerConfigured || loadingConversation} aria-label={t("agent.panel.send")} title={t("agent.panel.send")}><Send size={18} /></Button>}
-				</div>
-			</form>
-		</>}
-		{view === "settings" && <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 text-sm">
+	const page = variant === "page";
+	const inChat = messages.length > 0 || loadingConversation;
+	const header = !collapsed && <header className={cn("flex shrink-0 items-center justify-between gap-2", page ? "h-16 w-full" : "h-14 border-b border-neutral-100 pl-4 pr-2")}>
+			{page ? <Button key={inChat ? "chat" : "home"} type="button" variant="ghost" className="agent-nav-left px-2 text-base" onClick={inChat ? startNewChat : onClose}><ArrowLeft size={20} aria-hidden="true" />{inChat ? t("agent.panel.assistant") : t("account.apps")}</Button> : <div className="flex min-w-0 items-center gap-2.5">{view === "settings" ? <Tooltip label={t("agent.panel.backToAssistant")}><IconButton className="-ml-2" onClick={() => setView("chat")} aria-label={t("agent.panel.backToAssistant")}><ArrowLeft size={18} /></IconButton></Tooltip> : <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />}<div className="min-w-0"><strong className="block truncate text-sm font-semibold">{view === "settings" ? t("agent.panel.settings") : t("agent.panel.assistant")}</strong></div></div>}
+			<div className={cn("flex shrink-0 items-center gap-0.5", page && "agent-nav-right")}><details ref={menuRef} className="relative"><summary className={`list-none cursor-pointer rounded-full hover:bg-neutral-100 [&::-webkit-details-marker]:hidden ${view === "settings" ? "text-blue-700" : "text-neutral-600 hover:text-neutral-900"}`} aria-label={t("agent.panel.menuLabel")}><Tooltip label={t("agent.panel.menuLabel")} className="p-2"><Settings2 size={page ? 20 : 18} /></Tooltip></summary><div className="absolute -right-16 top-full z-30 mt-2 flex w-72 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 text-sm shadow-xl"><button type="button" className="flex items-center gap-2 px-4 py-2 text-left text-neutral-800 hover:bg-neutral-50" onClick={startNewChat}><Plus size={16} /> {t("agent.panel.newChat")}</button><div className="mx-3 my-2 border-t border-neutral-100" />{conversations.length ? <><p className="px-4 pb-1 text-xs font-medium text-neutral-500">{t("agent.panel.previousChats")}</p><div className="max-h-64 overflow-y-auto">{conversations.map((item) => <div key={item.id} className={`group flex items-center hover:bg-neutral-50 ${conversationId === item.id ? "bg-blue-50 text-blue-700" : "text-neutral-700"}`}><button type="button" className="min-w-0 flex-1 truncate py-2 pl-4 pr-2 text-left" onClick={() => void selectConversation(item.id)}>{item.title}</button><Tooltip label={t("agent.panel.deleteChat")}><button type="button" className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-600 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" aria-label={t("agent.panel.deleteChatLabel", { title: item.title })} disabled={deletingConversationId !== null} onClick={() => void deleteConversation(item.id)}><Trash2 size={15} /></button></Tooltip></div>)}</div></> : <p className="px-4 py-3 text-neutral-500">{t("agent.panel.noChats")}</p>}<div className="mx-3 my-2 border-t border-neutral-100" /><button type="button" className="flex items-center gap-2 px-4 py-2 text-left text-neutral-800 hover:bg-neutral-50" onClick={() => { setView((current) => current === "settings" ? "chat" : "settings"); menuRef.current!.open = false; }}><Settings2 size={16} /> {view === "settings" ? t("agent.panel.backToChat") : t("agent.panel.settings")}</button></div></details>{onToggleFullSize && <Tooltip label={fullSize ? t("agent.panel.exitFullTitle") : t("agent.panel.fullTitle")}><IconButton onClick={onToggleFullSize} aria-label={fullSize ? t("agent.panel.exitFull") : t("agent.panel.expandFull")} aria-pressed={fullSize}>{fullSize ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</IconButton></Tooltip>}{!page && <Tooltip label={t("agent.panel.close")}><IconButton onClick={onClose} aria-label={t("agent.panel.close")}><X size={18} /></IconButton></Tooltip>}</div>
+		</header>;
+	/** On the home screen, a click beside the column goes back. Popups and the top bar are not beside it. */
+	function closeFromBeside(event: React.MouseEvent<HTMLElement>) {
+		const target = event.target as HTMLElement;
+		const column = columnRef.current?.getBoundingClientRect();
+		if (collapsed || inChat || view !== "chat" || !column || !event.currentTarget.contains(target)) return;
+		// A click on the scrollbar is not a click on the page.
+		if (event.nativeEvent.offsetX >= target.clientWidth && target.scrollHeight > target.clientHeight) return;
+		if (event.clientX < column.left || event.clientX > column.right) onClose();
+	}
+
+	const settingsForm = <>
 			{!canManage && <p>{t("agent.panel.needPermission")}</p>}
 			{settings && <>
 				<label className="block">{t("agent.panel.reviewer")}<Select containerClassName="mt-2 flex w-full rounded-xl bg-white" className="p-2" value={settings.reviewerUserId ?? ""} disabled={!canManage} onChange={(event) => setSettings({ ...settings, reviewerUserId: event.target.value })}>{reviewers.map((reviewer) => <option key={reviewer.id} value={reviewer.id}>{reviewer.name} ({reviewer.email})</option>)}</Select></label>
@@ -499,7 +524,46 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 			</>}
 			<p className="text-xs text-neutral-500">{t("agent.panel.privacy")}</p>
 			{jobs.filter((job) => job.status === "failed" || job.status === "skipped").slice(0, 5).map((job) => <p key={job.id} className="text-xs">{job.status}: {job.reason}{job.status === "failed" && <button type="button" className="ml-2 text-blue-700 underline" onClick={() => void retryJob(job.id)}>{t("agent.panel.retry")}</button>}</p>)}
-		</div>}
+		
+	</>;
+	return <section id="email-assistant-panel" onClick={page ? closeFromBeside : undefined} className={page ? "relative flex h-full w-full min-w-0 flex-col text-fg [&_.max-w-3xl]:max-w-150" : "flex h-full w-full min-w-0 flex-col overflow-hidden rounded-3xl border border-neutral-200/70 bg-white text-neutral-900 shadow-xl shadow-neutral-300/30 dark:shadow-black/15 max-md:rounded-b-none max-md:border-0 max-md:shadow-none"} aria-label={t("agent.panel.label")}>
+		{headerSlot ? header && createPortal(header, headerSlot) : header}
+		{!collapsed && error && <p role="alert" className="mx-4 mt-3 break-words rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+		{(view === "chat" || collapsed || page) && <>
+			{!collapsed && <div ref={chatScrollRef} onScroll={(event) => { stickToBottomRef.current = isAgentScrollAtBottom(event.currentTarget); }} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 text-sm sm:px-5", page ? "pt-1" : "py-5")} style={page ? { paddingBottom: dockHeight } : undefined}>
+				<div ref={columnRef} className="mx-auto max-w-3xl space-y-5 pb-10">
+					{settings && !providerConfigured && <p className="rounded-2xl border border-amber-100 bg-amber-50 p-3 text-amber-800">{t("agent.panel.configureProvider")}</p>}
+					{loadingConversation && <ConversationSkeleton />}
+					{!loadingConversation && messages.length === 0 && settings && <div className={page ? undefined : "pt-3"}><label className="agent-welcome-heading mt-1 font-medium leading-tight text-neutral-800">{t("agent.panel.welcome")}</label><div className="mt-7 space-y-2">{welcomePrompts.map((item) => { const Icon = item.icon; return <button key={item.label} type="button" className="agent-welcome-prompt flex w-full items-center gap-3 rounded-2xl bg-[#f0f3f9] px-3 py-3 text-left transition-colors hover:bg-[#e6ecf6] disabled:cursor-not-allowed disabled:opacity-50" disabled={!providerConfigured || busy} onClick={() => void submitMessage(item.prompt)}><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-neutral-800"><Icon size={18} /></span><span className="min-w-0"><span className="block font-medium text-neutral-800">{item.label}</span><span className="block text-xs text-neutral-500">{item.detail}</span></span></button>; })}</div>{page && conversations.length > 0 && <div className="agent-history mt-7"><p className="pb-2 font-medium leading-tight text-neutral-800">{t("agent.panel.previousChats")}</p>{conversations.map((item) => <div key={item.id} className="group flex items-center gap-1"><Button type="button" variant="ghost" className="-ml-3 min-w-0 flex-1 justify-start gap-3 px-3" onClick={() => void selectConversation(item.id)}><MessageCircle size={15} className="shrink-0 text-fg-muted" aria-hidden="true" /><span className="truncate">{item.title}</span></Button><Tooltip label={t("agent.panel.deleteChat")}><IconButton aria-label={t("agent.panel.deleteChatLabel", { title: item.title })} className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" disabled={deletingConversationId !== null} onClick={() => void deleteConversation(item.id)}><Trash2 size={15} /></IconButton></Tooltip></div>)}</div>}</div>}
+					{groupAgentMessages(messages).map((turn) => <AgentTurnView key={turn.id} turn={turn} draftActions={draftActions} onOpenDraft={openDraftComposer} onApproveDraft={(draftId, revision) => void startDraftReview(draftId, revision)} onApproveAction={(item, choice) => void confirmAction(item, choice)} onUpdateItem={(id, content) => setMessages((current) => current.map((message) => message.id === id ? { ...message, content } : message))} approvingId={approvingId} />)}
+					{jobs.filter((job) => job.status === "completed" && job.draftId).slice(0, 5).map((job) => <div key={job.id} className="rounded-2xl border border-neutral-200 bg-white p-3"><p>{t("agent.panel.autoDraftReady")}</p><div className="mt-2 flex gap-3 text-blue-700"><button type="button" onClick={() => openDraftComposer(job.draftId!)}>{t("agent.panel.openDraft")}</button><button type="button" disabled={busy} onClick={() => void submitMessage(`Read the thread containing email ${job.sourceMessageId} and draft another reply. Preserve the existing draft.`)}>{t("agent.panel.regenerate")}</button><button type="button" className="text-red-600" onClick={() => void discardJobDraft(job.draftId!)}>{t("agent.panel.discard")}</button></div></div>)}
+				</div>
+			</div>}
+			{/* In the panel this wrapper takes no part in the layout. On the page it floats, and slides from the middle
+			    of the screen to the bottom when the chat opens. */}
+			<div ref={dockRef} className={page ? cn("launcher-box pointer-events-auto absolute inset-x-4 transition-[bottom] duration-300 motion-reduce:transition-none", !collapsed && "bg-linear-to-b from-transparent via-surface to-surface pt-8 pb-4") : "contents"} style={page ? { bottom: collapsed ? "max(0px, calc(40% - 6rem))" : 0 } : undefined}>
+			{!collapsed && <QueuedAgentMessages messages={queuedMessages} running={busy} onRemove={(id) => { queuedMessagesRef.current = removeQueuedAgentMessage(queuedMessagesRef.current, id); setQueuedMessages(queuedMessagesRef.current); }} onEdit={(id, text) => { queuedMessagesRef.current = editQueuedAgentMessage(queuedMessagesRef.current, id, text); setQueuedMessages(queuedMessagesRef.current); }} onSteer={(id) => { queuedMessagesRef.current = steerQueuedAgentMessage(queuedMessagesRef.current, id); setQueuedMessages(queuedMessagesRef.current); if (runningRef.current) abort.current?.abort(); else { const [next, ...remaining] = queuedMessagesRef.current; if (next) { queuedMessagesRef.current = remaining; setQueuedMessages(remaining); void send(next.text, next); } } }} />}
+			<McpPendingServers servers={temporaryMcp} busy={savingMcp || busy} onSave={(server, always) => void saveTemporaryMcp(server, always)} onRemove={(server) => setTemporaryMcp(temporaryMcpRef.current.filter((item) => item.id !== server.id))} />
+			<ChatFileChips files={files} onRemove={(name) => setFiles(filesRef.current.filter((file) => file.name !== name))} />
+			<form className="relative mx-auto w-full max-w-3xl pb-2 px-3" onSubmit={(event) => { event.preventDefault(); void submitMessage(input); }}><textarea ref={inputRef} rows={1} className={cn("block w-full resize-none rounded-4xl pr-14 outline-none focus:border-line-strong disabled:opacity-50", page ? "border border-line bg-surface dark:bg-neutral-50 py-3.5 pl-14 text-base leading-6 shadow-xl shadow-neutral-200/70 dark:shadow-black/15" : "bg-blue-100/40 py-3 pl-12 text-sm leading-5")} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (!shouldSubmitAgentInput(event)) return; event.preventDefault(); if ((input.trim() || files.length) && settings && providerConfigured && !loadingConversation) event.currentTarget.form?.requestSubmit(); }} placeholder={t("agent.panel.promptPlaceholder")} name="message" disabled={!settings || !providerConfigured || loadingConversation} />
+				<Input ref={fileInputRef} type="file" multiple accept={CHAT_FILE_ACCEPT} className="hidden" onChange={(event) => { const picked = Array.from(event.target.files ?? []); event.target.value = ""; if (picked.length) void attachFiles(picked); }} />
+				<div className={cn("absolute flex", page ? "bottom-4.75 left-6" : "bottom-3.5 left-5")}>
+					<Tooltip label={t("agent.files.attach")}><IconButton className="p-1.5" aria-label={t("agent.files.attach")} disabled={!settings || !providerConfigured || loadingConversation} onClick={() => fileInputRef.current?.click()}><Plus size={18} /></IconButton></Tooltip>
+				</div>
+				<div className={cn("absolute right-5 flex", page ? "bottom-4.75" : "bottom-3.5")}>
+					{busy ? <Tooltip label={t("agent.panel.stop")}><Button type="button" variant="ghost" size="sm" onClick={() => abort.current?.abort()} className="bg-neutral-500/10 text-neutral-500 rounded-full" aria-label={t("agent.panel.stop")}><Pause size={16} /></Button></Tooltip> : <Tooltip label={t("agent.panel.send")}><Button type="submit" variant="ghost" size="sm" disabled={(!input.trim() && !files.length) || !settings || !providerConfigured || loadingConversation} aria-label={t("agent.panel.send")}><Send size={page ? 20 : 18} /></Button></Tooltip>}
+				</div>
+			</form>
+			</div>
+		</>}
+		{/* In the panel the settings replace the chat; on the page they open over it. */}
+		{view === "settings" && !collapsed && (page ? <Dialog open onOpenChange={(next) => { if (!next) setView("chat"); }}>
+			<DialogContent aria-describedby={undefined}>
+				<DialogTitle>{t("agent.panel.settings")}</DialogTitle>
+				{error && <p role="alert" className="break-words text-sm text-danger">{error}</p>}
+				<div className="space-y-4 text-sm">{settingsForm}</div>
+			</DialogContent>
+		</Dialog> : <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 text-sm">{settingsForm}</div>)}
 		{draftReview && <SendReview approvalId={draftReview.approvalId} snapshot={draftReview.snapshot} onClose={() => setDraftReview(null)} onSent={() => { setMessages((current) => markAgentDraftSent(current, draftReview.draftId)); setDraftReview(null); void refresh(); }} />}
 	</section>;
 }

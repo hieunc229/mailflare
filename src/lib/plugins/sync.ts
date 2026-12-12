@@ -72,7 +72,7 @@ export async function syncPluginList(env: CloudflareEnv, now: Date = new Date(),
 				throw new Error("mailflare.config.json in the repository is not valid; fix or delete it");
 			}
 		}
-		const next = serializeListFile(nextListFile(current, wanted, catalog.available, catalog.organization ?? PLUGIN_ORGANIZATION));
+		const next = serializeListFile(nextListFile(current, wanted, catalog.available, catalog.organization ?? PLUGIN_ORGANIZATION), existing?.text);
 		if (existing?.text !== next) await writeListFile(target, next, existing?.sha ?? null, fetcher);
 		await save("synced", null);
 	} catch (error) {

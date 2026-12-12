@@ -14,6 +14,7 @@ export default definePlugin({
 	capabilities: [],
 	registers: {
 		tools: async () => (await import("./tools")).emailTools,
+		"app.badge": async (ctx) => (await import("./system/lib/email/badge")).unreadInboxCount(ctx),
 		"app.jobs": [
 			{ id: "trash-retention", name: "Trash retention", schedule: "frequent", run: async ({ env, now }) => (await import("./system/lib/email/trash-retention")).runTrashRetention(env as CloudflareEnv, now) },
 			{ id: "follow-up-reminders", name: "Follow-up reminders", schedule: "frequent", run: async ({ env, now }) => (await import("@mailflare/plugin-sdk/host/lib/follow-ups/service")).runFollowUpReminders(env as CloudflareEnv, now) },

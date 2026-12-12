@@ -1,16 +1,22 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Alert, Button, confirmDestructive, EmptyState, List, ListRow, PageHeader, SkeletonRows } from "@mailflare/plugin-sdk/host/design-system";
+import { useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { Alert, Button, confirmDestructive, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, List, ListRow, SkeletonRows } from "@mailflare/plugin-sdk/host/design-system";
+import { ChevronDown, Phone } from "@mailflare/plugin-sdk/host/components/icons";
 import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
 import { deleteCall, fetchMeetings, startCall } from "./page-utils";
+
+const noChanges = () => () => undefined;
 
 /** The Calls page: start a call now, and the calls of your events and ones you started. */
 export default function VideoCallsPage() {
 	const { t } = useLanguage();
 	const queryClient = useQueryClient();
 	const [copied, setCopied] = useState<string | null>(null);
+	// The top bar belongs to the layout, so the start button is sent there.
+	const headerSlot = useSyncExternalStore(noChanges, () => document.getElementById("calls-header-slot"), () => null);
 	const meetings = useQuery({ queryKey: ["calls"], queryFn: fetchMeetings });
 	const start = useMutation({
 		mutationFn: startCall,
@@ -37,13 +43,20 @@ export default function VideoCallsPage() {
 
 	return (
 		<div className="mx-auto max-w-3xl space-y-6">
-			<div className="flex items-start justify-between gap-4">
-				<PageHeader title={t("videoCalls.page.title")} description={t("videoCalls.page.description")} />
-				<div className="flex shrink-0 gap-2">
-					<Button variant="outline" disabled={start.isPending} onClick={() => start.mutate(false)}>{t("videoCalls.page.startAudio")}</Button>
-					<Button disabled={start.isPending} onClick={() => start.mutate(true)}>{start.isPending ? t("videoCalls.page.starting") : t("videoCalls.page.start")}</Button>
-				</div>
-			</div>
+			{headerSlot && createPortal(
+				<div role="group" className="flex gap-px">
+					<Button className="rounded-r-none px-4" disabled={start.isPending} onClick={() => start.mutate(true)}>{start.isPending ? t("videoCalls.page.starting") : t("videoCalls.page.start")}</Button>
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button className="rounded-l-none px-2" disabled={start.isPending} aria-label={t("videoCalls.page.startAudio")}><ChevronDown size={16} /></Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent>
+							<DropdownMenuItem icon={<Phone size={16} />} onSelect={() => start.mutate(false)}>{t("videoCalls.page.startAudio")}</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				</div>,
+				headerSlot,
+			)}
 			{error && <Alert tone="danger" role="alert">{error}</Alert>}
 			{meetings.isPending && <SkeletonRows />}
 			{meetings.data && meetings.data.length === 0 && <EmptyState>{t("videoCalls.page.empty")}</EmptyState>}

@@ -7,8 +7,8 @@
  * MAILFLARE_PLUGINS_PRESET (minimal, full, legacy).
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, transform } from "esbuild";
 import { buildDatabaseDriver, dependencyMap, importViolation, orderByDependencies, parseListFile, patchesGlobals, PLUGIN_ORGANIZATION, schemaTableNames, selectPlugins, storageRequired, validateListVersions, validateOwnedTables, validateSdkRanges } from "./resolve-plugins-utils.mjs";
@@ -33,6 +33,27 @@ function readCatalog() {
 			seen.set(pkg.mailflare.id, relative(root, join(base, directory)));
 			return [{ ...pkg.mailflare, package: pkg.name, version: pkg.version, directory: join(base, directory), dependencies: Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }), ui: !!pkg.exports?.["./ui"], databaseDriver: !!pkg.exports?.["./driver"], mailConnector: !!pkg.exports?.["./mail"], platformConnector: !!pkg.exports?.["./platform"], videoProvider: !!pkg.exports?.["./video"], appRoutes: !!pkg.exports?.["./routes"], appPages: !!pkg.exports?.["./pages"] }];
 		});
+}
+
+/**
+ * The address of each app's icon: `mailflare.app.icon` of its package.json, an https address or an image in the
+ * package (`icon.png` when not given). Package images are copied to public/app-icons so the browser can load them.
+ */
+function publishAppIcons(catalog) {
+	const output = join(root, "public", "app-icons");
+	rmSync(output, { recursive: true, force: true });
+	mkdirSync(output, { recursive: true });
+	for (const plugin of catalog.filter((candidate) => candidate.app)) {
+		const source = plugin.app.icon ?? "icon.png";
+		if (source.startsWith("https://")) continue;
+		const file = join(plugin.directory, source);
+		let url = "/icon-96.png";
+		if (!relative(plugin.directory, file).startsWith("..") && existsSync(file)) {
+			url = `/app-icons/${plugin.id}${extname(file)}`;
+			copyFileSync(file, join(root, "public", url));
+		} else if (plugin.app.menu || plugin.app.icon) console.warn(`App ${plugin.id} has no icon at "${source}"; it shows the default one`);
+		plugin.app = { ...plugin.app, icon: url };
+	}
 }
 
 /** Fails the build when a plugin imports anything but the SDK and its own dependencies, or patches a global. */
@@ -148,8 +169,11 @@ async function main() {
 	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion, required: await requiredPlugins(catalog) });
 	for (const warning of warnings) console.warn(warning);
 	const selected = catalog.filter((plugin) => ids.includes(plugin.id));
+	const entry = list?.entry ?? "app-email";
+	if (list?.entry && !selected.some((plugin) => plugin.id === entry && plugin.app)) console.warn(`"entry" in mailflare.config.json names "${entry}", which is not an app in this build; accounts open the default page`);
 	for (const plugin of selected) await guardImports(plugin);
 
+	publishAppIcons(catalog);
 	const output = join(root, "src", "plugins");
 	const withUi = selected.filter((plugin) => plugin.ui);
 	writeFileSync(join(output, "generated.ts"), `// Written by scripts/resolve-plugins.mjs. Server only.
@@ -205,7 +229,7 @@ export const appPages: Record<string, Record<string, ComponentType<any>>> = {${w
 	// Migrations of the plugins in this build, each after the plugins it needs; the host applies them after core.
 	const migrationPlugins = orderByDependencies(selected).filter((plugin) => plugin.tables?.length).map((plugin) => ({ id: plugin.id, tables: plugin.tables, migrations: migrationFiles.get(plugin.id) }));
 	writeFileSync(join(output, "generated-migrations.json"), `${JSON.stringify({ plugins: migrationPlugins }, null, "\t")}\n`);
-	const available = catalog.map(({ directory, sends, id, tables, files, isolated, sdk, repository, cleanupBlocked, dataRemoval, name, description, version, kind, legacy, required, defaultEnabled, requires, uses, mailflare, capabilities, driver, app }) => {
+	const available = catalog.map(({ directory, sends, id, tables, files, isolated, sdk, repository, cleanupBlocked, dataRemoval, name, description, version, kind, legacy, required, requires, uses, mailflare, capabilities, driver, app }) => {
 		const requiresMap = dependencyMap(requires, `${id} requires`);
 		const usesMap = dependencyMap(uses, `${id} uses`);
 		return {
@@ -227,7 +251,6 @@ export const appPages: Record<string, Record<string, ComponentType<any>>> = {${w
 			kind: kind ?? "feature",
 			legacy: !!legacy,
 			required: !!required,
-			defaultEnabled: defaultEnabled !== false,
 			mailflare: mailflare ?? null,
 			requires: Object.keys(requiresMap),
 			requiresRanges: requiresMap,
@@ -237,7 +260,7 @@ export const appPages: Record<string, Record<string, ComponentType<any>>> = {${w
 		};
 	});
 	const buildId = createHash("sha256").update(JSON.stringify([coreVersion, ids, available.map((plugin) => [plugin.id, plugin.version])])).digest("hex").slice(0, 16);
-	writeFileSync(join(output, "catalog.json"), `${JSON.stringify({ buildId, coreVersion, organization: PLUGIN_ORGANIZATION, preset: preset ?? null, included: ids, available }, null, "\t")}\n`);
+	writeFileSync(join(output, "catalog.json"), `${JSON.stringify({ buildId, coreVersion, organization: PLUGIN_ORGANIZATION, preset: preset ?? null, entry, included: ids, available }, null, "\t")}\n`);
 	console.log(`Plugins in this build: ${ids.join(", ") || "none"}`);
 }
 

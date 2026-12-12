@@ -71,7 +71,8 @@ export async function setPluginEnabled(env: CloudflareEnv, actor: { userId: stri
 	if (entry.kind !== "app" && entry.kind !== "feature") throw new PluginChangeError("Connectors cannot be turned off; they work once selected, and one that is not in use can be removed", 409);
 	if (!enabled) {
 		if (entry.required) throw new PluginChangeError(`${entry.name} is required by Mailflare`, 409);
-		const dependent = built.find((other) => other.requires.includes(id) && isOn(other.id));
+		// Providers and drivers have no switch: they just go unused while what they serve is off.
+		const dependent = built.find((other) => (other.kind === "app" || other.kind === "feature") && other.requires.includes(id) && isOn(other.id));
 		if (dependent) throw new PluginChangeError(`${dependent.name} needs this plugin; turn it off first`, 409);
 		if (entry.kind === "app" && isOn(id) && !built.some((other) => other.kind === "app" && other.id !== id && isOn(other.id))) throw new PluginChangeError("At least one app must stay on", 409);
 	} else {

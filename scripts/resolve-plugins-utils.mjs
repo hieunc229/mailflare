@@ -81,7 +81,9 @@ export function parseListFile(text, organization = PLUGIN_ORGANIZATION) {
 		if (seen.has(entry.id)) throw new Error(`plugins names ${entry.id} twice`);
 		seen.add(entry.id);
 	}
-	return { plugins: entries.map((entry) => entry.id), entries };
+	// `entry`: the app an account opens first. A wrong type is ignored here and reported by the resolver.
+	const entry = typeof data.entry === "string" ? { entry: data.entry } : {};
+	return { plugins: entries.map((entry) => entry.id), entries, ...entry };
 }
 
 /**
@@ -148,7 +150,8 @@ export function validateApps(catalog) {
 	for (const plugin of apps) {
 		const { app, id } = plugin;
 		if (typeof app.href !== "string" || !app.href.startsWith("/")) throw new Error(`App ${id}: href must be an address starting with "/"`);
-		if (typeof app.labelKey !== "string" || typeof app.icon !== "string" || typeof app.order !== "number") throw new Error(`App ${id}: labelKey, icon and order are required`);
+		if (typeof app.labelKey !== "string" || typeof app.order !== "number") throw new Error(`App ${id}: labelKey and order are required`);
+		if (app.icon !== undefined && typeof app.icon !== "string") throw new Error(`App ${id}: icon must be a file in its package or an https address`);
 		claim("page", app.href, id);
 		for (const page of app.pages ?? []) {
 			if (!page.startsWith("/")) throw new Error(`App ${id}: page "${page}" must start with "/"`);

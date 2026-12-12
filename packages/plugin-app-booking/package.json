@@ -14,7 +14,6 @@
     "description": "Public booking pages and availability.",
     "kind": "app",
     "legacy": true,
-    "defaultEnabled": true,
     "requires": {},
     "uses": {
       "app-calendar": "^1.0.0"
@@ -29,7 +28,7 @@
     "app": {
       "href": "/booking",
       "labelKey": "calendar.bookings",
-      "icon": "CalendarClock",
+      "menu": true,
       "order": 30,
       "account": "calendarEnabled",
       "routes": [

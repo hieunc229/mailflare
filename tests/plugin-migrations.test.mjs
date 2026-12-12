@@ -129,9 +129,9 @@ test("a baseline is only recorded where the tables already exist", async () => {
 
 test("an app that is switched off waits for its migrations", async () => {
 	const { sqlite, db } = database();
-	// Video Calls arrives off, Calendar is on by default; saved choices override.
+	// Every app is on by default; saved choices override.
 	let applied = await lib.applyPluginMigrations(db, "sqlite", { bundle });
-	assert.ok(!applied.some((name) => name.includes("app-calls")));
+	assert.ok(applied.includes("plugin:app-calls/0000_baseline"));
 	assert.ok(applied.includes("plugin:app-calendar/0000_baseline"));
 	// A table made by a numbered file goes with the ledger rows, as "Remove data" does it.
 	sqlite.exec("DROP TABLE bookings");

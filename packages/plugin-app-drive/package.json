@@ -14,7 +14,6 @@
     "description": "Files, folders, sharing and previews.",
     "kind": "app",
     "legacy": true,
-    "defaultEnabled": true,
     "requires": {},
     "uses": {},
     "mailflare": ">=0.5.0",
@@ -27,7 +26,7 @@
     "app": {
       "href": "/drive",
       "labelKey": "account.drive",
-      "icon": "HardDrive",
+      "menu": true,
       "order": 40,
       "account": "driveEnabled",
       "routes": [

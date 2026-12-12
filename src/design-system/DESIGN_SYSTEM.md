@@ -50,6 +50,17 @@ Use as `bg-*`, `text-*`, `border-*`, `divide-*`, `ring-*`, `outline-*`. Dark mod
 
 All forward native props and `className` unless noted.
 
+### AppIcon
+An app's icon image, as shown on the Launcher and the apps menu. Decorative: put the app's name next to it.
+
+| Prop | Type |
+| --- | --- |
+| `src` | `string`, the app's `icon` from `/api/apps` |
+
+```tsx
+<AppIcon src="/app-icons/app-email.png" />
+```
+
 ### Button
 Clickable action.
 

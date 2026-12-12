@@ -8,7 +8,7 @@ import { getChosenVideoProvider, listVideoProviders, setChosenVideoProvider } fr
 import { auditPluginChange } from "@/lib/plugins/admin";
 
 /**
- * Not behind `appGate`: an administrator chooses the video provider while the app is still off (it arrives off), so
+ * Not behind `appGate`: an administrator chooses the video provider while the app is off, so
  * these answer whenever the app is in the build. The room itself is still refused while the app is off (`ensureMeetingLink`).
  */
 async function authorize(request: Request) {

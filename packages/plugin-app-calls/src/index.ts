@@ -1,7 +1,7 @@
 import { definePlugin } from "@mailflare/plugin-sdk";
 
 /**
- * The Calls app: meeting rooms and the `meetings` service other apps ask for a link. It starts off, and a
+ * The Calls app: meeting rooms and the `meetings` service other apps ask for a link. A
  * room is only made once an admin has chosen a video provider. Rooms are stored in core's `meeting_links` table.
  */
 export default definePlugin({

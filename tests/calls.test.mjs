@@ -41,7 +41,7 @@ async function fixture(t, { appOn = true, provider = "jitsi", admin = true } = {
 	await m.applyMigrations(database, join(root, "drizzle/migrations"));
 	database.db.prepare("INSERT INTO users (id, email, password_hash, name, role, is_primary_admin, created_at) VALUES ('u1', 'u1@one.test', 'hash', 'U One', ?, ?, 1)").run(admin ? "admin" : "user", admin ? 1 : 0);
 	database.db.exec("INSERT INTO license_settings (id, instance_id, plan, state, features, updated_at) VALUES ('default', 'video-test', 'team', 'active', '[]', 1)");
-	if (appOn) database.db.exec("INSERT INTO plugin_states (plugin_id, enabled, updated_at) VALUES ('app-calls', 1, 1)");
+	if (!appOn) database.db.exec("INSERT INTO plugin_states (plugin_id, enabled, updated_at) VALUES ('app-calls', 0, 1)");
 	const env = { DB: database, MAILFLARE_RUNTIME: "node", CF_TOKEN: "test-only" };
 	globalThis.__mailflareNodeEnv = env;
 	t.after(() => { delete globalThis.__mailflareNodeEnv; });
@@ -56,7 +56,7 @@ async function fixture(t, { appOn = true, provider = "jitsi", admin = true } = {
 	return { env, database, headers, post, base };
 }
 
-test("a new app arrives off: no status and no room, but the provider can be chosen", async (t) => {
+test("a switched-off app: no status and no room, but the provider can be chosen", async (t) => {
 	const { env, headers } = await fixture(t, { appOn: false });
 	assert.equal((await m.statusRoute.GET(new Request("https://mail.test/api/calls/status", { headers }))).status, 404);
 	assert.equal((await m.settingsRoute.GET(new Request("https://mail.test/api/calls/settings", { headers }))).status, 200, "settings answer while the app is off");

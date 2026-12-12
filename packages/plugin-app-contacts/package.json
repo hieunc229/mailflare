@@ -14,7 +14,6 @@
     "description": "Address book and recipient lookup.",
     "kind": "app",
     "legacy": true,
-    "defaultEnabled": true,
     "requires": {},
     "uses": {},
     "mailflare": ">=0.5.0",
@@ -26,7 +25,7 @@
     "app": {
       "href": "/contacts",
       "labelKey": "navigation.contacts",
-      "icon": "UsersRound",
+      "menu": true,
       "order": 50,
       "routes": [
         "contacts",

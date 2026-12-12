@@ -130,8 +130,8 @@ The reader "Opened" panel appears only on conversation cards, not on the current
 
 Built (`fa31a591`):
 
-- **Resolver:** kind `app`, `required`, `defaultEnabled`, `legacy`; version ranges (`^`, `~`, maps for `requires`/`uses`); a missing or unreadable list file builds `full`; an app may only require apps; duplicate page/route claims and system routes are refused; storage connector forced unless the runtime or B2/S3 supplies it.
-- **Packages:** `plugin-app-email`, `-calendar`, `-booking`, `-drive`, `-contacts` (all `legacy`), `-calls` (new, off by default) and `plugin-calls-jitsi` (provider). Each app package holds a manifest (`mailflare.app`: href, label, icon, order, routes, pages).
+- **Resolver:** kind `app`, `required`, `legacy`; version ranges (`^`, `~`, maps for `requires`/`uses`); a missing or unreadable list file builds `full`; an app may only require apps; duplicate page/route claims and system routes are refused; storage connector forced unless the runtime or B2/S3 supplies it.
+- **Packages:** `plugin-app-email`, `-calendar`, `-booking`, `-drive`, `-contacts` (all `legacy`), `-calls` (new; off by default at first, on like the rest since 2026-12-12) and `plugin-calls-jitsi` (provider). Each app package holds a manifest (`mailflare.app`: href, label, icon, order, routes, pages).
 - **Gating:** `appGate` wraps 31 route handlers (404 when the app is off or not built), `/api/apps` feeds the menu, `AppPageGate` guards pages. Admin → Plugins can switch apps (not `required`, not the last app, not with dependents on).
 - **Registers:** `setup.checks`, `account.events` types in the SDK; `account.setup` runs strictly in order with undo (`src/lib/registers/account-setup.ts`), used by first-run signup (booking username, domain, personal mailbox owned by `app-email`).
 - **System mail:** `SYSTEM_EMAIL_FROM` and `CF_/RESEND_/SES_/SMTP_SYSTEM_EMAIL_FROM`; the old guess is the fallback and the System page warns while it is in use.

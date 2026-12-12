@@ -57,7 +57,7 @@ test("on a fresh installation every existing app answers as it did", async (t) =
 	assert.notEqual((await get(m.bookingRoute, "/api/booking")).status, 404);
 	assert.equal((await get(m.contactsRoute, "/api/contacts?mailboxId=none")).status, 404, "a missing mailbox, not a missing app");
 	const body = await (await get(m.appsRoute, "/api/apps")).json();
-	assert.deepEqual(body.apps.map((app) => app.id), ["app-email", "app-calendar", "app-booking", "app-drive", "app-contacts"], "the menu is what it was; Video Calls arrives off");
+	assert.deepEqual(body.apps.map((app) => app.id), ["app-email", "app-calendar", "app-booking", "app-drive", "app-contacts", "app-calls"], "every app in the build is on");
 });
 
 test("an app that is off answers 404 and leaves the menu; others are untouched", async (t) => {
@@ -66,14 +66,14 @@ test("an app that is off answers 404 and leaves the menu; others are untouched",
 	assert.equal(drive.status, 404);
 	assert.deepEqual(await drive.json(), { error: "This app is not available" });
 	assert.notEqual((await get(m.calendarRoute, "/api/calendar/events")).status, 404);
-	assert.deepEqual((await (await get(m.appsRoute, "/api/apps")).json()).apps.map((app) => app.id), ["app-email", "app-calendar", "app-booking", "app-contacts"]);
+	assert.deepEqual((await (await get(m.appsRoute, "/api/apps")).json()).apps.map((app) => app.id), ["app-email", "app-calendar", "app-booking", "app-contacts", "app-calls"]);
 });
 
 test("Booking only uses Calendar: with Calendar off Booking stays on and the Calendar routes disappear", async (t) => {
 	const { get } = await fixture(t, [["app-calendar", false]]);
 	assert.equal((await get(m.calendarRoute, "/api/calendar/events")).status, 404);
 	assert.notEqual((await get(m.bookingRoute, "/api/booking")).status, 404, "Booking is still on");
-	assert.deepEqual((await (await get(m.appsRoute, "/api/apps")).json()).apps.map((app) => app.id), ["app-email", "app-booking", "app-drive", "app-contacts"]);
+	assert.deepEqual((await (await get(m.appsRoute, "/api/apps")).json()).apps.map((app) => app.id), ["app-email", "app-booking", "app-drive", "app-contacts", "app-calls"]);
 });
 
 test("the admin can turn an app off and on; only the last app and things others need stay", async (t) => {
@@ -87,18 +87,17 @@ test("the admin can turn an app off and on; only the last app and things others 
 	await assert.rejects(m.changePlugin(env, actor, "app-email", "disable"), /needs this plugin/);
 	await m.changePlugin(env, actor, "tracking", "disable");
 	// Email is an app like the others: it can go while another app stays on, but never the last one.
-	for (const id of ["app-drive", "app-contacts", "app-calendar", "app-booking"]) await m.changePlugin(env, actor, id, "disable");
+	for (const id of ["app-drive", "app-contacts", "app-calendar", "app-booking", "app-calls"]) await m.changePlugin(env, actor, id, "disable");
 	await assert.rejects(m.changePlugin(env, actor, "app-email", "disable"), /at least one app/i);
 });
 
-test("switching on an app that arrives off keeps it off until chosen, even after an install choice", async (t) => {
+test("an app in the build is on until an admin switches it off", async (t) => {
 	const { env, get } = await fixture(t);
 	const actor = { userId: "u1", surface: "test" };
-	await m.changePlugin(env, actor, "app-calls", "install");
 	const ids = async () => (await (await get(m.pluginsRoute, "/api/plugins")).json()).enabled;
-	assert.ok(!(await ids()).includes("app-calls"), "an install choice alone does not switch it on");
-	await m.changePlugin(env, actor, "app-calls", "enable");
 	assert.ok((await ids()).includes("app-calls"));
+	await m.changePlugin(env, actor, "app-calls", "disable");
+	assert.ok(!(await ids()).includes("app-calls"));
 });
 
 test("the system overview lists every item with its status and versions", async (t) => {
@@ -108,7 +107,7 @@ test("the system overview lists every item with its status and versions", async 
 	const email = overview.items.find((item) => item.id === "app-email");
 	assert.equal(email.kind, "app");
 	assert.equal(email.enabled, true);
-	assert.equal(overview.items.find((item) => item.id === "app-calls").enabled, false);
+	assert.equal(overview.items.find((item) => item.id === "app-calls").enabled, true);
 	assert.ok(overview.items.every((item) => item.compatibility.ok), "the real packages work together");
 	assert.ok(overview.system.checks.some((check) => check.id === "system-mail"));
 	assert.ok(overview.system.checks.some((check) => check.id === "migrations"));

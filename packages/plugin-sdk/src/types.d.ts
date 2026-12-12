@@ -299,6 +299,13 @@ export type CalendarServiceV1 = {
 	): Promise<void>;
 };
 
+/** Quick and read only: every app's count runs when the launcher opens. Zero shows no badge. */
+export type AppBadge = (ctx: {
+	/** The system environment. Only apps shipped with Mailflare receive it; the type is left open on purpose. */
+	env: unknown;
+	user: { id: string; email: string; role: string };
+}) => Promise<number>;
+
 export type PluginRegisters = {
 	/** The system's setup checks, shown on Admin -> System. */
 	"setup.checks"?: SetupCheck[];
@@ -314,6 +321,8 @@ export type PluginRegisters = {
 	tools?: () => Promise<ToolEntry[]>;
 	/** Services offered to other apps. */
 	services?: ServiceMap;
+	/** The number on the app's icon on the launcher: what is waiting for this account. */
+	"app.badge"?: AppBadge;
 };
 
 export type RegisterName = keyof PluginRegisters;

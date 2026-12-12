@@ -1,6 +1,7 @@
 /**
  * Public entry point of the design system. Documentation: `./DESIGN_SYSTEM.md`.
  */
+export { AppIcon } from "./primitives/app-icon";
 export { Badge } from "./primitives/badge";
 export { type ButtonProps, Button } from "./primitives/button";
 export { Card, CardHeader, CardTitle, CardDescription, CardContent } from "./primitives/card";

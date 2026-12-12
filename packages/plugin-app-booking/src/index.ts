@@ -11,4 +11,7 @@ export default definePlugin({
 	name: "Booking",
 	description: "Public booking pages and availability.",
 	capabilities: [],
+	registers: {
+		"app.badge": async (ctx) => (await import("./system/lib/booking/badge")).upcomingBookingCount(ctx),
+	},
 });

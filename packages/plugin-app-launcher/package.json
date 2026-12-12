@@ -1,0 +1,35 @@
+{
+	"name": "@mailflare/plugin-app-launcher",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./pages": "./src/pages.tsx"
+	},
+	"mailflare": {
+		"id": "app-launcher",
+		"name": "Launcher",
+		"description": "A grid of every app you can open.",
+		"kind": "app",
+		"legacy": false,
+		"requires": {},
+		"uses": {},
+		"mailflare": ">=0.5.0",
+		"capabilities": [],
+		"app": {
+			"href": "/launch",
+			"labelKey": "launcher.title",
+			"order": 90,
+			"routes": [],
+			"pages": [
+				"/launch"
+			]
+		},
+		"sdk": "^1.0.0",
+		"isolated": true
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*"
+	}
+}

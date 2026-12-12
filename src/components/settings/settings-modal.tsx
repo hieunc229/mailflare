@@ -40,7 +40,7 @@ function preloadPages() {
 }
 
 /** Header button plus the settings modal, opened by the `?settings=` query parameter. */
-export function SettingsModal() {
+export function SettingsModal({ hideButton = false }: { hideButton?: boolean }) {
 	const { t } = useLanguage();
 	const router = useRouter();
 	const pathname = usePathname();
@@ -61,6 +61,8 @@ export function SettingsModal() {
 	const noMatch = useSettingsFilter(content, query, searchedPageName);
 
 	useEffect(() => {
+		// A screen with no settings button (the Launcher) stays light and loads a page when it is opened.
+		if (hideButton) return;
 		// Safari has no requestIdleCallback.
 		if (typeof window.requestIdleCallback !== "function") {
 			const timer = window.setTimeout(preloadPages, 2_000);
@@ -68,11 +70,11 @@ export function SettingsModal() {
 		}
 		const handle = window.requestIdleCallback(preloadPages);
 		return () => window.cancelIdleCallback(handle);
-	}, []);
+	}, [hideButton]);
 
 	return (
 		<>
-			<ToolbarButton label={label} icon={<Settings className="h-5 w-5" />} className={headerButtonClass} onClick={() => router.push(getSettingsHref(pathname, search, "appearance"), { scroll: false })} aria-haspopup="dialog" aria-expanded={open} />
+			{!hideButton && <ToolbarButton label={label} icon={<Settings className="h-5 w-5" />} className={headerButtonClass} onClick={() => router.push(getSettingsHref(pathname, search, "appearance"), { scroll: false })} aria-haspopup="dialog" aria-expanded={open} />}
 			<Dialog open={open} onOpenChange={(next) => { if (next) return; setQuery(""); router.replace(getSettingsHref(pathname, search, null), { scroll: false }); }}>
 				<DialogContent aria-describedby={undefined} className="flex h-5/6 w-11/12 max-w-5xl flex-col overflow-hidden bg-surface p-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]" closeClassName="max-md:top-[calc(env(safe-area-inset-top)+1rem)]">
 					<DialogTitle className="sr-only">{label}</DialogTitle>

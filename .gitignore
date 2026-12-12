@@ -82,6 +82,7 @@ src/plugins/generated-video.ts
 /src/plugins/generated-app-routes.ts
 /src/plugins/generated-app-pages.tsx
 /src/plugins/generated-migrations.json
+/public/app-icons/
 /external
 
 # The installation's own config: committed once as a starting point, then ignored so an update never replaces edits to it

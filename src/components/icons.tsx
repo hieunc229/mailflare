@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import {
 	ArchiveIcon as PhosphorArchiveIcon,
+	ChatCircleIcon,
 	PuzzlePieceIcon,
 	ArrowBendDoubleUpLeftIcon,
 	ArrowBendUpLeftIcon,
@@ -46,6 +47,7 @@ import {
 	CurrencyCircleDollarIcon,
 	DatabaseIcon,
 	DeviceMobileIcon,
+	PhoneIcon,
 	DotsNineIcon,
 	DotsThreeIcon,
 	DotsThreeOutlineVerticalIcon,
@@ -175,6 +177,7 @@ export const HamburgerMenuIcon = forwardRef<SVGSVGElement, IconProps>(
 );
 HamburgerMenuIcon.displayName = "HamburgerMenuIcon";
 
+export const MessageCircle = createIcon(ChatCircleIcon, "MessageCircle");
 export const Activity = createIcon(PulseIcon, "Activity");
 export const AlertCircle = createIcon(WarningCircleIcon, "AlertCircle");
 export const AlertTriangle = createIcon(WarningIcon, "AlertTriangle");
@@ -309,6 +312,7 @@ export const Shield = createIcon(PhosphorShieldIcon, "Shield");
 export const ShieldAlert = createIcon(WarningOctagonIcon, "ShieldAlert");
 export const ShieldCheck = createIcon(ShieldCheckIcon, "ShieldCheck");
 export const ShieldOff = createIcon(ShieldSlashIcon, "ShieldOff");
+export const Phone = createIcon(PhoneIcon, "Phone");
 export const Smartphone = createIcon(DeviceMobileIcon, "Smartphone");
 export const Sparkles = createIcon(SparkleIcon, "Sparkles");
 export const Square = createIcon(SquareIcon, "Square");

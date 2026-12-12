@@ -14,6 +14,11 @@ test("Email off lands on the first app in menu order", () => {
 	assert.equal(landingPath([drive, calendar]), "/calendar");
 });
 
+test("the entry app wins while it is on, else the usual rule", () => {
+	assert.equal(landingPath([drive, calendar, email], "app-drive"), "/drive");
+	assert.equal(landingPath([calendar, email], "app-drive"), "/inbox");
+});
+
 test("no app lands on the system page", () => {
 	assert.equal(landingPath([]), SYSTEM_LANDING_PATH);
 	assert.equal(SYSTEM_LANDING_PATH, "/welcome");
