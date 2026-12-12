@@ -246,10 +246,10 @@ test("a build names one storage", () => {
 });
 
 const appCatalog = [
-	{ id: "app-email", name: "Email", kind: "app", legacy: true, required: true, requires: [] },
-	{ id: "app-drive", name: "Drive", kind: "app", legacy: true, requires: [] },
-	{ id: "app-calls", name: "Video Calls", kind: "app", legacy: false, requires: [] },
-	{ id: "app-booking", name: "Booking", kind: "app", legacy: true, requires: ["app-email"] },
+	{ id: "app-email", name: "Email", kind: "app", legacy: true, required: true, app: { menu: true }, requires: [] },
+	{ id: "app-drive", name: "Drive", kind: "app", legacy: true, app: { menu: true }, requires: [] },
+	{ id: "app-calls", name: "Video Calls", kind: "app", legacy: false, app: { menu: true }, requires: [] },
+	{ id: "app-booking", name: "Booking", kind: "app", legacy: true, app: { menu: true }, requires: ["app-email"] },
 	{ id: "send", name: "Send", kind: "provider", legacy: true, requires: ["app-email"] },
 ];
 
@@ -266,5 +266,8 @@ test("app removal rules", () => {
 	assert.equal(removalBlocker("app-drive", appCatalog, new Map(), wanted), null);
 	assert.equal(removalBlocker("app-drive", appCatalog, used("app-drive"), wanted), "app-drive in use");
 	assert.match(removalBlocker("app-drive", appCatalog, new Map(), ["app-drive"]), /At least one app/);
+	// The Launcher only lists other apps, so it cannot be the one that stays.
+	const launcher = { id: "app-launcher", name: "Launcher", kind: "app", app: {}, requires: [] };
+	assert.match(removalBlocker("app-drive", [...appCatalog, launcher], new Map(), ["app-drive", "app-launcher"]), /At least one app/);
 });
 

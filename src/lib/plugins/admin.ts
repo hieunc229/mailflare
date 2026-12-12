@@ -74,7 +74,8 @@ export async function setPluginEnabled(env: CloudflareEnv, actor: { userId: stri
 		// Providers and drivers have no switch: they just go unused while what they serve is off.
 		const dependent = built.find((other) => (other.kind === "app" || other.kind === "feature") && other.requires.includes(id) && isOn(other.id));
 		if (dependent) throw new PluginChangeError(`${dependent.name} needs this plugin; turn it off first`, 409);
-		if (entry.kind === "app" && isOn(id) && !built.some((other) => other.kind === "app" && other.id !== id && isOn(other.id))) throw new PluginChangeError("At least one app must stay on", 409);
+		// The Launcher only lists other apps (no `menu`), so it does not count as the one that stays.
+		if (entry.app?.menu && isOn(id) && !built.some((other) => other.app?.menu && other.id !== id && isOn(other.id))) throw new PluginChangeError("At least one app must stay on", 409);
 	} else {
 		const missing = entry.requires.find((required) => !isOn(required));
 		if (missing) throw new PluginChangeError(`Turn on ${catalog.available.find((other) => other.id === missing)?.name ?? missing} first`, 409);

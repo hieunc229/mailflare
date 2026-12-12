@@ -57,7 +57,7 @@ test("on a fresh installation every existing app answers as it did", async (t) =
 	assert.notEqual((await get(m.bookingRoute, "/api/booking")).status, 404);
 	assert.equal((await get(m.contactsRoute, "/api/contacts?mailboxId=none")).status, 404, "a missing mailbox, not a missing app");
 	const body = await (await get(m.appsRoute, "/api/apps")).json();
-	assert.deepEqual(body.apps.map((app) => app.id), ["app-email", "app-calendar", "app-booking", "app-drive", "app-contacts", "app-calls"], "every app in the build is on");
+	assert.deepEqual(body.apps.map((app) => app.id), ["app-email", "app-calendar", "app-booking", "app-drive", "app-contacts", "app-calls", "app-launcher"], "every app in the build is on");
 });
 
 test("an app that is off answers 404 and leaves the menu; others are untouched", async (t) => {
@@ -66,14 +66,14 @@ test("an app that is off answers 404 and leaves the menu; others are untouched",
 	assert.equal(drive.status, 404);
 	assert.deepEqual(await drive.json(), { error: "This app is not available" });
 	assert.notEqual((await get(m.calendarRoute, "/api/calendar/events")).status, 404);
-	assert.deepEqual((await (await get(m.appsRoute, "/api/apps")).json()).apps.map((app) => app.id), ["app-email", "app-calendar", "app-booking", "app-contacts", "app-calls"]);
+	assert.deepEqual((await (await get(m.appsRoute, "/api/apps")).json()).apps.map((app) => app.id), ["app-email", "app-calendar", "app-booking", "app-contacts", "app-calls", "app-launcher"]);
 });
 
 test("Booking only uses Calendar: with Calendar off Booking stays on and the Calendar routes disappear", async (t) => {
 	const { get } = await fixture(t, [["app-calendar", false]]);
 	assert.equal((await get(m.calendarRoute, "/api/calendar/events")).status, 404);
 	assert.notEqual((await get(m.bookingRoute, "/api/booking")).status, 404, "Booking is still on");
-	assert.deepEqual((await (await get(m.appsRoute, "/api/apps")).json()).apps.map((app) => app.id), ["app-email", "app-booking", "app-drive", "app-contacts", "app-calls"]);
+	assert.deepEqual((await (await get(m.appsRoute, "/api/apps")).json()).apps.map((app) => app.id), ["app-email", "app-booking", "app-drive", "app-contacts", "app-calls", "app-launcher"]);
 });
 
 test("the admin can turn an app off and on; only the last app and things others need stay", async (t) => {

@@ -31,7 +31,7 @@ export function removalBlocker(id: string, available: CatalogPlugin[], usage: Ma
 	if (plugin.required) return `${plugin.name} is required by Mailflare`;
 	const dependent = available.find((other) => other.id !== id && wanted.includes(other.id) && other.requires.includes(id));
 	if (dependent) return `${dependent.name} needs this plugin`;
-	if (plugin.kind === "app" && !available.some((other) => other.kind === "app" && other.id !== id && wanted.includes(other.id))) return "At least one app must stay";
+	if (plugin.app?.menu && !available.some((other) => other.app?.menu && other.id !== id && wanted.includes(other.id))) return "At least one app must stay";
 	const used = usage.get(id);
 	return plugin.kind !== "feature" && used?.used ? used.reason : null;
 }
