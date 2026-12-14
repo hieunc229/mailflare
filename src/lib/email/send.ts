@@ -14,6 +14,7 @@ import { hydrateOutboundAttachmentContents, loadMessageAttachmentRefs, storeMess
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
+import { saveSentCopy } from "@/lib/mail-connectors/sent-copy";
 import { prepareOutboundAttachments } from "@/lib/email/cloud-attachment-utils";
 import { emitAfterDeliver, transformOutgoingHtml } from "@/lib/plugins/host";
 import { sendPluginOptions, type SendPluginOptions } from "@/lib/plugins/send-options";
@@ -276,28 +277,24 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			publicOrigin: isNodeRuntime(env) ? undefined : input.publicOrigin,
 			options: sendPluginOptions(input),
 		});
-		const response = await sendThroughProvider(
-			env,
-			provider,
-			{
-				from,
-				to,
-				cc,
-				bcc,
-				subject: input.subject,
-				headers,
-				html,
-				text: prepared.text,
-				attachments: prepared.attachments.map((attachment) => ({
-					filename: attachment.filename,
-					type: attachment.type,
-					content: attachment.content!,
-					disposition: attachment.disposition === "inline" && attachment.contentId ? "inline" : "attachment",
-					contentId: attachment.contentId,
-				})),
-			},
-			jobId,
-		);
+		const outgoing = {
+			from,
+			to,
+			cc,
+			bcc,
+			subject: input.subject,
+			headers,
+			html,
+			text: prepared.text,
+			attachments: prepared.attachments.map((attachment) => ({
+				filename: attachment.filename,
+				type: attachment.type,
+				content: attachment.content!,
+				disposition: attachment.disposition === "inline" && attachment.contentId ? "inline" : "attachment",
+				contentId: attachment.contentId,
+			})),
+		};
+		const response = await sendThroughProvider(env, provider, outgoing, jobId);
 		accepted = true;
 
 		// A fresh message starts its own conversation; Cloudflare's Message-ID is what
@@ -320,6 +317,8 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 				.where(and(eq(conversationNotes.mailboxId, mailboxId), eq(conversationNotes.threadKey, messageId)));
 		}
 		await db.update(outboundJobs).set({ status: "sent", updatedAt: new Date() }).where(eq(outboundJobs.id, jobId));
+		// The copy kept on the sender's own mail server; without the tracking pixel, so reading it there counts no open.
+		await saveSentCopy(env, { ...outgoing, html: prepared.html }, response.messageId);
 		await emitAfterDeliver(env, { messageId, from, to: toAddr });
 		if (input.followUpDays) {
 			// The message is already out; a reminder that cannot be stored must not fail the send.

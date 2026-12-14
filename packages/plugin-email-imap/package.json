@@ -10,7 +10,7 @@
   "mailflare": {
     "id": "email-imap",
     "name": "IMAP",
-    "description": "Receive a domain's mail by fetching it from an IMAP mailbox every five minutes (IMAP_HOST, IMAP_USER, IMAP_PASSWORD).",
+    "description": "Receive a domain's mail from an IMAP mailbox, all folders, every five minutes, and save sent mail back to it (IMAP_HOST, IMAP_USER, IMAP_PASSWORD).",
     "kind": "provider",
     "requires": {},
     "mailflare": ">=0.1.0",

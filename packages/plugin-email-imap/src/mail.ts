@@ -1,5 +1,6 @@
 import { defineMailConnector, type MailHost } from "@mailflare/plugin-sdk/mail";
 import { openImap, type ImapConfig, type ImapSecurity } from "./client";
+import { queueSentCopy } from "./outbox";
 import { pollImap } from "./poll";
 
 const PORT_FOR: Record<ImapSecurity, number> = { tls: 993, starttls: 143, none: 143 };
@@ -12,7 +13,7 @@ function readConfig(host: MailHost): ImapConfig {
 	if (security !== "tls" && security !== "starttls" && security !== "none") throw new Error("IMAP_SECURITY must be tls, starttls or none");
 	const port = host.env.IMAP_PORT ? Number(host.env.IMAP_PORT) : PORT_FOR[security];
 	if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("IMAP_PORT is not a valid port");
-	return { hostname, port, security, username, password: host.env.IMAP_PASSWORD, mailbox: host.env.IMAP_MAILBOX?.trim() || "INBOX", connect: (options) => host.connect(options) };
+	return { hostname, port, security, username, password: host.env.IMAP_PASSWORD, mailbox: host.env.IMAP_MAILBOX?.trim() || "INBOX", allFolders: !host.env.IMAP_MAILBOX?.trim(), connect: (options) => host.connect(options) };
 }
 
 async function check(host: MailHost): Promise<void> {
@@ -31,13 +32,14 @@ export default defineMailConnector<ImapConfig>({
 	},
 	sending: { remove: async () => undefined },
 	poll: async (host) => pollImap(host, readConfig(host)),
+	saveSent: queueSentCopy,
 	receiving: {
 		// Nothing to publish: the mailbox already receives the mail. Setup proves the login works.
 		setup: async (host) => check(host),
 		view: async (host) => {
 			try {
 				await check(host);
-				return { ok: true, mailbox: host.env.IMAP_MAILBOX?.trim() || "INBOX", host: host.env.IMAP_HOST };
+				return { ok: true, mailbox: host.env.IMAP_MAILBOX?.trim() || "All folders", host: host.env.IMAP_HOST };
 			} catch (error) {
 				return { ok: false, error: error instanceof Error ? error.message : "Could not reach the IMAP server" };
 			}

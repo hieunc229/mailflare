@@ -7,6 +7,7 @@
 		".": "./src/index.ts",
 		"./ui": "./src/ui.ts",
 		"./mail": "./src/mail.ts",
+		"./mime": "./src/mime.ts",
 		"./platform": "./src/platform.ts",
 		"./aws": "./src/aws.ts",
 		"./video": "./src/video.ts",

@@ -13,6 +13,9 @@ import type { SystemMailInput } from "../../../src/lib/email/system-mail-types";
 export type ConnectorProvider = "cloudflare" | "resend" | "ses" | "smtp" | "imap";
 export type ConnectorDomain = DomainRow;
 
+/** What a folder on a mail server holds. `custom` is one the user made. */
+export type MailFolderRole = "inbox" | "sent" | "drafts" | "spam" | "trash" | "archive" | "custom";
+
 export type { OutboundProviderMessage, ProviderVerdicts };
 export type { OutboundProviderAttachment } from "../../../src/lib/email/outbound-provider-types";
 export type { ReceivingStep, SesReceivingView } from "../../../src/lib/aws/ses-receiving-types";
@@ -73,6 +76,11 @@ export type MailHost = {
 	domainsSendingThrough(): Promise<string[]>;
 	/** Hands accepted mail to the normal intake. */
 	intake(input: { from: string; recipients: string[]; raw: ArrayBuffer; headers?: Record<string, string>; verdicts?: ProviderVerdicts }): Promise<{ delivered: number; dropped: string | null }>;
+	/**
+	 * Stores a message that is already filed on the provider (Sent, Drafts, a custom folder) without treating it as new
+	 * mail: no rules, spam check, notification or webhook. False when it is already here or no mailbox owns it.
+	 */
+	importMessage(input: { role: MailFolderRole; folder: string; raw: ArrayBuffer; read: boolean; starred: boolean }): Promise<boolean>;
 	suppressions: {
 		mode(): Promise<"off" | "record" | "enforce">;
 		record(input: { sender: string; source: SuppressionSource; entries: SuppressionEntry[] }): Promise<number>;
@@ -133,6 +141,11 @@ export type MailConnector<Config = unknown> = {
 	 * the connector fetches new mail and hands it to `host.intake`. Throwing leaves the connector's own cursor where it was.
 	 */
 	poll?: (host: MailHost) => Promise<void>;
+	/**
+	 * Files a copy of a message Mailflare sent on the provider. Called after any provider sends from a domain that
+	 * receives through this one. `messageId` is the one replies will carry.
+	 */
+	saveSent?: (host: MailHost, message: OutboundProviderMessage, messageId: string) => Promise<void>;
 	/** For a platform that delivers mail to the Worker itself (Cloudflare Email Routing). */
 	inbound?: { adapt(message: unknown): IncomingMailAdapter };
 	receiving: {

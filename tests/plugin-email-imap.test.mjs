@@ -37,7 +37,7 @@ const config = (fake, extra = {}) => ({ hostname: "imap.test", port: 993, securi
 
 function bucket(initial) {
 	const store = new Map(initial ? [["imap-state/cursor.json", initial]] : []);
-	return { store, get: async (key) => (store.has(key) ? { json: async () => JSON.parse(store.get(key)) } : null), put: async (key, value) => void store.set(key, value) };
+	return { store, list: async () => ({ objects: [] }), get: async (key) => (store.has(key) ? { json: async () => JSON.parse(store.get(key)) } : null), put: async (key, value) => void store.set(key, value) };
 }
 const host = (fake, b, intakes, env = {}) => ({ env, bucket: b, connect: async () => fake.socket, intake: async (mail) => void intakes.push(mail) });
 
@@ -179,7 +179,7 @@ test("connector cannot send, and reports configuration through queries and recei
 	assert.equal(await connector.queries.configured({ env: { IMAP_HOST: "h", IMAP_USER: "u" } }), false);
 	assert.equal(await connector.queries.configured({ env: { IMAP_HOST: "h", IMAP_USER: "u", IMAP_PASSWORD: "p" } }), true);
 	const ok = await connector.receiving.view(host(server(), bucket(), [], { IMAP_HOST: "imap.test", IMAP_USER: "u", IMAP_PASSWORD: "p" }));
-	assert.deepEqual(ok, { ok: true, mailbox: "INBOX", host: "imap.test" });
+	assert.deepEqual(ok, { ok: true, mailbox: "All folders", host: "imap.test" });
 	const bad = await connector.receiving.view(host(server({ loginOk: false }), bucket(), [], { IMAP_HOST: "imap.test", IMAP_USER: "u", IMAP_PASSWORD: "p" }));
 	assert.equal(bad.ok, false);
 	assert.match(bad.error, /LOGIN failed/);

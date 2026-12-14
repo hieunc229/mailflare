@@ -13,6 +13,8 @@ export type ImapConfig = {
 	username: string;
 	password: string;
 	mailbox: string;
+	/** Read every folder on the server, not just `mailbox`. */
+	allFolders?: boolean;
 	connect(options: { hostname: string; port: number; tls: "on" | "starttls" | "off" }): Promise<MailSocket>;
 };
 
@@ -85,6 +87,24 @@ export class ImapSession {
 		await this.writer.write(this.encoder.encode(text));
 	}
 
+	/** APPEND: the server asks for the bytes with a `+` line before it accepts them. */
+	async append(folder: string, flags: string, bytes: Uint8Array): Promise<void> {
+		const tag = `A${++this.tag}`;
+		await this.write(`${tag} APPEND ${quote(folder)} (${flags}) {${bytes.length}}\r\n`);
+		let sent = false;
+		while (true) {
+			const line = await this.readLine();
+			if (!sent && line.startsWith("+")) {
+				await this.writer.write(bytes);
+				await this.write("\r\n");
+				sent = true;
+			} else if (line.startsWith(`${tag} `)) {
+				if (!sent || !/^\S+ OK\b/i.test(line)) throw new Error(`IMAP APPEND failed: ${line.slice(tag.length + 1)}`);
+				return;
+			}
+		}
+	}
+
 	async greeting(): Promise<void> {
 		if (!(await this.readLine()).startsWith("* OK")) throw new Error("The IMAP server did not send an OK greeting");
 	}
@@ -113,6 +133,13 @@ export class ImapSession {
 	}
 }
 
+/** Opens a folder read-only and says where it ends. */
+export async function examine(session: ImapSession, folder: string): Promise<{ uidValidity: number; uidNext: number }> {
+	const selected = await session.command(`EXAMINE ${quote(folder)}`);
+	const read = (name: string) => Number(selected.map((line) => line.match(new RegExp(`\\[${name} (\\d+)\\]`, "i"))?.[1]).find(Boolean) ?? 0);
+	return { uidValidity: read("UIDVALIDITY"), uidNext: read("UIDNEXT") };
+}
+
 export async function openImap(config: ImapConfig): Promise<{ session: ImapSession; uidValidity: number; uidNext: number }> {
 	const socket = await config.connect({ hostname: config.hostname, port: config.port, tls: config.security === "tls" ? "on" : config.security === "starttls" ? "starttls" : "off" });
 	const session = new ImapSession(socket);
@@ -124,9 +151,7 @@ export async function openImap(config: ImapConfig): Promise<{ session: ImapSessi
 		}
 		if (config.security === "none") throw new Error("Refusing to send the IMAP password without TLS. Set IMAP_SECURITY to tls or starttls.");
 		await session.command(`LOGIN ${quote(config.username)} ${quote(config.password)}`);
-		const selected = await session.command(`EXAMINE ${quote(config.mailbox)}`);
-		const read = (name: string) => Number(selected.map((line) => line.match(new RegExp(`\\[${name} (\\d+)\\]`, "i"))?.[1]).find(Boolean) ?? 0);
-		return { session, uidValidity: read("UIDVALIDITY"), uidNext: read("UIDNEXT") };
+		return { session, ...(await examine(session, config.mailbox)) };
 	} catch (error) {
 		await session.close();
 		throw error;
