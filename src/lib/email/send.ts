@@ -14,6 +14,7 @@ import { hydrateOutboundAttachmentContents, loadMessageAttachmentRefs, storeMess
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
+import { findAccountSender } from "@/lib/mail-accounts";
 import { saveSentCopy } from "@/lib/mail-connectors/sent-copy";
 import { prepareOutboundAttachments } from "@/lib/email/cloud-attachment-utils";
 import { emitAfterDeliver, transformOutgoingHtml } from "@/lib/plugins/host";
@@ -252,7 +253,9 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			if (to.length === 0) throw new Error("All recipients are on the suppression list");
 		}
 		const toAddr = joinEmailAddressList(to);
-		const provider = await getOutboundProviderConfig(env, from);
+		// A mailbox of an outside account sends through that account, whatever its domain says.
+		const accountSender = await findAccountSender(env, mailboxId);
+		const provider = accountSender ? { provider: "smtp" as const, config: null } : await getOutboundProviderConfig(env, from);
 		// Files past the provider and Gmail-safe encoded budget go out as download cards; the admin's
 		// outgoing limit still applies. Only files that can still be attached are read into memory.
 		const hydrated = await hydrateOutboundAttachmentContents(env, attachments);
@@ -294,7 +297,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 				contentId: attachment.contentId,
 			})),
 		};
-		const response = await sendThroughProvider(env, provider, outgoing, jobId);
+		const response = accountSender ? await accountSender(outgoing) : await sendThroughProvider(env, provider, outgoing, jobId);
 		accepted = true;
 
 		// A fresh message starts its own conversation; Cloudflare's Message-ID is what
@@ -318,7 +321,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		}
 		await db.update(outboundJobs).set({ status: "sent", updatedAt: new Date() }).where(eq(outboundJobs.id, jobId));
 		// The copy kept on the sender's own mail server; without the tracking pixel, so reading it there counts no open.
-		await saveSentCopy(env, { ...outgoing, html: prepared.html }, response.messageId);
+		if (!accountSender) await saveSentCopy(env, { ...outgoing, html: prepared.html }, response.messageId);
 		await emitAfterDeliver(env, { messageId, from, to: toAddr });
 		if (input.followUpDays) {
 			// The message is already out; a reminder that cannot be stored must not fail the send.

@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { pluginDirectories } from "../scripts/plugin-dirs.mjs";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const packages = join(root, "packages");
-const names = readdirSync(packages).filter((name) => name.startsWith("plugin-") && name !== "plugin-sdk");
-const read = (name) => JSON.parse(readFileSync(join(packages, name, "package.json"), "utf8"));
+const directories = pluginDirectories(root);
+const names = [...directories.keys()].map((id) => `plugin-${id}`);
+const directory = (name) => directories.get(name.slice("plugin-".length));
+const read = (name) => JSON.parse(readFileSync(join(directory(name), "package.json"), "utf8"));
 const KINDS = new Set(["app", "provider", "database", "feature"]);
 
 test("there are plugins to check", () => assert.ok(names.length >= 20));
@@ -31,12 +33,12 @@ for (const name of names) {
 
 	test(`${name}: every exported file exists`, () => {
 		for (const target of Object.values(pkg.exports ?? {})) {
-			assert.ok(existsSync(join(packages, name, target)), `${target} is missing`);
+			assert.ok(existsSync(join(directory(name), target)), `${target} is missing`);
 		}
 	});
 
 	test(`${name}: index.ts declares the same id and version as the manifest`, () => {
-		const entry = join(packages, name, "src", "index.ts");
+		const entry = join(directory(name), "src", "index.ts");
 		if (!existsSync(entry)) return;
 		const source = readFileSync(entry, "utf8");
 		const id = source.match(/\bid:\s*"([^"]+)"/)?.[1];
@@ -66,7 +68,7 @@ test("database drivers: each loads a different library and names the driver the 
 	const drivers = names.filter((name) => name.startsWith("plugin-db-") && name !== "plugin-db-d1");
 	const seen = new Set();
 	for (const name of drivers) {
-		const source = readFileSync(join(packages, name, "src", "driver.ts"), "utf8");
+		const source = readFileSync(join(directory(name), "src", "driver.ts"), "utf8");
 		const driver = source.match(/driver:\s*"([^"]+)"/)?.[1];
 		assert.ok(driver, `${name} names its driver`);
 		assert.ok(!seen.has(driver), `${driver} is declared twice`);

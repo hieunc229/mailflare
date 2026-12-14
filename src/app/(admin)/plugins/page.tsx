@@ -119,6 +119,12 @@ export default function PluginsPage() {
 									{plugin.description && <p className="text-sm text-fg-muted">{plugin.description}</p>}
 									<p className="text-xs text-fg-muted">{t("plugins.version", { version: plugin.version })}</p>
 								</div>
+								{plugin.missing.length > 0 && (
+									<Alert tone="warning">
+										<p className="font-medium">{t("plugins.missing")}</p>
+										{plugin.missing.map((message) => <p key={message}>{message}</p>)}
+									</Alert>
+								)}
 								{plugin.capabilities.length > 0 && (
 									<div className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
 										<span>{t("plugins.permissions")}</span>

@@ -15,7 +15,7 @@ export async function checkForUpdates(): Promise<SystemOverview> {
 	return parse(await fetch("/api/admin/system", { method: "POST" }));
 }
 
-export const STATUS_VARIANT = { ok: "success", warning: "warning", missing: "default" } as const;
+export const STATUS_VARIANT = { ok: "success", warning: "warning", missing: "default", invalid: "warning" } as const;
 
 export const KIND_ORDER = ["app", "feature", "provider", "database"] as const;
 

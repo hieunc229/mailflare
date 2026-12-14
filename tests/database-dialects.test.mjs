@@ -1,3 +1,4 @@
+import { pluginDirectories } from "../scripts/plugin-dirs.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -144,11 +145,12 @@ test("MySQL keeps every index under the InnoDB key size limit", () => {
 	}
 });
 
-// Tables an app creates in a numbered file of its own (packages/plugin-app-*/migrations/<dialect>/0001 and up).
+// Tables an app creates in a numbered file of its own (<app>/migrations/<dialect>/0001 and up).
 const appTables = (folder) =>
-	readdirSync(join(root, "packages"))
-		.filter((name) => name.startsWith("plugin-app-") && existsSync(join(root, "packages", name, "migrations", folder)))
-		.flatMap((name) => readdirSync(join(root, "packages", name, "migrations", folder)).filter((file) => file.endsWith(".sql") && !file.startsWith("0000_")).map((file) => join(root, "packages", name, "migrations", folder, file)))
+	[...pluginDirectories(root).values()]
+		.map((directory) => join(directory, "migrations", folder))
+		.filter((directory) => existsSync(directory))
+		.flatMap((directory) => readdirSync(directory).filter((file) => file.endsWith(".sql") && !file.startsWith("0000_")).map((file) => join(directory, file)))
 		.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/CREATE TABLE [`"]?(\w+)[`"]?/gi)].map((match) => match[1]));
 
 const migrationTables = (directory, folder) =>

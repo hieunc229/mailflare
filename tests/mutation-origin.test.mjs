@@ -1,3 +1,4 @@
+import { pluginDirectories } from "../scripts/plugin-dirs.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -166,8 +167,8 @@ function handlerSource(file, seen = new Set()) {
 	return all;
 }
 // Routes an app owns live in its package; the files left in src/app/api only hand over to them.
-const packageRoutes = readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-") && existsSync(join(root, "packages", name, "src", "routes")))
-	.flatMap((name) => { const base = join(root, "packages", name, "src", "routes"); return [...walk(base)].map((file) => ({ file, relative: file.slice(base.length + 1).replaceAll("\\", "/") })); });
+const packageRoutes = [...pluginDirectories(root)].filter(([id, directory]) => id.startsWith("app-") && existsSync(join(directory, "src", "routes")))
+	.flatMap(([, directory]) => { const base = join(directory, "src", "routes"); return [...walk(base)].map((file) => ({ file, relative: file.slice(base.length + 1).replaceAll("\\", "/") })); });
 const handlers = [...[...walk(api)].filter((file) => !/appRoute\(/.test(readFileSync(file, "utf8"))).map((file) => ({ file, relative: file.slice(api.length + 1).replaceAll("\\", "/") })), ...packageRoutes]
 	.map((entry) => ({ ...entry, methods: [...mutationExports(readFileSync(entry.file, "utf8"))] }))
 	.filter((entry) => entry.methods.length);

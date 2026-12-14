@@ -1,3 +1,4 @@
+import { openAccountMessage } from "@/lib/mail-accounts";
 import { and, asc, eq, getTableColumns, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messageAttachments, messages } from "@/db/schema";
@@ -34,6 +35,7 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 	if (!message?.mailboxId || isOthersDraft(message, user.id)) return null;
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId);
 	if (!access?.canRead) return null;
+	await openAccountMessage(env, messageId);
 
 	const { threadId, messages: items } = await getMessageThreadForAnchor(env, { ...message, id: messageId, mailboxId: message.mailboxId, viewerId: user.id }, false);
 	return { threadId, messages: items };

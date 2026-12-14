@@ -2,8 +2,8 @@
 /**
  * The plugin SDK's `host` surface: what an app may take from the system.
  *
- * `packages/plugin-sdk/host-surface.json` lists the core modules apps may use. For each, this writes a one-line facade
- * `packages/plugin-sdk/src/host/<path>.ts` that re-exports the module, and apps import
+ * `src/plugins/sdk/host-surface.json` lists the core modules apps may use. For each, this writes a one-line facade
+ * `src/plugins/sdk/host/<path>.ts` that re-exports the module, and apps import
  * `@mailflare/plugin-sdk/host/<path>` instead of `@/<path>`. The list is the contract: a module reaches apps only by being
  * on it, and the SDK version changes when it does. An isolated app (and, in the end, every app) may import nothing else.
  *
@@ -13,11 +13,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pluginDirectories } from "./plugin-dirs.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const sdk = join(root, "packages", "plugin-sdk");
+const sdk = join(root, "src", "plugins", "sdk");
 const surfacePath = join(sdk, "host-surface.json");
-const hostDir = join(sdk, "src", "host");
+const hostDir = join(sdk, "host");
 const SPECIFIER = /(\bfrom\s+|\bimport\(\s*|\bimport\s+|\bexport\s+\*\s+from\s+)(["'])@\/([^"']+)\2/g;
 
 const candidates = (path) => ["", ".ts", ".tsx", "/index.ts", "/index.tsx", ".d.ts"].map((suffix) => join(root, "src", path + suffix));
@@ -35,6 +36,8 @@ function files(directory) {
 		return statSync(path).isDirectory() ? (name === "node_modules" || name === ".guard" ? [] : files(path)) : /\.(ts|tsx)$/.test(name) ? [path] : [];
 	});
 }
+
+const appDirectories = () => [...pluginDirectories(root)].filter(([id]) => id.startsWith("app-")).map(([, directory]) => directory);
 
 const readSurface = () => (existsSync(surfacePath) ? JSON.parse(readFileSync(surfacePath, "utf8")) : []);
 
@@ -56,14 +59,14 @@ function writeFacades(surface) {
 if (process.argv.includes("--rebuild")) {
 	// The list becomes exactly what apps import now (after a module moved into an app, its entry goes).
 	const used = new Set();
-	for (const app of readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-")))
-		for (const file of files(join(root, "packages", app, "src"))) for (const [, path] of readFileSync(file, "utf8").matchAll(/["']@mailflare\/plugin-sdk\/host\/([^"']+)["']/g)) used.add(path);
+	for (const app of appDirectories())
+		for (const file of files(join(app, "src"))) for (const [, path] of readFileSync(file, "utf8").matchAll(/["']@mailflare\/plugin-sdk\/host\/([^"']+)["']/g)) used.add(path);
 	writeFileSync(surfacePath, `${JSON.stringify([...used].sort(), null, "\t")}\n`);
 }
 if (process.argv.includes("--adopt")) {
 	const surface = new Set(readSurface());
-	for (const app of readdirSync(join(root, "packages")).filter((name) => name.startsWith("plugin-app-"))) {
-		for (const file of files(join(root, "packages", app, "src"))) {
+	for (const app of appDirectories()) {
+		for (const file of files(join(app, "src"))) {
 			const source = readFileSync(file, "utf8");
 			const next = source.replace(SPECIFIER, (whole, lead, quote, path) => {
 				if (!resolveTarget(path)) throw new Error(`${relative(root, file)}: cannot find @/${path}`);

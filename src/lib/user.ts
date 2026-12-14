@@ -1,4 +1,5 @@
-import { eq, asc, and } from "drizzle-orm";
+import { EXTERNAL_ZONE_ID } from "@/lib/domains/external";
+import { eq, asc, and, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages, domains, mailboxes } from "@/db/schema";
 import { getStoredPrimaryDomainId } from "@/lib/domains/primary";
@@ -16,7 +17,7 @@ export async function userHasMailboxes(env: CloudflareEnv, userId: string): Prom
 
 export async function hasPrimaryDomain(env: CloudflareEnv): Promise<boolean> {
 	const db = getDb(env);
-	const [row] = await db.select({ id: domains.id }).from(domains).limit(1);
+	const [row] = await db.select({ id: domains.id }).from(domains).where(ne(domains.zoneId, EXTERNAL_ZONE_ID)).limit(1);
 	return !!row;
 }
 
@@ -27,7 +28,7 @@ export async function getPrimaryDomain(env: CloudflareEnv) {
 		const [stored] = await db.select().from(domains).where(eq(domains.id, storedId)).limit(1);
 		if (stored) return stored;
 	}
-	const [row] = await db.select().from(domains).orderBy(asc(domains.createdAt)).limit(1);
+	const [row] = await db.select().from(domains).where(ne(domains.zoneId, EXTERNAL_ZONE_ID)).orderBy(asc(domains.createdAt)).limit(1);
 	return row ?? null;
 }
 

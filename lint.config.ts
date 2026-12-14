@@ -185,7 +185,7 @@ const lintConfig = {
     ...designSystemRules("warn")
   },
   "ignorePatterns": [
-    "packages/plugin-sdk/src/host/**",
+    "src/plugins/sdk/host/**",
     ".next/**",
     ".next-node/**",
     ".vinext/**",

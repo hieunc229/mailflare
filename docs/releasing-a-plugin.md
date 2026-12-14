@@ -43,7 +43,7 @@ An app never imports another app. It talks to others through services (`getServi
 - Versions are exact (`1.2.0`), never a range or `latest`.
 - An empty list (`{}`) or no file builds every plugin Mailflare ships, at the version it ships.
 
-The build runs `node scripts/fetch-plugins.mjs`, which downloads every listed plugin Mailflare does not ship in `packages/`: it clones tag `v<version>` into `external/<id>` (a workspace like `packages/*`), removes what is no longer listed, and leaves what already matches. Run `npm install` afterwards when it reports a change. If the source cannot be reached or the release is not there, the build stops.
+The build runs `node scripts/fetch-plugins.mjs`, which downloads every official and listed plugin: it clones tag `v<version>` into `packages/plugin-<id>` (gitignored). A folder whose `package.json` already has that version (and repository) is left as it is, a folder with `.git` is never touched, and nothing else is deleted. If the source cannot be reached or the release is not there, the build stops.
 
 A plugin Mailflare ships in `packages/` is used from there, so the list must name it without an owner and at the shipped version. Another version stops the build with both versions named, because two copies of one plugin cannot be installed side by side.
 

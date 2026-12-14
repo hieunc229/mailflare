@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { pluginDirectories } from "../scripts/plugin-dirs.mjs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -17,8 +18,8 @@ function layouts(dir) {
 // A layout that draws a full-viewport shell (h-dvh / 100dvh) is a standalone screen in an installed app,
 // so its root must take the safe-area padding from the shared `safe-area` utility in globals.css.
 test("every full-viewport app shell uses the safe-area utility", () => {
-	const packages = readdirSync(join(root, "packages")).filter((name) => existsSync(join(root, "packages", name, "src", "pages")));
-	const shells = [...layouts(join(root, "src/app")), ...packages.flatMap((name) => layouts(join(root, "packages", name, "src", "pages")))].filter((file) => /[" ]h-dvh[" ]|[" ]h-\[100dvh\][" ]/.test(readFileSync(file, "utf8")));
+	const packages = [...pluginDirectories(root).values()].map((directory) => join(directory, "src", "pages")).filter((directory) => existsSync(directory));
+	const shells = [...layouts(join(root, "src/app")), ...packages.flatMap((directory) => layouts(directory))].filter((file) => /[" ]h-dvh[" ]|[" ]h-\[100dvh\][" ]/.test(readFileSync(file, "utf8")));
 	assert.ok(shells.length >= 4, "expected the dashboard, admin, calendar and drive shells");
 	for (const file of shells) {
 		assert.match(readFileSync(file, "utf8"), /className="safe-area /, relative(root, file));

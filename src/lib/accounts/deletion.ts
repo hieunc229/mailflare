@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, lte } from "drizzle-orm";
 import { getDb } from "@/db";
-import { sessions, users } from "@/db/schema";
+import { domains, sessions, users } from "@/db/schema";
+import { EXTERNAL_ZONE_ID } from "@/lib/domains/external";
 import { canManageUsers, isPrimaryAdmin } from "@/lib/auth/admin";
 import type { SessionUser } from "@/lib/auth/types";
 import { emitAccountEvent } from "@/lib/apps/registers";
@@ -78,6 +79,10 @@ async function purgeAccount(env: CloudflareEnv, account: typeof users.$inferSele
 	// never stops the purge: the account must stay deletable whatever one app does.
 	await emitAccountEvent(env, "user.deleted", { userId: account.id });
 	await env.BUCKET.delete(account.avatarKey ?? avatarKeyFor(account.id));
+	// The placeholder domain of an outside address (gmail.com) is shared: deleting its creator must not take
+	// everyone else's accounts along.
+	const [primary] = await db.select({ id: users.id }).from(users).where(eq(users.isPrimaryAdmin, true)).limit(1);
+	if (primary) await db.update(domains).set({ userId: primary.id }).where(and(eq(domains.userId, account.id), eq(domains.zoneId, EXTERNAL_ZONE_ID)));
 	await db.delete(users).where(eq(users.id, account.id));
 }
 

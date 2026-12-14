@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Downloads the plugins `mailflare.config.json` lists that Mailflare does not ship in `packages/`, each at its exact
- * version, into `external/<id>` (a workspace like `packages/*`). A name without an owner comes from the main
- * organization, `owner/name` from that GitHub account. Run before the resolver; nothing to download does nothing.
- * When something changed the workspace links are stale: run `npm install` after this.
+ * Downloads the default plugins and those `mailflare.config.json` lists, each at its exact version, into
+ * `packages/plugin-<id>` (gitignored). `<id>` comes from the main organization's `plugin-<id>`, `owner/name` from that
+ * GitHub account. Run before the resolver. A folder there with `.git` (your own checkout) is used as it is.
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fetchPinnedPlugins } from "./fetch-plugins-utils.mjs";
+import { fetchPinnedPlugins, linkPlugins } from "./fetch-plugins-utils.mjs";
 import { parseListFile, pluginDownloads } from "./resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,21 +22,21 @@ if (existsSync(listPath)) {
 	}
 }
 const packagesDir = join(root, "packages");
-const bundled = new Map();
+// Your own checkouts (folders with `.git`): used as they are, never replaced, so the list must match them.
+const local = new Map();
 for (const directory of existsSync(packagesDir) ? readdirSync(packagesDir) : []) {
 	const manifest = join(packagesDir, directory, "package.json");
-	if (!existsSync(manifest)) continue;
+	if (!existsSync(manifest) || !existsSync(join(packagesDir, directory, ".git"))) continue;
 	const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-	if (pkg.mailflare?.id) bundled.set(pkg.mailflare.id, pkg.version);
+	if (pkg.mailflare?.id) local.set(pkg.mailflare.id, pkg.version);
 }
 let pins;
 try {
-	pins = pluginDownloads(entries, bundled);
+	pins = pluginDownloads(entries, local);
 } catch (error) {
 	console.error(error.message);
 	process.exit(1);
 }
-if (!Object.keys(pins).length && !existsSync(join(root, "external"))) process.exit(0);
 let changed;
 try {
 	changed = fetchPinnedPlugins({ root, pins });
@@ -47,4 +47,16 @@ try {
 	process.exit(1);
 }
 for (const [what, ids] of Object.entries(changed)) if (ids.length) console.log(`Plugins ${what}: ${ids.join(", ")}`);
-if (Object.values(changed).some((ids) => ids.length)) console.log('Run "npm install" so the workspace links match.');
+// Plugins' npm dependencies: the default ones are in Mailflare's own package.json, so `npm ci` installed them; anything
+// else is installed here. `--no-save` keeps package.json and the lock file.
+const missing = Object.keys(pins).flatMap((id) => {
+	const manifest = join(packagesDir, `plugin-${id}`, "package.json");
+	if (!existsSync(manifest)) return [];
+	return Object.entries(JSON.parse(readFileSync(manifest, "utf8")).dependencies ?? {}).filter(([name]) => !name.startsWith("@mailflare/") && !existsSync(join(root, "node_modules", name))).map(([name, range]) => `${name}@${range}`);
+});
+if (missing.length) {
+	console.log(`Installing what the downloaded plugins need: ${missing.join(", ")}`);
+	execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", ["install", "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", ...new Set(missing)], { cwd: root, stdio: "inherit" });
+}
+// After the install, which removes links it does not know about.
+linkPlugins(root);

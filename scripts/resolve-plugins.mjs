@@ -15,13 +15,11 @@ import { buildDatabaseDriver, dependencyMap, importViolation, orderByDependencie
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const packagesDir = join(root, "packages");
-/** Plugins fetched from their own repositories (see scripts/fetch-plugins.mjs); workspaces like `packages/*`. */
-const externalDir = join(root, "external");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
 function readCatalog() {
 	const seen = new Map();
-	return [packagesDir, externalDir]
+	return [packagesDir]
 		.filter((base) => existsSync(base))
 		.flatMap((base) => readdirSync(base).sort().map((directory) => ({ base, directory })))
 		.flatMap(({ base, directory }) => {
@@ -163,7 +161,7 @@ async function main() {
 		}
 	}
 	const coreVersion = readJson(join(root, "package.json")).version;
-	validateSdkRanges(catalog, readJson(join(packagesDir, "plugin-sdk", "package.json")).version);
+	validateSdkRanges(catalog, readJson(join(root, "src", "plugins", "sdk", "package.json")).version);
 	validateListVersions(catalog, list?.entries);
 	const preset = process.env.MAILFLARE_PLUGINS_PRESET?.trim() || undefined;
 	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion, required: await requiredPlugins(catalog) });
@@ -243,7 +241,6 @@ export const appPages: Record<string, Record<string, ComponentType<any>>> = {${w
 			...(repository ? { repository } : {}),
 			...(cleanupBlocked ? { cleanupBlocked } : {}),
 			...(dataRemoval ? { dataRemoval } : {}),
-			package: relative(packagesDir, directory),
 			id,
 			name,
 			description: description ?? null,

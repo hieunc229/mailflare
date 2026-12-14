@@ -19,7 +19,7 @@ export async function timed(run: () => Promise<SetupCheckResult> | SetupCheckRes
 	}
 }
 
-const ORDER = { missing: 0, warning: 1, ok: 2 } as const;
+const ORDER = { invalid: 0, missing: 1, warning: 2, ok: 3 } as const;
 
 /** The worst status of a group of results. */
 export function worstStatus(results: SetupCheckResult[]): SetupCheckResult["status"] {

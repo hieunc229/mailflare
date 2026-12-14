@@ -139,6 +139,8 @@ The chat assistant can use remote MCP servers (Streamable HTTP, public `https://
    npx wrangler secret put MCP_ENCRYPTION_KEY
    ```
 
+Without `MCP_ENCRYPTION_KEY`, Mailflare uses `MAILFLARE_ENCRYPTION_KEY` when it is set.
+
    Self-hosted or Vercel: set an environment variable.
 
 3. Apply database migration `0107_mcp_credentials` (PostgreSQL and MySQL: `0031`).

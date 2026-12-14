@@ -1298,6 +1298,70 @@ export const bookings = sqliteTable(
 	(t) => [index("bookings_host_time_idx").on(t.hostId, t.startsAt), index("bookings_group_idx").on(t.groupId)],
 );
 
+/** Outside accounts (Gmail, any IMAP/SMTP) shown as mailboxes. Owned by the email-client app. */
+export const emailClientAccounts = sqliteTable(
+	"email_client_accounts",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+		mailboxId: text("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
+		email: text("email").notNull(),
+		provider: text("provider").notNull(),
+		username: text("username").notNull(),
+		/** AES-256-GCM, see the app's `server/secrets.ts`. */
+		secret: text("secret").notNull(),
+		imapHost: text("imap_host").notNull(),
+		imapPort: integer("imap_port").notNull(),
+		imapSecurity: text("imap_security", { enum: ["tls", "starttls"] }).notNull(),
+		smtpHost: text("smtp_host").notNull(),
+		smtpPort: integer("smtp_port").notNull(),
+		smtpSecurity: text("smtp_security", { enum: ["tls", "starttls"] }).notNull(),
+		intervalMinutes: integer("interval_minutes").notNull().default(5),
+		lastSyncedAt: timestamp("last_synced_at"),
+		lastViewedAt: timestamp("last_viewed_at"),
+		lastError: text("last_error"),
+		lockedUntil: timestamp("locked_until"),
+		createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+	},
+	(t) => [uniqueIndex("email_client_accounts_mailbox_idx").on(t.mailboxId), index("email_client_accounts_user_idx").on(t.userId)],
+);
+
+export const emailClientFolders = sqliteTable(
+	"email_client_folders",
+	{
+		id: text("id").primaryKey(),
+		accountId: text("account_id").notNull().references(() => emailClientAccounts.id, { onDelete: "cascade" }),
+		path: text("path").notNull(),
+		role: text("role").notNull(),
+		/** The local label standing for a folder the user made on the server. */
+		folderId: text("folder_id"),
+		uidValidity: integer("uid_validity").notNull().default(0),
+		newestUid: integer("newest_uid").notNull().default(0),
+		oldestUid: integer("oldest_uid").notNull().default(0),
+		started: bool("started").notNull().default(false),
+	},
+	(t) => [uniqueIndex("email_client_folders_path_idx").on(t.accountId, t.path)],
+);
+
+/** Where each local message sits on the server, and what both sides last agreed on. No foreign key to `messages` on purpose. */
+export const emailClientMessages = sqliteTable(
+	"email_client_messages",
+	{
+		messageId: text("message_id").primaryKey(),
+		accountId: text("account_id").notNull().references(() => emailClientAccounts.id, { onDelete: "cascade" }),
+		folderPath: text("folder_path").notNull(),
+		uid: integer("uid").notNull(),
+		read: bool("read").notNull().default(false),
+		starred: bool("starred").notNull().default(false),
+		status: text("status").notNull(),
+		folderId: text("folder_id"),
+		bodyLoaded: bool("body_loaded").notNull().default(false),
+		/** The user deleted it for good here; the server copy is removed at the next sync. */
+		deleted: bool("deleted").notNull().default(false),
+	},
+	(t) => [index("email_client_messages_uid_idx").on(t.accountId, t.folderPath, t.uid)],
+);
+
 export const routingRules = sqliteTable(
 	"routing_rules",
 	{
@@ -2050,6 +2114,9 @@ export const schema = {
 	agentConversations,
 	agentChatMessages,
 	mcpCredentials,
+	emailClientAccounts,
+	emailClientFolders,
+	emailClientMessages,
 	pluginStates,
 	pluginRecords,
 	meetingLinks,

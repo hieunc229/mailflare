@@ -36,3 +36,6 @@ CF_TOKEN=your_api_token_with_zone_email_permissions
 # S3_REGION=us-east-1
 # S3_ACCESS_KEY_ID=AKIA...
 # S3_SECRET_ACCESS_KEY=your_secret_access_key
+
+# Saved passwords of added email accounts (16+ characters).
+# MAILFLARE_ENCRYPTION_KEY=

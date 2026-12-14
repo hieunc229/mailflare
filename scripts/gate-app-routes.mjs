@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pluginDirectories } from "./plugin-dirs.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
@@ -21,12 +22,11 @@ export function routeFiles(directory) {
 
 export function ownedRoutes() {
 	const owned = [];
-	for (const directory of readdirSync(join(root, "packages"))) {
-		const manifest = join(root, "packages", directory, "package.json");
-		if (!existsSync(manifest)) continue;
+	for (const directory of pluginDirectories(root).values()) {
+		const manifest = join(directory, "package.json");
 		const { mailflare } = JSON.parse(readFileSync(manifest, "utf8"));
 		if (mailflare?.kind !== "app" || !mailflare.app) continue;
-		for (const route of mailflare.app.routes ?? []) for (const file of routeFiles(join(root, "packages", directory, "src", "routes", route))) owned.push({ app: mailflare.id, file });
+		for (const route of mailflare.app.routes ?? []) for (const file of routeFiles(join(directory, "src", "routes", route))) owned.push({ app: mailflare.id, file });
 	}
 	return owned;
 }

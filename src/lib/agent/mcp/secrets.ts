@@ -5,13 +5,16 @@
  */
 export const MIN_MCP_KEY_LENGTH = 16;
 
+/** Its own key first, else the installation's. */
+const mcpKey = (env: CloudflareEnv) => env.MCP_ENCRYPTION_KEY || env.MAILFLARE_ENCRYPTION_KEY;
+
 export function isMcpEncryptionAvailable(env: CloudflareEnv): boolean {
-	return (env.MCP_ENCRYPTION_KEY?.length ?? 0) >= MIN_MCP_KEY_LENGTH;
+	return (mcpKey(env)?.length ?? 0) >= MIN_MCP_KEY_LENGTH;
 }
 
 async function encryptionKey(env: CloudflareEnv): Promise<CryptoKey> {
 	if (!isMcpEncryptionAvailable(env)) throw new Error(`MCP_ENCRYPTION_KEY is missing or shorter than ${MIN_MCP_KEY_LENGTH} characters`);
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.MCP_ENCRYPTION_KEY));
+	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(mcpKey(env)));
 	return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 

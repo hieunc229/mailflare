@@ -1,4 +1,5 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { EXTERNAL_ZONE_ID } from "@/lib/domains/external";
+import { and, eq, inArray, sql, ne } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import { contacts, domains, spamReputation } from "@/db/schema";
 import { charIndex } from "@/db/sql";
@@ -28,7 +29,7 @@ async function listKnownDomains(db: AppDatabase, userId: string): Promise<string
 		db.selectDistinct({ domain: contactDomain }).from(contacts)
 			.where(and(eq(contacts.userId, userId), inArray(contacts.source, ["outbound", "manual", "import"])))
 			.limit(MAX_KNOWN_DOMAINS),
-		db.select({ domain: domains.hostname }).from(domains),
+		db.select({ domain: domains.hostname }).from(domains).where(ne(domains.zoneId, EXTERNAL_ZONE_ID)),
 	]);
 	return [...contactRows, ...ownRows].map((row) => row.domain).filter(Boolean);
 }

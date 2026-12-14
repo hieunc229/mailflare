@@ -1,4 +1,4 @@
-import sdkPackage from "../../../packages/plugin-sdk/package.json";
+import sdkPackage from "../../plugins/sdk/package.json";
 import { dialectOf, quoteIdentifier } from "@/db/introspect";
 import { isMissingTableError } from "@/lib/database-errors";
 import { dependencyMap } from "../../../scripts/resolve-plugins-utils.mjs";

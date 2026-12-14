@@ -1,3 +1,4 @@
+import { openAccountMessage } from "@/lib/mail-accounts";
 import { isEmailAppOn } from "@/lib/apps/mail-app";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { emitAfterReceive } from "@/lib/plugins/host";
@@ -393,8 +394,9 @@ export async function getMessageWithBody(env: CloudflareEnv, userId: string, mes
 
 export async function getMessageWithBodyForUser(env: CloudflareEnv, user: SessionUser, messageId: string, includeThread = false) {
 	const db = getDb(env);
-	const found = await getMessageWithAccess(db, user, messageId);
+	let found = await getMessageWithAccess(db, user, messageId);
 	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return null;
+	if (await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
 	const message = { ...found.message, mailboxId: found.access.mailbox.id };
 	const threadRequest = includeThread && message.threadId
 		? getMessageThreadForAnchor(env, { ...message, viewerId: user.id }, true)
@@ -430,8 +432,9 @@ export async function getMessageWithBodyForUser(env: CloudflareEnv, user: Sessio
 
 export async function getMessageBodyForUser(env: CloudflareEnv, user: SessionUser, messageId: string) {
 	const db = getDb(env);
-	const found = await getMessageWithAccess(db, user, messageId);
+	let found = await getMessageWithAccess(db, user, messageId);
 	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return null;
+	if (await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
 	return { body: { textBody: found.message.textBody, htmlBody: found.message.htmlBody } };
 }
 

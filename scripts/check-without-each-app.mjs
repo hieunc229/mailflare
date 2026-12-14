@@ -6,17 +6,19 @@
  *   node scripts/check-without-each-app.mjs [--build]   # --build adds `npm run build` (slow)
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pluginDirectories } from "./plugin-dirs.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const listFile = join(root, "mailflare.config.json");
 const saved = existsSync(listFile) ? readFileSync(listFile, "utf8") : null;
-const manifests = readdirSync(join(root, "packages")).map((name) => JSON.parse(readFileSync(join(root, "packages", name, "package.json"), "utf8")).mailflare).filter(Boolean);
+const packages = [...pluginDirectories(root).values()].map((directory) => JSON.parse(readFileSync(join(directory, "package.json"), "utf8")));
+const manifests = packages.map((pkg) => pkg.mailflare);
 const apps = manifests.filter((manifest) => manifest.kind === "app").map((manifest) => manifest.id);
 const all = manifests.map((manifest) => manifest.id);
-const versions = Object.fromEntries(readdirSync(join(root, "packages")).map((name) => JSON.parse(readFileSync(join(root, "packages", name, "package.json"), "utf8"))).filter((pkg) => pkg.mailflare).map((pkg) => [pkg.mailflare.id, pkg.version]));
+const versions = Object.fromEntries(packages.map((pkg) => [pkg.mailflare.id, pkg.version]));
 /** The plugin and everything that requires it (a plugin cannot stay when what it requires is gone). */
 function withDependents(id) {
 	const gone = new Set([id]);

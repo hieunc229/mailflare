@@ -2,6 +2,8 @@
 @import "../design-system/tokens/theme.css";
 
 /* Documentation holds example class strings; they must not generate CSS. */
+/* Downloaded plugins: gitignored, so Tailwind would not find their classes on its own. */
+@source "../../packages";
 @source not "../../docs";
 @source not "../design-system/DESIGN_SYSTEM.md";
 

@@ -3,6 +3,8 @@ import { listCleanupFailures } from "@/lib/apps/registers";
 import type { SetupCheckResult } from "@mailflare/plugin-sdk";
 import { ne } from "drizzle-orm";
 import { getDb } from "@/db";
+import { createMailHost } from "@/lib/mail-connectors/host";
+import { mailConnectors } from "@/plugins/generated-mail";
 import { domains } from "@/db/schema";
 import { getMigrationStatus } from "@/lib/migrations/service";
 import { pluginContext } from "@/lib/plugins/context";
@@ -55,12 +57,42 @@ export async function collectChecks(env: CloudflareEnv): Promise<CheckRow[]> {
 	const states = await getPluginStates(env);
 	const rows = await systemChecks(env);
 	for (const plugin of buildPlugins()) {
-		if (!isEnabledIn(states, plugin.id)) continue;
+		// Off because of its settings: its checks are what says why.
+		if (!isEnabledIn(states, plugin.id) && !states.get(plugin.id)?.blocked) continue;
 		for (const check of plugin.registers?.["setup.checks"] ?? []) {
 			rows.push({ id: `${plugin.id}:${check.id}`, title: check.title, owner: plugin.id, result: null, run: async () => check.run(pluginContext(env, plugin)) });
 		}
 	}
+	addConnectorChecks(env, rows, states);
 	return rows;
+}
+
+/**
+ * Whether each mail provider in the build can be configured, from variables or saved keys. One with its own check
+ * that already fails has said it.
+ */
+function addConnectorChecks(env: CloudflareEnv, rows: CheckRow[], states: Awaited<ReturnType<typeof getPluginStates>>): void {
+	for (const connector of mailConnectors) {
+		const owner = `email-${connector.provider}`;
+		if (!isEnabledIn(states, owner)) continue;
+		const own = rows.filter((row) => row.owner === owner);
+		rows.push({
+			id: `${owner}:configure`,
+			title: "Provider settings",
+			owner,
+			result: null,
+			run: async () => {
+				for (const row of own) if ((await timed(row.run)).status !== "ok") return ok("See above");
+				try {
+					await connector.configure(createMailHost(env, connector));
+					return ok("Configured");
+				} catch (error) {
+					const partly = connector.env.some((name) => !!(env as unknown as Record<string, unknown>)[name]);
+					return { status: partly ? "invalid" : "missing", message: error instanceof Error ? error.message : "Not configured" };
+				}
+			},
+		});
+	}
 }
 
 /** Runs every check once, each with its own time limit; a throwing or slow check says so instead of stopping the rest. */

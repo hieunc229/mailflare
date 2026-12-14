@@ -48,24 +48,45 @@ const stringList = (value, what) => {
 /** The GitHub account that holds the plugins `mailflare.config.json` names without an owner. */
 export const PLUGIN_ORGANIZATION = "coworkinc";
 
+/** Official plugins live in `plugin-<id>` of the main organization; others name theirs `coworkinc-<id>` by convention. */
+export const OFFICIAL_REPOSITORY_PREFIX = "plugin-";
+export const COMMUNITY_REPOSITORY_PREFIX = "coworkinc-";
+
+/**
+ * The plugins every build downloads (the list picks which are built), and the version used for a name listed without one (the first shape
+ * of the file).  Change a version here with each plugin release
+ * this Mailflare should ship.
+ */
+export const DEFAULT_PLUGINS = Object.fromEntries([
+	"app-booking", "app-calendar", "app-calls", "app-contacts", "app-drive", "app-email", "app-launcher", "calls-cloudflare", "calls-jitsi",
+	"db-d1", "db-libsql", "db-mysql", "db-neon", "db-pglite", "db-planetscale", "db-postgres", "db-postgres-js",
+	"email-cloudflare", "email-imap", "email-resend", "email-ses", "email-smtp", "storage-r2", "tracking",
+].map((id) => [id, "1.0.0"]));
+
 const PLUGIN_KEY = /^(?:([\w.-]+)\/)?([a-z0-9][a-z0-9-]*)$/;
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 
 /**
- * One entry of `plugins`: `"<name>": "<version>"` is the repository `<name>` of the main organization,
- * `"<owner>/<name>": "<version>"` is the repository `<name>` of that GitHub account. The plugin id is `<name>`.
+ * One entry of `plugins`: `"<id>": "<version>"` is the repository `plugin-<id>` of the main organization,
+ * `"<owner>/<name>": "<version>"` is the repository `<name>` of that GitHub account, whose plugin id is `<name>`
+ * without the conventional `coworkinc-`.
  */
 export function listEntry(key, version, organization = PLUGIN_ORGANIZATION) {
 	const match = PLUGIN_KEY.exec(key);
 	if (!match) throw new Error(`plugins: "${key}" is not a plugin name (use name or owner/name)`);
 	if (typeof version !== "string" || !EXACT_VERSION.test(version)) throw new Error(`plugins.${key} must be one exact version such as 1.2.3`);
-	return { key, id: match[2], owner: match[1] ?? null, repo: `${match[1] ?? organization}/${match[2]}`, version };
+	const [, owner = null, name] = match;
+	const prefix = !owner || owner === organization ? OFFICIAL_REPOSITORY_PREFIX : COMMUNITY_REPOSITORY_PREFIX;
+	const id = owner && name.startsWith(prefix) ? name.slice(prefix.length) : name;
+	return { key, id, owner, repo: owner ? key : officialRepository(name, organization), version };
 }
+
+export const officialRepository = (id, organization = PLUGIN_ORGANIZATION) => `${organization}/${OFFICIAL_REPOSITORY_PREFIX}${id}`;
 
 /**
  * `mailflare.config.json`: `{ "plugins": { "<name>": "1.2.3" } }`, each plugin at one exact version (empty or
- * missing: every plugin Mailflare ships, at the version it ships). Returns the plugin ids (`plugins`) and the entries.
- * The first shape, a list of ids without versions, is still read: each plugin at the version Mailflare ships.
+ * missing: the plugins of `DEFAULT_PLUGINS`). Returns the plugin ids (`plugins`) and the entries.
+ * The first shape, a list of ids without versions, is still read: each plugin at its default version.
  */
 export function parseListFile(text, organization = PLUGIN_ORGANIZATION) {
 	const data = JSON.parse(text);
@@ -87,21 +108,24 @@ export function parseListFile(text, organization = PLUGIN_ORGANIZATION) {
 }
 
 /**
- * Which plugins the build downloads: every listed plugin Mailflare does not ship in `packages/`. A shipped plugin is
- * used from `packages/`, so the list must name it at the shipped version and without an owner: two copies of one
- * plugin cannot be installed side by side. `bundled` maps the shipped plugin ids to their versions.
+ * Which plugins the build downloads: the default ones and every other listed plugin; a listed version wins over the
+ * default one. A plugin that is your own checkout in `packages/` (`local`: ids to versions) is not downloaded, so the list
+ * must name it at the checkout's version and without an owner: two copies of one plugin cannot be installed side by side.
  */
-export function pluginDownloads(entries, bundled) {
+export function pluginDownloads(entries, local, defaults = DEFAULT_PLUGINS, organization = PLUGIN_ORGANIZATION) {
 	const downloads = {};
-	for (const entry of entries) {
-		if (!entry.version) continue;
-		const shipped = bundled.get(entry.id);
-		if (shipped !== undefined) {
-			if (entry.owner) throw new Error(`mailflare.config.json takes ${entry.id} from ${entry.repo}, but this Mailflare already has ${entry.id} built in; list it as "${entry.id}"`);
-			if (shipped !== entry.version) throw new Error(`mailflare.config.json asks for ${entry.id} ${entry.version}, but this Mailflare has ${entry.id} ${shipped} built in; set it to "${shipped}", or update Mailflare to a release that has ${entry.version}`);
+	// Every default plugin is downloaded too, so one the list leaves out can still be installed; the list picks what is built.
+	const named = new Set(entries.map((entry) => entry.id));
+	const listed = [...entries, ...Object.entries(defaults).filter(([id]) => !named.has(id)).map(([id, version]) => listEntry(id, version, organization))];
+	for (const entry of listed) {
+		const checkout = local.get(entry.id);
+		if (checkout !== undefined) {
+			if (entry.owner) throw new Error(`mailflare.config.json takes ${entry.id} from ${entry.repo}, but packages/plugin-${entry.id} is your own checkout; list it as "${entry.id}"`);
+			if (entry.version && checkout !== entry.version) throw new Error(`mailflare.config.json asks for ${entry.id} ${entry.version}, but your checkout in packages/plugin-${entry.id} is ${checkout}; set it to "${checkout}", or check out ${entry.version} there`);
 			continue;
 		}
-		downloads[entry.id] = { repo: entry.repo, version: entry.version };
+		const version = entry.version ?? defaults[entry.id];
+		if (version) downloads[entry.id] = { repo: entry.repo ?? officialRepository(entry.id, organization), version };
 	}
 	return downloads;
 }

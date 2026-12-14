@@ -1,6 +1,7 @@
 {
 	"entry": "app-launcher",
 	"plugins": {
+		"email-client": "1.0.0",
 		"app-launcher": "1.0.0",
 		"app-booking": "1.0.0",
 		"app-calendar": "1.0.0",

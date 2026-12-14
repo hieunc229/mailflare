@@ -1,0 +1,16 @@
+{
+	"name": "@mailflare/plugin-sdk",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./index.ts",
+		"./ui": "./ui.ts",
+		"./mail": "./mail.ts",
+		"./mime": "./mime.ts",
+		"./platform": "./platform.ts",
+		"./aws": "./aws.ts",
+		"./video": "./video.ts",
+		"./host/*": "./host/*.ts"
+	}
+}

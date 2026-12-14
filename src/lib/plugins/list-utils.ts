@@ -39,13 +39,18 @@ export function removalBlocker(id: string, available: CatalogPlugin[], usage: Ma
 /** The main organization, for a catalog written before it carried one. Same as `PLUGIN_ORGANIZATION` in scripts/resolve-plugins-utils.mjs. */
 export const PLUGIN_ORGANIZATION = "coworkinc";
 
-/** The plugin id of a `plugins` key: `name` or `owner/name`. */
-export const listKeyId = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
+/** The plugin id of a `plugins` key: `<id>`, or `<owner>/<name>` without the repository's conventional prefix. */
+export function listKeyId(key: string): string {
+	const slash = key.lastIndexOf("/");
+	if (slash < 0) return key;
+	return key.slice(slash + 1).replace(key.slice(0, slash) === PLUGIN_ORGANIZATION ? /^plugin-/ : /^coworkinc-/, "");
+}
 
 /** How the list names a plugin: its id when it lives in the main organization (or nowhere yet), else `owner/id`. */
 export function listKey(plugin: Pick<CatalogPlugin, "id" | "repository">, organization: string): string {
 	const owner = plugin.repository?.split("/")[0];
-	return owner && owner !== organization && plugin.repository === `${owner}/${plugin.id}` ? `${owner}/${plugin.id}` : plugin.id;
+	if (!owner || owner === organization) return plugin.id;
+	return listKeyId(plugin.repository as string) === plugin.id ? (plugin.repository as string) : plugin.id;
 }
 
 /**

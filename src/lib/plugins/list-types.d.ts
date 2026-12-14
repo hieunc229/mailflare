@@ -83,6 +83,8 @@ export type PluginOverview = {
 	sync: PluginSyncStatus;
 	plugins: (CatalogPlugin & {
 		inBuild: boolean;
+		/** Settings this plugin still lacks; empty when nothing is known to be missing. */
+		missing: string[];
 		enabled: boolean;
 		used: boolean;
 		usedBecause: string | null;

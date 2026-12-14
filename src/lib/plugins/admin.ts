@@ -5,7 +5,8 @@ import { migrationDialect } from "./dialect";
 import { buildPlugins, runLifecycleHook } from "./host";
 import { dataCleanupBlocker } from "./data";
 import { applyPluginMigrations } from "./migrations";
-import { getPluginStates, isEnabledIn, savePluginState } from "./state";
+import { getMissingSettings } from "./missing";
+import { configErrorOf, getPluginStates, isEnabledIn, savePluginState } from "./state";
 import type { PluginOverview, PluginUsage } from "./list-types";
 import { removalBlocker, wantedPlugins } from "./list-utils";
 import { createRateLimiter } from "./routes-utils";
@@ -19,6 +20,7 @@ export async function getPluginOverview(env: CloudflareEnv): Promise<PluginOverv
 	const wanted = wantedPlugins(catalog.available, usage, await pluginChoices(env));
 	const built = new Map(buildPlugins().map((plugin) => [plugin.id, plugin]));
 	const cleanup = new Map(await Promise.all(catalog.available.filter((plugin) => plugin.tables?.length).map(async (plugin): Promise<[string, string | null]> => [plugin.id, await dataCleanupBlocker(env, plugin)])));
+	const missing = await getMissingSettings(env);
 	return {
 		buildId: catalog.buildId,
 		sync: await getSyncStatus(env),
@@ -29,6 +31,7 @@ export async function getPluginOverview(env: CloudflareEnv): Promise<PluginOverv
 			return {
 				...plugin,
 				inBuild,
+				missing: missing.get(plugin.id) ?? [],
 				enabled: inBuild && isEnabledIn(states, plugin.id),
 				used: usage.get(plugin.id)?.used ?? false,
 				usedBecause: usage.get(plugin.id)?.reason ?? null,
@@ -79,6 +82,8 @@ export async function setPluginEnabled(env: CloudflareEnv, actor: { userId: stri
 	} else {
 		const missing = entry.requires.find((required) => !isOn(required));
 		if (missing) throw new PluginChangeError(`Turn on ${catalog.available.find((other) => other.id === missing)?.name ?? missing} first`, 409);
+		const incomplete = configErrorOf(env, id);
+		if (incomplete) throw new PluginChangeError(incomplete, 409);
 	}
 	if (isOn(id) === enabled) return;
 	// The disable hook runs while the plugin is still on; the enable hook once it is.

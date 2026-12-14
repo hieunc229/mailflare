@@ -14,7 +14,7 @@ await build({
 		bus: join(root, "src/lib/plugins/bus-utils.ts"),
 		context: join(root, "src/lib/plugins/context-utils.ts"),
 		routes: join(root, "src/lib/plugins/routes-utils.ts"),
-		sdk: join(root, "packages/plugin-sdk/src/index.ts"),
+		sdk: join(root, "src/plugins/sdk/index.ts"),
 	},
 	outdir: outDir,
 	outExtension: { ".js": ".mjs" },
