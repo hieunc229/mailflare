@@ -1,15 +1,15 @@
 export const SETTINGS_PARAM = "settings";
 
-const SECTIONS = ["appearance", "inbox", "account", "security", "api-keys", "app-passwords", "mcp-credentials", "rules", "mailboxes", "import", "export"] as const;
+const SECTIONS = ["appearance", "inbox", "account", "security", "api-keys", "app-passwords", "mcp-credentials", "rules", "mailboxes", "import", "export", "plugins"] as const;
 const ALIASES: Record<string, SettingsSection> = { "auto-reply": "inbox", "import-export": "import" };
 
 export type SettingsSection = (typeof SECTIONS)[number];
 
 /** Reads a `?settings=` value such as `inbox` or `mailboxes/<id>`. Unknown values open Appearance. */
-export function parseSettingsParam(value: string): { section: SettingsSection; mailboxId?: string } {
+export function parseSettingsParam(value: string): { section: SettingsSection; mailboxId?: string; pluginId?: string } {
 	const [name = "", id] = value.split("/").filter(Boolean);
 	const section = SECTIONS.find((item) => item === name) ?? ALIASES[name] ?? "appearance";
-	return { section, mailboxId: section === "mailboxes" ? id : undefined };
+	return { section, mailboxId: section === "mailboxes" ? id : undefined, pluginId: section === "plugins" ? id : undefined };
 }
 
 /** The current page's URL with the settings modal opened on `value`, or closed when it is null. */

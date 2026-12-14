@@ -1,4 +1,6 @@
 import { isNewerVersion } from "./releases-utils";
+import { getDb } from "@/db";
+import { listAccessibleMailboxes } from "@/lib/mailboxes/access";
 import type { DecorateListEvent, HookName, PluginDefinition } from "@mailflare/plugin-sdk";
 import { plugins } from "@/plugins/generated";
 import { pluginsForHook, runHook, type HookRunOptions } from "./bus-utils";
@@ -77,6 +79,29 @@ export async function decorateMessageList(env: CloudflareEnv, event: DecorateLis
 		console.error("Plugin hooks failed on the message list", error);
 	}
 	return decorated;
+}
+
+/**
+ * The mailboxes a view over all inboxes loads. Plugins only narrow the list; an empty or failed answer keeps it,
+ * so a list never falls back to a wider query.
+ */
+export async function scopeUnifiedMailboxes(env: CloudflareEnv, user: Parameters<typeof listAccessibleMailboxes>[1], mailboxIds: string[]): Promise<string[]> {
+	try {
+		if (mailboxIds.length < 2 || !(await listeners(env, "mail:unifiedScope")).length) return mailboxIds;
+		const accessible = await listAccessibleMailboxes(getDb(env), user);
+		const primaryMailboxId = accessible.find((mailbox) => mailbox.isPrimary)?.id ?? accessible[0]?.id ?? mailboxIds[0];
+		let scope = mailboxIds;
+		const outcomes = await run(env, "mail:unifiedScope", () => ({ userId: user.id, mailboxIds: [...mailboxIds], primaryMailboxId }));
+		for (const { result } of outcomes) {
+			if (!result) continue;
+			const narrowed = scope.filter((id) => result.mailboxIds.includes(id));
+			if (narrowed.length) scope = narrowed;
+		}
+		return scope;
+	} catch (error) {
+		console.error("Plugin hooks failed on the mailbox scope", error);
+		return mailboxIds;
+	}
 }
 
 export async function runPluginCron(env: CloudflareEnv, now: Date, schedule: "frequent" | "daily"): Promise<void> {

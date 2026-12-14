@@ -60,7 +60,7 @@ export const COMMUNITY_REPOSITORY_PREFIX = "coworkinc-";
 export const DEFAULT_PLUGINS = Object.fromEntries([
 	"app-booking", "app-calendar", "app-calls", "app-contacts", "app-drive", "app-email", "app-launcher", "calls-cloudflare", "calls-jitsi",
 	"db-d1", "db-libsql", "db-mysql", "db-neon", "db-pglite", "db-planetscale", "db-postgres", "db-postgres-js",
-	"email-cloudflare", "email-imap", "email-resend", "email-ses", "email-smtp", "storage-r2", "tracking",
+	"email-cloudflare", "email-imap", "email-resend", "email-ses", "email-smtp", "email-unified-inbox", "storage-r2", "tracking",
 ].map((id) => [id, "1.0.0"]));
 
 const PLUGIN_KEY = /^(?:([\w.-]+)\/)?([a-z0-9][a-z0-9-]*)$/;

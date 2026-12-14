@@ -110,6 +110,8 @@ export type HookEvents = {
 	"message:afterReceive": { event: { messageId: string; mailboxId: string }; result: void };
 	/** Extra fields per message id; core files them under `message.plugins[pluginId]`. */
 	"messages:decorateList": { event: DecorateListEvent; result: Record<string, Record<string, unknown>> | void };
+	/** Which mailboxes a view over all inboxes loads. May only narrow `mailboxIds`. */
+	"mail:unifiedScope": { event: { userId: string; mailboxIds: string[]; primaryMailboxId: string }; result: { mailboxIds: string[] } | void };
 	cron: { event: { now: Date; schedule: "frequent" | "daily" }; result: void };
 	"queue:job": { event: { job: string; payload: unknown }; result: void };
 	"plugin:install": { event: Record<string, never>; result: void };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Check, ChevronDown, UsersRound } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox, type MailboxOption } from "@/components/mailbox-provider";
@@ -8,7 +8,6 @@ import { ProgressiveAvatarImage } from "@/components/progressive-avatar-image";
 import { getAccountInitial, getMailboxAddress, getMailboxName } from "@/components/mailbox-selector-utils";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/design-system";
 import { getAvatarColorStyle } from "@/lib/avatar-colors";
-import { cn } from "@/lib/utils";
 
 function InboxAvatar({ mailbox }: { mailbox: MailboxOption }) {
 	const name = getMailboxName(mailbox);
@@ -36,12 +35,12 @@ function InboxAvatar({ mailbox }: { mailbox: MailboxOption }) {
 	);
 }
 
-function InboxLabel({ mailbox, textClassName }: { mailbox: MailboxOption; textClassName?: string }) {
+function InboxLabel({ mailbox }: { mailbox: MailboxOption }) {
 	const { t } = useLanguage();
 	return (
 		<>
 			<InboxAvatar mailbox={mailbox} />
-			<div className={cn("min-w-0 flex-1 text-left", textClassName)}>
+			<div className="min-w-0 flex-1 text-left">
 				<div className="flex items-center gap-1.5">
 					<p className="truncate text-sm font-semibold leading-4 text-fg">{getMailboxName(mailbox)}</p>
 					{mailbox.type === "shared" && (
@@ -61,18 +60,23 @@ export function InboxSwitcher() {
 	const { t } = useLanguage();
 	const { selectedMailbox, setSelectedMailbox, mailboxes } = useSelectedMailbox();
 
+	// Settings are about one inbox; with all inboxes shown, start at the primary one.
+	useEffect(() => {
+		const primary = mailboxes.find((mailbox) => mailbox.isPrimary) ?? mailboxes[0];
+		if (!selectedMailbox && primary) setSelectedMailbox(primary);
+	}, [mailboxes, selectedMailbox, setSelectedMailbox]);
+
 	if (!selectedMailbox) return null;
 
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				{/* Only the avatar until hovered, focused or open; then it grows leftwards over the page. */}
-				<Button type="button" variant="outline" aria-label={t("settings.account.switchInbox")} className="group absolute right-0 top-0 h-10 w-max max-w-45 flex-row-reverse gap-2 rounded-full border-transparent bg-transparent px-1 hover:border-neutral-200 hover:bg-white hover:shadow-md focus-visible:border-neutral-200 focus-visible:bg-white data-[state=open]:border-neutral-200 data-[state=open]:bg-white data-[state=open]:shadow-md">
-					<InboxLabel mailbox={selectedMailbox} textClassName="hidden group-hover:block group-focus-visible:block group-data-[state=open]:block" />
-					<ChevronDown className="ml-1 hidden h-4 w-4 shrink-0 text-fg-muted group-hover:block group-focus-visible:block group-data-[state=open]:block" />
+				<Button type="button" variant="outline" aria-label={t("settings.account.switchInbox")} className="h-auto w-full justify-start gap-2 rounded-xl px-2 py-2">
+					<InboxLabel mailbox={selectedMailbox} />
+					<ChevronDown className="h-4 w-4 shrink-0 text-fg-muted" />
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent variant="raised" className="w-72">
+			<DropdownMenuContent variant="raised" side="top" align="start" className="w-72">
 				{mailboxes.map((mailbox) => (
 					<DropdownMenuItem key={mailbox.id} onSelect={() => setSelectedMailbox(mailbox)} aria-current={mailbox.id === selectedMailbox.id}>
 						<InboxLabel mailbox={mailbox} />

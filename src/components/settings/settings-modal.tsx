@@ -26,6 +26,7 @@ const LOADERS: Record<SettingsSection, () => Promise<{ default: ComponentType }>
 	"mailboxes": () => import("@/app/(admin)/mailboxes/page"),
 	"import": () => import("@/app/(settings)/settings/import/page"),
 	"export": () => import("@/app/(settings)/settings/export/page"),
+	"plugins": () => import("@/app/(settings)/settings/plugins/page"),
 };
 const loadMailboxPage = () => import("@/app/(admin)/mailboxes/[id]/page");
 
@@ -48,7 +49,7 @@ export function SettingsModal({ hideButton = false }: { hideButton?: boolean }) 
 	const search = searchParams.toString();
 	const value = searchParams.get(SETTINGS_PARAM);
 	const open = value !== null;
-	const { section, mailboxId } = parseSettingsParam(value ?? "");
+	const { section, mailboxId, pluginId } = parseSettingsParam(value ?? "");
 	const Page = PAGES[section];
 	const label = t("account.settings");
 	const { selectedMailbox } = useSelectedMailbox();
@@ -76,15 +77,12 @@ export function SettingsModal({ hideButton = false }: { hideButton?: boolean }) 
 		<>
 			{!hideButton && <ToolbarButton label={label} icon={<Settings className="h-5 w-5" />} className={headerButtonClass} onClick={() => router.push(getSettingsHref(pathname, search, "appearance"), { scroll: false })} aria-haspopup="dialog" aria-expanded={open} />}
 			<Dialog open={open} onOpenChange={(next) => { if (next) return; setQuery(""); router.replace(getSettingsHref(pathname, search, null), { scroll: false }); }}>
-				<DialogContent aria-describedby={undefined} className="flex h-5/6 w-11/12 max-w-5xl flex-col overflow-hidden bg-surface p-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]" closeClassName="max-md:top-[calc(env(safe-area-inset-top)+1rem)]">
+				<DialogContent aria-describedby={undefined} className="flex h-5/6 w-11/12 max-w-5xl flex-col overflow-hidden bg-surface p-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]" closeClassName="z-20 max-md:top-[calc(env(safe-area-inset-top)+1rem)]">
 					<DialogTitle className="sr-only">{label}</DialogTitle>
 					<div className="flex min-h-0 flex-1 flex-col md:flex-row">
-						<SettingsNav section={section} getHref={(next) => getSettingsHref(pathname, search, next)} query={query} onQueryChange={setQuery} mobileAccount={<InboxSwitcher />} />
+						<SettingsNav section={pluginId ? `plugins/${pluginId}` : section} getHref={(next) => getSettingsHref(pathname, search, next)} query={query} onQueryChange={setQuery} account={<InboxSwitcher />} />
 						<div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-							<div className="absolute right-14 top-4 z-20 h-10 w-10 max-md:hidden">
-								<InboxSwitcher />
-							</div>
-							<div key={`${value}:${selectedMailbox?.id}`} ref={setContent} data-settings-content="" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 md:pl-6 md:pr-14">
+							<div key={`${value}:${selectedMailbox?.id}`} ref={setContent} data-settings-content="" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 md:px-6">
 								<div className="mx-auto w-full max-w-3xl">
 									<SettingsModalContext.Provider value={{ mailboxesBase: getSettingsHref(pathname, search, "mailboxes"), mailboxId }}>
 										<Suspense fallback={null}>{mailboxId ? <MailboxPage /> : <Page />}</Suspense>
