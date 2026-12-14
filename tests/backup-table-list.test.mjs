@@ -63,8 +63,8 @@ const { migrations } = JSON.parse(readFileSync(bundlePath, "utf8"));
 const db = new Database(":memory:");
 db.pragma("foreign_keys = OFF");
 for (const migration of migrations) for (const statement of migration.statements) db.exec(statement);
-// Tables an app creates in a numbered file of its own (Booking's `bookings`) exist once its migrations ran.
-for (const [, directory] of [...pluginDirectories(root)].filter(([id]) => id.startsWith("app-")).sort()) {
+// Tables a plugin creates in a numbered file of its own (Booking's `bookings`, outside email accounts) exist once its migrations ran.
+for (const [, directory] of [...pluginDirectories(root)].sort()) {
 	const folder = join(directory, "migrations", "sqlite");
 	if (existsSync(folder)) for (const file of readdirSync(folder).filter((entry) => entry.endsWith(".sql") && !entry.startsWith("0000_")).sort()) for (const statement of readFileSync(join(folder, file), "utf8").split("--> statement-breakpoint")) db.exec(statement);
 }

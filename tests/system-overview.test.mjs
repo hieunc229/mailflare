@@ -17,7 +17,7 @@ await build({
 	format: "esm",
 	target: "node22",
 	logLevel: "silent",
-	external: ["@/*"],
+	alias: { "@": join(root, "src") },
 	plugins: [{ name: "stub-storage", setup: (b) => b.onResolve({ filter: /^@\/lib\/plugins\/storage$/ }, () => ({ path: "stub", namespace: "stub" })) }, { name: "stub-load", setup: (b) => b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const createPluginStorage = () => ({});", loader: "js" })) }],
 });
 const load = (name) => import(pathToFileURL(join(outDir, `${name}.mjs`)).href);

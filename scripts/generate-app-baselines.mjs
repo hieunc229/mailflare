@@ -177,6 +177,8 @@ export function generateAll() {
 	assertNothingLost(mysql.unknown, "mysql", apps);
 	const files = new Map();
 	for (const app of apps) {
+		// A plugin that creates all its tables in numbered files has nothing in the core history to copy.
+		if (!app.baselineTables.length) continue;
 		for (const [folder, statements] of [["sqlite", sqlite.get(app.id)], ["pg", pg.out.get(app.id)], ["mysql", mysql.out.get(app.id)]]) {
 			files.set(join(app.dir, "migrations", folder, "0000_baseline.sql"), `${HEADER}\n${statements.join(`\n${BREAK}\n`)}\n`);
 		}

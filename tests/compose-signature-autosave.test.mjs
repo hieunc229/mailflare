@@ -21,14 +21,19 @@ for (const key of ["window", "document", "DOMParser", "HTMLElement", "Element", 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const mock = new Map([
-  ["next/navigation", `export function useRouter() { return { push() {}, replace() {} }; }`],
+  ["next/link", `import React from "react";
+export default function Link({children, prefetch, ...props}) { return React.createElement("a", props, children); }`],
+  ["next/navigation", `export function useRouter() { return { push() {}, replace() {} }; }
+export function usePathname() { return "/"; }`],
   ["@/components/language-provider", `export function useLanguage() { return { t(key) { return key; } }; }`],
   ["@/components/mailbox-provider", `export function useSelectedMailbox() { return globalThis.__signatureTestMailboxes; }`],
   ["@/components/compose/compose-context", `export function useCompose() { return { showNotice() {} }; }`],
   ["@/lib/auth/client", `export const AUTH_SESSION_CHANGED_EVENT = "auth-session-changed";
 export function authFetch(...args) { return globalThis.__signatureTestFetch(...args); }
-export function getAuthHeaders(headers) { return new Headers(headers); }`],
-  ["@/lib/messages/detail-cache", `export function clearMessageDetailCache() {}`],
+export function getAuthHeaders(headers) { return new Headers(headers); }
+export function getClientSessionToken() { return ""; }`],
+  ["@/lib/messages/detail-cache", `export function clearMessageDetailCache() {}
+export function patchCachedMessage() {}`],
   ["@/components/compose/utils", `
 export async function fetchDraft() { throw new Error("No draft to load in this test"); }
 export function formatAttachmentSize(bytes) { return String(bytes); }
@@ -56,6 +61,7 @@ export const Input = React.forwardRef(function Input({size,variant,containerClas
 export function Label({children,...props}){return React.createElement("label",props,children);}
 export function Select({children,containerClassName,...props}){return React.createElement("select",props,children);}
 export function Tooltip({children}){return children;}
+export async function confirmDestructive(){return false;}
 `;
 
 await build({
