@@ -3366,6 +3366,7 @@
 	"system.doesNotFit": "Does not fit",
 	"system.upgrade": "Upgrade",
 	"system.downgrade": "Go back",
+	"system.olderVersions": "Show older versions",
 	"system.releaseTitle": "{name} {version}",
 	"system.releaseChoose": "What should happen with {name} {version}?",
 	"system.app.settings": "Settings",

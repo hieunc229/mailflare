@@ -56,3 +56,11 @@ export function updateStatus(item: Pick<CatalogPlugin, "id" | "version">, upstre
 	}
 	return { available: upstream.version, after };
 }
+
+/** A failed check keeps the last good answer: what could not be read now stays as it was. */
+export function keepLastGood<T extends { systemVersion: string | null; items: UpstreamItem[] }>(fresh: T, previous: T | null, ids: string[]): T {
+	if (!previous) return fresh;
+	const read = new Set(fresh.items.map((item) => item.id));
+	const kept = previous.items.filter((item) => !read.has(item.id) && ids.includes(item.id));
+	return { ...fresh, systemVersion: fresh.systemVersion ?? previous.systemVersion, items: [...fresh.items, ...kept] };
+}

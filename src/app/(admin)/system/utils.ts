@@ -27,3 +27,9 @@ export async function chooseRelease(input: { id: string; version: string; decisi
 	if (!response.ok) throw requestError((await response.json().catch(() => ({}))) as { error?: unknown }, `HTTP ${response.status}`);
 	return (await response.json()) as ReleaseResult;
 }
+
+/** Reads a plugin's older releases, so the page can offer to go back. */
+export async function loadOlderReleases(id: string): Promise<void> {
+	const response = await fetch("/api/admin/system/releases", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+	if (!response.ok) throw requestError((await response.json().catch(() => ({}))) as { error?: unknown }, `HTTP ${response.status}`);
+}

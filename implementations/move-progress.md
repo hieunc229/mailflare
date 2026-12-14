@@ -23,7 +23,7 @@ Plan: [move.md](move.md). Read this file first, then continue from "Next". Updat
 - Later, not now: npm support, official packages under `@coworkinc/`.
 - Public repositories. Copy, remove from `packages/`, test. Do not commit the Mailflare changes yet.
 
-## Status: move done and committed (`baf94cf1`), not pushed
+## Status: move done, committed and pushed
 
 - 24 public repositories with release `v1.0.0`. `plugin-sdk` is part of Mailflare, in `src/plugins/sdk` (owner, 2026-12-14).
 - Plugins download into `packages/plugin-<id>` (gitignored; owner, 2026-12-14) on every `npm run db:bundle`, then get linked into `node_modules`. `packages/` is not an npm workspace, so the lock file never lists a plugin.
@@ -40,29 +40,49 @@ then raise its version in `DEFAULT_PLUGINS` and `mailflare.config.json`.
 
 ## Left to do
 
-- Push local `main` when the owner says so.
-- Not tested: Docker build, a real Cloudflare or Vercel deploy, opening the running app.
-- Until the plugin list exists, update checks can hit GitHub's limit of about 60 requests an hour and show "could not be read". Nothing else is affected.
+- Not tested: Docker build, a real Cloudflare or Vercel deploy, opening the running app. (Vercel build alone passed; see "Leftover items".)
 
 ## Repository move
 
 - Done: transferred to `coworkinc/mailflare`; local `origin` points there.
-- Done, not committed: repository links, workflow guards and the Docker image address (move.md steps 4-6); website links `mailflare.co` to `cowork.inc`.
+- Done and pushed: repository links, workflow guards and the Docker image address (move.md steps 4-6); website links `mailflare.co` to `cowork.inc`.
 - Decided (owner, 2026-12-14): no images to `ghcr.io/hieunc229/mailflare` any more; only `ghcr.io/coworkinc/mailflare`. No token needed.
 - `ghcr.io/coworkinc/mailflare` has no image until the image workflow runs (next release, or a manual run). Until then `docker-compose.image.yml` cannot pull. After the first run, check the package is public.
 - Later: reconnect Cloudflare's deploy, check Actions secrets, publish the next release.
 
+## Checked again (2026-12-14)
+
+- Done: GitHub `Checks` workflow switched back on; repository website set to `https://cowork.inc`; README link fixed in 24 plugin repositories.
+- `cowork.inc` mail: fixed 2026-12-14; delivery to `hello@cowork.inc` confirmed by the owner, and the live pricing page shows it.
+- Open: `www.cowork.inc` answers 404; `ghcr.io/coworkinc/mailflare:latest` appears only with the next release.
+- `packages/plugin-app-email` has a local commit not on GitHub and uncommitted changes; its README link there updates on the next pull.
+
 ## Open items before the repository transfer
 
-- [x] 2 type errors in `src/lib/email/send.ts` fixed (not committed). `npx tsc --noEmit` passes.
-- Skipped: GitHub token for release checks. Owner's plan instead (later): a repository that lists the plugins, used by Admin search, a landing page and update checks, read as one plain file instead of through the GitHub API.
-- [x] `docs/` and CLAUDE.md match the new layout (not committed).
+- [x] 2 type errors in `src/lib/email/send.ts` fixed. `npx tsc --noEmit` passes.
+- Skipped: GitHub token for release checks. Done instead: the plugin list, see "Leftover items". Admin search and a landing page can read the same file later.
+- [x] `docs/` and CLAUDE.md match the new layout.
+
+## Leftover items (2026-12-14)
+
+- [x] Code-style errors: all 6 fixed. `npm run lint` and `npx tsc --noEmit` pass.
+- Docker build: skipped, Docker Desktop was not running.
+- [x] Vercel build (`npm run build:vercel`, local only): passed. Nothing uploaded.
+- Not tried in the running app: the screens touched by the code-style fixes.
+- [x] Plugin list repository: [coworkinc/plugins](https://github.com/coworkinc/plugins) created (public, owner approved). `plugins.json` has 27 plugins; a GitHub Action rebuilds it hourly.
+- [x] Update checks read the list. `npm run lint` and `npx tsc --noEmit` pass. Tests not run.
+
+### Plugin list: follow-ups
+
+- Plugin page text comes from each plugin's README, which is still developer notes.
+- Plugins other than apps have no icon (`icon` is `null`), and Launcher has none.
+- Not seen yet: the hourly job saving a change on its own, and the new "Show older versions" button in the running app.
 
 ## Owner's tests (not run)
 
 - Docker: `docker build .` (or `docker compose up -d --build`).
 - Cloudflare: `npm run upload` (uploads a version without making it live), or `npm run deploy` (goes live).
-- Vercel: `npm run build:vercel`, then `npx vercel deploy` (preview deploy).
+- Vercel: `npx vercel deploy` (preview deploy). `npm run build:vercel` already passed.
 
 ## Repositories
 

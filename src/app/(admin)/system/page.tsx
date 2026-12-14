@@ -8,12 +8,14 @@ import { hasAppScreen } from "@/plugins/app-pages";
 import { Alert, Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, List, ListRow, PageHeader, SectionHeading, SkeletonRows } from "@/design-system";
 import { ConflictScreen } from "@/components/conflicts/conflict-screen";
 import type { SystemItem } from "@/lib/system/types";
-import { checkForUpdates, chooseRelease, fetchSystem, KIND_ORDER, STATUS_VARIANT, type ReleaseResult } from "./utils";
+import { checkForUpdates, chooseRelease, fetchSystem, loadOlderReleases, KIND_ORDER, STATUS_VARIANT, type ReleaseResult } from "./utils";
 
 type Choosing = { item: SystemItem; release: NonNullable<SystemItem["releases"]>["items"][number] };
 const RELEASE_STOPS = ["cancel", "stay", "restore-backup", "update-core-first", "update-dependency-first"];
 
-function ItemRow({ item, onChoose }: { item: SystemItem; onChoose: (choice: Choosing) => void }) {
+type ItemRowProps = { item: SystemItem; onChoose: (choice: Choosing) => void; onOlder: (id: string) => void; loadingOlder: string | null };
+
+function ItemRow({ item, onChoose, onOlder, loadingOlder }: ItemRowProps) {
 	const { t } = useLanguage();
 	const problems = item.checks.filter((check) => check.status !== "ok");
 	return (
@@ -43,6 +45,9 @@ function ItemRow({ item, onChoose }: { item: SystemItem; onChoose: (choice: Choo
 								<Button size="sm" variant="outline" onClick={() => onChoose({ item, release })}>{release.direction === "upgrade" ? t("system.upgrade") : t("system.downgrade")}</Button>
 							</div>
 						))}
+						{item.releases.olderAvailable && (
+							<Button size="sm" variant="outline" disabled={loadingOlder !== null} onClick={() => onOlder(item.id)}>{t("system.olderVersions")}</Button>
+						)}
 					</div>
 				)}
 			</div>
@@ -69,6 +74,8 @@ export default function SystemPage() {
 	const queryClient = useQueryClient();
 	const system = useQuery({ queryKey: ["admin-system"], queryFn: fetchSystem });
 	const refresh = useMutation({ mutationFn: checkForUpdates, onSuccess: (data) => queryClient.setQueryData(["admin-system"], data) });
+	const older = useMutation({ mutationFn: loadOlderReleases, onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-system"] }) });
+	const olderProps = { onOlder: older.mutate, loadingOlder: older.isPending ? older.variables : null };
 	const [choosing, setChoosing] = useState<Choosing | null>(null);
 	const [result, setResult] = useState<ReleaseResult | null>(null);
 	const [chooseError, setChooseError] = useState<string | null>(null);
@@ -77,7 +84,7 @@ export default function SystemPage() {
 		onSuccess: (data) => { setResult(data); setChoosing(null); },
 		onError: (cause: Error) => setChooseError(cause.message),
 	});
-	const error = chooseError ?? refresh.error?.message ?? (system.isError ? t("system.loadFailed") : null);
+	const error = chooseError ?? refresh.error?.message ?? older.error?.message ?? (system.isError ? t("system.loadFailed") : null);
 	const groups = KIND_ORDER.map((kind) => ({ kind, items: system.data?.items.filter((item) => item.kind === kind && item.inBuild) ?? [] })).filter((group) => group.items.length > 0);
 	const missing = system.data?.items.filter((item) => !item.inBuild) ?? [];
 
@@ -116,18 +123,18 @@ export default function SystemPage() {
 					<p className="text-xs text-fg-muted">{system.data.updatesCheckedAt ? t("system.checkedAt", { time: new Date(system.data.updatesCheckedAt).toLocaleString() }) : t("system.neverChecked")}</p>
 					<section className="space-y-2">
 						<SectionHeading level={2} title={t("system.group.system")} />
-						<List><ItemRow item={system.data.system} onChoose={setChoosing} /></List>
+						<List><ItemRow item={system.data.system} onChoose={setChoosing} {...olderProps} /></List>
 					</section>
 					{groups.map((group) => (
 						<section key={group.kind} className="space-y-2">
 							<SectionHeading level={2} title={t(`system.group.${group.kind}`)} />
-							<List>{group.items.map((item) => <ItemRow key={item.id} item={item} onChoose={setChoosing} />)}</List>
+							<List>{group.items.map((item) => <ItemRow key={item.id} item={item} onChoose={setChoosing} {...olderProps} />)}</List>
 						</section>
 					))}
 					{missing.length > 0 && (
 						<section className="space-y-2">
 							<SectionHeading level={2} title={t("system.group.available")} />
-							<List>{missing.map((item) => <ItemRow key={item.id} item={item} onChoose={setChoosing} />)}</List>
+							<List>{missing.map((item) => <ItemRow key={item.id} item={item} onChoose={setChoosing} {...olderProps} />)}</List>
 						</section>
 					)}
 				</>

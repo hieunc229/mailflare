@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { confirmDestructive } from "@/components/ui/confirm-dialog";
 import { useLanguage } from "@/components/language-provider";
-import { Button } from "@/components/ui/button";
+import { Button, confirmDestructive } from "@/design-system";
 import { postJson, requestJson } from "./api";
 import CredentialRow from "./CredentialRow";
 import { useSetupSnapshot } from "./setup-snapshot-context";
+import { rememberResendKey } from "./setup-seed-utils";
 
 type Props = {
 	configured: boolean | null;
@@ -27,7 +27,7 @@ export default function ResendKeyRow({ configured, onChanged, onError, onLoaded 
 	const editing = !!apiKey.trim();
 
 	useEffect(() => {
-		if (saved && configured !== null) saved.resendKey.configured = configured;
+		if (saved && configured !== null) rememberResendKey(saved, configured);
 	}, [saved, configured]);
 
 	useEffect(() => {

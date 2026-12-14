@@ -17,6 +17,7 @@ async function releasesOf(plugin: (typeof catalog.available)[number], snapshot: 
 		repository: plugin.repository as string,
 		checkedAt: snapshot?.checkedAt ?? null,
 		error: saved?.error ?? null,
+		olderAvailable: saved?.fromList ?? false,
 		items: (saved?.releases ?? []).map((release) => ({ ...assessRelease({ release, installed: plugin, appliedMigration: applied, all: catalog.available, coreVersion: catalog.coreVersion, sdkVersion: SDK_VERSION }), publishedAt: release.publishedAt })),
 	};
 }

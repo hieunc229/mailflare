@@ -21,10 +21,14 @@ export default function EnvProviderStatus({ url, hint, onStatus }: Props) {
 	const [check, setCheck] = useState<Check | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [recheck, setRecheck] = useState({ count: 0, fresh: false });
+	const [checkedUrl, setCheckedUrl] = useState(url);
+	if (checkedUrl !== url) {
+		setCheckedUrl(url);
+		setLoading(true);
+	}
 
 	useEffect(() => {
 		let active = true;
-		setLoading(true);
 		requestJson<Check>(recheck.fresh ? `${url}${url.includes("?") ? "&" : "?"}recheck=true` : url, "GET")
 			.then((data) => { if (active) setCheck(data); })
 			.catch((error) => { if (active) setCheck({ ok: false, error: error instanceof Error ? error.message : t("domains.providerUnreachable") }); })
@@ -34,7 +38,10 @@ export default function EnvProviderStatus({ url, hint, onStatus }: Props) {
 
 	useEffect(() => { if (!loading) onStatus?.(check ? check.ok : null); }, [loading, check, onStatus]);
 
-	const run = useCallback(() => setRecheck((value) => ({ count: value.count + 1, fresh: true })), []);
+	const run = useCallback(() => {
+		setLoading(true);
+		setRecheck((value) => ({ count: value.count + 1, fresh: true }));
+	}, []);
 
 	return (
 		<div className="space-y-3">

@@ -323,6 +323,32 @@ export function ComposeForm({
 		return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, dropUnsavedWork);
 	}, []);
 
+	async function uploadAttachmentsToDraft(targetDraftId: string, files: ComposeAttachment[]) {
+		const pending = files.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
+		setUploadErrors((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !pending.some((attachment) => attachment.id === id))));
+		try {
+			for (const attachment of pending) {
+				setUploadProgress((current) => ({ ...current, [attachment.id]: 0 }));
+				// The stored type is what the file really is, not what its name claims.
+				const detected = detectedTypes[attachment.id] ?? await sniffMimeType(attachment.file);
+				const upload = detected === attachment.file.type ? attachment.file : new File([attachment.file], attachment.file.name, { type: detected });
+				const stored = await uploadDraftAttachmentFiles(targetDraftId, [upload], attachmentPolicy.multipartThresholdBytes, (_file, percent) => setUploadProgress((current) => ({ ...current, [attachment.id]: percent })));
+				uploadedFiles.current.add(attachment.file);
+				setStoredAttachments((current) => [...current, ...stored]);
+				setAttachments((current) => current.filter((item) => item.file !== attachment.file));
+				setUploadProgress(({ [attachment.id]: _done, ...rest }) => rest);
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : t("compose.error.draftAttachments");
+			setUploadErrors((current) => ({ ...current, ...Object.fromEntries(pending.filter((attachment) => !uploadedFiles.current.has(attachment.file)).map((attachment) => [attachment.id, message])) }));
+			setUploadProgress((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !pending.some((attachment) => attachment.id === id))));
+			for (const attachment of pending) {
+				if (!uploadedFiles.current.has(attachment.file)) rejectedFiles.current.add(attachment.file);
+			}
+			throw error;
+		}
+	}
+
 	useEffect(() => {
 		pendingSave.current = null;
 		const bodyContent = htmlToPlainText(html).trim();
@@ -744,32 +770,6 @@ export function ComposeForm({
 			return;
 		}
 		setStoredAttachments((current) => current.filter((item) => item.id !== attachmentId));
-	}
-
-	async function uploadAttachmentsToDraft(targetDraftId: string, files: ComposeAttachment[]) {
-		const pending = files.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
-		setUploadErrors((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !pending.some((attachment) => attachment.id === id))));
-		try {
-			for (const attachment of pending) {
-				setUploadProgress((current) => ({ ...current, [attachment.id]: 0 }));
-				// The stored type is what the file really is, not what its name claims.
-				const detected = detectedTypes[attachment.id] ?? await sniffMimeType(attachment.file);
-				const upload = detected === attachment.file.type ? attachment.file : new File([attachment.file], attachment.file.name, { type: detected });
-				const stored = await uploadDraftAttachmentFiles(targetDraftId, [upload], attachmentPolicy.multipartThresholdBytes, (_file, percent) => setUploadProgress((current) => ({ ...current, [attachment.id]: percent })));
-				uploadedFiles.current.add(attachment.file);
-				setStoredAttachments((current) => [...current, ...stored]);
-				setAttachments((current) => current.filter((item) => item.file !== attachment.file));
-				setUploadProgress(({ [attachment.id]: _done, ...rest }) => rest);
-			}
-		} catch (error) {
-			const message = error instanceof Error ? error.message : t("compose.error.draftAttachments");
-			setUploadErrors((current) => ({ ...current, ...Object.fromEntries(pending.filter((attachment) => !uploadedFiles.current.has(attachment.file)).map((attachment) => [attachment.id, message])) }));
-			setUploadProgress((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !pending.some((attachment) => attachment.id === id))));
-			for (const attachment of pending) {
-				if (!uploadedFiles.current.has(attachment.file)) rejectedFiles.current.add(attachment.file);
-			}
-			throw error;
-		}
 	}
 
 	function addAttachments(files: FileList | null) {

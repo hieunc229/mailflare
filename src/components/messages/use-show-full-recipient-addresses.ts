@@ -11,11 +11,19 @@ export function useShowFullRecipientAddresses() {
 	const [loading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
+	// The stored choice was dropped (another account signed in): load again from a clean state.
+	const [previousPreference, setPreviousPreference] = useState(storedPreference);
+	if (previousPreference !== storedPreference) {
+		setPreviousPreference(storedPreference);
+		if (storedPreference === undefined) {
+			setIsLoading(true);
+			setError(null);
+		}
+	}
+
 	useEffect(() => {
 		let cancelled = false;
 		if (storedPreference !== undefined) return;
-		setIsLoading(true);
-		setError(null);
 		loadShowFullRecipientAddresses()
 			.catch((loadError) => {
 				if (cancelled) return;

@@ -63,7 +63,9 @@ docker build --build-arg MAILFLARE_PLUGIN_REPOSITORY_BASE=https://git.example.co
 
 ## Upgrade and go back (Admin → System)
 
-Once a day, and on **Check for updates**, Mailflare reads each plugin's published releases (public data; nothing about the installation is sent). A plugin with a `repository` lists its releases with **Fits** or **Does not fit**.
+Once a day, and on **Check for updates**, Mailflare looks for newer releases (public data; nothing about the installation is sent). A plugin with a `repository` lists its releases with **Fits** or **Does not fit**.
+
+For official plugins it reads one file, `plugins.json` in [`coworkinc/plugins`](https://github.com/coworkinc/plugins), so a check is one request instead of several per plugin. A job there rebuilds the file from the published releases every hour, so a new release can take up to an hour to show. The file holds only the latest release of each plugin; **Show older versions** reads the others from the plugin's repository. A plugin that is not in the file, or every plugin when the file cannot be read, is asked at its own repository. A check that fails keeps the last good answer.
 
 The "update available" line on Admin → System follows the same rule: it counts only versions that were published as a GitHub release. Mailflare is compared with the newest release of its repository, and each app or plugin with the newest release of its own `repository`. A version that is only on a branch is not offered, and a repository with no release shows no update.
 

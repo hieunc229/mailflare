@@ -1,8 +1,10 @@
 import { dependencyMap } from "../../../scripts/resolve-plugins-utils.mjs";
 import type { CatalogPlugin } from "@/lib/plugins/list-types";
+import { fetchPluginIndex } from "@/lib/plugins/plugin-index";
+import { indexEntry } from "@/lib/plugins/plugin-index-utils";
 import { createPluginStorage } from "@/lib/plugins/storage";
 import { versionOfTag } from "../plugins/releases-utils";
-import type { UpstreamItem } from "./versions";
+import { keepLastGood, type UpstreamItem } from "./versions";
 
 const API = "https://api.github.com";
 const RAW = "https://raw.githubusercontent.com";
@@ -30,7 +32,8 @@ async function latestReleaseTag(repository: string, fetcher: typeof fetch): Prom
 
 /**
  * Reads the newest versions from GitHub releases, not from the files on a branch: a version counts as available only
- * once its repository has published a release for it. The system and every package without a repository of its own
+ * once its repository has published a release for it. Plugins in the published plugin list (built from those releases)
+ * are read from it in one request; the rest are asked one by one. The system and every package without a repository of its own
  * are read at the system's latest release; a plugin with its own repository is read at that repository's latest
  * release. Only public release data and manifests are fetched, and nothing about this installation is sent.
  * Whatever cannot be read (no release yet, a manifest that does not match its tag) is left out.
@@ -41,8 +44,10 @@ export async function fetchUpstream(available: Pick<CatalogPlugin, "id" | "packa
 		if (!tags.has(repository)) tags.set(repository, latestReleaseTag(repository, fetcher));
 		return tags.get(repository) as Promise<string | null>;
 	};
-	const systemTag = await tagOf(SYSTEM_REPOSITORY);
+	const [systemTag, index] = await Promise.all([tagOf(SYSTEM_REPOSITORY), fetchPluginIndex(fetcher)]);
 	const items = (await Promise.all(available.map(async (plugin): Promise<UpstreamItem | null> => {
+		const listed = indexEntry(index, plugin);
+		if (listed) return { id: plugin.id, version: listed.version, mailflare: listed.mailflare, requires: listed.requires };
 		const own = plugin.repository && plugin.repository !== SYSTEM_REPOSITORY ? plugin.repository : null;
 		const tag = own ? await tagOf(own) : systemTag;
 		if (!tag || (!own && !plugin.package)) return null;
@@ -67,7 +72,8 @@ export async function readUpstream(env: CloudflareEnv): Promise<UpstreamSnapshot
 }
 
 export async function refreshUpstream(env: CloudflareEnv, available: Pick<CatalogPlugin, "id" | "package" | "repository">[]): Promise<UpstreamSnapshot> {
-	const snapshot = await fetchUpstream(available);
+	const [fetched, previous] = await Promise.all([fetchUpstream(available), readUpstream(env)]);
+	const snapshot = keepLastGood(fetched, previous, available.map((plugin) => plugin.id));
 	await store(env).put("upstream", "latest", snapshot).catch((error) => console.error("Saving the upstream versions failed", error));
 	return snapshot;
 }

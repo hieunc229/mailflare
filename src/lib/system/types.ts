@@ -24,7 +24,7 @@ export type SystemItem = {
 	compatibility: { ok: boolean; problems: string[] };
 	update: UpdateStatus | null;
 	/** Releases published in the plugin's own repository, each with whether it fits and the options. Empty for a plugin that ships inside Mailflare. */
-	releases: { repository: string; checkedAt: string | null; error: string | null; items: (ReleaseAssessment & { publishedAt: string | null })[] } | null;
+	releases: { repository: string; checkedAt: string | null; error: string | null; olderAvailable: boolean; items: (ReleaseAssessment & { publishedAt: string | null })[] } | null;
 	/** Set when this build is older than the version that last ran the plugin's install step. */
 	rollbackWarning: string | null;
 };
