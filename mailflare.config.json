@@ -19,6 +19,7 @@
 		"db-postgres": "1.0.0",
 		"db-postgres-js": "1.0.0",
 		"email-cloudflare": "1.0.0",
+		"email-notes": "1.0.0",
 		"email-unified-inbox": "1.0.0",
 		"email-resend": "1.0.0",
 		"email-ses": "1.0.0",

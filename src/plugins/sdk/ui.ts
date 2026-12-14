@@ -1,7 +1,7 @@
 /** Everything plugin UI may use: the same design system, icons and language as core. */
 import type { PluginUi } from "./ui-types";
 
-export type { PluginSlotName, PluginSlotProps, PluginUi } from "./ui-types";
+export type { ConversationNotesControls, PluginSlotName, PluginSlotProps, PluginUi } from "./ui-types";
 export * from "../../design-system";
 export { Eye, EyeOff, Info, Link2, Puzzle } from "../../components/icons";
 export { cn } from "../../lib/utils";

@@ -1,3 +1,3 @@
 import { appRoute } from "@/plugins/app-routes";
 
-export const GET = appRoute("app-email", "messages/[messageId]/notes/avatar/[userId]", "GET");
+export const GET = appRoute("email-notes", "messages/[messageId]/notes/avatar/[userId]", "GET");

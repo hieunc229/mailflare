@@ -1,4 +1,4 @@
 import { appRoute } from "@/plugins/app-routes";
 
-export const PATCH = appRoute("app-email", "messages/[messageId]/notes/[noteId]", "PATCH");
-export const DELETE = appRoute("app-email", "messages/[messageId]/notes/[noteId]", "DELETE");
+export const PATCH = appRoute("email-notes", "messages/[messageId]/notes/[noteId]", "PATCH");
+export const DELETE = appRoute("email-notes", "messages/[messageId]/notes/[noteId]", "DELETE");
