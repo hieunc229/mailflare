@@ -10,7 +10,7 @@ Run Mailflare as one container on your own server instead of Cloudflare Workers.
 ## Quick start
 
 ```bash
-git clone https://github.com/hieunc229/mailflare && cd mailflare
+git clone https://github.com/coworkinc/mailflare && cd mailflare
 cp .env.docker.example .env.docker
 ```
 
@@ -47,7 +47,9 @@ SMTP_URL=smtps://user:pass@smtp.example.com:465
 
 ## Prebuilt image (no build)
 
-Every push to `main` publishes `ghcr.io/hieunc229/mailflare` for `linux/amd64` and `linux/arm64`. You need only `docker-compose.image.yml` and `.env.docker`:
+> **The image has a new address: `ghcr.io/coworkinc/mailflare`.** If your `docker-compose.image.yml` names `ghcr.io/hieunc229/mailflare`, change its `image:` line, then run `docker compose -f docker-compose.image.yml pull && docker compose -f docker-compose.image.yml up -d`. Your data stays. The old address gets no new images.
+
+Each published release publishes `ghcr.io/coworkinc/mailflare` for `linux/amd64` and `linux/arm64`. You need only `docker-compose.image.yml` and `.env.docker`:
 
 ```bash
 docker compose -f docker-compose.image.yml up -d
@@ -55,8 +57,8 @@ docker compose -f docker-compose.image.yml up -d
 
 | Tag | Meaning |
 | --- | --- |
-| `latest` | Newest build of `main` |
-| A version number, such as `0.5.5` | Newest build of `main` with that `package.json` version; it moves while the version stays the same |
+| `latest` | Newest published release (prereleases excluded) |
+| A version number, such as `0.5.5` | The release with that `package.json` version |
 | `sha-abc1234` | One commit; never moves. Pin it to hold or roll back a version |
 
 The prebuilt image has no Turnstile (bot protection), because its site key is set at build time. To use it, set `TURNSTILE_SECRET_KEY` and build from source:

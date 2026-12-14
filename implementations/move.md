@@ -75,6 +75,8 @@ To finish step 0: publish the `v0.6.0` release on `hieunc229/mailflare`, then tr
 
 ### To do on the move
 
+Steps 1-5 are done (the repository was transferred). Step 6: the new address is set up; publishing to the old one is still open, see [move-progress.md](move-progress.md), "Repository move".
+
 **Repository and links**
 
 1. Check step 0 is released. If not, stop: installations would not know where to look for updates.
@@ -85,7 +87,7 @@ To finish step 0: publish the `v0.6.0` release on `hieunc229/mailflare`, then tr
 
 **Docker image**
 
-6. Publish to `ghcr.io/coworkinc/mailflare` from now on. Keep publishing to the old address for a while, with a note telling Docker users to switch.
+6. Publish to `ghcr.io/coworkinc/mailflare` only, with a note in the Docker docs telling users to switch. The old `ghcr.io/hieunc229/mailflare` gets no new images (owner, 2026-12-14; replaces "keep publishing to the old address for a while").
 
 **Plugin names**
 
@@ -115,4 +117,4 @@ To finish step 0: publish the `v0.6.0` release on `hieunc229/mailflare`, then tr
 3. Which `{type}` word does each kind get? Kinds today: app, feature (tracking), database, mail provider (`email-*`), storage, calls. For example, is tracking `coworkinc-feature-tracking`?
 4. Should release checks use a GitHub token when one is set? Without one, GitHub allows about 60 requests an hour per server address, and Cloudflare servers share addresses, so checks can fail.
 5. Are private plugin repositories needed? Today they cannot be downloaded or checked.
-6. How long should the Docker image keep going to the old `ghcr.io/hieunc229/mailflare` address?
+6. ~~How long should the Docker image keep going to the old `ghcr.io/hieunc229/mailflare` address?~~ Answered (owner, 2026-12-14): it stops now; only the new address is published.

@@ -5,7 +5,7 @@ Plan: [move.md](move.md). Read this file first, then continue from "Next". Updat
 ## Scope (owner, 2026-12-14)
 
 - Move every package in `packages/` to its own repository in `coworkinc`.
-- The Mailflare repository itself is **not** moved yet.
+- The Mailflare repository itself is **not** moved yet. Later moved: see "Repository move".
 
 ## Checked before the move (2026-12-14)
 
@@ -43,7 +43,14 @@ then raise its version in `DEFAULT_PLUGINS` and `mailflare.config.json`.
 - Push local `main` when the owner says so.
 - Not tested: Docker build, a real Cloudflare or Vercel deploy, opening the running app.
 - Until the plugin list exists, update checks can hit GitHub's limit of about 60 requests an hour and show "could not be read". Nothing else is affected.
-- Moving the Mailflare repository itself, and renaming the Docker image (move.md).
+
+## Repository move
+
+- Done: transferred to `coworkinc/mailflare`; local `origin` points there.
+- Done, not committed: repository links, workflow guards and the Docker image address (move.md steps 4-6); website links `mailflare.co` to `cowork.inc`.
+- Decided (owner, 2026-12-14): no images to `ghcr.io/hieunc229/mailflare` any more; only `ghcr.io/coworkinc/mailflare`. No token needed.
+- `ghcr.io/coworkinc/mailflare` has no image until the image workflow runs (next release, or a manual run). Until then `docker-compose.image.yml` cannot pull. After the first run, check the package is public.
+- Later: reconnect Cloudflare's deploy, check Actions secrets, publish the next release.
 
 ## Open items before the repository transfer
 
