@@ -24,6 +24,6 @@
 		"email-resend": "1.0.0",
 		"email-ses": "1.0.0",
 		"storage-r2": "1.0.0",
-		"tracking": "1.0.0"
+		"email-tracking": "1.0.1"
 	}
 }

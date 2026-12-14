@@ -60,8 +60,11 @@ export const COMMUNITY_REPOSITORY_PREFIX = "coworkinc-";
 export const DEFAULT_PLUGINS = Object.fromEntries([
 	"app-booking", "app-calendar", "app-calls", "app-contacts", "app-drive", "app-email", "app-launcher", "calls-cloudflare", "calls-jitsi",
 	"db-d1", "db-libsql", "db-mysql", "db-neon", "db-pglite", "db-planetscale", "db-postgres", "db-postgres-js",
-	"email-cloudflare", "email-imap", "email-notes", "email-resend", "email-ses", "email-smtp", "email-unified-inbox", "storage-r2", "tracking",
-].map((id) => [id, "1.0.0"]));
+	"email-cloudflare", "email-imap", "email-notes", "email-resend", "email-ses", "email-smtp", "email-unified-inbox", "storage-r2",
+].map((id) => [id, "1.0.0"]).concat([["email-tracking", "1.0.1"]]));
+
+/** Plugins that changed their id: a list written before still names the old one. Same as `RENAMED_PLUGINS` in src/lib/plugins/list-utils.ts. */
+export const RENAMED_PLUGINS = { tracking: "email-tracking" };
 
 const PLUGIN_KEY = /^(?:([\w.-]+)\/)?([a-z0-9][a-z0-9-]*)$/;
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
@@ -94,8 +97,12 @@ export function parseListFile(text, organization = PLUGIN_ORGANIZATION) {
 	const value = data.plugins;
 	let entries;
 	if (value === undefined) entries = [];
-	else if (Array.isArray(value)) entries = stringList(value, "plugins").map((id) => ({ key: id, id, owner: null, repo: null, version: null }));
-	else if (value && typeof value === "object") entries = Object.entries(value).map(([key, version]) => listEntry(key, version, organization));
+	else if (Array.isArray(value)) entries = stringList(value, "plugins").map((old) => RENAMED_PLUGINS[old] ?? old).map((id) => ({ key: id, id, owner: null, repo: null, version: null }));
+	else if (value && typeof value === "object") entries = Object.entries(value).map(([key, version]) => {
+		const renamed = RENAMED_PLUGINS[key];
+		// The old version was released under the old id only, so a renamed plugin takes its default version.
+		return renamed ? listEntry(renamed, DEFAULT_PLUGINS[renamed], organization) : listEntry(key, version, organization);
+	});
 	else throw new Error("plugins must map each plugin to its version, for example { \"app-email\": \"1.0.0\" }");
 	const seen = new Set();
 	for (const entry of entries) {

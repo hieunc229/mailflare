@@ -78,7 +78,7 @@ export const usageDetectors: Record<string, UsageDetector> = {
 	"email-smtp": providerUsage("smtp", ["SMTP_HOST"], []),
 	"email-imap": providerUsage("imap", ["IMAP_HOST"], []),
 	"email-ses": providerUsage("ses", ["AWS_ACCESS_KEY_ID"], ["awsConfig", "sesReceiving"]),
-	tracking: async (env) => {
+	"email-tracking": async (env) => {
 		const db = getDb(env);
 		const since = new Date(Date.now() - TRACKING_WINDOW_MS);
 		if (await found(() => db.select({ id: messageTracking.token }).from(messageTracking).where(gte(messageTracking.createdAt, since)).limit(1))) return "Mail was sent with read receipts";

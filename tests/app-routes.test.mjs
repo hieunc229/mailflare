@@ -83,9 +83,9 @@ test("the admin can turn an app off and on; only the last app and things others 
 	await m.changePlugin(env, actor, "app-calendar", "enable");
 	await assert.rejects(m.changePlugin(env, actor, "email-resend", "disable"), /Connectors cannot be turned off/);
 	// Tracking needs the Email app.
-	await m.changePlugin(env, actor, "tracking", "enable");
+	await m.changePlugin(env, actor, "email-tracking", "enable");
 	await assert.rejects(m.changePlugin(env, actor, "app-email", "disable"), /needs this plugin/);
-	await m.changePlugin(env, actor, "tracking", "disable");
+	await m.changePlugin(env, actor, "email-tracking", "disable");
 	// The other plugins that need Email go first.
 	for (const id of ["email-client", "email-notes", "email-unified-inbox"]) await m.changePlugin(env, actor, id, "disable");
 	// Email is an app like the others: it can go while another app stays on, but never the last one.

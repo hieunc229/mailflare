@@ -39,6 +39,9 @@ export function removalBlocker(id: string, available: CatalogPlugin[], usage: Ma
 /** The main organization, for a catalog written before it carried one. Same as `PLUGIN_ORGANIZATION` in scripts/resolve-plugins-utils.mjs. */
 export const PLUGIN_ORGANIZATION = "coworkinc";
 
+/** Plugins that changed their id. Same as `RENAMED_PLUGINS` in scripts/resolve-plugins-utils.mjs. */
+export const RENAMED_PLUGINS: Record<string, string> = { tracking: "email-tracking" };
+
 /** The plugin id of a `plugins` key: `<id>`, or `<owner>/<name>` without the repository's conventional prefix. */
 export function listKeyId(key: string): string {
 	const slash = key.lastIndexOf("/");
@@ -65,10 +68,11 @@ export function parseListText(text: string): Record<string, string | null> {
 	if (value === undefined) return {};
 	if (Array.isArray(value)) {
 		if (value.some((item) => typeof item !== "string")) throw new Error("plugins");
-		return Object.fromEntries(value.map((id: string) => [id, null]));
+		return Object.fromEntries(value.map((id: string) => [RENAMED_PLUGINS[id] ?? id, null]));
 	}
 	if (!value || typeof value !== "object" || Object.values(value).some((version) => typeof version !== "string")) throw new Error("plugins");
-	return value as Record<string, string>;
+	// A renamed plugin loses its version (released under the old id), so the next write fills in this build's.
+	return Object.fromEntries(Object.entries(value as Record<string, string>).map(([key, version]): [string, string | null] => (RENAMED_PLUGINS[key] ? [RENAMED_PLUGINS[key], null] : [key, version])));
 }
 
 /**

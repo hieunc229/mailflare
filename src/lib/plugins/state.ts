@@ -2,6 +2,7 @@ import { getDb } from "@/db";
 import { pluginStates } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
 import { plugins } from "@/plugins/generated";
+import { RENAMED_PLUGINS } from "./list-utils";
 import type { PluginState } from "./types";
 
 const CACHE_MS = 15_000;
@@ -40,6 +41,11 @@ export async function getPluginStates(env: CloudflareEnv): Promise<Map<string, P
 	try {
 		const rows = await getDb(env).select().from(pluginStates);
 		states = new Map(rows.map((row) => [row.pluginId, { enabled: row.enabled, installedVersion: row.installedVersion, choice: row.choice }]));
+		// A choice saved under a plugin's old id still counts until one is saved under the new id.
+		for (const [old, id] of Object.entries(RENAMED_PLUGINS)) {
+			const saved = states.get(old);
+			if (saved && !states.has(id)) states.set(id, saved);
+		}
 	} catch (error) {
 		if (!isMissingTableError(error)) console.error("Reading plugin states failed", error);
 	}

@@ -50,7 +50,7 @@ export type SendEmailInput = {
 	scheduledAt?: string | Date;
 	/** Hold the send for the user's undo window (via the scheduled queue) so they can cancel it. */
 	undoSend?: boolean;
-	/** Older form of `pluginOptions.tracking.trackOpens`. */
+	/** Older form of `pluginOptions["email-tracking"].trackOpens`. */
 	trackOpens?: boolean;
 	/** Options per plugin id; plugins may change only the delivered HTML, never the stored Sent copy. */
 	pluginOptions?: SendPluginOptions;

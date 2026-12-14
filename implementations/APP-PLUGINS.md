@@ -105,7 +105,7 @@ Conversation notes travel with Email. A user still opens Booking from Calendar o
 | --- | --- | --- |
 | `email-cloudflare`, `email-resend`, `email-ses`, `email-smtp` | (serve the system; at least one that sends is always in the build) | `app-email` (mailboxes, receiving) |
 | `email-imap` | (receives only) | `app-email` |
-| `tracking` | `app-email` | |
+| `email-tracking` | `app-email` | |
 | `db-*`, `storage-*` | (serve the system) | |
 | `app-email` | | `app-contacts` (recipient lookup), `app-drive` (save attachments) |
 | `app-calendar` | | `app-email` (send invitations from a mailbox, RSVP), `app-calls` (meeting links) |
@@ -139,11 +139,11 @@ Every package states its `kind`. The kind decides which layer it extends and how
 | Kind | Examples | Extends | On/off switch | Removal blocked while |
 | --- | --- | --- | --- | --- |
 | `app` | `app-email`, `app-calendar`, `app-drive` | The system | Yes, Email included. New apps start off | Never removed automatically. An admin's removal is blocked while it serves public links, has dependents, has unfinished jobs, or holds data someone is entitled to use |
-| `feature` | `tracking` | An app | Yes | Its usage detector reports use |
+| `feature` | `email-tracking` | An app | Yes | Its usage detector reports use |
 | `provider` | `email-*`, `storage-r2`, `db-d1` (system), video providers (Calls) | An app or the system | No. Turned on by being **selected** in the owner's settings | A domain, variable or saved credential still uses it |
 | `database` | `db-postgres`, `db-mysql`, `db-libsql` | The system | No | It is the active driver |
 
-- The package name's type matches what it extends: `app-*` for apps, `email-*` for Email providers, `db-*` and `storage-*` for system providers. A feature has no type (`tracking`).
+- The package name's type matches what it extends: `app-*` for apps, `email-*` for Email providers, `db-*` and `storage-*` for system providers. A feature that extends only Email takes its type too (`email-tracking`).
 - Each kind has its own explicit rules in the resolver and the admin host. Today the admin host treats every non-feature as a connector; that must change before `app` exists (step 1a).
 - The check page groups items by kind.
 - **Providers are turned on by selection, not by a switch.** A provider's own manifest says which app or system service it serves. It does nothing until an admin selects it there and gives it credentials, as mail providers work today (Domains → sending provider). A video provider is in the build, idle, until an admin picks it in Admin → System → Calls. `defaultEnabled` applies to apps and features only.
