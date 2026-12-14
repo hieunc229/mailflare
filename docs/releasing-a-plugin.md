@@ -1,6 +1,8 @@
 # Releasing a plugin
 
-A plugin or app can live in its own git repository and be installed at an exact release. This page is for plugin authors and administrators.
+Every plugin and app lives in its own git repository and is installed at an exact release. This page is for plugin authors and administrators.
+
+The official ones are `coworkinc/plugin-<id>` (for example `coworkinc/plugin-app-booking`). The plugin SDK is part of Mailflare itself, in `src/plugins/sdk`.
 
 ## What a plugin repository holds
 
@@ -41,15 +43,19 @@ An app never imports another app. It talks to others through services (`getServi
 - A name without an owner (`app-example`) is the repository of that name in the main organization (`coworkinc`).
 - `owner/name` (`acme/app-other`) is the repository `name` on that GitHub account. The plugin id is `name`.
 - Versions are exact (`1.2.0`), never a range or `latest`.
-- An empty list (`{}`) or no file builds every plugin Mailflare ships, at the version it ships.
+- An empty list (`{}`) or no file builds every official plugin, each at the default version of this Mailflare release.
 
 The build runs `node scripts/fetch-plugins.mjs`, which downloads every official and listed plugin: it clones tag `v<version>` into `packages/plugin-<id>` (gitignored). A folder whose `package.json` already has that version (and repository) is left as it is, a folder with `.git` is never touched, and nothing else is deleted. If the source cannot be reached or the release is not there, the build stops.
 
-A plugin Mailflare ships in `packages/` is used from there, so the list must name it without an owner and at the shipped version. Another version stops the build with both versions named, because two copies of one plugin cannot be installed side by side.
+All official plugins are downloaded, including ones your list leaves out; the list picks which are built. `npm run db:bundle` does the download, and the dev, build and test commands run it first.
+
+## Change a plugin
+
+Clone its repository into `packages/plugin-<id>`. A folder with `.git` is used as it is, so the list must name that plugin without an owner and at the checkout's version; another version stops the build with both versions named. Commit and publish the release from that folder.
 
 ### Docker
 
-`docker build` downloads the listed plugins itself, so the list file is all you change. The image build installs `git`, runs the download before `npm install` (so a plugin's own dependencies are installed and linked), and ships `external/` in the final image. When every listed plugin ships with Mailflare, nothing is downloaded and the image is the same as before. `external/` on your computer is not copied into the image (`.dockerignore`): the image always follows the list. If a build cannot reach GitHub, point it at a mirror that holds `<owner>/<repository>.git`:
+`docker build` downloads the listed plugins itself, so the list file is all you change. The image build installs `git`, downloads the plugins into `packages/`, installs whatever they need, and ships `packages/` in the final image. `packages/` on your computer is not copied into the image (`.dockerignore`): the image always follows the list, so local changes to a plugin are not in it. If a build cannot reach GitHub, point it at a mirror that holds `<owner>/<repository>.git`:
 
 ```bash
 docker build --build-arg MAILFLARE_PLUGIN_REPOSITORY_BASE=https://git.example.com .
@@ -59,7 +65,7 @@ docker build --build-arg MAILFLARE_PLUGIN_REPOSITORY_BASE=https://git.example.co
 
 Once a day, and on **Check for updates**, Mailflare reads each plugin's published releases (public data; nothing about the installation is sent). A plugin with a `repository` lists its releases with **Fits** or **Does not fit**.
 
-The "update available" line on Admin → System follows the same rule: it counts only versions that were published as a GitHub release. Mailflare, and every app or plugin that lives in the Mailflare repository, is compared with the newest release of that repository (the version in each package's `package.json` at that release's tag). A plugin with its own `repository` is compared with its newest release. A version that is only on a branch is not offered, and a repository with no release shows no update.
+The "update available" line on Admin → System follows the same rule: it counts only versions that were published as a GitHub release. Mailflare is compared with the newest release of its repository, and each app or plugin with the newest release of its own `repository`. A version that is only on a branch is not offered, and a repository with no release shows no update.
 
 - **Upgrade**: choose a release. If it needs a newer Mailflare, SDK or plugin, the screen names both sides and offers to update that first, or cancel. Otherwise choosing it writes the exact version to `mailflare.config.json`; the next build fetches it and its new migrations run after the deploy, while the plugin is on. Without `GITHUB_UPDATE_TOKEN` the screen shows the entry to add by hand.
 - **Go back**: choose an older release. Migrations only add, so an older release can usually read newer data. If the plugin applied a migration the older release does not know, a warning says so and offers: stay, go back anyway (the newer columns stay and are ignored), restore a backup made on that version, or cancel. There are no undo migrations.

@@ -23,7 +23,7 @@ Plan: [move.md](move.md). Read this file first, then continue from "Next". Updat
 - Later, not now: npm support, official packages under `@coworkinc/`.
 - Public repositories. Copy, remove from `packages/`, test. Do not commit the Mailflare changes yet.
 
-## Status: move done, Mailflare changes NOT committed
+## Status: move done and committed (`baf94cf1`), not pushed
 
 - 24 public repositories with release `v1.0.0`. `plugin-sdk` is part of Mailflare, in `src/plugins/sdk` (owner, 2026-12-14).
 - Plugins download into `packages/plugin-<id>` (gitignored; owner, 2026-12-14) on every `npm run db:bundle`, then get linked into `node_modules`. `packages/` is not an npm workspace, so the lock file never lists a plugin.
@@ -40,12 +40,22 @@ then raise its version in `DEFAULT_PLUGINS` and `mailflare.config.json`.
 
 ## Left to do
 
-- Review and commit the Mailflare changes (local `main` is already 3 commits ahead of GitHub with other work).
+- Push local `main` when the owner says so.
 - Not tested: Docker build, a real Cloudflare or Vercel deploy, opening the running app.
-- Release checks now ask GitHub about 24 repositories; without a token GitHub allows about 60 requests an hour, so checks can fail (move.md question 4).
-- `docs/` and the CLAUDE.md architecture text still say `packages/plugin-…`.
-- `npm run lint` and `tsc` report 2 errors in `src/lib/email/send.ts` (from the IMAP commit, not the move).
+- Until the plugin list exists, update checks can hit GitHub's limit of about 60 requests an hour and show "could not be read". Nothing else is affected.
 - Moving the Mailflare repository itself, and renaming the Docker image (move.md).
+
+## Open items before the repository transfer
+
+- [x] 2 type errors in `src/lib/email/send.ts` fixed (not committed). `npx tsc --noEmit` passes.
+- Skipped: GitHub token for release checks. Owner's plan instead (later): a repository that lists the plugins, used by Admin search, a landing page and update checks, read as one plain file instead of through the GitHub API.
+- [x] `docs/` and CLAUDE.md match the new layout (not committed).
+
+## Owner's tests (not run)
+
+- Docker: `docker build .` (or `docker compose up -d --build`).
+- Cloudflare: `npm run upload` (uploads a version without making it live), or `npm run deploy` (goes live).
+- Vercel: `npm run build:vercel`, then `npx vercel deploy` (preview deploy).
 
 ## Repositories
 

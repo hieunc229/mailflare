@@ -1,6 +1,6 @@
 # Apps and plugins
 
-Mailflare is made of **apps** (Email, Calendar, Booking, Drive, Contacts, Calls) and **plugins** (mail providers, database and storage drivers, read receipts). An administrator can switch an app off without breaking the others.
+Mailflare is made of **apps** (Email, Calendar, Booking, Drive, Contacts, Calls) and **plugins** (mail providers, database and storage drivers, read receipts). An administrator can switch an app off without breaking the others. Each lives in its own repository (`coworkinc/plugin-<id>`) and is downloaded when Mailflare is built; see [Releasing a plugin](releasing-a-plugin.md).
 
 ## Admin → Plugins
 

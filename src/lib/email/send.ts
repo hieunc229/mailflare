@@ -12,6 +12,7 @@ import { formatMessageIdHeader, normalizeMessageId, parseMessageIdList } from "@
 import { createAuditLog } from "@/lib/mailboxes/audit";
 import { hydrateOutboundAttachmentContents, loadMessageAttachmentRefs, storeMessageAttachments, validateAttachments } from "@/lib/email/attachments";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
+import type { OutboundProviderMessage } from "@/lib/email/outbound-provider-types";
 import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
 import { findAccountSender } from "@/lib/mail-accounts";
@@ -280,7 +281,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			publicOrigin: isNodeRuntime(env) ? undefined : input.publicOrigin,
 			options: sendPluginOptions(input),
 		});
-		const outgoing = {
+		const outgoing: OutboundProviderMessage = {
 			from,
 			to,
 			cc,
