@@ -29,13 +29,14 @@ const ACTION_ICONS = { unsubscribe: BellOff, unsubscribeTrash: BellOff, block: B
 
 const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", day: "numeric" };
 
-export function SenderCell({ row, view }: Pick<SubscriptionRowProps, "row" | "view">) {
+export function SenderCell({ row, view, mailboxLabel }: Pick<SubscriptionRowProps, "row" | "view"> & { mailboxLabel?: string }) {
 	const { t } = useLanguage();
 	const named = row.displayName && row.displayName !== row.senderAddress;
 	return (
 		<div className="min-w-0">
 			{named && <p className="truncate font-medium text-neutral-900">{row.displayName}</p>}
 			<p className={named ? "truncate text-sm text-neutral-600" : "truncate font-medium text-neutral-900"}>{row.senderAddress}</p>
+			{mailboxLabel && <p className="truncate text-xs text-neutral-500">{mailboxLabel}</p>}
 			{(view.unsubscribedOn || view.stillSending) && (
 				<p className="mt-1 flex flex-wrap gap-1.5">
 					{view.unsubscribedOn && (

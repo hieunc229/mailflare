@@ -1,47 +1,44 @@
 "use client";
 
-import { InfoHint } from "@/design-system";
-import { SettingsHeading } from "@/components/settings/settings-heading";
+import { useState } from "react";
+import { KeyRound } from "@/components/icons";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
 import { useLanguage } from "@/components/language-provider";
 import { PasswordSettings } from "@/components/settings/password-settings";
 import { PasskeySettings } from "@/components/settings/passkey-settings";
 import { TwoStepSettings } from "@/components/settings/two-step-settings";
-import { DeviceSettings } from "@/components/settings/device-settings";
+import { useSecurityStatus } from "@/components/settings/security-status-store";
+import { Button } from "@/design-system";
 
+/** Password, passkeys and two-step verification. A passkey-only account sees a short message and a button in place of the password form, and the two-step section unless an authenticator app is still on. */
 export default function SecuritySettingsPage() {
 	const { t } = useLanguage();
-	return <div className="space-y-8 pb-4">
-		<section className="space-y-4">
-			<SettingsHeading title={t("settingsPage.security.title")} description={t("settingsPage.security.description")} />
-			<div className="space-y-12">
-			<div data-setting-section="" className="space-y-6">
-				<div>
-					<h2 className="text-lg font-semibold text-neutral-900">{t("signIn.methodsTitle")}</h2>
-					<p className="mt-1 text-sm text-neutral-500">{t("signIn.methodsDescription")} <InfoHint text={t("signIn.methodsDescriptionInfo")} /></p>
-				</div>
-				<div data-setting-section="" className="space-y-4">
-					<h3 className="text-sm font-semibold text-neutral-900">{t("signIn.passwordTitle")}</h3>
-					<PasswordSettings />
-				</div>
-				<div id="passkeys" data-setting-section="" className="scroll-mt-6 space-y-4 border-t border-neutral-100 pt-6">
-					<div>
-						<h3 className="text-sm font-semibold text-neutral-900">{t("passkey.settingsTitle")}</h3>
-						<p className="mt-1 text-sm text-neutral-500">{t("passkey.settingsDescription")}</p>
+	const { status } = useSecurityStatus();
+	const [addingPassword, setAddingPassword] = useState(false);
+	const passkeyOnly = status !== null && !status.passwordSet;
+	const showPassword = !passkeyOnly || addingPassword;
+	// A passkey sign-in is already two factors, so a passkey-only account has no second step to set, unless an authenticator app is still on.
+	const showTwoStep = status === null || status.passwordSet || status.totpEnabled;
+	return <SettingsPage sections crumbs={[{ label: t("settings.nav.credentials") }, { label: t("settings.nav.password") }]}>
+		<SettingsSection id="sign-in" title={t("signIn.passwordTitle")}>
+			{showPassword ? <PasswordSettings /> : (
+				<div className="flex items-center justify-between gap-4">
+					<div className="min-w-0 flex-1">
+						<h3 className="text-sm font-semibold text-fg">{t("signIn.passwordTitle")}</h3>
+						<p className="mt-1 text-sm text-fg-muted">{t("passkey.noPassword")}</p>
 					</div>
-					<PasskeySettings />
+					<Button type="button" className="shrink-0" onClick={() => setAddingPassword(true)}>
+						<KeyRound className="h-4 w-4" />
+						{t("passkey.setPassword")}
+					</Button>
 				</div>
-			</div>
-			<div data-setting-section="">
-				<TwoStepSettings />
-			</div>
-			<div data-setting-section="" className="space-y-4">
-				<div>
-					<h2 className="text-lg font-semibold text-neutral-900">{t("settingsPage.security.devices")}</h2>
-					<p className="mt-1 text-sm text-neutral-500">{t("settingsPage.security.devicesDescription")} <InfoHint text={t("settingsPage.security.devicesDescriptionInfo")} /></p>
-				</div>
-				<DeviceSettings />
-			</div>
-			</div>
-		</section>
-	</div>;
+			)}
+		</SettingsSection>
+		<SettingsSection bare id="passkeys">
+			<PasskeySettings />
+		</SettingsSection>
+		{showTwoStep && <SettingsSection>
+			<TwoStepSettings />
+		</SettingsSection>}
+	</SettingsPage>;
 }

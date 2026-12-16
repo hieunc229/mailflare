@@ -57,7 +57,7 @@ export function ComposeDefaultsSettings() {
 					id="compose-undo-send"
 					value={String(preferences.undoSendSeconds)}
 					disabled={loading || saving}
-					className="py-1.5 text-sm text-neutral-900"
+					plain className="text-sm text-neutral-900"
 					onChange={(event) => {
 						const undoSendSeconds = parseUndoSendSeconds(event.target.value);
 						if (undoSendSeconds !== null) change({ undoSendSeconds });

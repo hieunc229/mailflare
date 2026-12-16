@@ -124,7 +124,7 @@ export function PasswordSettings() {
 					<SettingRow label={t("settings.password.confirm")} htmlFor="confirmPassword">
 						<Input id="confirmPassword" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
 					</SettingRow>
-					<div className="flex flex-wrap items-center gap-3">
+					<div className="flex flex-wrap items-center justify-end gap-3">
 						<Button type="submit" disabled={!status || busy}>{busy ? t("settings.password.changing") : t("settings.password.change")}</Button>
 						<Button
 							type="button"

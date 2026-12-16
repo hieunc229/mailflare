@@ -46,7 +46,8 @@ It is modular. The default apps are Email, Calendar, Contacts, Booking, Drive an
 
 Below are apps and plugins available
 
-### Apps
+<details>
+<summary><strong>Apps</strong></summary>
 
 | App | What you get |
 | --- | --- |
@@ -57,22 +58,31 @@ Below are apps and plugins available
 | [Drive](https://github.com/coworkinc/plugin-app-drive) | Store and share files. |
 | [Video calls](https://github.com/coworkinc/plugin-app-calls) | Add a meeting link to any event. |
 | [Launcher](https://github.com/coworkinc/plugin-app-launcher) | One home screen for all your apps. |
+| [Email accounts](https://github.com/coworkinc/plugin-email-client) | Add Gmail or any other IMAP/SMTP email and use it in your inbox. |
 
-### Plugins
+</details>
+
+<details>
+<summary><strong>Plugins</strong></summary>
 
 Plugins add to Mailflare. Turn them on or off in Admin.
 
 | Type | Available |
 | --- | --- |
 | Send and receive mail | [Cloudflare Email](https://github.com/coworkinc/plugin-email-cloudflare), [Resend](https://github.com/coworkinc/plugin-email-resend), [Amazon SES](https://github.com/coworkinc/plugin-email-ses), [SMTP](https://github.com/coworkinc/plugin-email-smtp), [IMAP](https://github.com/coworkinc/plugin-email-imap) |
-| Email extras | [Read receipts](https://github.com/coworkinc/plugin-email-tracking), [conversation notes](https://github.com/coworkinc/plugin-email-notes), [unified inbox](https://github.com/coworkinc/plugin-email-unified-inbox), [outside email accounts](https://github.com/coworkinc/plugin-email-client) |
+| Email extras | [Read receipts](https://github.com/coworkinc/plugin-email-tracking), [conversation notes](https://github.com/coworkinc/plugin-email-notes), [unified inbox](https://github.com/coworkinc/plugin-email-unified-inbox) |
 | Databases | [Cloudflare D1](https://github.com/coworkinc/plugin-db-d1) (default), [PostgreSQL](https://github.com/coworkinc/plugin-db-postgres) ([postgres.js](https://github.com/coworkinc/plugin-db-postgres-js)), [MySQL](https://github.com/coworkinc/plugin-db-mysql), [Neon](https://github.com/coworkinc/plugin-db-neon), [PlanetScale](https://github.com/coworkinc/plugin-db-planetscale), [Turso / libSQL](https://github.com/coworkinc/plugin-db-libsql), [PGlite](https://github.com/coworkinc/plugin-db-pglite). Works with Supabase, TiDB and more ([databases](docs/databases.md)). |
-| File storage | [Cloudflare R2](https://github.com/coworkinc/plugin-storage-r2) (default), Backblaze B2, AWS S3 |
+| File storage | [Cloudflare R2](https://github.com/coworkinc/plugin-storage-r2) (default), [Backblaze B2](docs/deployment.md#object-storage-r2-backblaze-b2-or-aws-s3), [AWS S3](docs/deployment.md#object-storage-r2-backblaze-b2-or-aws-s3) |
 | Video calls | [Cloudflare Realtime](https://github.com/coworkinc/plugin-calls-cloudflare), [Jitsi Meet](https://github.com/coworkinc/plugin-calls-jitsi) |
+
+</details>
 
 Mailflare supports 34 languages: English, Português (Brasil), Português (Portugal), Español, Français, Deutsch, Italiano, Nederlands, Polski, Українська, Русский, Türkçe, 中文（简体）, 日本語, 한국어, Bahasa Indonesia, Bahasa Melayu, Tiếng Việt, ไทย, हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, සිංහල, Kiswahili, Hausa, plus العربية, اردو and فارسی (right-to-left).
 
-## Deploy to Cloudflare
+## Deployment
+
+<details>
+<summary><strong>Deploy to Cloudflare</strong></summary>
 
 You need:
 
@@ -93,21 +103,10 @@ Steps:
 
 Details: [Cloudflare guide](docs/deploy-cloudflare.md). Problems: [troubleshooting](docs/troubleshooting.md).
 
-## Self-host with Docker
+</details>
 
-Runs as one container on any server, with SQLite and local files.
-
-```bash
-git clone https://github.com/coworkinc/mailflare && cd mailflare
-cp .env.docker.example .env.docker
-docker compose up -d --build
-```
-
-Edit `.env.docker` first to set how mail is received and sent. To skip the build, use the prebuilt image: `docker compose -f docker-compose.image.yml up -d`.
-
-Next: [self-hosting guide](docs/deploy-docker.md).
-
-## Deploy to Vercel
+<details>
+<summary><strong>Deploy to Vercel</strong></summary>
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fcoworkinc%2Fmailflare&env=CRON_SECRET&envDescription=See%20docs%2Fdeploy-vercel.md&envLink=https%3A%2F%2Fgithub.com%2Fcoworkinc%2Fmailflare%2Fblob%2Fmain%2Fdocs%2Fdeploy-vercel.md)
 
@@ -122,7 +121,27 @@ The Hobby plan is for non-commercial use. After deploying, add the database and 
 
 Next: [Vercel guide](docs/deploy-vercel.md).
 
-## Deploy with an AI agent
+</details>
+
+<details>
+<summary><strong>Self-host with Docker</strong></summary>
+
+Runs as one container on any server, with SQLite and local files.
+
+```bash
+git clone https://github.com/coworkinc/mailflare && cd mailflare
+cp .env.docker.example .env.docker
+docker compose up -d --build
+```
+
+Edit `.env.docker` first to set how mail is received and sent. To skip the build, use the prebuilt image: `docker compose -f docker-compose.image.yml up -d`.
+
+Next: [self-hosting guide](docs/deploy-docker.md).
+
+</details>
+
+<details>
+<summary><strong>Deploy with an AI agent</strong></summary>
 
 Paste this into an AI agent that has terminal access (Claude Code, Codex, Cursor and similar):
 
@@ -150,7 +169,10 @@ Install Mailflare for me from https://github.com/coworkinc/mailflare.
 
 Token permissions: [deployment guide](docs/deploy-cloudflare.md#deploy-with-an-ai-coding-agent).
 
-## Local development
+</details>
+
+<details>
+<summary><strong>Local development</strong></summary>
 
 ```bash
 cp .dev.vars.example .dev.vars
@@ -169,6 +191,8 @@ Add your Cloudflare credentials to `.dev.vars`, then open [localhost:3000](http:
 | `npm run lint` | Lint |
 
 A schema change needs a migration for each database type. See [migrations](docs/databases.md#migrations).
+
+</details>
 
 ## Documentation
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { SettingRow, Switch, InfoHint } from "@/design-system";
-import { SettingsHeading } from "@/components/settings/settings-heading";
-import type { FormEvent } from "react";
+import { SettingsPage } from "@/components/settings/settings-page";
+import type { FormEvent, ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { Upload } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
@@ -59,7 +59,7 @@ const SECTION_LABEL_KEYS: Record<ImportSourceSection, TranslationKey> = {
   others: "importPage.others",
 };
 
-export default function SettingsImportPage() {
+export default function SettingsImportPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useLanguage();
   // System sections are translated; folders discovered on the source keep their own names.
   const sourceLabel = (source: ImportSourceItem) => source.sourceSection ? t(SECTION_LABEL_KEYS[source.sourceSection]) : source.label;
@@ -182,21 +182,13 @@ export default function SettingsImportPage() {
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <h1 className="sr-only">{t("settings.nav.import")}</h1>
-      {/* <div>
-        <h1 className="text-2xl md:text-3xl font-medium text-neutral-900">Import</h1>
-        <p className="mt-1 text-sm text-neutral-500">
-          Move mail from selected source sections into the matching sections of
-          the current mailbox.
-        </p>
-      </div> */}
+  const wrap = (children: ReactNode) => embedded ? <>{children}</> : <SettingsPage crumbs={[{ label: t("settings.nav.import") }]}>{children}</SettingsPage>;
 
+  return wrap(
+    <>
       <ImportJobs refreshKey={jobsRefresh} />
 
       <section className="space-y-4">
-        <SettingsHeading title={t("importPage.title")} description={t("importPage.description")} />
         <div>
           <CardContent className="space-y-6">
             <SettingRow label={t("importPage.source")} htmlFor="import-source">
@@ -278,6 +270,7 @@ export default function SettingsImportPage() {
                       {t("importPage.othersNote")}
                     </p>
                   )}
+                  <div className="flex justify-end">
                   <Button
                     type="submit"
                     disabled={
@@ -289,6 +282,7 @@ export default function SettingsImportPage() {
                   >
                     {fileLoading ? t("import.importing") : t("importPage.importFiles")}
                   </Button>
+                  </div>
                   {fileProgress && (
                     <div
                       className="space-y-1 text-xs text-neutral-500"
@@ -408,6 +402,7 @@ export default function SettingsImportPage() {
                   <p className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs leading-5 text-neutral-500">
                     {t("importPage.imapNote")} <InfoHint text={t("importPage.imapNoteInfo")} />
                   </p>
+                  <div className="flex justify-end">
                   <Button
                     type="submit"
                     disabled={
@@ -422,6 +417,7 @@ export default function SettingsImportPage() {
                     <Upload className="h-4 w-4" />
                     {imapLoading ? t("import.importing") : t("importPage.importSources")}
                   </Button>
+                  </div>
                   {imapProgress && (
                     <div
                       className="space-y-1 text-xs text-neutral-500"
@@ -461,6 +457,6 @@ export default function SettingsImportPage() {
           </CardContent>
         </div>
       </section>
-    </div>
+    </>,
   );
 }

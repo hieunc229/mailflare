@@ -61,7 +61,7 @@ export function TrashRetentionSettings() {
 					value={days ?? ""}
 					disabled={loading}
 					onChange={(event) => void updateDays(event.target.value ? Number(event.target.value) : null)}
-					className="py-1.5 text-sm text-neutral-800"
+					plain className="text-sm text-neutral-800"
 					aria-label={t("settings.trash.title")}
 				>
 					<option value="">{describeTrashRetention(null, t)}</option>

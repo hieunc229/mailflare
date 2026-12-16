@@ -1,22 +1,22 @@
 "use client";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { useEffect, useRef, useState } from "react";
-import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
-import { AlertTriangle, CheckCircle2, KeyRound, Pencil, Plus, ShieldCheck, ShieldOff, Trash2 } from "@/components/icons";
+import { useRef, useState } from "react";
+import { AlertTriangle, Cloud, Pencil, Plus, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SectionHeading, Table, TableAction, Tooltip } from "@/design-system";
+import { settingsTableClass } from "./settings-page";
 import type { PasskeySummary } from "./passkey-settings-types";
-import { addPasskey, checkPasskey, passkeyProvider, removePasskey, renamePasskey, removePassword, setSecondFactorRequirement } from "./passkey-settings-utils";
+import { addPasskey, passkeyProvider, removePasskey, renamePasskey, removePassword, setSecondFactorRequirement } from "./passkey-settings-utils";
 import { PasskeyFirstChoice, type PasskeyPolicyChoice } from "./passkey-first-choice";
 import { disableMfa } from "./utils";
 import { refreshSecurityStatus, useSecurityStatus } from "./security-status-store";
 import { StepUpDialog } from "./step-up-dialog";
 import { authErrorText } from "@/lib/auth/error-messages";
-import { isPasskeyCancellation, isPasskeyUnsupported } from "@/lib/auth/webauthn/browser-errors";
 import { ClientRequestError } from "@/lib/http/client-error";
 import type { StepUpAction } from "@/lib/auth/webauthn/step-up-types";
 
@@ -38,46 +38,14 @@ export function PasskeySettings() {
 	const [rename, setRename] = useState<{ id: string; name: string } | null>(null);
 	const [renameError, setRenameError] = useState<string | null>(null);
 	const [renaming, setRenaming] = useState(false);
-	const [checking, setChecking] = useState(false);
-	const [checkedId, setCheckedId] = useState<string | null>(null);
-	const [checkError, setCheckError] = useState<string | null>(null);
 	const [choiceOpen, setChoiceOpen] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	/** Set when the step that just finished enrolled the first passkey. */
 	const choiceAfterAdd = useRef(false);
 
-	// Keep the recognition badge long enough to notice, then return the list to
-	// its resting state without another click.
-	useEffect(() => {
-		if (!checkedId) return;
-		const timer = window.setTimeout(() => setCheckedId(null), 10_000);
-		return () => window.clearTimeout(timer);
-	}, [checkedId]);
-
 	function displayName(passkey: PasskeySummary) {
 		if (passkey.name.trim()) return passkey.name;
 		return passkeyProvider(passkey.aaguid) ?? t("passkey.defaultName", { date: new Date(passkey.createdAt).toLocaleDateString() });
-	}
-
-	async function onCheck() {
-		if (!browserSupportsWebAuthn()) {
-			setCheckError(t("passkey.browserUnsupported"));
-			return;
-		}
-		setChecking(true);
-		setCheckError(null);
-		setCheckedId(null);
-		try {
-			const id = await checkPasskey();
-			setCheckedId(id);
-			await refreshSecurityStatus(true);
-		} catch (error) {
-			if (isPasskeyCancellation(error)) return;
-			if (isPasskeyUnsupported(error)) setCheckError(t("passkey.browserUnsupported"));
-			else setCheckError(authErrorText(error instanceof ClientRequestError ? error.code : undefined, t, "passkey.verifyFailed"));
-		} finally {
-			setChecking(false);
-		}
 	}
 
 	/**
@@ -168,7 +136,6 @@ export function PasskeySettings() {
 	const canRemove = status.passkeys.length > 1 || status.passwordSet;
 	const warnsLastSecondFactor =
 		status.passkeys.length === 1 && status.passwordSet && status.requireSecondFactor && !status.totpEnabled;
-	const checkedPasskey = checkedId ? status.passkeys.find((passkey) => passkey.id === checkedId) ?? null : null;
 
 	const policy = pending?.type === "policy" ? pending : null;
 	const policyStep = policy ? policy.steps[policy.index] : null;
@@ -195,97 +162,70 @@ export function PasskeySettings() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<div className="flex min-w-0 items-start gap-3">
-						{status.passkeys.length > 0 ? (
-							<ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
-						) : (
-							<ShieldOff className="mt-0.5 h-5 w-5 shrink-0 text-neutral-400" />
-						)}
-						<p className="text-sm font-medium text-neutral-900">
-							{status.passkeys.length === 0 ? t("passkey.none") : t("passkey.count", { count: status.passkeys.length })}
-						</p>
-					</div>
+				<div className="flex items-start justify-between gap-4">
+					<SectionHeading level={3} title={t("passkey.settingsTitle")} description={t("passkey.settingsDescription")} className="min-w-0 flex-1 px-1" />
 					<div className="flex shrink-0 flex-wrap items-center gap-2">
-						{status.passkeys.length > 0 && (
-							<Button type="button" variant="outline" onClick={() => void onCheck()} disabled={checking}>
-								<CheckCircle2 className="h-4 w-4" />
-								{checking ? t("common.pleaseWait") : t("passkey.check")}
-							</Button>
-						)}
 						<Button type="button" onClick={() => setAddOpen(true)}>
 							<Plus className="h-4 w-4" />
 							{t("passkey.add")}
 						</Button>
 					</div>
 				</div>
-				{checkError && <p role="alert" className="mt-3 text-sm text-red-600">{checkError}</p>}
-				{checkedPasskey && (
-					<p role="status" aria-live="polite" className="sr-only">
-						{t("passkey.justVerified")}: {displayName(checkedPasskey)}
-					</p>
-				)}
 			</div>
 
 			{notice && <p role="status" className="text-sm text-neutral-500">{notice}</p>}
 
+			{status.passkeys.length === 0 && <p className="px-1 text-sm text-fg-muted">{t("passkey.none")}</p>}
+
 			{status.passkeys.length > 0 && (
-				<ul className="divide-y divide-line-subtle border-y border-line-subtle">
-					{status.passkeys.map((passkey) => (
-						<li
-							key={passkey.id}
-							className={`flex items-center justify-between gap-4 py-3 transition-colors ${checkedId === passkey.id ? "bg-green-50/70" : ""}`}
-						>
-							<div className="flex min-w-0 items-start gap-3">
-								<KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400" />
-								<div className="min-w-0">
-									<div className="flex flex-wrap items-center gap-2">
-										<p className="truncate text-sm font-medium text-neutral-900" title={displayName(passkey)}>{displayName(passkey)}</p>
-										{checkedId === passkey.id && (
-											<span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
-												<CheckCircle2 className="h-3 w-3" />
-												{t("passkey.justVerified")}
-											</span>
+				<Table className={settingsTableClass}>
+					<thead>
+						<tr>
+							<th>{t("common.name")}</th>
+							<th>{t("passkey.colCreated")}</th>
+							<th>{t("passkey.colLastUsed")}</th>
+							<th><span className="sr-only">{t("common.actions")}</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						{status.passkeys.map((passkey) => (
+							<tr key={passkey.id}>
+								<td>
+									<span className="flex flex-wrap items-center gap-2">
+										<strong className="truncate font-semibold text-fg" title={displayName(passkey)}>{displayName(passkey)}</strong>
+										{passkey.backedUp && (
+											<Tooltip label={passkeyProvider(passkey.aaguid) ? t("passkey.backedUpTo", { provider: passkeyProvider(passkey.aaguid) ?? "" }) : t("passkey.backedUpLabel")}>
+												<Cloud aria-label={t("passkey.backedUp")} className="h-4 w-4 shrink-0 text-fg-muted" />
+											</Tooltip>
 										)}
-									</div>
-									<p className="mt-1 text-xs text-neutral-500">
-										{passkey.lastUsedAt
-											? t("passkey.lastUsed", { date: new Date(passkey.lastUsedAt).toLocaleString() })
-											: t("passkey.neverUsed")}
-										{" · "}
-										{passkey.backedUp ? t("passkey.backedUp") : t("passkey.deviceOnly")}
-									</p>
-									<p className="mt-0.5 text-xs text-neutral-500">{t("passkey.createdAt", { date: new Date(passkey.createdAt).toLocaleDateString() })}</p>
-								</div>
-							</div>
-							<div className="flex shrink-0 items-center gap-1">
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={() => {
-										setRenameError(null);
-										setRename({ id: passkey.id, name: displayName(passkey) });
-									}}
-									aria-label={t("passkey.renameLabel", { name: displayName(passkey) })}
-								>
-									<Pencil className="h-4 w-4" />
-								</Button>
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									disabled={!canRemove}
-									title={canRemove ? undefined : t("passkey.lastMethodHint")}
-									onClick={() => setConfirmRemove({ id: passkey.id, name: displayName(passkey) })}
-									aria-label={t("passkey.removeLabel", { name: displayName(passkey) })}
-								>
-									<Trash2 className="h-4 w-4" />
-								</Button>
-							</div>
-						</li>
-					))}
-				</ul>
+									</span>
+								</td>
+								<td className="whitespace-nowrap text-fg-muted">{new Date(passkey.createdAt).toLocaleDateString()}</td>
+								<td className="whitespace-nowrap text-fg-muted">{passkey.lastUsedAt ? new Date(passkey.lastUsedAt).toLocaleString() : t("passkey.neverUsedShort")}</td>
+								<td className="whitespace-nowrap text-right">
+									<TableAction
+										label={t("common.edit")}
+										name={displayName(passkey)}
+										onClick={() => {
+											setRenameError(null);
+											setRename({ id: passkey.id, name: displayName(passkey) });
+										}}
+									>
+										<Pencil className="h-4 w-4" />
+									</TableAction>
+									<TableAction
+										label={t("passkey.remove")}
+										name={displayName(passkey)}
+										disabled={!canRemove}
+										onClick={() => setConfirmRemove({ id: passkey.id, name: displayName(passkey) })}
+									>
+										<Trash2 className="h-4 w-4" />
+									</TableAction>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</Table>
 			)}
 
 			<Dialog open={addOpen} onOpenChange={setAddOpen}>

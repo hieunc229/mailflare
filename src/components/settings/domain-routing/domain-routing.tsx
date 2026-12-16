@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
 import { useSettingsModal } from "@/components/settings/settings-modal-context";
-import { Table, TableAction, InfoHint } from "@/design-system";
+import { Panel, Table, TableAction, InfoHint } from "@/design-system";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Forward, Inbox, Info, Pencil, Plus, Trash2 } from "@/components/icons";
@@ -52,8 +52,10 @@ const ACTION_ICONS = {
 	reject: Ban,
 } as const;
 
-export function DomainRouting({ domain }: DomainRoutingProps = {}) {
-	const headerClass = useSettingsHeaderClass();
+export type DomainRoutingState = ReturnType<typeof useDomainRouting>;
+
+/** State, queries and dialogs of the domain routing rules, shared by the admin page and the merged rules table. */
+export function useDomainRouting(domain?: DomainRoutingProps["domain"]) {
 	const { t } = useLanguage();
 	const qc = useQueryClient();
 	const { selectedMailbox, isLoading: isMailboxLoading } = useSelectedMailbox();
@@ -140,68 +142,10 @@ export function DomainRouting({ domain }: DomainRoutingProps = {}) {
 
 	const blockRules = (rules.data?.rules ?? []).filter((r) => r.action === "reject");
 	const fallbackRules = (rules.data?.rules ?? []).filter((r) => r.action !== "reject");
-	if (!canManage) return null;
 	const loading = (!domain && isMailboxLoading) || rules.isLoading;
 
-	return (
-		<div className="space-y-6">
-			<div className={cn("flex flex-wrap items-end justify-between gap-4", headerClass)}>
-				<div>
-					<div className="flex items-center gap-2">
-						<h2 className="text-2xl font-semibold">{t("routing.title")}</h2>
-						<Tooltip label={t("routing.about")}>
-							<button type="button" aria-label={t("routing.aboutLabel")} className="text-neutral-400 hover:text-neutral-700">
-								<Info className="h-4 w-4" />
-							</button>
-						</Tooltip>
-					</div>
-					<p className="mt-1 text-sm text-neutral-500">{t("routing.rulesFor", { host: hostname || t("routing.selectInbox") })}</p>
-				</div>
-				<div className="flex items-end gap-2">
-					<Button onClick={openCreate} disabled={!domainId}>
-						<Plus className="h-4 w-4" /> {t("routing.addRoute")}
-					</Button>
-				</div>
-			</div>
-
-			{!loading && !domain && !mailboxId ? (
-				<Card>
-					<CardContent className="pt-6 text-sm text-neutral-500">
-						{t("routing.selectInboxFirst")}
-					</CardContent>
-				</Card>
-			) : (
-				<div className={domain ? "space-y-1 overflow-hidden rounded-3xl" : undefined}>
-					{(remove.error ?? toggle.error) && (
-						<p role="alert" className={cn("text-sm text-danger", domain ? "bg-white px-6 py-3" : "py-3")}>{(remove.error ?? toggle.error)?.message}</p>
-					)}
-					<RuleSection
-						className="rounded-b-lg rounded-t-3xl"
-						title={t("routing.blockRules")}
-						description={t("routing.blockRulesDescription")}
-						loading={loading}
-						rules={blockRules}
-						hostname={hostname}
-						mailboxes={mailboxes}
-						onEdit={openEdit}
-						onDelete={(id) => remove.mutate(id)}
-						onToggle={(rule) => toggle.mutate({ rule })}
-					/>
-					<RuleSection
-						className="rounded-b-3xl rounded-t-lg"
-						title={t("routing.catchAll")}
-						description={t("routing.catchAllDescription")}
-						loading={loading}
-						rules={fallbackRules}
-						hostname={hostname}
-						mailboxes={mailboxes}
-						onEdit={openEdit}
-						onDelete={(id) => remove.mutate(id)}
-						onToggle={(rule) => toggle.mutate({ rule })}
-					/>
-				</div>
-			)}
-
+	const dialogs = (
+		<>
 			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
 				{/* The form grows when the action changes, so the dialog must scroll rather than overflow the viewport. */}
 				<DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto sm:max-w-[560px]">
@@ -429,6 +373,77 @@ export function DomainRouting({ domain }: DomainRoutingProps = {}) {
 				onOpenChange={(open) => { if (!open) setTogglingRule(null); }}
 				onAuthorized={(token) => { if (togglingRule) toggle.mutate({ rule: togglingRule, stepUpToken: token }); }}
 			/>
+		</>
+	);
+
+	return { canManage, loading, hostname, domainId, mailboxId, mailboxes, blockRules, fallbackRules, openCreate, openEdit, remove, toggle, dialogs };
+}
+
+export function DomainRouting({ domain }: DomainRoutingProps = {}) {
+	const headerClass = useSettingsHeaderClass();
+	const { t } = useLanguage();
+	const { canManage, loading, hostname, domainId, mailboxId, mailboxes, blockRules, fallbackRules, openCreate, openEdit, remove, toggle, dialogs } = useDomainRouting(domain);
+	if (!canManage) return null;
+
+	return (
+		<div className="space-y-6">
+			<div className={cn("flex flex-wrap items-end justify-between gap-4", headerClass)}>
+				<div>
+					<div className="flex items-center gap-2">
+						<h2 className="text-2xl font-semibold">{t("routing.title")}</h2>
+						<Tooltip label={t("routing.about")}>
+							<button type="button" aria-label={t("routing.aboutLabel")} className="text-neutral-400 hover:text-neutral-700">
+								<Info className="h-4 w-4" />
+							</button>
+						</Tooltip>
+					</div>
+					<p className="mt-1 text-sm text-neutral-500">{t("routing.rulesFor", { host: hostname || t("routing.selectInbox") })}</p>
+				</div>
+				<div className="flex items-end gap-2">
+					<Button onClick={openCreate} disabled={!domainId}>
+						<Plus className="h-4 w-4" /> {t("routing.addRoute")}
+					</Button>
+				</div>
+			</div>
+
+			{!loading && !domain && !mailboxId ? (
+				<Card>
+					<CardContent className="pt-6 text-sm text-neutral-500">
+						{t("routing.selectInboxFirst")}
+					</CardContent>
+				</Card>
+			) : (
+				<div className={domain ? "space-y-1 overflow-hidden rounded-3xl" : undefined}>
+					{(remove.error ?? toggle.error) && (
+						<p role="alert" className={cn("text-sm text-danger", domain ? "bg-white px-6 py-3" : "py-3")}>{(remove.error ?? toggle.error)?.message}</p>
+					)}
+					<RuleSection
+						className="rounded-b-lg rounded-t-3xl"
+						title={t("routing.blockRules")}
+						description={t("routing.blockRulesDescription")}
+						loading={loading}
+						rules={blockRules}
+						hostname={hostname}
+						mailboxes={mailboxes}
+						onEdit={openEdit}
+						onDelete={(id) => remove.mutate(id)}
+						onToggle={(rule) => toggle.mutate({ rule })}
+					/>
+					<RuleSection
+						className="rounded-b-3xl rounded-t-lg"
+						title={t("routing.catchAll")}
+						description={t("routing.catchAllDescription")}
+						loading={loading}
+						rules={fallbackRules}
+						hostname={hostname}
+						mailboxes={mailboxes}
+						onEdit={openEdit}
+						onDelete={(id) => remove.mutate(id)}
+						onToggle={(rule) => toggle.mutate({ rule })}
+					/>
+				</div>
+			)}
+			{dialogs}
 		</div>
 	);
 }
@@ -458,11 +473,14 @@ function RuleSection({
 }) {
 	const { t } = useLanguage();
 	const inModal = !!useSettingsModal();
+	// In the settings modal each group is its own white rounded container; elsewhere the page stacks the groups.
+	const Wrapper = inModal ? Panel : Card;
+	const wrapperClass = inModal ? "mb-4" : `${className} border-0 bg-white px-6`;
 	return (
-		<Card className={inModal ? undefined : `${className} border-0 bg-white px-6`}>
-			<CardHeader>
+		<Wrapper className={wrapperClass}>
+			<CardHeader className={inModal ? "pb-3 pt-0" : undefined}>
 				<div className="flex items-center gap-2">
-					<CardTitle className="text-xs uppercase">{title}</CardTitle>
+					<CardTitle className={inModal ? "text-base" : "text-xs uppercase"}>{title}</CardTitle>
 					<Tooltip label={description}>
 						<button type="button" aria-label={description} className="text-neutral-500"><Info className="h-4 w-4" /></button>
 					</Tooltip>
@@ -512,6 +530,6 @@ function RuleSection({
 					</Table>
 				)}
 			</CardContent>
-		</Card>
+		</Wrapper>
 	);
 }

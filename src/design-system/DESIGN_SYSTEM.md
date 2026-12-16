@@ -322,7 +322,7 @@ Pick one of a few options by its picture (theme, layout). `Preview` draws a tiny
 ```
 
 ### Table, TableAction
-Flat table for lists of records: row dividers only, no outer box or side padding, scrolls sideways on narrow screens. Write plain `thead`/`tbody`/`tr`/`th`/`td` inside. Group closely related details in one cell. Row actions are `TableAction` (icon button with a tooltip; `name` identifies the row for screen readers).
+Table for lists of records, shaped like `List` (the /domains look): header bar with rounded top corners, then one white row per record with a small gap between rows. Place it on the page background, not on a white panel. Scrolls sideways on narrow screens. Write plain `thead`/`tbody`/`tr`/`th`/`td` inside. Group closely related details in one cell. Row actions are `TableAction` (icon button with a tooltip; `name` identifies the row for screen readers).
 ```tsx
 <Table><thead><tr><th>Name</th></tr></thead><tbody><tr><td>Laptop</td></tr></tbody></Table>
 ```

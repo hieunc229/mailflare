@@ -1,10 +1,11 @@
 "use client";
 
+import { readSettingsCache, writeSettingsCache } from "./settings-cache";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { useLanguage } from "@/components/language-provider";
 import { ChevronDown, Globe2, Mail, Server, Trash2 } from "@/components/icons";
-import { Alert, Button, confirmDestructive, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, Input, List, ListRow, PanelSection, Select, TableAction } from "@/design-system";
+import { Alert, Button, confirmDestructive, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, Input, List, ListRow, Select, TableAction } from "@/design-system";
 import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import DnsRecordTable from "@/app/(admin)/domains/DnsRecordTable";
 import type { SendAsAddForm, SendAsAddress, SendAsDns, SendAsMethod, SendAsOptions, SendAsSmtpForm } from "./send-as-types";
@@ -93,7 +94,7 @@ function SmtpSetupForm({ item, onDone, onCancel }: { item: SendAsAddress; onDone
 				<Field label={t("settings.sendAs.smtpPassword")} htmlFor={`send-as-password-${item.id}`} hint={t("settings.sendAs.smtpPasswordHint")}><Input id={`send-as-password-${item.id}`} type="password" required autoComplete="new-password" value={smtp.password} onChange={(event) => set({ password: event.target.value })} /></Field>
 			</div>
 			{error && <Alert tone="danger" role="alert">{error}</Alert>}
-			<div className="flex gap-2">
+			<div className="flex justify-end gap-2">
 				<Button type="submit" disabled={busy}>{t("settings.sendAs.addSmtp")}</Button>
 				<Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>{t("settings.sendAs.cancel")}</Button>
 			</div>
@@ -127,7 +128,7 @@ function EmailPanel({ item, sent, onSent, onChange, onCancel }: { item: SendAsAd
 			{!sent ? (
 				<>
 					<p className="text-sm text-fg-muted">{t("settings.sendAs.emailConfirm", { address: item.address })}</p>
-					<div className="flex gap-2">
+					<div className="flex justify-end gap-2">
 						<Button size="sm" disabled={busy} onClick={() => void run(async () => { onChange(await verifySendAsAddress(item.id, "code")); onSent(); })}>{t("settings.sendAs.sendCode")}</Button>
 						<Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>{t("settings.sendAs.cancel")}</Button>
 					</div>
@@ -192,7 +193,7 @@ function DnsPanel({ item, onChange }: { item: SendAsAddress; onChange: (item: Se
 				<>
 					<p>{dns.dnsManaged && (dns.missingDns ?? 0) > 0 ? t("settings.sendAs.dnsMissing", { count: dns.missingDns ?? 0 }) : t("settings.sendAs.dnsAdd")}</p>
 					{dns.records.length > 0 && <DnsRecordTable hostname={domain} records={dns.records} rowClassName="bg-surface-subtle" />}
-					<div className="flex flex-wrap gap-2">
+					<div className="flex flex-wrap justify-end gap-2">
 						{dns.dnsManaged && (dns.missingDns ?? 0) > 0 && <Button size="sm" disabled={busy} onClick={() => void act("setup")}>{t("settings.sendAs.dnsSetup")}</Button>}
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void act("verify")}>{t("settings.sendAs.check")}</Button>
 					</div>
@@ -301,7 +302,7 @@ function AddForm({ onAdded, onCancel }: { onAdded: (item: SendAsAddress) => void
 			</div>
 			<p className="text-xs text-fg-muted">{t("settings.sendAs.deliveryNote")}</p>
 			{error && <Alert tone="danger" role="alert">{error}</Alert>}
-			<div className="flex gap-2">
+			<div className="flex justify-end gap-2">
 				<Button type="submit" disabled={busy}>{t("settings.sendAs.addAddress")}</Button>
 				<Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>{t("settings.sendAs.cancel")}</Button>
 			</div>
@@ -309,14 +310,24 @@ function AddForm({ onAdded, onCancel }: { onAdded: (item: SendAsAddress) => void
 	);
 }
 
-/** Settings > Inbox > Send as. Renders nothing while the administrator has it switched off. */
-export function SendAsSection() {
-	const { t } = useLanguage();
-	const [state, setState] = useState<{ options: SendAsOptions; addresses: SendAsAddress[] } | null>(null);
-	const [adding, setAdding] = useState(false);
+/** Whether the administrator has Send as switched on; false until it is known. */
+export function useSendAsEnabled() {
+	const [enabled, setEnabled] = useState(false);
+	useEffect(() => {
+		let active = true;
+		void loadSendAs().then((state) => { if (active) setEnabled(state.options.enabled); }).catch(() => undefined);
+		return () => { active = false; };
+	}, []);
+	return enabled;
+}
 
+/** Settings > Inbox > Send as, the body of its page. Renders nothing while the administrator has it switched off. */
+export function SendAsSettings({ adding, onAddingChange }: { adding: boolean; onAddingChange: (adding: boolean) => void }) {
+	const { t } = useLanguage();
+	const [state, setState] = useState<{ options: SendAsOptions; addresses: SendAsAddress[] } | null>(() => readSettingsCache("send-as") ?? null);
+	useEffect(() => { if (state) writeSettingsCache("send-as", state); }, [state]);
 	const load = useCallback(() => {
-		void loadSendAs().then(setState).catch(() => setState(null));
+		void loadSendAs().then(setState).catch(() => setState((current) => current));
 	}, []);
 	useEffect(() => {
 		load();
@@ -329,11 +340,10 @@ export function SendAsSection() {
 	const replace = (item: SendAsAddress) => setState({ options, addresses: addresses.map((current) => (current.id === item.id ? item : current)) });
 
 	return (
-		<PanelSection title={t("settingsPage.inbox.sendAs")} description={t("settingsPage.inbox.sendAsDescription")}>
-			<div className="space-y-4">
+		<div className="space-y-4">
 				{!options.encryptionReady && <p className="text-sm text-fg-muted">{t("settings.sendAs.noEncryption")}</p>}
 				{addresses.length > 0 && (
-					<List className="gap-0 divide-y divide-line-subtle [&>*]:rounded-none! [&>*]:px-0">
+					<List>
 						<div className={`${COLUMNS} bg-white px-5 py-3 text-xs font-medium uppercase text-neutral-500`}>
 							<span className="w-10" />
 							<span>{t("settings.sendAs.address")}</span>
@@ -345,10 +355,7 @@ export function SendAsSection() {
 					</List>
 				)}
 				{addresses.length === 0 && !adding && <p className="text-sm text-fg-muted">{t("settings.sendAs.empty")}</p>}
-				{adding
-					? <AddForm onCancel={() => setAdding(false)} onAdded={(item) => { setAdding(false); setState({ options, addresses: [...addresses, item] }); }} />
-					: <Button variant="outline" onClick={() => setAdding(true)}>{t("settings.sendAs.add")}</Button>}
-			</div>
-		</PanelSection>
+				{adding && <AddForm onCancel={() => onAddingChange(false)} onAdded={(item) => { onAddingChange(false); setState({ options, addresses: [...addresses, item] }); }} />}
+		</div>
 	);
 }

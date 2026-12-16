@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Table, TableAction, InfoHint } from "@/design-system";
+import { Panel, Table, TableAction, InfoHint } from "@/design-system";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,8 +39,8 @@ import {
   updateInboxRule,
 } from "./inbox-rules-utils";
 
-export function InboxRules() {
-	const headerClass = useSettingsHeaderClass();
+/** State, queries and dialogs of the mailbox rules, shared by the Inbox rules section and the merged rules table. */
+export function useInboxRules() {
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const { selectedMailbox } = useSelectedMailbox();
@@ -150,71 +150,10 @@ export function InboxRules() {
     save.mutate(undefined);
   }
 
-  return (
-    <section className="space-y-4">
-      <div className={cn("flex flex-row items-center", headerClass)}>
-        <header className="flex-1">
-          <h2 className="text-2xl font-semibold text-neutral-900">
-            {t("rules.mailboxTitle")}
-          </h2>
-          <p className="mt-1 text-sm text-neutral-500">
-            {t("rules.appliedAfterDelivery")} <InfoHint text={t("rules.appliedAfterDeliveryInfo")} />
-          </p>
-        </header>
+  const ruleList = rules.data?.rules ?? [];
 
-        <Button type="button" onClick={openCreateDialog} disabled={!mailboxId}>
-          <Plus className="h-4 w-4" />
-          {t("rules.new")}
-        </Button>
-      </div>
-      <div>
-        {rules.isLoading && <Skeleton className="h-14 w-full rounded-xl" />}
-        {!rules.isLoading && (rules.data?.rules ?? []).length === 0 && (
-          <p className="text-sm text-fg-muted">{t("rules.none")}</p>
-        )}
-        {remove.isError && (
-          <p role="alert" className="mb-2 text-sm text-danger">{remove.error.message}</p>
-        )}
-        {(rules.data?.rules ?? []).length > 0 && (
-          <Table>
-            <thead>
-              <tr>
-                <th>{t("routing.condition")}</th>
-                <th>{t("rules.destination")}</th>
-                <th><span className="sr-only">{t("common.actions")}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {(rules.data?.rules ?? []).map((rule) => {
-                const Icon = rule.action === "forward" ? Forward : rule.action === "spam" ? ShieldAlert : rule.action === "trash" ? Trash2 : Folder;
-                const condition = rule.matchField === "mail_type"
-                  ? getRuleFieldLabel(rule.matchField, t)
-                  : `${getRuleFieldLabel(rule.matchField, t)} ${getRuleOperatorLabel(rule.matchOperator, t)} ${rule.matchValue || rule.pattern}`;
-                return (
-                  <tr key={rule.id}>
-                    <td className="break-words font-medium text-fg">{condition}</td>
-                    <td className="text-fg-muted">
-                      <span className="flex items-center gap-2">
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {getRuleDestinationLabel(rule)}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap text-right">
-                      <TableAction label={t("rules.update")} name={condition} onClick={() => openEditDialog(rule)}>
-                        <Pencil className="h-4 w-4" />
-                      </TableAction>
-                      <TableAction label={t("rules.delete")} name={condition} disabled={remove.isPending} onClick={() => remove.mutate(rule.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </TableAction>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
-        )}
-      </div>
-
+  const dialogs = (
+    <>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto sm:max-w-[560px]">
           <DialogHeader>
@@ -375,6 +314,83 @@ export function InboxRules() {
         onOpenChange={setConfirmingForward}
         onAuthorized={(token) => save.mutate(token)}
       />
+    </>
+  );
+
+  return { mailboxId, rules, ruleList, remove, openCreateDialog, openEditDialog, getRuleDestinationLabel, dialogs };
+}
+
+export function InboxRules() {
+	const headerClass = useSettingsHeaderClass();
+  const { t } = useLanguage();
+  const { mailboxId, rules, remove, openCreateDialog, openEditDialog, getRuleDestinationLabel, dialogs } = useInboxRules();
+
+  return (
+    <section className="space-y-4">
+      <div className={cn("flex flex-row items-center", headerClass)}>
+        <header className="flex-1">
+          <h2 className="text-2xl font-semibold text-neutral-900">
+            {t("rules.mailboxTitle")}
+          </h2>
+          <p className="mt-1 text-sm text-neutral-500">
+            {t("rules.appliedAfterDelivery")} <InfoHint text={t("rules.appliedAfterDeliveryInfo")} />
+          </p>
+        </header>
+
+        <Button type="button" onClick={openCreateDialog} disabled={!mailboxId}>
+          <Plus className="h-4 w-4" />
+          {t("rules.new")}
+        </Button>
+      </div>
+      <Panel>
+        {rules.isLoading && <Skeleton className="h-14 w-full rounded-xl" />}
+        {!rules.isLoading && (rules.data?.rules ?? []).length === 0 && (
+          <p className="text-sm text-fg-muted">{t("rules.none")}</p>
+        )}
+        {remove.isError && (
+          <p role="alert" className="mb-2 text-sm text-danger">{remove.error.message}</p>
+        )}
+        {(rules.data?.rules ?? []).length > 0 && (
+          <Table>
+            <thead>
+              <tr>
+                <th>{t("routing.condition")}</th>
+                <th>{t("rules.destination")}</th>
+                <th><span className="sr-only">{t("common.actions")}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {(rules.data?.rules ?? []).map((rule) => {
+                const Icon = rule.action === "forward" ? Forward : rule.action === "spam" ? ShieldAlert : rule.action === "trash" ? Trash2 : Folder;
+                const condition = rule.matchField === "mail_type"
+                  ? getRuleFieldLabel(rule.matchField, t)
+                  : `${getRuleFieldLabel(rule.matchField, t)} ${getRuleOperatorLabel(rule.matchOperator, t)} ${rule.matchValue || rule.pattern}`;
+                return (
+                  <tr key={rule.id}>
+                    <td className="break-words font-medium text-fg">{condition}</td>
+                    <td className="text-fg-muted">
+                      <span className="flex items-center gap-2">
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {getRuleDestinationLabel(rule)}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap text-right">
+                      <TableAction label={t("rules.update")} name={condition} onClick={() => openEditDialog(rule)}>
+                        <Pencil className="h-4 w-4" />
+                      </TableAction>
+                      <TableAction label={t("rules.delete")} name={condition} disabled={remove.isPending} onClick={() => remove.mutate(rule.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </TableAction>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        )}
+      </Panel>
+
+      {dialogs}
     </section>
   );
 }

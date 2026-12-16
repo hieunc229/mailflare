@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getEnv } from "@/lib/cloudflare";
 import { getDb } from "@/db";
+import { setDefaultPromotions } from "@/lib/promotions/settings";
 import { mailboxes, users } from "@/db/schema";
 import { hashPassword, PASSWORDLESS_PASSWORD_HASH } from "@/lib/auth/password";
 import { hasAdminAccount } from "@/lib/auth/setup";
@@ -135,6 +136,7 @@ export async function POST(request: Request) {
 						localPart: username,
 						displayName: name,
 					});
+					await setDefaultPromotions(db, mailboxId);
 					await ensureMailboxDomainRouting(env, db, { id: mailboxId, domainId: domain.id, localPart: username, useAllDomains: true });
 				},
 			},

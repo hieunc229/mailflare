@@ -67,6 +67,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       onChange,
       placeholder,
       valuePrefix,
+      plain = false,
       disabled,
       required,
       name,
@@ -92,7 +93,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
     }
 
     return (
-      <span className={cn("relative inline-flex rounded-lg border border-neutral-200 px-2", containerClassName)}>
+      <span className={cn("relative inline-flex", plain ? "max-w-full" : "rounded-lg border border-neutral-200 px-2", containerClassName)}>
         <SelectPrimitive.Root
           value={toInternal(current)}
           onValueChange={handleValueChange}
@@ -106,11 +107,12 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             aria-labelledby={ariaLabelledBy}
             aria-describedby={ariaDescribedBy}
             className={cn(
-              "flex w-full min-w-0 items-center justify-between gap-2 rounded-md bg-transparent text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-neutral-500",
+              "flex w-full min-w-0 items-center gap-2 rounded-md bg-transparent outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-neutral-500",
+              plain ? "justify-end gap-1 text-right" : "justify-between text-left",
               className,
             )}
           >
-            <span className="min-w-0 flex-1 truncate">
+            <span className={cn("min-w-0 truncate", plain ? "text-right" : "flex-1")}>
               {valuePrefix}
               <SelectPrimitive.Value placeholder={placeholder} />
             </span>

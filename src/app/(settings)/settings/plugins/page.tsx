@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
-import { SettingsHeading } from "@/components/settings/settings-heading";
+import { SettingsPage } from "@/components/settings/settings-page";
 import { parseSettingsParam, SETTINGS_PARAM } from "@/components/settings/settings-modal-utils";
 import { PluginSlot, usePluginSettingsPages } from "@/plugins/plugin-slot";
 
@@ -14,12 +14,8 @@ export default function PluginSettingsPage() {
 	if (!page) return null;
 
 	return (
-		<div className="pb-4">
-			<h1 className="sr-only">{t("admin.nav.plugins")}</h1>
-			<section className="space-y-4">
-				<SettingsHeading title={page.title} description={page.description} />
-				<PluginSlot name="settings.plugins" only={page.id} />
-			</section>
-		</div>
+		<SettingsPage crumbs={[{ label: t("admin.nav.plugins") }, { label: page.title }]}>
+			<PluginSlot name="settings.plugins" only={page.id} />
+		</SettingsPage>
 	);
 }

@@ -1,14 +1,13 @@
 "use client";
 
-import { Button, Checkbox, confirmDestructive, IconButton, Input, SettingRow, Skeleton, Switch, Table, TableAction } from "@/design-system";
+import { Button, Checkbox, confirmDestructive, Input, SettingRow, Skeleton, Switch, Table, TableAction } from "@/design-system";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { ArrowLeft, Download, KeyRound, Plus, Trash2 } from "@/components/icons";
+import { Download, KeyRound, Plus, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
-import { useSettingsHeaderClass } from "@/components/settings/settings-heading";
-import { cn } from "@/lib/utils";
+import { SettingsPage, settingsTableClass } from "@/components/settings/settings-page";
 import { mobilePrimaryActionAboveNavClass } from "@/components/page-header-utils";
 import { buildAppleProfile, APPLE_PROFILE_FILE_NAME } from "@/lib/dav/apple-profile-utils";
 import { ClientRequestError } from "@/lib/http/client-error";
@@ -36,7 +35,6 @@ type Created = CreatedAppPassword & { username: string };
  */
 export function AppPasswordsSettings() {
 	const { t } = useLanguage();
-	const headerClass = useSettingsHeaderClass();
 	const [view, setView] = useState<"list" | "create">("list");
 	const { mailboxes, selectedMailbox, isLoading } = useSelectedMailbox();
 	const { status } = useSecurityStatus();
@@ -145,34 +143,27 @@ export function AppPasswordsSettings() {
 		return on ? [...current, value] : current.filter((item) => item !== value);
 	}
 
-	function lastUsed(item: AppPasswordSummary) {
-		if (!item.lastUsedAt) return t("apiKeys.neverUsed");
-		const date = formatUserDate(item.lastUsedAt, { dateStyle: "short" });
-		return item.lastUsedProtocol
-			? t("appPasswords.lastUsedVia", { date, protocol: appPasswordProtocolName(item.lastUsedProtocol), ip: item.lastUsedIp ?? t("appPasswords.unknownIp") })
-			: t("apiKeys.lastUsed", { date });
-	}
-
 	function protocolLabel(protocol: string) {
 		return t(`appPasswords.protocol.${protocol}` as "appPasswords.protocol.jmap");
 	}
 
-	const title = view === "create" ? t("emailClients.create") : t("settingsPage.appPasswords.title");
+	const creating = view === "create";
+	const crumbs = [
+		{ label: t("settings.nav.credentials"), onClick: creating && !created ? closeCreate : undefined },
+		{ label: t("settings.nav.appPasswords"), onClick: creating && !created ? closeCreate : undefined },
+		...(creating ? [{ label: created ? t("appPasswords.createdTitle") : t("emailClients.create") }] : []),
+	];
 	return (
-		<div className="space-y-6">
-			<div className={cn("flex items-center justify-end gap-4", headerClass)}>
-				{view === "create" && !created && <IconButton aria-label={t("appPasswords.back")} onClick={closeCreate}><ArrowLeft className="h-5 w-5" /></IconButton>}
-				<div className="mr-auto min-w-0">
-					<h2 className="text-xl font-semibold text-fg">{title}</h2>
-					{view === "list" && <p className="mt-1 text-sm text-fg-muted">{t("settingsPage.appPasswords.description")}</p>}
-				</div>
-				{view === "list" && (
-					<Button className={mobilePrimaryActionAboveNavClass} onClick={() => setView("create")}>
-						<Plus className="h-4 w-4" />
-						{t("emailClients.create")}
-					</Button>
-				)}
-			</div>
+		<SettingsPage
+			bare={!creating}
+			crumbs={crumbs}
+			actions={!creating && (
+				<Button className={mobilePrimaryActionAboveNavClass} onClick={() => setView("create")}>
+					<Plus className="h-4 w-4" />
+					{t("emailClients.create")}
+				</Button>
+			)}
+		>
 			{error && <p role="alert" className="text-sm text-danger">{error}</p>}
 			<p role="status" className={copyFailed ? "text-sm text-danger" : "sr-only"}>
 				{copyFailed ? t("appPasswords.dav.copyFailed") : copied ? copyAnnouncement(t("appPasswords.dav.copied", { label: copied.label }), copied.count) : ""}
@@ -253,7 +244,7 @@ export function AppPasswordsSettings() {
 							<p className="text-xs text-fg-muted">{t("emailClients.aliasLimit", { max: MAX_KEY_MAILBOXES })}</p>
 						</fieldset>
 					)}
-					<div className="flex items-center gap-3">
+					<div className="flex items-center justify-end gap-3">
 						<Button type="submit" disabled={!canSubmit}>
 							<KeyRound className="h-4 w-4" />
 							{t("emailClients.create")}
@@ -273,18 +264,19 @@ export function AppPasswordsSettings() {
 						) : list.appPasswords.length === 0 ? (
 							<p className="text-sm text-fg-muted">{t("appPasswords.empty")}</p>
 						) : (
-							<Table>
+							<Table className={settingsTableClass}>
 								<thead>
-									<tr><th>{t("common.name")}</th><th>{t("appPasswords.colAccess")}</th><th>{t("common.activity")}</th><th><span className="sr-only">{t("common.actions")}</span></th></tr>
+									<tr><th>{t("common.name")}</th><th>{t("appPasswords.colAccess")}</th><th>{t("appPasswords.colCreated")}</th><th>{t("appPasswords.colLastUsed")}</th><th><span className="sr-only">{t("common.actions")}</span></th></tr>
 								</thead>
 								<tbody>
 									{list.appPasswords.map((item) => (
 										<tr key={item.id}>
 											<td className="font-semibold text-fg">{item.name}</td>
 											<td className="text-fg-muted">{item.legacy ? t("appPasswords.legacyJmap") : item.protocols.map(protocolLabel).join(", ")}</td>
+											<td className="whitespace-nowrap text-fg-muted">{formatUserDate(item.createdAt, { dateStyle: "short" })}</td>
 											<td className="text-fg-muted">
-												<span className="block">{t("apiKeys.createdOn", { date: formatUserDate(item.createdAt, { dateStyle: "short" }) })}</span>
-												<span className="block">{lastUsed(item)}</span>
+												<span className="block">{item.lastUsedAt ? formatUserDate(item.lastUsedAt, { dateStyle: "short" }) : t("apiKeys.neverUsed")}</span>
+												{item.lastUsedAt && item.lastUsedProtocol && <span className="block text-xs">{t("appPasswords.usedVia", { protocol: appPasswordProtocolName(item.lastUsedProtocol), ip: item.lastUsedIp ?? t("appPasswords.unknownIp") })}</span>}
 											</td>
 											<td className="text-right">
 												<TableAction label={t("common.revoke")} name={item.name} onClick={() => void revoke(item)}><Trash2 className="h-4 w-4" /></TableAction>
@@ -311,6 +303,6 @@ export function AppPasswordsSettings() {
 				onOpenChange={setConfirming}
 				onAuthorized={authorized}
 			/>
-		</div>
+		</SettingsPage>
 	);
 }

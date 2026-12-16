@@ -1,18 +1,21 @@
 "use client";
 
-import Link from "next/link";
+import { readSettingsCache, writeSettingsCache } from "@/components/settings/settings-cache";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
+import { useSettingsModal } from "@/components/settings/settings-modal-context";
 import { getMailboxAddress } from "@/components/messages/utils";
 import { blockMessageContact, openUnsubscribeUrl } from "@/components/message-actions/utils";
 import { requestUnsubscribe } from "@/components/messages/unsubscribe-button-utils";
+import { Table } from "@/design-system";
 import { Button } from "@/components/ui/button";
 import { confirmDestructive, confirmDialog } from "@/components/ui/confirm-dialog";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMessageCounts } from "@/hooks/use-message-counts";
+import { authFetch } from "@/lib/auth/client";
 import { dispatchMessagesChanged } from "@/lib/messages/change-events";
 import type { CopyDescriptor } from "@/lib/promotions/move-utils";
 import { fetchSubscriptions, previewSenderTrash, saveSenderCategory, trashSender } from "@/lib/promotions/subscriptions-client";
@@ -23,7 +26,6 @@ import {
 	getRowView,
 	mailboxesWithPromotions,
 	pageBackOffset,
-	pickMailboxId,
 	SUBSCRIPTIONS_PAGE_SIZE,
 	trashConfirmCopy,
 	trashResultCopy,
@@ -32,59 +34,94 @@ import type { SubscriptionCategory, SubscriptionRowAction, SubscriptionRowData }
 import { CategoryControl, LastReceived, MessageCount, RowActions, SenderCell, ReadRate } from "./subscription-parts";
 
 type Notice = { tone: "ok" | "error"; items: CopyDescriptor[] };
-type ListState = { status: "loading" | "ready" | "error"; senders: SubscriptionRowData[]; total: number };
+/** A sender of one mailbox; the list can mix several mailboxes. */
+type Row = SubscriptionRowData & { mailboxId: string };
+type ListState = { status: "loading" | "ready" | "error"; senders: Row[]; total: number };
 
 const LOADING: ListState = { status: "loading", senders: [], total: 0 };
 
 export function SubscriptionsPage() {
 	const { t } = useLanguage();
-	const { mailboxes, selectedMailbox, isLoading: mailboxesLoading } = useSelectedMailbox();
-	// A refetch after an action flips isLoading again; the list stays up, only the first load shows a skeleton.
-	// No mailbox id asks for every mailbox the user can read, which is what the picker needs.
-	const { counts, isLoading: countsLoading } = useMessageCounts(null);
-	const [countsSeen, setCountsSeen] = useState(false);
-	if (!countsLoading && !countsSeen) setCountsSeen(true);
-	const choices = useMemo(() => mailboxesWithPromotions(mailboxes, counts.promotionModes), [mailboxes, counts.promotionModes]);
+	const { mailboxes, isLoading: mailboxesLoading } = useSelectedMailbox();
+	const router = useRouter();
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
+	// Each mailbox's own Promotions setting, the same answer the Promotions page shows. The all-inbox counts are not used:
+	// plugins may narrow them to the mailboxes of a unified view, which would hide a mailbox that has Promotions on.
+	const allIds = mailboxes.map((mailbox) => mailbox.id).join(",");
+	const [modes, setModes] = useState<{ key: string; byId: Record<string, string> } | null>(() => readSettingsCache("subscriptions:modes") ?? null);
+	useEffect(() => { if (modes) writeSettingsCache("subscriptions:modes", modes); }, [modes]);
+	useEffect(() => {
+		if (mailboxesLoading) return;
+		let cancelled = false;
+		const ids = allIds ? allIds.split(",") : [];
+		void Promise.all(ids.map(async (id) => {
+			try {
+				const response = await authFetch(`/api/mailboxes/${id}/promotions`);
+				const data = (await response.json().catch(() => ({}))) as { mode?: string };
+				return [id, response.ok && data.mode ? data.mode : "off"] as const;
+			} catch {
+				return [id, "off"] as const;
+			}
+		})).then((entries) => { if (!cancelled) setModes({ key: allIds, byId: Object.fromEntries(entries) }); });
+		return () => { cancelled = true; };
+	}, [allIds, mailboxesLoading]);
+	const countsSeen = modes?.key === allIds;
+	const choices = useMemo(() => mailboxesWithPromotions(mailboxes, modes?.byId), [mailboxes, modes]);
 	const choiceIds = choices.map((mailbox) => mailbox.id).join(",");
 
-	const [chosen, setChosen] = useState<string | null>(null);
-	const mailboxId = pickMailboxId(choiceIds ? choiceIds.split(",") : [], chosen, selectedMailbox?.id);
-	const mailbox = choices.find((item) => item.id === mailboxId);
-	const permission = mailbox?.permission;
+	// `?mailbox=` narrows the list to one mailbox; without it every mailbox with Promotions on is listed.
+	const filter = searchParams.get("mailbox");
+	const targetIds = useMemo(() => (filter && choiceIds.split(",").includes(filter) ? [filter] : choiceIds ? choiceIds.split(",") : []), [filter, choiceIds]);
+	const targetKey = targetIds.join(",");
+	const showMailbox = choices.length > 1 && targetIds.length > 1;
+	const permissionOf = (id: string) => choices.find((item) => item.id === id)?.permission;
+	const addressOf = (id: string) => { const item = choices.find((candidate) => candidate.id === id); return item ? getMailboxAddress(item) ?? id : id; };
 
 	const [offset, setOffset] = useState(0);
 	const [list, setList] = useState<ListState>(LOADING);
+	// The page last shown for this mailbox filter, kept while the modal is open: it appears at once and refreshes behind.
+	const cached = readSettingsCache<ListState>(`subscriptions:${targetKey}:${offset}`);
+	const shown = list.status === "ready" || !cached ? list : cached;
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [busy, setBusy] = useState(false);
 	const busyRef = useRef(false);
 	const requestRef = useRef(0);
 
-	const load = useCallback(async (id: string, at: number, quiet = false) => {
+	const load = useCallback(async (ids: string[], at: number, quiet = false) => {
 		const request = ++requestRef.current;
 		if (!quiet) setList(LOADING);
 		try {
-			const page = await fetchSubscriptions({ mailboxId: id, offset: at, limit: SUBSCRIPTIONS_PAGE_SIZE });
+			// One mailbox pages on the server. Several are merged here: each gives its first `at + page` senders.
+			const pages = await Promise.all(ids.map((id) => fetchSubscriptions(ids.length === 1 ? { mailboxId: id, offset: at, limit: SUBSCRIPTIONS_PAGE_SIZE } : { mailboxId: id, offset: 0, limit: at + SUBSCRIPTIONS_PAGE_SIZE })));
 			if (request !== requestRef.current) return;
+			const total = pages.reduce((sum, page) => sum + page.total, 0);
+			const merged: Row[] = pages.flatMap((page, index) => page.senders.map((sender) => ({ ...sender, mailboxId: ids[index] })));
+			const senders = ids.length === 1 ? merged : merged.sort((a, b) => b.total - a.total || b.lastReceived.localeCompare(a.lastReceived)).slice(at, at + SUBSCRIPTIONS_PAGE_SIZE);
 			// The last sender of a page was trashed or moved: show the page before it.
-			const back = pageBackOffset({ offset: at, pageSize: SUBSCRIPTIONS_PAGE_SIZE, returned: page.senders.length, total: page.total });
+			const back = pageBackOffset({ offset: at, pageSize: SUBSCRIPTIONS_PAGE_SIZE, returned: senders.length, total });
 			if (back !== at) {
 				setOffset(back);
 				return;
 			}
-			setList({ status: "ready", senders: page.senders, total: page.total });
+			writeSettingsCache(`subscriptions:${ids.join(",")}:${at}`, { status: "ready", senders, total });
+			setList({ status: "ready", senders, total });
 		} catch {
 			if (request === requestRef.current) setList({ ...LOADING, status: "error" });
 		}
 	}, []);
 
 	useEffect(() => {
-		if (!mailboxId) return;
+		if (!targetKey) return;
 		// eslint-disable-next-line react-hooks/set-state-in-effect -- loads the page from the server; setState runs after the request resolves.
-		void load(mailboxId, offset);
-	}, [mailboxId, offset, load]);
+		void load(targetKey.split(","), offset);
+	}, [targetKey, offset, load]);
 
 	function chooseMailbox(id: string) {
-		setChosen(id);
+		const params = new URLSearchParams(searchParams.toString());
+		if (id) params.set("mailbox", id);
+		else params.delete("mailbox");
+		router.replace(`${pathname}?${params}`, { scroll: false });
 		setOffset(0);
 		setNotice(null);
 	}
@@ -92,7 +129,7 @@ export function SubscriptionsPage() {
 	const say = (tone: Notice["tone"], ...items: CopyDescriptor[]) => setNotice({ tone, items });
 	const refresh = () => {
 		dispatchMessagesChanged();
-		return mailboxId ? load(mailboxId, offset, true) : undefined;
+		return targetKey ? load(targetKey.split(","), offset, true) : undefined;
 	};
 
 	/**
@@ -116,11 +153,10 @@ export function SubscriptionsPage() {
 		}
 	}
 
-	function changeCategory(row: SubscriptionRowData, category: SubscriptionCategory, returnFocus?: () => void) {
-		if (!mailboxId) return;
+	function changeCategory(row: Row, category: SubscriptionCategory, returnFocus?: () => void) {
 		void guarded({ key: "subscriptions.categoryFailed" }, async (begin) => {
 			begin();
-			const result = await saveSenderCategory({ mailboxId, senderAddress: row.senderAddress, category: categoryToApi(category) });
+			const result = await saveSenderCategory({ mailboxId: row.mailboxId, senderAddress: row.senderAddress, category: categoryToApi(category) });
 			say("ok", categoryResultCopy(category, result));
 			await refresh();
 		}, returnFocus);
@@ -136,9 +172,8 @@ export function SubscriptionsPage() {
 		return { key: result.method === "mailto" ? "actions.unsubscribeEmailSent" : "actions.unsubscribed" };
 	}
 
-	function runAction(row: SubscriptionRowData, action: SubscriptionRowAction, returnFocus: () => void) {
-		if (!mailboxId) return;
-		const target = { mailboxId, senderAddress: row.senderAddress };
+	function runAction(row: Row, action: SubscriptionRowAction, returnFocus: () => void) {
+		const target = { mailboxId: row.mailboxId, senderAddress: row.senderAddress };
 		const failure: Record<SubscriptionRowAction, CopyDescriptor> = {
 			unsubscribe: { key: "actions.unsubscribeFailed" },
 			unsubscribeTrash: { key: "actions.unsubscribeFailed" },
@@ -188,22 +223,18 @@ export function SubscriptionsPage() {
 		}, returnFocus);
 	}
 
-	if (mailboxesLoading || !countsSeen) return <PageShell><Skeleton className="h-48 rounded-xl" /></PageShell>;
-	if (choices.length === 0 || !mailboxId) {
+	if (mailboxesLoading || !countsSeen) return <PageShell><SubscriptionsSkeleton /></PageShell>;
+	if (choices.length === 0) {
 		return (
 			<PageShell>
-				<div className="rounded-xl bg-neutral-50 p-6">
-					<p className="text-sm text-neutral-700">{t("subscriptions.noMailbox")}</p>
-					<Link href="?settings=inbox" className="mt-3 inline-block text-sm font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-						{t("subscriptions.openSettings")}
-					</Link>
-				</div>
+				<p className="text-sm font-medium text-fg">{t("subscriptions.empty")}</p>
+				<p className="mt-1 text-sm text-fg-muted">{t("subscriptions.noInboxEnabled")}</p>
 			</PageShell>
 		);
 	}
 
-	const pager = getPager({ offset, count: list.senders.length, total: list.total, pageSize: SUBSCRIPTIONS_PAGE_SIZE });
-	const rows = list.senders.map((row) => ({ row, view: getRowView(row, permission) }));
+	const pager = getPager({ offset, count: shown.senders.length, total: shown.total, pageSize: SUBSCRIPTIONS_PAGE_SIZE });
+	const rows = shown.senders.map((row) => ({ row, view: getRowView(row, permissionOf(row.mailboxId)), mailboxLabel: showMailbox ? addressOf(row.mailboxId) : undefined }));
 	const props = (item: (typeof rows)[number]) => ({
 		...item,
 		busy,
@@ -215,12 +246,13 @@ export function SubscriptionsPage() {
 		<PageShell>
 			{choices.length > 1 && (
 				<Select
-					value={mailboxId}
+					value={targetIds.length === 1 ? targetIds[0] : ""}
 					onChange={(event) => chooseMailbox(event.target.value)}
 					aria-label={t("subscriptions.mailbox")}
 					className="py-1.5 text-sm text-neutral-800"
 					containerClassName="mb-4 w-full sm:w-72"
 				>
+					<option value="">{t("subscriptions.allMailboxes")}</option>
 					{choices.map((item) => <option key={item.id} value={item.id}>{getMailboxAddress(item) ?? item.id}</option>)}
 				</Select>
 			)}
@@ -228,38 +260,40 @@ export function SubscriptionsPage() {
 				{notice?.tone === "ok" && <p className="mb-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-900">{notice.items.map((item) => t(item.key, item.vars)).join(" ")}</p>}
 			</div>
 			{notice?.tone === "error" && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{notice.items.map((item) => t(item.key, item.vars)).join(" ")}</p>}
-			{!rows.length || list.status !== "ready" ? (
-				<ListMessage state={list.status} onRetry={() => void load(mailboxId, offset)} />
+			{!rows.length || shown.status !== "ready" ? (
+				<ListMessage state={shown.status} onRetry={() => void load(targetKey.split(","), offset)} />
 			) : (
 				<div aria-busy={busy}>
-					<table className="hidden w-full table-fixed text-start text-sm md:table">
-						<caption className="sr-only">{t("navigation.subscriptions")}</caption>
-						<thead className="border-b border-neutral-200 text-xs font-medium uppercase text-neutral-600">
-							<tr>
-								<th scope="col" className="w-[34%] py-2 pe-3">{t("subscriptions.col.sender")}</th>
-								<th scope="col" className="py-2 pe-3">{t("subscriptions.col.messages")}</th>
-								<th scope="col" className="py-2 pe-3">{t("subscriptions.col.lastReceived")}</th>
-								<th scope="col" className="w-20 py-2 pe-3">{t("subscriptions.col.readRate")}</th>
-								<th scope="col" className="w-48 py-2 pe-3">{t("subscriptions.col.category")}</th>
-								<th scope="col" className="w-14 py-2"><span className="sr-only">{t("subscriptions.col.actions")}</span></th>
-							</tr>
-						</thead>
-						<tbody>
-							{rows.map((item) => (
-								<tr key={item.row.senderAddress} className="border-b border-neutral-100 align-top">
-									<th scope="row" className="py-3 pe-3 font-normal"><SenderCell {...item} /></th>
-									<td className="py-3 pe-3 text-neutral-800"><MessageCount count={item.row.total} /></td>
-									<td className="py-3 pe-3 text-neutral-800"><LastReceived value={item.row.lastReceived} /></td>
-									<td className="py-3 pe-3 text-neutral-800"><ReadRate rate={item.row.readRate} /></td>
-									<td className="py-2.5 pe-3"><CategoryControl {...props(item)} /></td>
-									<td className="py-2 text-end"><RowActions {...props(item)} /></td>
+					<div className="max-md:hidden">
+						<Table className="table-fixed">
+							<caption className="sr-only">{t("navigation.subscriptions")}</caption>
+							<thead>
+								<tr>
+									<th scope="col" className="w-[34%]">{t("subscriptions.col.sender")}</th>
+									<th scope="col">{t("subscriptions.col.messages")}</th>
+									<th scope="col">{t("subscriptions.col.lastReceived")}</th>
+									<th scope="col" className="w-28">{t("subscriptions.col.readRate")}</th>
+									<th scope="col" className="w-52">{t("subscriptions.col.category")}</th>
+									<th scope="col" className="w-20"><span className="sr-only">{t("subscriptions.col.actions")}</span></th>
 								</tr>
-							))}
-						</tbody>
-					</table>
+							</thead>
+							<tbody>
+								{rows.map((item) => (
+									<tr key={`${item.row.mailboxId}:${item.row.senderAddress}`}>
+										<td><SenderCell {...item} /></td>
+										<td className="text-neutral-800"><MessageCount count={item.row.total} /></td>
+										<td className="text-neutral-800"><LastReceived value={item.row.lastReceived} /></td>
+										<td className="text-neutral-800"><ReadRate rate={item.row.readRate} /></td>
+										<td><CategoryControl {...props(item)} /></td>
+										<td className="text-end"><RowActions {...props(item)} /></td>
+									</tr>
+								))}
+							</tbody>
+						</Table>
+					</div>
 					<ul className="divide-y divide-neutral-100 md:hidden">
 						{rows.map((item) => (
-							<li key={item.row.senderAddress} className="space-y-3 py-4">
+							<li key={`${item.row.mailboxId}:${item.row.senderAddress}`} className="space-y-3 py-4">
 								<div className="flex items-start justify-between gap-2">
 									<SenderCell {...item} />
 									<RowActions {...props(item)} />
@@ -296,6 +330,8 @@ export function SubscriptionsPage() {
 
 function PageShell({ children }: { children: React.ReactNode }) {
 	const { t } = useLanguage();
+	// Inside the settings modal the page around it supplies the heading and the container.
+	if (useSettingsModal()) return <>{children}</>;
 	return (
 		<div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
 			<h1 className="text-xl font-semibold text-neutral-900">{t("navigation.subscriptions")}</h1>
@@ -314,9 +350,40 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 	);
 }
 
+/** Placeholder with the shape of the sender table, so nothing moves when the rows arrive. */
+function SubscriptionsSkeleton() {
+	const { t } = useLanguage();
+	return (
+		<Table className="table-fixed" aria-hidden="true">
+			<thead>
+				<tr>
+					<th className="w-[34%]">{t("subscriptions.col.sender")}</th>
+					<th>{t("subscriptions.col.messages")}</th>
+					<th>{t("subscriptions.col.lastReceived")}</th>
+					<th className="w-28 max-md:hidden">{t("subscriptions.col.readRate")}</th>
+					<th className="w-52 max-md:hidden">{t("subscriptions.col.category")}</th>
+					<th className="w-20" />
+				</tr>
+			</thead>
+			<tbody>
+				{[0, 1, 2, 3].map((index) => (
+					<tr key={index}>
+						<td><Skeleton className="h-4 w-40 max-w-full" /><Skeleton className="mt-1.5 h-4 w-56 max-w-full" /></td>
+						<td><Skeleton className="h-4 w-10" /></td>
+						<td><Skeleton className="h-4 w-20" /></td>
+						<td className="max-md:hidden"><Skeleton className="h-4 w-10" /></td>
+						<td className="max-md:hidden"><Skeleton className="h-9 w-32" /></td>
+						<td><Skeleton className="ml-auto h-8 w-8" /></td>
+					</tr>
+				))}
+			</tbody>
+		</Table>
+	);
+}
+
 function ListMessage({ state, onRetry }: { state: ListState["status"]; onRetry: () => void }) {
 	const { t } = useLanguage();
-	if (state === "loading") return <div aria-busy="true" role="status"><span className="sr-only">{t("common.loading")}</span><Skeleton className="h-48 rounded-xl" /></div>;
+	if (state === "loading") return <div aria-busy="true" role="status"><span className="sr-only">{t("common.loading")}</span><SubscriptionsSkeleton /></div>;
 	if (state === "error") {
 		return (
 			<div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-800">

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function ImportExportRedirectPage() {
-	redirect("/settings/import");
+	redirect("/settings/import-export");
 }

@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { SubscriptionsPage } from "@/components/subscriptions/subscriptions-page";
-
+/** Subscriptions live in Settings > Inbox now; the old address opens them there. */
 export default function SubscriptionsRoutePage() {
-	return <SubscriptionsPage />;
+	redirect("/inbox?settings=inbox/subscriptions");
 }

@@ -1,8 +1,10 @@
 "use client";
 
-import { SettingsHeading } from "@/components/settings/settings-heading";
+import Link from "next/link";
+import { useState } from "react";
+import { Button } from "@/design-system";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
-import { Panel, PanelSection } from "@/design-system";
 import { RemoteContentSettings } from "@/components/settings/remote-content-settings";
 import { RecipientAddressSettings } from "@/components/settings/recipient-address-settings";
 import { ComposeDefaultsSettings } from "@/components/settings/compose-defaults-settings";
@@ -11,51 +13,70 @@ import { MailboxAutoReplyForm } from "@/components/settings/mailbox-auto-reply-f
 import { SpamFilterSettings } from "@/components/settings/spam-filter-settings";
 import { TrashRetentionSettings } from "@/components/settings/trash-retention-settings";
 import { PromotionsSettings } from "@/components/settings/promotions-settings";
-import { PushNotificationSettings } from "@/components/settings/push-notification-settings";
-import { SendAsSection } from "@/components/settings/send-as-settings";
-import { BrowserNotificationSettings } from "@/components/settings/browser-notification-settings";
+import { SubscriptionsPage } from "@/components/subscriptions/subscriptions-page";
+import { SendAsSettings, useSendAsEnabled } from "@/components/settings/send-as-settings";
+import { useSettingsModal } from "@/components/settings/settings-modal-context";
+import { getSettingsHref } from "@/components/settings/settings-modal-utils";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { RulesTable } from "@/components/settings/rules-table";
 
 export default function SettingsInboxPage() {
 	const { t } = useLanguage();
+	const router = useRouter();
+	const pathname = usePathname();
+	const search = useSearchParams().toString();
+	const sub = useSettingsModal()?.sub;
+	const inboxHref = getSettingsHref(pathname, search, "inbox");
+	const sendAsEnabled = useSendAsEnabled();
+	const [addingSendAs, setAddingSendAs] = useState(false);
+	const back = () => router.replace(inboxHref, { scroll: false });
+
+	if (sub === "subscriptions") {
+		const params = new URLSearchParams(search);
+		const listing = params.get("view") === "list";
+		const overviewHref = getSettingsHref(pathname, "", "inbox/subscriptions");
+		const allHref = `${overviewHref}&view=list`;
+		if (listing) {
+			return (
+				<SettingsPage bare crumbs={[{ label: t("settings.nav.inbox"), onClick: back }, { label: t("navigation.subscriptions"), onClick: () => router.replace(overviewHref, { scroll: false }) }, { label: t("subscriptions.allSubscriptions") }]}>
+					<SubscriptionsPage />
+				</SettingsPage>
+			);
+		}
+		return (
+			<SettingsPage
+				bare
+				crumbs={[{ label: t("settings.nav.inbox"), onClick: back }, { label: t("navigation.subscriptions") }]}
+				headerActions={<Link href={allHref} replace scroll={false} className="whitespace-nowrap text-sm font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{t("subscriptions.viewAll")}</Link>}
+			>
+				<PromotionsSettings />
+			</SettingsPage>
+		);
+	}
+	if (sub === "rules") return <RulesTable crumbs={[{ label: t("settings.nav.inbox"), onClick: back }, { label: t("settings.nav.rules") }]} />;
+	if (sub === "send-as" && sendAsEnabled) {
+		return (
+			<SettingsPage bare={!addingSendAs} crumbs={[{ label: t("settings.nav.inbox"), onClick: back }, { label: t("settingsPage.inbox.sendAs") }]} actions={!addingSendAs && <Button onClick={() => setAddingSendAs(true)}>{t("settings.sendAs.add")}</Button>}>
+				<SendAsSettings adding={addingSendAs} onAddingChange={setAddingSendAs} />
+			</SettingsPage>
+		);
+	}
+
 	return (
-		<div className="pb-4">
-			<h1 className="sr-only">{t("settings.nav.inbox")}</h1>
-			<section className="space-y-4">
-				<SettingsHeading title={t("settingsPage.inbox.experience")} description={t("settingsPage.inbox.experienceDescription")} />
-				<Panel padding="none" className="space-y-6">
-					<PanelSection title={t("settingsPage.inbox.addresses")} description={t("settingsPage.inbox.addressesDescription")}>
-						<RecipientAddressSettings />
-					</PanelSection>
-					<PanelSection title={t("settingsPage.inbox.compose")} description={t("settingsPage.inbox.composeDescription")}>
-						<ComposeDefaultsSettings />
-					</PanelSection>
-					<SendAsSection />
-					<PanelSection title={t("settingsPage.inbox.shortcuts")} description={t("settingsPage.inbox.shortcutsDescription")}>
-						<InboxShortcutsSettings />
-					</PanelSection>
-					<PanelSection title={t("settingsPage.inbox.notifications")} description={t("settingsPage.inbox.notificationsDescription")}>
-						<BrowserNotificationSettings />
-						<div className="mt-4">
-							<PushNotificationSettings />
-						</div>
-					</PanelSection>
-					<PanelSection title={t("settingsPage.inbox.spamProtection")} description={t("settingsPage.inbox.spamProtectionDescription")}>
-						<SpamFilterSettings />
-					</PanelSection>
-					<PanelSection title={t("settingsPage.inbox.promotions")} description={t("settingsPage.inbox.promotionsDescription")}>
-						<PromotionsSettings />
-					</PanelSection>
-					<PanelSection title={t("settingsPage.inbox.remoteContent")} description={t("settingsPage.inbox.remoteContentDescription")} info={t("settingsPage.inbox.remoteContentDescriptionInfo")}>
-						<RemoteContentSettings />
-					</PanelSection>
-					<PanelSection title={t("settingsPage.inbox.cleanup")} description={t("settingsPage.inbox.cleanupDescription")}>
-						<TrashRetentionSettings />
-					</PanelSection>
-					<PanelSection title={t("settingsPage.inbox.autoReply")} description={t("settingsPage.inbox.autoReplyDescription")}>
-						<MailboxAutoReplyForm />
-					</PanelSection>
-				</Panel>
-			</section>
-		</div>
+		<SettingsPage sections crumbs={[{ label: t("settings.nav.inbox") }]}>
+			<SettingsSection>
+				<RecipientAddressSettings />
+				<InboxShortcutsSettings />
+				<RemoteContentSettings />
+				<TrashRetentionSettings />
+				<MailboxAutoReplyForm />
+			</SettingsSection>
+			<SettingsSection title={t("settingsPage.inbox.compose")} description={t("settingsPage.inbox.composeDescription")}>
+				<ComposeDefaultsSettings />
+			</SettingsSection>
+			<SettingsSection title={t("settingsPage.inbox.spamProtection")} description={t("settingsPage.inbox.spamProtectionDescription")}>
+				<SpamFilterSettings />
+			</SettingsSection>
+		</SettingsPage>
 	);
 }

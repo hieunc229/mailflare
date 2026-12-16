@@ -2,6 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { isUniqueConstraintError } from "@/lib/database-errors";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
+import { setDefaultPromotions } from "@/lib/promotions/settings";
 import { domains, mailboxAliases, mailboxes, users } from "@/db/schema";
 import { hashPassword } from "@/lib/auth/password";
 import { ensureBookingUsername } from "@/lib/booking/username";
@@ -85,6 +86,7 @@ export async function createAccountResponse(env: CloudflareEnv, actor: AccountAd
 		// D1 batches are atomic: aliases and their owner either all exist or none do.
 		const [accounts] = await db.batch([accountInsert, mailboxInsert, ...aliasInserts]);
 		inserted = true;
+		await setDefaultPromotions(db, mailbox.id);
 		await ensureBookingUsername(env, userId, email);
 		await ensureMailboxDomainRouting(env, db, mailbox, changes);
 		return NextResponse.json({ account: accountListItemFromUser(accounts[0]) }, { status: 201 });

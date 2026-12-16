@@ -1,6 +1,6 @@
 "use client";
 
-import { Radio, SettingRow } from "@/design-system";
+import { Select, SettingRow } from "@/design-system";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/auth/client";
@@ -86,19 +86,11 @@ export function SpamFilterSettings() {
 				{!loaded ? <div className="flex md:justify-end"><Skeleton className="h-6 w-11 rounded-full" /></div> : <Switch checked={enabled} disabled={loading} onCheckedChange={(value) => void updateEnabled(value)} aria-label={t("settings.spam.enable")} />}
 			</SettingRow>
 			<SettingRow label={t("settings.spam.strictness")} description={t("settings.spam.strictnessDescription")}>
-				<div role="radiogroup" aria-label={t("settings.spam.strictness")} className="space-y-2">
-					{STRICTNESS_OPTIONS.map((option) => (
-						<label key={option.value} className="flex cursor-pointer items-center justify-end gap-3">
-							<span className="text-sm text-fg">{t(option.title)}</span>
-							{!loaded ? <Skeleton className="h-4 w-4 rounded-full" /> : <Radio
-								name="spam-strictness"
-								checked={strictness === option.value}
-								disabled={loading || !enabled}
-								onChange={() => void updateStrictness(option.value)}
-							/>}
-						</label>
-					))}
-				</div>
+				{!loaded ? <div className="flex md:justify-end"><Skeleton className="h-6 w-28" /></div> : (
+					<Select plain aria-label={t("settings.spam.strictness")} value={strictness} disabled={loading || !enabled} onChange={(event) => void updateStrictness(event.target.value as Strictness)} className="text-sm">
+						{STRICTNESS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{t(option.title)}</option>)}
+					</Select>
+				)}
 			</SettingRow>
 			{error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
 		</div>

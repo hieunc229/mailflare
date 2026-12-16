@@ -23,6 +23,19 @@ export async function loadPromotionModes(db: Db, mailboxIds: string[]): Promise<
 }
 
 /**
+ * A new mailbox starts with Promotions on in `show` mode: mail stays in Inbox, labelled, and also gets a folder. Existing
+ * mailboxes keep what they have (no row means off). Never fails the creation of the mailbox: without the table (before its
+ * migration) or on any error the mailbox simply stays off.
+ */
+export async function setDefaultPromotions(db: Db, mailboxId: string): Promise<void> {
+	try {
+		await db.insert(mailboxPromotionSettings).values({ mailboxId, mode: "show", updatedAt: new Date() }).onConflictDoNothing();
+	} catch (error) {
+		if (!isMissingTableError(error)) console.error("Could not turn Promotions on for a new mailbox", error);
+	}
+}
+
+/**
  * Inbox rows, minus promotions in the given `separate` mailboxes. `undefined` when no mailbox hides them.
  * `otherIds` are the remaining mailboxes in scope; the shorter of the two lists is bound, because D1 allows 100 parameters per query.
  */

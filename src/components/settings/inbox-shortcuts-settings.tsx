@@ -20,7 +20,7 @@ export function InboxShortcutsSettings() {
 
 	return (
 		<div>
-			<SettingRow label={t("settings.shortcuts.title")} description={t("settings.shortcuts.description")}>
+			<SettingRow label={t("settingsPage.inbox.shortcuts")} description={t("settings.shortcuts.description")}>
 				{shortcutsPreferenceLoading ? <div className="flex md:justify-end"><Skeleton className="h-6 w-11 rounded-full" /></div> : <Switch
 					checked={shortcutsEnabled}
 					disabled={shortcutsPreferenceLoading || saving}

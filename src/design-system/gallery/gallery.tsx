@@ -1,7 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Archive, Trash2, X } from "@/components/icons";
+import { useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
+import {
+	Activity, AlertCircle, AlignLeft, Archive, Bold, CheckSquare2, ChevronDown, Copy, Database, Eye, File, FileText, 
+	Info, List as ListIcon, ListChecks, Loader2, Maximize2, MessageCircle, Minus, MoreHorizontal, Pencil, Play, Search, Sparkles,
+	Square, Tag, Trash2, X,
+} from "@/components/icons";
 import {
 	Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, colorTokens,
 	confirmDestructive, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -10,10 +14,25 @@ import {
 	ProgressBar, radiusSteps, ResizeHandle, Section, SectionGroup, SectionHeading, Select, shadowSteps, Skeleton, SkeletonRows,
 	spacingSteps, Spinner, Switch, Textarea, textSteps, Tooltip, weightSteps, zLayer, easeEmphasized,
 	DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
-	DropdownMenuSubContent, DropdownMenuSubTrigger, Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow,
+	DropdownMenuSubContent, DropdownMenuSubTrigger, Table, TableAction, Toolbar, ToolbarButton, ToolbarDivider, ToolbarOverflow,
 } from "@/design-system";
 import { slugify } from "@/lib/utils";
 import { gallerySections } from "./gallery-utils";
+
+type MenuIcon = ComponentType<{ className?: string }>;
+
+const menuIcons: Record<string, MenuIcon> = {
+	Surfaces: Square, Text: AlignLeft, Lines: Minus, Brand: Sparkles, Status: Activity, Spacing: Maximize2, Radius: Square, Shadow: Copy, Type: Bold, "Layers and motion": Play,
+	Button: Square, Badge: Tag, "Input, Textarea, Label, Select": Pencil, "Checkbox and Switch": CheckSquare2, "Dialog, confirm dialog, Tooltip": MessageCircle,
+	Card: File, List: ListIcon, Skeleton: Loader2, ResizeHandle: Maximize2,
+	Panel: Square, Headings: AlignLeft, "SectionGroup and Section": ListChecks, Field: Pencil, Alert: AlertCircle, "InfoRow and EmptyState": Info,
+	"Spinner and ProgressBar": Loader2, IconButton: Eye, DropdownMenu: ChevronDown, "Table and TableAction": Database, Toolbar: MoreHorizontal,
+};
+
+function MenuLabel({ name }: { name: string }) {
+	const Icon = menuIcons[name] ?? FileText;
+	return <span className="flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" />{name}</span>;
+}
 
 const buttonVariants = ["default", "outline", "ghost", "round", "destructive", "secondary"] as const;
 const buttonSizes = ["default", "sm", "lg", "roundedSM", "icon", "round"] as const;
@@ -33,6 +52,22 @@ export function Gallery() {
 	const [dark, setDark] = useState(false);
 	const [checked, setChecked] = useState(true);
 	const [width, setWidth] = useState(0);
+	const mainRef = useRef<HTMLElement>(null);
+	const [query, setQuery] = useState("");
+	const needle = query.trim().toLowerCase();
+	const visibleSections = gallerySections.flatMap((section) => {
+		if (!needle || section.title.toLowerCase().includes(needle)) return [section];
+		const items = section.items.filter((item) => item.toLowerCase().includes(needle));
+		return items.length ? [{ ...section, items }] : [];
+	});
+
+	function jump(event: MouseEvent<HTMLAnchorElement>, id: string) {
+		event.preventDefault();
+		const main = mainRef.current;
+		const target = document.getElementById(id);
+		if (main && target) main.scrollTo({ top: main.scrollTop + target.getBoundingClientRect().top - main.getBoundingClientRect().top - 48, behavior: "smooth" });
+		window.history.replaceState(null, "", `#${id}`);
+	}
 
 	function toggleDark(next: boolean) {
 		setDark(next);
@@ -42,17 +77,26 @@ export function Gallery() {
 
 	return (
 		<div className="flex h-dvh bg-canvas">
-			<nav aria-label="Design system sections" className="w-60 shrink-0 space-y-4 overflow-y-auto border-r border-line p-4 max-md:hidden">
-				{gallerySections.map((section) => (
-					<div key={section.title}>
-						<a href={`#${slugify(section.title)}`} className="block rounded-lg px-3 py-2 text-sm font-semibold text-fg hover:bg-surface-muted">{section.title}</a>
-						{section.items.map((item) => (
-							<a key={item} href={`#${slugify(item)}`} className="block rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-surface-muted">{item}</a>
-						))}
+			<nav aria-label="Design system sections" className="w-60 shrink-0 overflow-y-auto border-r border-line max-md:hidden">
+				<div className={`sticky top-0 flex h-16 items-center bg-canvas px-4 ${zLayer.menu}`}>
+					<div className="relative w-full">
+						<Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" />
+						<Input type="search" aria-label="Search sections" placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} className="pl-9" />
 					</div>
-				))}
+				</div>
+				<div className="px-4 pb-4">
+					{visibleSections.map((section) => (
+						<div key={section.title}>
+							<a href={`#${slugify(section.title)}`} onClick={(event) => jump(event, slugify(section.title))} className="sticky top-16 block rounded-lg bg-canvas px-3 py-2 text-sm font-semibold text-fg hover:bg-surface-muted">{section.title}</a>
+							{section.items.map((item) => (
+								<a key={item} href={`#${slugify(item)}`} onClick={(event) => jump(event, slugify(item))} className="block rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-surface-muted"><MenuLabel name={item} /></a>
+							))}
+						</div>
+					))}
+					{visibleSections.length === 0 && <p className="px-3 py-2 text-sm text-fg-muted">No match.</p>}
+				</div>
 			</nav>
-			<main className="min-w-0 flex-1 space-y-6 overflow-y-auto p-6">
+			<main ref={mainRef} className="min-w-0 flex-1 space-y-6 overflow-y-auto p-6">
 				<div className="flex items-center justify-between gap-4">
 					<PageHeader title="Design system" description="Development only." />
 					<label className="flex items-center gap-2 text-sm text-fg">
@@ -161,6 +205,23 @@ export function Gallery() {
 								</DropdownMenuContent>
 							</DropdownMenu>
 						))}
+					</Demo>
+					<Demo title="Table and TableAction">
+						<div className="w-full rounded-3xl bg-canvas p-2">
+							<Table>
+								<thead><tr><th>Name</th><th>Status</th><th>Created</th><th><span className="sr-only">Actions</span></th></tr></thead>
+								<tbody>
+									{[["Laptop", "Active", "Jan 4"], ["Phone", "Active", "Feb 12"], ["Old tablet", "Revoked", "Mar 30"]].map(([name, status, created]) => (
+										<tr key={name}>
+											<td className="text-fg">{name}</td>
+											<td><Badge variant={status === "Active" ? "success" : "secondary"}>{status}</Badge></td>
+											<td className="text-fg-muted">{created}</td>
+											<td className="text-right"><TableAction label="Delete" name={name}><Trash2 className="h-4 w-4" /></TableAction></td>
+										</tr>
+									))}
+								</tbody>
+							</Table>
+						</div>
 					</Demo>
 					<Demo title="Toolbar">
 						<Toolbar aria-label="Buttons demo">

@@ -567,7 +567,7 @@ button {
 }
 
 [data-settings-content] [data-setting-row] {
-	align-items: center;
+	align-items: start;
 	@apply border-t border-line;
 	padding-block: 1.25rem;
 }
@@ -600,6 +600,23 @@ button {
 	[data-settings-content] span > [role="combobox"] {
 		min-height: 3rem;
 	}
+}
+
+/* The first setting of a section has no divider above it; later groups inside it keep theirs. */
+[data-settings-content] [data-section-body] > [data-setting-row]:first-child,
+[data-settings-content] [data-section-body] > :first-child > [data-setting-row]:first-child,
+[data-settings-content] [data-section-body] > :first-child > :first-child > [data-setting-row]:first-child,
+[data-settings-content] [data-section-body] > :first-child > :first-child > :first-child > [data-setting-row]:first-child,
+[data-settings-content] [data-section-body] > :first-child > :first-child > :first-child > :first-child > [data-setting-row]:first-child,
+[data-settings-content] [data-section-body] > :first-child > :first-child > :first-child > :first-child > :first-child > [data-setting-row]:first-child {
+	border-top-width: 0;
+	padding-top: 0;
+}
+
+/* The last setting of a section has no space below it; the container's own padding is enough. */
+[data-settings-content] [data-section-body] > [data-setting-row]:last-child,
+[data-settings-content] [data-section-body] > :last-child > [data-setting-row]:last-child {
+	padding-bottom: 0;
 }
 
 /* No divider or gap between a page heading and the first setting under it. */
