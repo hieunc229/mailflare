@@ -167,7 +167,8 @@ export default function DomainDnsDetails({
 					{setupMessage && <p role="alert" className="text-xs text-red-600">{setupMessage}</p>}
 				</section>
 			)}
-			<ReceivingSetupSection
+			{/* A send-as domain only sends: its mail still arrives wherever its MX points, so nothing here touches receiving. */}
+			{!domain.sendAs && <ReceivingSetupSection
 				key={`receiving-${recheckVersion}`}
 				domain={domain}
 				platform={platform}
@@ -176,7 +177,7 @@ export default function DomainDnsDetails({
 				message={receivingProviderMessage}
 				cloudflareConfig={cloudflareReceiving}
 				cloudflareOk={routingOk}
-			/>
+			/>}
 			<SendingSetupSection
 				key={`sending-${recheckVersion}`}
 				domain={domain}

@@ -104,6 +104,7 @@ export default function DomainItemCard({
               {item.hostname}
             </span>
             {item.isPrimary && <Badge variant="outline" className="shrink-0 px-1.5 py-0">{t("domains.badge.primary")}</Badge>}
+            {item.sendAs && <Badge variant="secondary" className="shrink-0 px-1.5 py-0">{t("domains.badge.sendAs")}</Badge>}
           </div>
 
           {item.pendingDeletion && (

@@ -279,6 +279,7 @@
 	"lib/security/public-fetch",
 	"lib/security/public-url",
 	"lib/security/server-secret",
+	"lib/send-as/service",
 	"lib/spam/feedback",
 	"lib/time/utils",
 	"lib/tools/errors",

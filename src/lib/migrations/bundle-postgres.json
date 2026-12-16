@@ -719,6 +719,14 @@
         "CREATE UNIQUE INDEX \"meeting_links_request_idx\" ON \"meeting_links\" USING btree (\"user_id\",\"request_id\");",
         "CREATE INDEX \"meeting_links_event_idx\" ON \"meeting_links\" USING btree (\"event_id\");"
       ]
+    },
+    {
+      "name": "0046_send_as.sql",
+      "statements": [
+        "ALTER TABLE \"app_settings\" ADD COLUMN \"send_as_enabled\" boolean NOT NULL DEFAULT false;",
+        "ALTER TABLE \"app_settings\" ADD COLUMN \"send_as_provider\" text;",
+        "ALTER TABLE \"domains\" ADD COLUMN \"send_as\" boolean NOT NULL DEFAULT false;"
+      ]
     }
   ]
 }

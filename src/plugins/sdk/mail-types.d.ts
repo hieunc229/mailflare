@@ -123,6 +123,12 @@ export type MailConnector<Config = unknown> = {
 	 * that overrides `SYSTEM_EMAIL_FROM` for this provider only. Providers without it cannot send system mail.
 	 */
 	systemMail?: { variable: string };
+	/**
+	 * How this provider can send for an address outside the installation ("Send as"), besides the user's own SMTP
+	 * login. `code` sends from an address whose inbox the user proved; `dns` from a domain set up on the provider by
+	 * DNS records. Leave it out when the provider only sends for domains it manages itself.
+	 */
+	sendAs?: { methods: ("code" | "dns")[] };
 	/** Environment variables reachable through `host.env`. */
 	env: string[];
 	/** Worker bindings reachable through `host.bindings`. */

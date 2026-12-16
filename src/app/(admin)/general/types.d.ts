@@ -19,6 +19,10 @@ export interface GeneralSettings {
 	sharedFilesNoticeLocale: string | null;
 	/** Attachment-like cards, or a plain list of links. */
 	sharedFilesCardStyle: "card" | "links";
+	/** Outside addresses users may send from (Settings > Inbox > Send as). */
+	sendAs: { enabled: boolean };
+	/** Written only: the read side is `sendAs`. */
+	sendAsEnabled?: boolean;
 }
 
 export type UnitInputProps = Omit<React.ComponentProps<"input">, "type"> & {

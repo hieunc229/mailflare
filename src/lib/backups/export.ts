@@ -421,7 +421,7 @@ async function applyDatabaseBackup(db: D1Database, content: ArrayBuffer, options
 	// These tables gained columns after they shipped; a backup from a newer database drops the ones this database
 	// lacks here instead of failing after the teardown.
 	const grownColumns = new Map<string, Set<string>>();
-	for (const table of ["domain_deliverability", "deliverability_reports", "app_settings", "mailboxes", "api_keys", "calendar_events", "contacts", "dav_collections"]) {
+	for (const table of ["domain_deliverability", "deliverability_reports", "app_settings", "domains", "mailboxes", "api_keys", "calendar_events", "contacts", "dav_collections"]) {
 		if (existing.has(table)) grownColumns.set(table, await listColumnNames(db, table));
 	}
 	// With the admin's go-ahead (a backup from a newer version), every table drops the columns this database lacks.

@@ -23,6 +23,7 @@ import { sendPluginOptions, type SendPluginOptions } from "@/lib/plugins/send-op
 import { setFollowUp } from "@/lib/follow-ups/service";
 import { getComposePreferences } from "@/lib/compose/preferences";
 import { getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
+import { findVerifiedSendAs, resolveSendAsRoute } from "@/lib/send-as/service";
 import { assertNoSuppressedRecipients, dropSuppressedRecipients } from "@/lib/deliverability/suppression";
 
 export type SendEmailInput = {
@@ -235,7 +236,11 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			.where(eq(mailboxes.id, mailboxId))
 			.limit(1);
 		const fromAddress = getEmailAddress(from).toLowerCase();
-		if (!mailbox || mailbox.disabled || !(await getMailboxDomainAddresses(db, mailbox)).includes(fromAddress)) {
+		// An outside "send as" address stays valid only while the user still has it verified.
+		const sendAsRow = mailbox && !mailbox.disabled && !(await getMailboxDomainAddresses(db, mailbox)).includes(fromAddress)
+			? await findVerifiedSendAs(env, input.userId, fromAddress)
+			: null;
+		if (!mailbox || mailbox.disabled || (!sendAsRow && !(await getMailboxDomainAddresses(db, mailbox)).includes(fromAddress))) {
 			throw new Error("The sender address is no longer available for this mailbox");
 		}
 		// Nor may someone who was disabled or lost access to the mailbox since queueing it.
@@ -256,7 +261,11 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		const toAddr = joinEmailAddressList(to);
 		// A mailbox of an outside account sends through that account, whatever its domain says.
 		const accountSender = await findAccountSender(env, mailboxId);
-		const provider = accountSender ? { provider: "smtp" as const, config: null } : await getOutboundProviderConfig(env, from);
+		const sendAsRoute = !accountSender && sendAsRow ? await resolveSendAsRoute(env, sendAsRow) : null;
+		const customSender = accountSender ?? (sendAsRoute?.kind === "smtp" ? sendAsRoute.send : null);
+		const provider = customSender
+			? { provider: "smtp" as const, config: null }
+			: sendAsRoute?.kind === "provider" ? sendAsRoute.config : await getOutboundProviderConfig(env, from);
 		// Files past the provider and Gmail-safe encoded budget go out as download cards; the admin's
 		// outgoing limit still applies. Only files that can still be attached are read into memory.
 		const hydrated = await hydrateOutboundAttachmentContents(env, attachments);
@@ -287,7 +296,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			cc,
 			bcc,
 			subject: input.subject,
-			headers,
+			headers: sendAsRow?.replyTo && !Object.keys(headers).some((name) => name.toLowerCase() === "reply-to") ? { ...headers, "Reply-To": sendAsRow.replyTo } : headers,
 			html,
 			text: prepared.text,
 			attachments: prepared.attachments.map((attachment) => ({
@@ -298,7 +307,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 				contentId: attachment.contentId,
 			})),
 		};
-		const response = accountSender ? await accountSender(outgoing) : await sendThroughProvider(env, provider, outgoing, jobId);
+		const response = customSender ? await customSender(outgoing) : await sendThroughProvider(env, provider, outgoing, jobId);
 		accepted = true;
 
 		// A fresh message starts its own conversation; Cloudflare's Message-ID is what
@@ -322,7 +331,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		}
 		await db.update(outboundJobs).set({ status: "sent", updatedAt: new Date() }).where(eq(outboundJobs.id, jobId));
 		// The copy kept on the sender's own mail server; without the tracking pixel, so reading it there counts no open.
-		if (!accountSender) await saveSentCopy(env, { ...outgoing, html: prepared.html }, response.messageId);
+		if (!customSender) await saveSentCopy(env, { ...outgoing, html: prepared.html }, response.messageId);
 		await emitAfterDeliver(env, { messageId, from, to: toAddr });
 		if (input.followUpDays) {
 			// The message is already out; a reminder that cannot be stored must not fail the send.

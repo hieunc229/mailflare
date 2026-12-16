@@ -98,6 +98,8 @@ export const domains = sqliteTable(
 		routingEnabled: bool("routing_enabled").notNull().default(false),
 		/** The operator skipped adding/checking DNS; set until they confirm the records exist. */
 		dnsSkipped: bool("dns_skipped").notNull().default(false),
+		/** Added by a user's "Send as" address on a domain this installation only sends for: no mailboxes, no receiving. */
+		sendAs: bool("send_as").notNull().default(false),
 		createdAt: timestamp("created_at")
 			.notNull()
 			.$defaultFn(() => new Date()),
@@ -168,6 +170,43 @@ export const mailboxAliases = sqliteTable(
 	(t) => [
 		uniqueIndex("mailbox_aliases_address_idx").on(t.domainId, t.localPart),
 		index("mailbox_aliases_mailbox_idx").on(t.mailboxId),
+	],
+);
+
+/**
+ * An address outside the mailboxes that a user may send from. `code` proves the inbox, `dns` a domain set up for the
+ * admin's send-as provider, `smtp` a login on the address's own mail server (its password is sealed, never stored plain).
+ */
+export const sendAsAddresses = sqliteTable(
+	"send_as_addresses",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		address: text("address").notNull(),
+		name: text("name"),
+		replyTo: text("reply_to"),
+		/** `none` until the user picks how to verify the address. */
+		method: text("method", { enum: ["none", "code", "dns", "smtp"] }).notNull().default("none"),
+		status: text("status", { enum: ["pending", "verified"] }).notNull().default("pending"),
+		codeHash: text("code_hash"),
+		codeExpiresAt: timestamp("code_expires_at"),
+		codeAttempts: integer("code_attempts").notNull().default(0),
+		smtpHost: text("smtp_host"),
+		smtpPort: integer("smtp_port"),
+		smtpSecurity: text("smtp_security", { enum: ["tls", "starttls"] }),
+		smtpUsername: text("smtp_username"),
+		smtpPassword: text("smtp_password"),
+		domainId: text("domain_id").references(() => domains.id, { onDelete: "set null" }),
+		verifiedAt: timestamp("verified_at"),
+		createdAt: timestamp("created_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+	},
+	(t) => [
+		uniqueIndex("send_as_addresses_user_address_idx").on(t.userId, t.address),
+		index("send_as_addresses_domain_idx").on(t.domainId),
 	],
 );
 
@@ -1766,6 +1805,8 @@ export const appSettings = sqliteTable("app_settings", {
 	davEnabled: bool("dav_enabled").notNull().default(false),
 	/** CardDAV (contacts sync) endpoints answer only when an administrator turns this on; migration 0115 copies `dav_enabled` into it. */
 	davContactsEnabled: bool("dav_contacts_enabled").notNull().default(false),
+	/** Users may add outside addresses to send from (Settings > Inbox > Send as). */
+	sendAsEnabled: bool("send_as_enabled").notNull().default(false),
 	/** "off" ignores bounce and complaint events, "record" stores them, "enforce" also refuses to send to those recipients. */
 	suppressionMode: text("suppression_mode", { enum: ["off", "record", "enforce"] }).notNull().default("off"),
 	/** Resend webhook for email.bounced and email.complained; separate from the receiving webhook above. */

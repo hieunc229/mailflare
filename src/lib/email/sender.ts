@@ -5,6 +5,7 @@ import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { formatEmailAddress, getEmailAddress } from "@/lib/email/address";
 import { getMailboxAliasForAddress, getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
 import { resolveMailboxDisplayName } from "@/lib/profile/identity-utils";
+import { findVerifiedSendAs } from "@/lib/send-as/service";
 
 export async function getAuthorizedSenderAddress(
 	env: CloudflareEnv,
@@ -13,7 +14,7 @@ export async function getAuthorizedSenderAddress(
 		from: string;
 		mailboxId?: string | null;
 	},
-): Promise<{ fromAddr: string; mailboxId: string }> {
+): Promise<{ fromAddr: string; mailboxId: string; sendAsId?: string }> {
 	if (!input.mailboxId) throw new Error("Mailbox is required");
 
 	const db = getDb(env);
@@ -47,7 +48,11 @@ export async function getAuthorizedSenderAddress(
 	const requestedAddress = getEmailAddress(input.from);
 	const permittedAddresses = await getMailboxDomainAddresses(db, mailbox);
 	if (!permittedAddresses.includes(requestedAddress.toLowerCase())) {
-		throw new Error("Sender address does not match the selected mailbox");
+		// An outside address the user verified themselves (Settings > Inbox > Send as); it needs no mailbox
+		// permission beyond sending from this mailbox, and goes out under the name the user gave it.
+		const sendAs = await findVerifiedSendAs(env, actor.id, requestedAddress);
+		if (!sendAs) throw new Error("Sender address does not match the selected mailbox");
+		return { fromAddr: formatEmailAddress(sendAs.address, sendAs.name), mailboxId: mailbox.id, sendAsId: sendAs.id };
 	}
 	const senderAddress = requestedAddress.toLowerCase();
 	// The primary mailbox sends under the account name; every other mailbox

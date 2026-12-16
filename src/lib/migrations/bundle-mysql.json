@@ -674,6 +674,14 @@
         "ALTER TABLE `meeting_links` ADD CONSTRAINT `meeting_links_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
         "CREATE INDEX `meeting_links_event_idx` ON `meeting_links` (`event_id`);"
       ]
+    },
+    {
+      "name": "0046_send_as.sql",
+      "statements": [
+        "ALTER TABLE `app_settings` ADD `send_as_enabled` boolean NOT NULL DEFAULT false;",
+        "ALTER TABLE `app_settings` ADD `send_as_provider` varchar(191);",
+        "ALTER TABLE `domains` ADD `send_as` boolean NOT NULL DEFAULT false;"
+      ]
     }
   ]
 }

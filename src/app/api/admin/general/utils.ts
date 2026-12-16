@@ -13,6 +13,7 @@ import { isNodeRuntime } from "@/lib/runtime";
 import { getDriveStorageLimit } from "@/lib/drive/storage";
 import { clearDavEnabledCache, getDavSwitches } from "@/lib/dav/settings";
 import { isMissingColumnError } from "@/lib/database-errors";
+import { getSendAsSettings } from "@/lib/send-as/service";
 
 const GIB = 1024 ** 3;
 
@@ -35,6 +36,8 @@ const schema = z.object({
 	/** Fixed notice language; null follows the sender's. */
 	sharedFilesNoticeLocale: z.string().nullable().optional(),
 	sharedFilesCardStyle: z.enum(["card", "links"]).optional(),
+	/** Users may add outside addresses to send from. */
+	sendAsEnabled: z.boolean().optional(),
 });
 
 async function readDavSwitches(env: CloudflareEnv) {
@@ -46,7 +49,7 @@ async function readSettings(env: CloudflareEnv) {
 	const limit = await getDriveStorageLimit(env);
 	clearDavEnabledCache();
 	const shared = await getSharedFilesSettings(env);
-	return { ...shared, outboundAttachmentMaxMb: await getOutboundAttachmentMaxMb(env), outboundDirectAttachMb: await getDirectAttachMb(env), outboundAttachmentCeilingMb: getOutboundAttachmentCeilingMb(env), driveStorageLimitGb: limit === null ? null : Math.round((limit / GIB) * 100) / 100, ...(await readDavSwitches(env)) };
+	return { ...shared, outboundAttachmentMaxMb: await getOutboundAttachmentMaxMb(env), outboundDirectAttachMb: await getDirectAttachMb(env), outboundAttachmentCeilingMb: getOutboundAttachmentCeilingMb(env), driveStorageLimitGb: limit === null ? null : Math.round((limit / GIB) * 100) / 100, ...(await readDavSwitches(env)), sendAs: await getSendAsSettings(env) };
 }
 
 export async function GET(request: Request) {
@@ -79,6 +82,7 @@ export async function PUT(request: Request) {
 	// Only a registered catalog is a usable fixed language; anything else follows the sender's.
 	if (data.sharedFilesNoticeLocale !== undefined) values.sharedFilesNoticeLocale = data.sharedFilesNoticeLocale && Object.hasOwn(locales, data.sharedFilesNoticeLocale) ? data.sharedFilesNoticeLocale : null;
 	if (data.sharedFilesCardStyle !== undefined) values.sharedFilesCardStyle = data.sharedFilesCardStyle;
+	if (data.sendAsEnabled !== undefined) values.sendAsEnabled = data.sendAsEnabled;
 	try {
 		await getDb(env).insert(appSettings).values({ id: "default", ...values }).onConflictDoUpdate({ target: appSettings.id, set: values });
 	} catch (error) {

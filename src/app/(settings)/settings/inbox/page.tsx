@@ -12,6 +12,7 @@ import { SpamFilterSettings } from "@/components/settings/spam-filter-settings";
 import { TrashRetentionSettings } from "@/components/settings/trash-retention-settings";
 import { PromotionsSettings } from "@/components/settings/promotions-settings";
 import { PushNotificationSettings } from "@/components/settings/push-notification-settings";
+import { SendAsSection } from "@/components/settings/send-as-settings";
 import { BrowserNotificationSettings } from "@/components/settings/browser-notification-settings";
 
 export default function SettingsInboxPage() {
@@ -28,6 +29,7 @@ export default function SettingsInboxPage() {
 					<PanelSection title={t("settingsPage.inbox.compose")} description={t("settingsPage.inbox.composeDescription")}>
 						<ComposeDefaultsSettings />
 					</PanelSection>
+					<SendAsSection />
 					<PanelSection title={t("settingsPage.inbox.shortcuts")} description={t("settingsPage.inbox.shortcutsDescription")}>
 						<InboxShortcutsSettings />
 					</PanelSection>

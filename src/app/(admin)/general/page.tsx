@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { useLanguage } from "@/components/language-provider";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader, Section, SectionGroup, SettingRow } from "@/design-system";
+import type { GeneralSettings } from "./types";
 import { DEFAULT_SHARED_LINK_DAYS } from "@/lib/email/shared-file-notice";
 import { UnitInput } from "./unit-input";
 import { loadGeneralSettings, saveGeneralSettings } from "./utils";
@@ -23,6 +24,7 @@ export default function GeneralSettingsPage() {
 	const [limitText, setLimitText] = useState("10");
 	const [davEnabled, setDavEnabled] = useState(false);
 	const [davContactsEnabled, setDavContactsEnabled] = useState(false);
+	const [sendAsEnabled, setSendAsEnabled] = useState(false);
 	const [loaded, setLoaded] = useState(false);
 	const savedKey = useRef("");
 	const saveChain = useRef<Promise<void>>(Promise.resolve());
@@ -49,6 +51,7 @@ export default function GeneralSettingsPage() {
 			if (settings.driveStorageLimitGb !== null) setLimitText(String(settings.driveStorageLimitGb));
 			setDavEnabled(settings.davEnabled);
 			setDavContactsEnabled(settings.davContactsEnabled);
+			setSendAsEnabled(settings.sendAs.enabled);
 			setLoaded(true);
 		}).catch((error) => { if (active) toast.error(error instanceof Error ? error.message : t("general.loadFailed")); });
 		return () => { active = false; };
@@ -96,6 +99,18 @@ export default function GeneralSettingsPage() {
 		});
 	}
 
+	/** Send as saves on its own, apart from the numbers above, and puts the switch back when the server refuses. */
+	function persistSendAs(changes: Pick<GeneralSettings, "sendAsEnabled">, undo: () => void) {
+		saveChain.current = saveChain.current.then(() => saveGeneralSettings(changes)).then(() => {
+			toast.dismiss(lastToast.current);
+			lastToast.current = toast.success(t("general.saved"));
+		}).catch((error) => {
+			undo();
+			toast.dismiss(lastToast.current);
+			lastToast.current = toast.error(error instanceof Error ? error.message : t("general.saveFailed"));
+		});
+	}
+
 	return <div className="space-y-8">
 		<PageHeader title={t("general.title")} />
 		<SectionGroup>
@@ -110,6 +125,11 @@ export default function GeneralSettingsPage() {
 					<div className="divide-y divide-line-subtle">
 						<SettingRow label={t("general.driveUnlimited")} htmlFor="drive-unlimited"><Switch id="drive-unlimited" checked={unlimited} onCheckedChange={(checked) => { setUnlimited(checked); persist({ driveStorageLimitGb: checked ? null : limitGb }); }} disabled={!loaded} /></SettingRow>
 						{!unlimited && <SettingRow label={t("general.driveLimit")} htmlFor="drive-limit"><UnitInput id="drive-limit" unit={t("general.unitGb")} min="0.01" max="1000000" step="any" value={limitText} onChange={(event) => setLimitText(event.target.value)} onBlur={() => persist({ driveStorageLimitGb: fillEmpty(limitText, setLimitText) })} disabled={!loaded} required /></SettingRow>}
+					</div>
+				</Section>
+				<Section title={t("general.sendAs")} description={t("general.sendAsHint")}>
+					<div className="divide-y divide-line-subtle">
+						<SettingRow label={t("general.sendAsEnabled")} htmlFor="send-as-enabled"><Switch id="send-as-enabled" checked={sendAsEnabled} onCheckedChange={(checked) => { setSendAsEnabled(checked); persistSendAs({ sendAsEnabled: checked }, () => setSendAsEnabled(!checked)); }} disabled={!loaded} /></SettingRow>
 					</div>
 				</Section>
 				<Section title={t("general.dav")} description={t("general.davHint")}>

@@ -18,6 +18,8 @@ export type Domain = {
 	receivingProvider: ReceivingProvider;
 	zoneId: string;
 	isPrimary?: boolean;
+	/** Added by a user's "Send as" address: the domain only sends, nothing receives for it here. */
+	sendAs?: boolean;
 	/** Added with DNS skipped: the Cloudflare zone is attached on first setup. */
 	dnsSkipped?: boolean;
 	/** Set while the domain waits to be removed. */
