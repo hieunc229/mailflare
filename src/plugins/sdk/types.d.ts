@@ -3,6 +3,8 @@
  * so a core refactor does not break them.
  */
 
+import type { DatabaseOpenOptions, SqlExecutor } from "../../db/drivers/types";
+
 export type Capability =
 	| "storage"
 	| "tables"
@@ -350,4 +352,16 @@ export type PluginRegisters = {
 
 export type RegisterName = keyof PluginRegisters;
 
-export type DatabaseDriverConnector = { driver: string; load: () => Promise<unknown> };
+/**
+ * A database library. The five libraries and their executors that ship with Mailflare need only `load`. A connector
+ * plugin for another library also gives `open`, which turns what `load` returned into a `SqlExecutor`: the one thing a
+ * driver provides (run a statement with parameters, return rows). The executor's `dialect` must be the dialect the
+ * address says (`postgres://` PostgreSQL, `mysql://` MySQL, `libsql://` or `file:` SQLite) or `MAILFLARE_DB_DIALECT`.
+ */
+export type DatabaseDriverConnector = {
+	driver: string;
+	load: () => Promise<unknown>;
+	open?: (options: DatabaseOpenOptions, library: unknown) => SqlExecutor | Promise<SqlExecutor>;
+};
+
+export type { DatabaseOpenOptions, SqlExecutor, SqlQueryResult, SqlRowMode } from "../../db/drivers/types";

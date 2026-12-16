@@ -10,10 +10,11 @@ import { MxConflictError } from "@/lib/domains/receiving-dns";
 import { mailConnector } from "@/lib/mail-connectors/registry";
 import { clearProviderStates, readProviderState } from "@/lib/domains/provider-state";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
+import { isMailProvider } from "@/lib/mail-connectors/providers";
 
 type Params = { params: Promise<{ id: string; provider: string }> };
 const noStore = { "Cache-Control": "no-store" };
-const providerSchema = z.enum(["cloudflare", "resend", "ses", "imap"]);
+const providerSchema = z.string().refine((value) => value !== "none" && isMailProvider(value, "receiving"));
 
 const originOf = (env: CloudflareEnv, request: Request) => env.APP_URL?.trim() || new URL(request.url).origin;
 

@@ -1,4 +1,6 @@
 /** Pure rules for choosing which plugins a build includes (implementations/PLUGINS.md §4 and §10). */
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 
 export const PRESETS = ["minimal", "full", "legacy"];
 
@@ -169,29 +171,148 @@ export function dependencyMap(value, what = "dependencies") {
 /** Paths and routes that belong to the system; no app may claim them. */
 export const RESERVED_ROUTES = ["auth", "admin", "plugins", "setup", "devices", "api-keys", "mobile", "internal", "queues", "domains", "accounts", "settings"];
 
-/** Every app names its entry address, label, icon and the routes it owns; two apps never claim the same one. */
+const pathSegments = (path) => path.split("/").filter(Boolean);
+const isDynamic = (segment) => segment.startsWith("[");
+const sameSegment = (a, b) => a === b || isDynamic(a) || isDynamic(b);
+/** Whether `inner` is `outer` or inside it, segment by segment. */
+const isInside = (outer, inner) => outer.length <= inner.length && outer.every((segment, index) => sameSegment(segment, inner[index]));
+
+const pagesOf = (plugin) => [plugin.app.href, ...(plugin.app.pages ?? [])];
+
+/**
+ * What stops two apps living side by side: the same page or route, a page inside another app's page, or a page whose
+ * first word is the first word of the other app's API routes (so /jmap cannot be a page while Email serves /jmap).
+ * An empty list means they fit.
+ */
+export function appPairProblems(a, b) {
+	const problems = [];
+	for (const pa of pagesOf(a)) {
+		for (const pb of pagesOf(b)) {
+			if (pa === pb) problems.push(`Apps ${a.id} and ${b.id} both claim the page "${pa}"`);
+			else if (isInside(pathSegments(pa), pathSegments(pb))) problems.push(`App ${b.id} claims the page "${pb}", which lies inside the page "${pa}" of app ${a.id}`);
+			else if (isInside(pathSegments(pb), pathSegments(pa))) problems.push(`App ${a.id} claims the page "${pa}", which lies inside the page "${pb}" of app ${b.id}`);
+		}
+	}
+	for (const ra of a.app.routes ?? []) {
+		for (const rb of b.app.routes ?? []) if (ra === rb) problems.push(`Apps ${a.id} and ${b.id} both claim the route "${ra}"`);
+	}
+	const crossed = (pageApp, routeApp) => {
+		for (const page of pagesOf(pageApp)) {
+			const word = pathSegments(page)[0];
+			for (const route of routeApp.app.routes ?? []) if (word && pathSegments(route)[0] === word) problems.push(`App ${pageApp.id} claims the page "${page}", but app ${routeApp.id} already uses "${word}" for its API routes`);
+		}
+	};
+	crossed(a, b);
+	crossed(b, a);
+	return [...new Set(problems)];
+}
+
+/**
+ * Every app names its entry address, a name (or a translation key) and the pages and routes it owns. Two apps never
+ * claim the same route or page, no page lies inside a page of another app (`app.pages` are address prefixes and the
+ * app owns everything below them), and no app's page has the name of another app's API routes.
+ */
 export function validateApps(catalog) {
 	const apps = catalog.filter((plugin) => plugin.kind === "app" && plugin.app);
-	const owners = new Map();
-	const claim = (kind, value, id) => {
-		const clash = owners.get(`${kind}:${value}`);
-		if (clash && clash !== id) throw new Error(`Apps ${clash} and ${id} both claim the ${kind} "${value}"`);
-		owners.set(`${kind}:${value}`, id);
-	};
 	for (const plugin of apps) {
 		const { app, id } = plugin;
 		if (typeof app.href !== "string" || !app.href.startsWith("/")) throw new Error(`App ${id}: href must be an address starting with "/"`);
-		if (typeof app.labelKey !== "string" || typeof app.order !== "number") throw new Error(`App ${id}: labelKey and order are required`);
+		if (app.labelKey !== undefined && typeof app.labelKey !== "string") throw new Error(`App ${id}: labelKey must be a translation key`);
+		if (app.labelKey === undefined && (typeof plugin.name !== "string" || !plugin.name.trim())) throw new Error(`App ${id}: it needs a name (the "name" of its mailflare block) or a labelKey`);
+		if (app.order !== undefined && typeof app.order !== "number") throw new Error(`App ${id}: order must be a number`);
 		if (app.icon !== undefined && typeof app.icon !== "string") throw new Error(`App ${id}: icon must be a file in its package or an https address`);
-		claim("page", app.href, id);
-		for (const page of app.pages ?? []) {
-			if (!page.startsWith("/")) throw new Error(`App ${id}: page "${page}" must start with "/"`);
-			claim("page", page, id);
+		for (const page of app.pages ?? []) if (!page.startsWith("/")) throw new Error(`App ${id}: page "${page}" must start with "/"`);
+		for (const route of app.routes ?? []) if (RESERVED_ROUTES.includes(route.split("/")[0])) throw new Error(`App ${id} claims the system route "${route}"`);
+	}
+	for (const [index, a] of apps.entries()) {
+		for (const b of apps.slice(index + 1)) {
+			const [problem] = appPairProblems(a, b);
+			if (problem) throw new Error(problem);
 		}
-		for (const route of app.routes ?? []) {
-			if (RESERVED_ROUTES.includes(route.split("/")[0])) throw new Error(`App ${id} claims the system route "${route}"`);
-			claim("route", route, id);
+	}
+}
+
+/** Files of `src/app` that hand an address over to an app: the thin entries of the official apps and the general entries every app can use. */
+const APP_ENTRY = /<AppPage\s+app="|appRoute\("|<AppCatchAll|dispatchAppRoute\(/;
+const METADATA_FILES = new Map([["manifest", "manifest.webmanifest"], ["robots", "robots.txt"], ["sitemap", "sitemap.xml"]]);
+
+/**
+ * What Mailflare itself serves: the pages and API routes in `src/app` that are not a thin entry of an app, and the
+ * files in `public`. Each is `{ segments, catchAll, file }`; `catchAll` means it answers everything below its address.
+ * `pages` is by browser address (API routes included, under "api"), `api` is by address below /api.
+ */
+export function scanCorePaths(root) {
+	const pages = [];
+	const api = [];
+	const base = join(root, "src", "app");
+	const walk = (directory, segments) => {
+		for (const name of readdirSync(directory).sort()) {
+			const path = join(directory, name);
+			if (statSync(path).isDirectory()) {
+				if (name.startsWith("_") || name.startsWith("@")) continue;
+				walk(path, /^\(.*\)$/.test(name) ? segments : [...segments, name]);
+				continue;
+			}
+			const stem = name.replace(/\.[a-z]+$/, "");
+			const metadata = segments.length === 0 && METADATA_FILES.get(stem);
+			if (!(stem === "page" || stem === "route" || metadata) || !/\.[cm]?[jt]sx?$/.test(name)) continue;
+			const source = readFileSync(path, "utf8");
+			if (APP_ENTRY.test(source)) continue;
+			// Code of Mailflare that belongs to one app (its handler names it when it checks the app) may lie inside that app's own folders.
+			const owner = /(?:appGate|isAppBuilt|isAppAvailable)\((?:[a-z]\w*, )?"([a-z0-9-]+)"/.exec(source)?.[1];
+			const own = metadata ? [metadata] : segments;
+			const cut = own.findIndex((segment) => /^\[\[?\.\.\./.test(segment));
+			const entry = { segments: cut === -1 ? own : own.slice(0, cut), catchAll: cut !== -1, file: relative(root, path), ...(owner ? { owner } : {}) };
+			pages.push(entry);
+			if (own[0] === "api" && stem === "route") api.push({ ...entry, segments: entry.segments.slice(1) });
 		}
+	};
+	if (existsSync(base)) walk(base, []);
+	const publicDirectory = join(root, "public");
+	if (existsSync(publicDirectory)) for (const name of readdirSync(publicDirectory)) pages.push({ segments: [name], catchAll: true, file: `public/${name}` });
+	return { pages, api };
+}
+
+/**
+ * A claimed address clashes with a core entry that lies inside it, or with a core catch-all that already answers it.
+ * For pages (`topLevel`) the first part of the address is Mailflare's too once it serves anything there (/settings/x, /admin/x).
+ */
+function clashesWith(claim, entries, id, topLevel = false) {
+	return entries.filter((entry) => entry.owner !== id).find((entry) => isInside(claim, entry.segments) || (entry.catchAll && isInside(entry.segments, claim)) || (topLevel && entry.segments.length > 0 && claim.length > 0 && sameSegment(entry.segments[0], claim[0])));
+}
+
+/** What an app's addresses run into in what Mailflare serves itself (`core` comes from `scanCorePaths`). Empty when nothing. */
+export function coreAddressProblems(plugin, core) {
+	const { app, id } = plugin;
+	const problems = [];
+	for (const page of pagesOf(plugin)) {
+		const clash = clashesWith(pathSegments(page), core.pages, id, true);
+		if (clash) problems.push(`App ${id} claims the page "${page}", which Mailflare already serves (${clash.file}); pick another address`);
+	}
+	for (const route of app.routes ?? []) {
+		const clash = clashesWith(pathSegments(route), core.api, id);
+		if (clash) problems.push(`App ${id} claims the route "${route}", which Mailflare already serves (${clash.file}); pick another path`);
+	}
+	return problems;
+}
+
+/**
+ * Whether an app's addresses are free next to the apps already there and what Mailflare serves itself. First in, first
+ * served: `others` are the apps in the build, and the one being added is told what is taken. Empty when it fits.
+ */
+export function appAddressProblems(candidate, others, core) {
+	if (!candidate.app) return [];
+	return [...coreAddressProblems(candidate, core), ...others.filter((other) => other.app && other.id !== candidate.id).flatMap((other) => appPairProblems(other, candidate))];
+}
+
+/**
+ * The pages and routes of the apps in a build against what Mailflare serves itself, so an app cannot take over
+ * the login, the settings or an API of the system. `core` comes from `scanCorePaths`.
+ */
+export function validateAppPaths(catalog, core) {
+	for (const plugin of catalog.filter((candidate) => candidate.kind === "app" && candidate.app)) {
+		const [problem] = coreAddressProblems(plugin, core);
+		if (problem) throw new Error(problem);
 	}
 }
 
@@ -349,20 +470,24 @@ export function buildDatabaseDriver(env, resolve) {
 		// A driver without a URL is the Hyperdrive case.
 		if (env.DATABASE_DRIVER?.trim()) return resolve({ DATABASE_DRIVER: env.DATABASE_DRIVER, DATABASE_URL: "unset:" }).driver;
 	} catch (error) {
+		// A database plugin whose dialect the build cannot tell yet (no address at build time) still names the connector it needs.
+		if (typeof error?.driver === "string") return error.driver;
 		if (named) throw error;
 	}
 	return null;
 }
 
 /**
- * The storage connector the build cannot do without: `storage-r2` for a Worker build, unless B2 or S3 is named
- * at build time (their secrets are usually only set at runtime, so MAILFLARE_STORAGE says so). The self-hosted
+ * The storage connector the build cannot do without: `storage-r2` for a Worker build, unless another storage is
+ * named at build time (secrets are usually only set at runtime, so MAILFLARE_STORAGE says so; `r2` itself needs it). The self-hosted
  * and Vercel builds bring their own bucket and need no connector.
  */
 export function storageRequired(env) {
 	if (env.MAILFLARE_RUNTIME === "node" || env.MAILFLARE_RUNTIME === "vercel" || env.VERCEL) return null;
 	const named = env.MAILFLARE_STORAGE?.trim().toLowerCase();
-	if (named === "b2" || named === "s3") return null;
+	// A named storage is the only one used. R2 needs its connector; every other name is served by something else
+	// (B2, S3, or a storage plugin in the build, which fails at start-up when it is missing).
+	if (named) return named === "r2" ? "storage-r2" : null;
 	if (env.B2_BUCKET || env.S3_BUCKET) return null;
 	return "storage-r2";
 }

@@ -26,7 +26,7 @@ const mocks = {
 	"@/lib/domains/mx-records": "export async function removeMxRecords(){}export async function restoreMxRecords(){}export async function restoreMxRecordsAfterFailure(){}",
 	"@/lib/domains/adopt-zone": "export async function adoptCloudflareZone(env,d){return d;}",
 	"@/lib/domains/receiving-dns": "export async function listDomainMx(){return [];}export class MxConflictError extends Error{}",
-	"@/lib/mail-connectors/registry": "export function mailConnector(){return {connector:{receiving:{async setup(){},async remove(){}}},host:{}}}export async function connectorReceivingPresence(){return false}",
+	"@/lib/mail-connectors/registry": "export function mailConnector(){return {connector:{receiving:{async setup(){},async remove(){}}},host:{}}}export async function connectorReceivingPresence(){return false}export function findMailConnector(){return undefined}",
 	"@/lib/mailboxes/domain-addresses": "export async function ensureMailboxDomainRouting(){}",
 };
 

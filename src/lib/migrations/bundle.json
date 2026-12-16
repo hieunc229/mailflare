@@ -1150,7 +1150,6 @@
       "name": "0122_send_as.sql",
       "statements": [
         "ALTER TABLE `app_settings` ADD `send_as_enabled` integer NOT NULL DEFAULT 0;",
-        "ALTER TABLE `app_settings` ADD `send_as_provider` text;",
         "ALTER TABLE `domains` ADD `send_as` integer NOT NULL DEFAULT 0;"
       ]
     }

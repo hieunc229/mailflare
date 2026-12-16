@@ -22,6 +22,11 @@ export interface SqlExecutor {
 	close?(): Promise<void>;
 }
 
+/** The names a database connector plugin imports from `@mailflare/plugin-sdk`. */
+export type SqlRowMode = RowMode;
+export type SqlQueryResult = QueryResult;
+export type DatabaseOpenOptions = OpenOptions;
+
 export interface OpenOptions {
 	url: string;
 	authToken?: string;

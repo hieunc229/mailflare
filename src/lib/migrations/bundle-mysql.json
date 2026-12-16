@@ -679,7 +679,6 @@
       "name": "0046_send_as.sql",
       "statements": [
         "ALTER TABLE `app_settings` ADD `send_as_enabled` boolean NOT NULL DEFAULT false;",
-        "ALTER TABLE `app_settings` ADD `send_as_provider` varchar(191);",
         "ALTER TABLE `domains` ADD `send_as` boolean NOT NULL DEFAULT false;"
       ]
     }

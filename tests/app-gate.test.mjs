@@ -18,6 +18,10 @@ test("every route an app owns goes through its gate", () => {
 	const owned = ownedRoutes();
 	assert.ok(owned.length > 25, "the five apps own their routes");
 	for (const { app, file } of owned) {
+		// A route with no file in src/app/api is served by the general entry, which checks the app itself.
+		const key = file.split(`${join("src", "routes")}${"/"}`)[1]?.replace(/\/?route\.ts$/, "");
+		const thin = key === undefined ? null : join(root, "src", "app", "api", key, "route.ts");
+		if (thin && !existsSync(thin) && !/(^|\/)[^/]+\.ts$/.test(key)) continue;
 		const source = readFileSync(file, "utf8");
 		assert.equal(METHOD.test(source), false, `${file} exports an ungated handler`);
 		assert.match(source, new RegExp(`appGate\\("${app}", `), `${file} is not gated by ${app}`);
@@ -71,13 +75,28 @@ test("apps cannot claim the same address or a system route", () => {
 	assert.doesNotThrow(() => validateApps([app("a"), app("b")]));
 });
 
+test("an app needs a name or a translation key, and its pages may not lie inside another app's", () => {
+	const app = (id, over, name = "Notes") => ({ id, name, kind: "app", requires: [], app: { href: `/${id}`, order: 1, routes: [], pages: [], ...over } });
+	assert.doesNotThrow(() => validateApps([app("a", {}, "Notes")]), "a plain name is enough, and order may be left out");
+	assert.doesNotThrow(() => validateApps([app("a", { order: undefined })]));
+	assert.throws(() => validateApps([app("a", {}, "")]), /needs a name/);
+	assert.throws(() => validateApps([app("a", { labelKey: 3 })]), /labelKey/);
+	assert.throws(() => validateApps([app("a"), app("b", { href: "/a/deeper" })]), /lies inside the page "\/a"/);
+	assert.doesNotThrow(() => validateApps([app("a", { href: "/book" }), app("b", { href: "/booking" })]), "/booking is not inside /book");
+});
+
+test("a menu entry without a translation key shows the plugin's own name", () => {
+	const named = [{ id: "app-notes", name: "Notes", kind: "app", requires: [], app: { href: "/notes", icon: "/app-icons/app-notes.png", menu: true } }];
+	assert.deepEqual(visibleApps(named, new Set(["app-notes"]), new Map(), {}), [{ id: "app-notes", href: "/notes", labelKey: "Notes", icon: "/app-icons/app-notes.png", menu: true, order: 100 }]);
+});
+
 test("the real catalog is valid", () => {
 	const real = JSON.parse(readFileSync(join(root, "src/plugins/catalog.json"), "utf8")).available;
 	assert.doesNotThrow(() => validateCatalog(real));
 	assert.deepEqual(real.filter((plugin) => plugin.kind === "app").map((plugin) => plugin.id).sort(), ["app-booking", "app-calendar", "app-calls", "app-contacts", "app-drive", "app-email", "app-launcher", "email-client"]);
 });
 
-test("core reaches an app's code only through the generated registry, and every route and screen has a thin entry", () => {
+test("core reaches an app's code only through the generated registry, and a thin entry that exists hands over to its app", () => {
 	const walk = (dir) => readdirSync(dir).flatMap((name) => { const path = join(dir, name); return statSync(path).isDirectory() ? walk(path) : [path]; });
 	for (const file of walk(join(root, "src")).filter((path) => /\.(ts|tsx)$/.test(path) && !path.includes(`${join("src", "plugins")}${"/"}generated`))) {
 		assert.doesNotMatch(readFileSync(file, "utf8"), /["']@mailflare\/plugin-app-[a-z-]+(\/[a-z]+)?["']/, `${file} imports an app package`);
@@ -87,9 +106,9 @@ test("core reaches an app's code only through the generated registry, and every 
 		if (!existsSync(routes)) continue;
 		for (const [, key] of readFileSync(routes, "utf8").matchAll(/^\t"?([^":]+)"?: r\d+,|^\t([a-zA-Z]+),$/gm)) {
 			if (!key) continue;
+			// A route without a file in src/app/api is answered by the general entry (src/app/api/[...path]).
 			const thin = join(root, "src", "app", "api", key, "route.ts");
-			assert.ok(existsSync(thin), `${key} has no entry file in src/app/api`);
-			assert.match(readFileSync(thin, "utf8"), /appRoute\(/, `${thin} does not hand over to its app`);
+			if (existsSync(thin)) assert.match(readFileSync(thin, "utf8"), /appRoute\(/, `${thin} does not hand over to its app`);
 		}
 	}
 });

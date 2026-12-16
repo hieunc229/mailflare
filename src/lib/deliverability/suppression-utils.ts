@@ -2,7 +2,8 @@ import { getEmailAddress, normalizeEmailAddress, splitEmailAddressList } from "@
 
 export type SuppressionMode = "off" | "record" | "enforce";
 export type SuppressionReason = "hard_bounce" | "complaint" | "manual";
-export type SuppressionSource = "resend" | "ses" | "dsn" | "admin";
+/** `resend`, `ses`, `dsn`, `admin`, or the provider id of a connector plugin that reports its own bounces. */
+export type SuppressionSource = string;
 /**
  * What a provider event can add: manual entries come from the admin UI only. `unconfirmed` entries are
  * stored but not enforced (see `recordSuppression`); an entry without the flag is enforced.

@@ -4,8 +4,13 @@ export type { DomainPlatform };
 
 export type ProviderCopy = { titleKey: import("@/lib/i18n/types").TranslationKey; descriptionKey: import("@/lib/i18n/types").TranslationKey };
 
-export type SendingProvider = "none" | "cloudflare" | "resend" | "ses" | "smtp";
-export type ReceivingProvider = "none" | "cloudflare" | "resend" | "ses" | "imap";
+/** `none`, a provider that ships with Mailflare (cloudflare, resend, ses, smtp), or the id of a connector plugin. */
+export type SendingProvider = string;
+/** `none`, a provider that ships with Mailflare (cloudflare, resend, ses, imap), or the id of a connector plugin. */
+export type ReceivingProvider = string;
+
+/** A mail provider the build offers, from `GET /api/mail-providers`. */
+export type MailProviderInfo = { id: string; name: string; description: string | null; sends: boolean; receives: boolean; builtin: boolean };
 
 export type Domain = {
 	id: string;

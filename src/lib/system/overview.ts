@@ -5,7 +5,7 @@ import { catalog } from "@/lib/plugins/sync";
 import { collectChecks, runChecks } from "./checks";
 import { worstStatus } from "./checks-utils";
 import type { CheckRow, SystemItem, SystemOverview } from "./types";
-import { assessRelease, rollbackWarning } from "@/lib/plugins/releases-utils";
+import { assessRelease, rollbackWarning, takenAddresses } from "@/lib/plugins/releases-utils";
 import { newestAppliedMigration, readReleases, refreshReleases, releasePlugins, SDK_VERSION } from "@/lib/plugins/releases";
 import { readUpstream, refreshUpstream, type UpstreamSnapshot } from "./upstream";
 import { checkCompatibility, isNewer, updateStatus } from "./versions";
@@ -18,7 +18,7 @@ async function releasesOf(plugin: (typeof catalog.available)[number], snapshot: 
 		checkedAt: snapshot?.checkedAt ?? null,
 		error: saved?.error ?? null,
 		olderAvailable: saved?.fromList ?? false,
-		items: (saved?.releases ?? []).map((release) => ({ ...assessRelease({ release, installed: plugin, appliedMigration: applied, all: catalog.available, coreVersion: catalog.coreVersion, sdkVersion: SDK_VERSION }), publishedAt: release.publishedAt })),
+		items: (saved?.releases ?? []).map((release) => ({ ...assessRelease({ release, installed: plugin, appliedMigration: applied, all: catalog.available, coreVersion: catalog.coreVersion, sdkVersion: SDK_VERSION, taken: takenAddresses(catalog) }), publishedAt: release.publishedAt })),
 	};
 }
 

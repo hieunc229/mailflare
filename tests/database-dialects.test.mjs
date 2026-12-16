@@ -65,9 +65,18 @@ test("DATABASE_DRIVER overrides inference and accepts aliases", () => {
 	assert.equal(resolveDatabaseConfig({ DATABASE_URL: "postgres://h/db", DATABASE_DRIVER: "vercel" }).driver, "neon");
 	assert.equal(resolveDatabaseConfig({ DATABASE_URL: "mysql://h/db", DATABASE_DRIVER: "tidb" }).driver, "mysql2");
 	assert.equal(resolveDatabaseConfig({ DATABASE_URL: "libsql://h", DATABASE_AUTH_TOKEN: "t" }).authToken, "t");
-	assert.throws(() => resolveDatabaseConfig({ DATABASE_URL: "postgres://h/db", DATABASE_DRIVER: "oracle" }), /Unsupported DATABASE_DRIVER/);
+	assert.throws(() => resolveDatabaseConfig({ DATABASE_URL: "postgres://h/db", DATABASE_DRIVER: "Oracle DB!" }), /Unsupported DATABASE_DRIVER/);
 	assert.throws(() => resolveDatabaseConfig({ DATABASE_DRIVER: "pglite" }), /needs DATABASE_URL/);
 	assert.throws(() => inferDriver("ftp://nope"), /Cannot infer/);
+});
+
+test("a driver that is not built in is a database plugin and takes its dialect from the address", () => {
+	assert.deepEqual(resolveDatabaseConfig({ DATABASE_URL: "postgres://h/db", DATABASE_DRIVER: "cockroach" }), { dialect: "postgres", driver: "cockroach", url: "postgres://h/db", authToken: undefined });
+	assert.equal(resolveDatabaseConfig({ DATABASE_URL: "mysql://h/db", DATABASE_DRIVER: "my-new-db" }).dialect, "mysql");
+	assert.equal(resolveDatabaseConfig({ DATABASE_URL: "libsql://h", DATABASE_DRIVER: "edge-db" }).dialect, "sqlite");
+	// An address that names no dialect needs MAILFLARE_DB_DIALECT, and the error says which driver asked.
+	assert.throws(() => resolveDatabaseConfig({ DATABASE_URL: "clickish://h/db", DATABASE_DRIVER: "odd" }), (error) => error.driver === "odd" && /MAILFLARE_DB_DIALECT/.test(error.message));
+	assert.equal(resolveDatabaseConfig({ DATABASE_URL: "clickish://h/db", DATABASE_DRIVER: "odd", MAILFLARE_DB_DIALECT: "postgres" }).dialect, "postgres");
 });
 
 test("a Hyperdrive binding supplies the connection string", () => {

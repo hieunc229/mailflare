@@ -29,7 +29,7 @@ import {
 } from "./utils";
 
 type Row = typeof sendAsAddresses.$inferSelect;
-type Provider = "cloudflare" | "resend" | "ses" | "smtp";
+type Provider = string;
 
 /** A user-facing error: the message is safe to show as it is. */
 export class SendAsError extends Error {

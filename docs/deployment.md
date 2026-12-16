@@ -39,6 +39,10 @@ Rules:
 - Set a lifecycle rule that keeps only the last version and deletes unfinished large files after a few days.
 - Drive uploads buffer one 64 MB part at a time. B2 and S3 require at least 5 MB for every part but the last.
 
+**Another storage service.** A storage plugin brings its own: list it in `mailflare.config.json` and set `MAILFLARE_STORAGE` to its id (or set the variables it names, if it detects them). The plugin replaces R2. With `MAILFLARE_STORAGE` unset, B2 and S3 still win when their variables are set, then a plugin whose variables are set.
+
+**`MAILFLARE_STORAGE` picks exactly one storage.** When set, it is used ahead of everything else, `B2_*` and `S3_*` included: `backblaze` (or `b2`), `s3`, `r2`, `files` (self-hosted), `vercel-blob` (Vercel) or a plugin's id. If that storage is not in the build, not set up or not available on this runtime, Mailflare stops with an error that names it. It never uses another one. `GET /api/v1/storage` reports the active storage. `GET /api/v1/storage` shows which one is active. See [Releasing a plugin](releasing-a-plugin.md#a-mail-service-a-database-or-file-storage).
+
 Test storage with `POST /api/v1/storage` (admin key with the `storage` scope) or the `manage_storage` MCP tool with `action: "test"`. It writes, reads and deletes a small object.
 
 ## Updating Mailflare

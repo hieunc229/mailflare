@@ -5,7 +5,8 @@
  */
 export type DatabaseDialect = "sqlite" | "postgres" | "mysql";
 
-export type DatabaseDriver =
+/** The drivers that ship with Mailflare, each with an executor in `src/db/drivers`. */
+export type BuiltinDatabaseDriver =
 	| "d1"
 	| "libsql"
 	| "better-sqlite3"
@@ -17,6 +18,22 @@ export type DatabaseDriver =
 	| "mysql2"
 	| "planetscale";
 
+/**
+ * A driver name: one of the built-in ones, or the `driver` of a database connector plugin in the build (it brings its
+ * own executor). A plugin driver speaks the dialect of its `DATABASE_URL` (a `postgres://` address is PostgreSQL,
+ * `mysql://` MySQL, `libsql://` or `file:` SQLite), or `MAILFLARE_DB_DIALECT` when there is no address (Hyperdrive).
+ */
+export type DatabaseDriver = BuiltinDatabaseDriver | (string & {});
+
+/** Thrown when a plugin driver is named but its dialect cannot be told. `driver` is the name that was given. */
+export class DatabaseDialectError extends Error {
+	readonly driver: string;
+	constructor(driver: string) {
+		super(`Cannot tell which kind of database the driver "${driver}" uses. Use a DATABASE_URL that starts with postgres://, mysql:// or libsql://, or set MAILFLARE_DB_DIALECT to sqlite, postgres or mysql.`);
+		this.driver = driver;
+	}
+}
+
 export interface DatabaseConfig {
 	dialect: DatabaseDialect;
 	driver: DatabaseDriver;
@@ -26,7 +43,7 @@ export interface DatabaseConfig {
 }
 
 /** Names accepted in DATABASE_DRIVER, including friendly aliases for hosted services. */
-export const DRIVER_ALIASES: Record<string, DatabaseDriver> = {
+export const DRIVER_ALIASES: Record<string, BuiltinDatabaseDriver> = {
 	d1: "d1",
 	libsql: "libsql",
 	turso: "libsql",
@@ -51,7 +68,7 @@ export const DRIVER_ALIASES: Record<string, DatabaseDriver> = {
 	planetscale: "planetscale",
 };
 
-export const DRIVER_DIALECT: Record<DatabaseDriver, DatabaseDialect> = {
+export const DRIVER_DIALECT: Record<BuiltinDatabaseDriver, DatabaseDialect> = {
 	d1: "sqlite",
 	libsql: "sqlite",
 	"better-sqlite3": "sqlite",
@@ -77,7 +94,7 @@ function hostOf(url: string): string {
 }
 
 /** Infer the driver from a connection string when DATABASE_DRIVER is not given. */
-export function inferDriver(url: string): DatabaseDriver {
+export function inferDriver(url: string): BuiltinDatabaseDriver {
 	const scheme = schemeOf(url);
 	const host = hostOf(url);
 	if (scheme === "postgres" || scheme === "postgresql") {
@@ -115,11 +132,25 @@ export function resolveDatabaseConfig(env: EnvLike, hyperdriveUrl?: string): Dat
 	let driver: DatabaseDriver;
 	if (driverName) {
 		driver = DRIVER_ALIASES[driverName];
-		if (!driver) throw new Error(`Unsupported DATABASE_DRIVER "${driverName}". Supported: ${Object.keys(DRIVER_ALIASES).join(", ")}.`);
+		if (!driver) {
+			// Not one of ours: a database connector plugin. Whether it is in this build is checked when it is first used.
+			if (!/^[a-z][a-z0-9-]{1,40}$/.test(driverName)) throw new Error(`Unsupported DATABASE_DRIVER "${driverName}". Supported: ${Object.keys(DRIVER_ALIASES).join(", ")}, or the driver of a database plugin.`);
+			return { dialect: pluginDialect(driverName, url, text(env, "MAILFLARE_DB_DIALECT")), driver: driverName, url, authToken: text(env, "DATABASE_AUTH_TOKEN") };
+		}
 	} else {
 		driver = inferDriver(url);
 	}
-	return { dialect: DRIVER_DIALECT[driver], driver, url, authToken: text(env, "DATABASE_AUTH_TOKEN") };
+	return { dialect: DRIVER_DIALECT[driver as BuiltinDatabaseDriver], driver, url, authToken: text(env, "DATABASE_AUTH_TOKEN") };
+}
+
+/** The dialect of a plugin driver: the one forced by `MAILFLARE_DB_DIALECT`, else the one the address says. */
+function pluginDialect(driver: string, url: string, forced: string | undefined): DatabaseDialect {
+	if (forced === "sqlite" || forced === "postgres" || forced === "mysql") return forced;
+	try {
+		return DRIVER_DIALECT[inferDriver(url)];
+	} catch {
+		throw new DatabaseDialectError(driver);
+	}
 }
 
 /**

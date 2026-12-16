@@ -10,7 +10,15 @@ import type { CfDnsRecord } from "../../lib/cloudflare-api.types";
 import type { CloudflareDnsRecordCreate } from "../../lib/cloudflare-dns.types";
 import type { SystemMailInput } from "../../lib/email/system-mail-types";
 
-export type ConnectorProvider = "cloudflare" | "resend" | "ses" | "smtp" | "imap";
+/**
+ * A provider's id: the name saved on a domain (`sending_provider`, `receiving_provider`). The five that ship with
+ * Mailflare are `cloudflare`, `resend`, `ses`, `smtp` and `imap`; a connector plugin in the build adds its own.
+ * Lower-case letters, digits and hyphens, starting with a letter. It never changes once a domain uses it.
+ */
+export type ConnectorProvider = string;
+
+/** What a connector answers when the Domains page asks whether a direction works. `detail` is shown beside a success. */
+export type ConnectorCheck = { ok: boolean; error?: string; detail?: string };
 export type ConnectorDomain = DomainRow;
 
 /** What a folder on a mail server holds. `custom` is one the user made. */
@@ -118,6 +126,17 @@ export type IncomingMailAdapter = {
 export type MailConnector<Config = unknown> = {
 	provider: ConnectorProvider;
 	name: string;
+	/** One sentence under the name in the Domains page's provider list. */
+	description?: string;
+	/** Can send mail. Default true; an incoming-only connector (such as IMAP) sets false. */
+	sends?: boolean;
+	/** Can receive mail. Default true; a send-only connector (such as SMTP) sets false. */
+	receives?: boolean;
+	/**
+	 * Whether setting up receiving changes the domain's DNS (its MX). Default true. A connector that fetches from a
+	 * mailbox elsewhere (IMAP) sets false: core then skips the MX conflict check and the MTA-STS guard for it.
+	 */
+	dns?: boolean;
 	/**
 	 * Adds this connector to the system's "system mail senders" register. `variable` is the environment variable
 	 * that overrides `SYSTEM_EMAIL_FROM` for this provider only. Providers without it cannot send system mail.
@@ -141,6 +160,11 @@ export type MailConnector<Config = unknown> = {
 	send(config: Config, message: OutboundProviderMessage, idempotencyKey?: string): Promise<{ messageId: string }>;
 	sending: {
 		remove(host: MailHost, domain: ConnectorDomain): Promise<void>;
+		/**
+		 * Whether sending works for this domain, shown on the Domains page. Without it the page runs `configure` and
+		 * reports its error. `recheck` asks the provider again instead of answering from a saved result.
+		 */
+		check?(host: MailHost, domain: ConnectorDomain, options: { recheck: boolean }): Promise<ConnectorCheck>;
 	};
 	/**
 	 * For a provider that has no webhook: core calls this every five minutes while a domain receives through it, and
@@ -155,7 +179,10 @@ export type MailConnector<Config = unknown> = {
 	/** For a platform that delivers mail to the Worker itself (Cloudflare Email Routing). */
 	inbound?: { adapt(message: unknown): IncomingMailAdapter };
 	receiving: {
+		/** Sets receiving up for a domain (DNS, webhooks, rules). May be left empty for a connector that needs nothing. */
 		setup(host: MailHost, domain: ConnectorDomain, origin: string, options: { replaceMx: boolean }): Promise<void>;
+		/** Whether receiving works for this domain, shown on the Domains page. Without it the page uses `presence`. */
+		check?(host: MailHost, domain: ConnectorDomain, options: { recheck: boolean; origin: string }): Promise<ConnectorCheck>;
 		/** Null when the provider has no credentials yet. */
 		view(host: MailHost, domain: ConnectorDomain, origin: string): Promise<unknown>;
 		/** Whether the domain still has receiving configuration; null when that cannot be told. */

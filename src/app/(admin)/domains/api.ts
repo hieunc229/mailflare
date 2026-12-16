@@ -45,7 +45,7 @@ export function isMxConflictError(error: unknown): boolean {
  * so the server refuses (409) until the user agrees to replace them.
  * Returns false when the user declined.
  */
-export async function runReceivingSetup(domainId: string, provider: "cloudflare" | "resend" | "ses" | "imap"): Promise<boolean> {
+export async function runReceivingSetup(domainId: string, provider: string): Promise<boolean> {
 	const call = async (replaceMx: boolean) => {
 		const response = await authFetch(`/api/domains/${domainId}/receiving/${provider}`, {
 			method: "POST",
@@ -69,8 +69,8 @@ export type CreateDomainInput = {
 	enableSending?: boolean;
 	replaceMxRecords?: boolean;
 	skipDns?: boolean;
-	sendingProvider?: "none" | "cloudflare" | "resend" | "ses" | "smtp";
-	receivingProvider?: "none" | "cloudflare" | "resend" | "ses" | "imap";
+	sendingProvider?: string;
+	receivingProvider?: string;
 };
 
 export type DomainCreateResponse = SetupResponse & { domain?: unknown; [key: string]: unknown };

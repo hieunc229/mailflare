@@ -8,6 +8,8 @@ import { openMysql2, openPlanetScale } from "./drivers/mysql";
 import { openNeon, openNodePostgres, openPglite, openPostgresJs } from "./drivers/postgres";
 import { openBetterSqlite3, openBunSqlite, openLibsql } from "./drivers/sqlite";
 import type { OpenOptions, SqlExecutor } from "./drivers/types";
+import { lazyExecutor } from "./drivers/types";
+import { databaseDrivers } from "@/plugins/generated-db";
 
 /**
  * A database reached through `DATABASE_URL` instead of the D1 binding. It stands in for `env.DB`: it has
@@ -42,8 +44,28 @@ export function openExecutor(config: DatabaseConfig, shared: boolean): SqlExecut
 		case "bun-sqlite":
 			return openBunSqlite(options);
 		default:
-			throw new Error(`No executor for database driver "${config.driver}".`);
+			return openPluginExecutor(config, options);
 	}
+}
+
+/**
+ * A driver a database connector plugin brings: the plugin turns its own library into an executor. Loaded on first
+ * use like the built-in ones, and held to the dialect the address named, since the schema was built for that one.
+ */
+function openPluginExecutor(config: DatabaseConfig, options: OpenOptions): SqlExecutor {
+	const connector = databaseDrivers.find((candidate) => candidate.driver === config.driver);
+	if (!connector) {
+		throw new Error(`The database connector for "${config.driver}" is not in this build. Add its plugin to "plugins" in mailflare.config.json and redeploy.`);
+	}
+	if (!connector.open) throw new Error(`The database connector "${config.driver}" has no \`open\`, so it cannot run queries. Update the plugin.`);
+	const open = connector.open;
+	return lazyExecutor(config.dialect, async () => {
+		const executor = await open(options, await connector.load());
+		if (executor.dialect !== config.dialect) {
+			throw new Error(`The database driver "${config.driver}" speaks ${executor.dialect}, but the DATABASE_URL says ${config.dialect}. Fix the address, or set MAILFLARE_DB_DIALECT.`);
+		}
+		return executor;
+	});
 }
 
 function withAffected(rows: unknown[], affectedRows: number) {

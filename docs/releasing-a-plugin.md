@@ -17,8 +17,55 @@ The repository root is the plugin package: `package.json`, `src/`, and for an ap
 | `requires`, `uses` | Other plugins, as id to version range. `requires` is hard, `uses` is a soft link |
 | `tables`, `files` | Apps only: owned tables, and the columns that hold object-storage keys (so a backup can list them) |
 | `isolated` | Apps only: the resolver refuses any import of core code (`@/…`) |
+| `app` | Apps only: how it opens, see [An app with its own page](#an-app-with-its-own-page-and-menu-entry) |
 
 An app never imports another app. It talks to others through services (`getService(env, "calendar.v1")`, null when absent) or register entries.
+
+## An app with its own page and menu entry
+
+An app is found by Mailflare from its own `package.json` and `mailflare.config.json` alone. Nothing inside Mailflare names it: no file in `src/app`, no list.
+
+```json
+"mailflare": {
+	"id": "app-notes",
+	"name": "Notes",
+	"kind": "app",
+	"app": {
+		"href": "/notes",
+		"menu": true,
+		"order": 70,
+		"icon": "icon.png",
+		"pages": ["/n"],
+		"routes": ["notes-api"]
+	}
+}
+```
+
+| `app` field | Meaning |
+| --- | --- |
+| `href` | Where it opens. The app owns this address and everything below it |
+| `name` (the plugin's own) | The name in the menu and the page title. Used when there is no `labelKey` |
+| `labelKey` | Optional. A translation key of Mailflare, for the official apps. An unknown key shows as it is |
+| `icon` | An image in the package (default `icon.png`) or an https address |
+| `menu`, `order` | Listed in the app menu and the Launcher, lowest `order` first (default 100) |
+| `pages` | More address prefixes the app owns, each with everything below it |
+| `routes` | Folders under `/api` the app owns |
+
+**Screens.** `exports["./pages"]` is a file with `"use client"` whose default export maps an address to a screen. The key is the address without its first slash: `notes` is `/notes`, `notes/[id]` is `/notes/5`, `notes/[...rest]` is any depth. The values of `[id]` arrive in the `params` prop. A key `layout` is the frame around every screen: put `AuthGuard` in it (from `@mailflare/plugin-sdk/host/components/auth/auth-guard`; `mode="public"` for pages anyone may open), the header, the sidebar. Without a `layout` the screens are shown to signed-in accounts only, on a plain page. `settings` is the app's settings screen in Admin → System, not an address. An address with no screen shows "not found".
+
+**API.** `exports["./routes"]` is a file whose default export maps a path below `/api` to a module of handlers (`GET`, `POST`, …): `"notes-api/items/[id]": itemRoute`. The path must be inside one of the `routes` folders. Each handler checks who is asking itself, like any Mailflare route; a switched-off app answers 404 for all of them.
+
+**Addresses: first in, first served.** The app that is already there keeps its address; the newcomer is refused with a message that names who has it. An address is taken when Mailflare serves it itself (`/login`, `/settings/…`, `/admin`, `/api`, a file in `public`, …), when another app claims it or a page inside it, or when another app uses the same first word for its API routes (a page `/jmap` while Email serves `/jmap`). The same rule is applied three times: `npm run db:bundle` stops with the message; Admin → System lists a release that takes a used address as "does not fit" with the reason, and the only option is to cancel; and Admin → Plugins refuses to install such an app. Admin → System also keeps a health line, "App addresses are free", for apps waiting to be installed. Official releases listed in `coworkinc/plugins` carry no address list, so they are only checked at build time. The app is shown to an account only while it is on (`Admin → Plugins`).
+
+Mailflare's own apps keep small files in `src/app` that open their screens; they are not needed for a new app.
+
+## A mail service, a database or file storage
+
+None of these needs a change to Mailflare. The plugin is listed in `mailflare.config.json` like any other and found by what it exports.
+
+- **Mail service.** `kind: "provider"`, `sends: true`, and `exports` has `"./mail"` with `defineMailConnector` from `@mailflare/plugin-sdk/mail`. The provider id is the plugin id without `email-`, or `mailflare.provider`. Domains save that id as their sending or receiving provider. The connector sets its name, `check`, `setup`, `send` and the `inbound` and `events` routes; settings are environment variables. Example: `packages/plugin-email-smtp`.
+- **Database.** `kind: "database"`, `mailflare.driver` and `exports` `"./driver"` with `defineDatabaseDriver`. Besides `load` (the library) it gives `open(options, library)`, which returns a `SqlExecutor`: run one statement with its parameters and return rows. Selected with `DATABASE_DRIVER`. Check it with `npm run db:smoke -- <DATABASE_URL> <driver>`. Example: `packages/plugin-db-neon`.
+- **File storage.** `exports` `"./platform"` with `defineStorageConnector`: `id`, `name`, `open(env)` returning a bucket (`get`, `head`, `put`, `delete`, `list`, multipart; `src/lib/storage/b2-bucket.ts` shows the shape) and optionally `configured(env)`. Selected with `MAILFLARE_STORAGE=<id>`. Example: `packages/plugin-storage-r2`.
 
 ## Publish a release
 

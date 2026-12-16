@@ -173,7 +173,9 @@ test("the database named at build time always gets its connector", () => {
 	assert.equal(driver({ DATABASE_DRIVER: "tidb" }), "mysql2");
 	assert.equal(driver({ MAILFLARE_DB_DRIVER: "neon" }), "neon");
 	assert.equal(driver({ DATABASE_URL: "ftp://x" }), null);
-	assert.throws(() => driver({ MAILFLARE_DB_DRIVER: "oracle" }), /Unsupported/);
+	// A name that is not built in is a database plugin: the build asks for that connector.
+	assert.equal(driver({ MAILFLARE_DB_DRIVER: "oracle" }), "oracle");
+	assert.throws(() => driver({ MAILFLARE_DB_DRIVER: "Oracle DB!" }), /Unsupported/);
 	assert.deepEqual(select({ preset: "minimal", required: ["extra"] }).ids, ["extra"]);
 });
 

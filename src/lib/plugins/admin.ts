@@ -9,6 +9,7 @@ import { getMissingSettings } from "./missing";
 import { configErrorOf, getPluginStates, isEnabledIn, savePluginState } from "./state";
 import type { PluginOverview, PluginUsage } from "./list-types";
 import { removalBlocker, wantedPlugins } from "./list-utils";
+import { addressProblems, takenAddresses } from "./releases-utils";
 import { createRateLimiter } from "./routes-utils";
 import { catalog, getSyncStatus, pluginChoices } from "./sync";
 import { detectUsage } from "./usage";
@@ -118,6 +119,11 @@ export async function setPluginChoice(env: CloudflareEnv, actor: { userId: strin
 		const usage = options.keepData && plugin.kind === "app" ? withoutUsage(await detectUsage(env, catalog.available), id) : await detectUsage(env, catalog.available);
 		const blocker = removalBlocker(id, catalog.available, usage, wantedPlugins(catalog.available, usage, await pluginChoices(env)));
 		if (blocker) throw new PluginChangeError(blocker, 409);
+	}
+	// First in, first served: an app whose address is already used is not added, because the next build would stop.
+	if (choice === "install" && !buildPlugins().some((candidate) => candidate.id === id)) {
+		const clash = addressProblems(plugin, takenAddresses(catalog))[0];
+		if (clash) throw new PluginChangeError(clash, 409);
 	}
 	if (!allowChoice(`${actor.keyId ?? actor.userId}:${id}`, CHOICES_PER_MINUTE)) throw new PluginChangeError("This plugin was changed too often; wait a minute", 429);
 	if (choice === "remove") await runLifecycleHook(env, id, "plugin:uninstall");

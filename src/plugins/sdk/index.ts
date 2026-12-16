@@ -3,6 +3,8 @@ import type { DatabaseDriverConnector, PluginDefinition } from "./types";
 
 export type * from "./types";
 export { isMissingTableError, isUniqueConstraintError } from "../../lib/database-errors";
+// What a database connector plugin needs to turn its library into an executor.
+export { lazyExecutor, normalizeParam, numberPlaceholders, toObjects } from "../../db/drivers/types";
 
 /** Checks the parts of a definition that would otherwise only fail at runtime. */
 export function definePlugin(plugin: PluginDefinition): PluginDefinition {

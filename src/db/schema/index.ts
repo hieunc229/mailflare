@@ -91,8 +91,9 @@ export const domains = sqliteTable(
 			.default("pending"),
 		routingStatus: text("routing_status"),
 		sendingSubdomainTag: text("sending_subdomain_tag"),
-		sendingProvider: text("sending_provider", { enum: ["none", "cloudflare", "resend", "ses", "smtp"] }).notNull().default("none"),
-		receivingProvider: text("receiving_provider", { enum: ["none", "cloudflare", "resend", "ses", "imap"] }).notNull().default("cloudflare"),
+		// The enum list keeps the column shape; any provider id a connector plugin registers may be stored (see src/lib/mail-connectors/providers.ts).
+		sendingProvider: text("sending_provider", { enum: ["none", "cloudflare", "resend", "ses", "smtp"] }).$type<string>().notNull().default("none"),
+		receivingProvider: text("receiving_provider", { enum: ["none", "cloudflare", "resend", "ses", "imap"] }).$type<string>().notNull().default("cloudflare"),
 		sendingRequested: bool("sending_requested").notNull().default(false),
 		sendingEnabled: bool("sending_enabled").notNull().default(false),
 		routingEnabled: bool("routing_enabled").notNull().default(false),
@@ -756,7 +757,7 @@ export const emailSuppressions = sqliteTable(
 		domainId: text("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
 		email: text("email").notNull(),
 		reason: text("reason", { enum: ["hard_bounce", "complaint", "manual"] }).notNull(),
-		source: text("source", { enum: ["resend", "ses", "dsn", "admin"] }).notNull(),
+		source: text("source", { enum: ["resend", "ses", "dsn", "admin"] }).$type<string>().notNull(),
 		detail: text("detail"),
 		/** Only confirmed entries are enforced. A single returned message (DSN) can be forged by a co-recipient, so it is stored unconfirmed. */
 		confirmed: bool("confirmed").notNull().default(true),

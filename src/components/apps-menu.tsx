@@ -9,16 +9,12 @@ import { headerButtonClass } from "@/components/page-header-utils";
 import { AppIcon, ToolbarButton } from "@/design-system";
 import type { MenuApp } from "@/lib/apps/availability-utils";
 import type { TranslationKey } from "@/lib/i18n/types";
+import { builtApps } from "@/plugins/generated-apps";
 import { useVisibleApps } from "@/plugins/use-visible-apps";
 import type { AppsMenuProps } from "./mailbox-selector-types";
 
-const FIRST_APPS: MenuApp[] = [
-	{ id: "app-email", href: "/inbox", labelKey: "apps.email", icon: "/app-icons/app-email.png", menu: true, order: 10 },
-	{ id: "app-calendar", href: "/calendar", labelKey: "account.calendar", icon: "/app-icons/app-calendar.png", menu: true, order: 20 },
-	{ id: "app-booking", href: "/booking", labelKey: "calendar.bookings", icon: "/app-icons/app-booking.png", menu: true, order: 30 },
-	{ id: "app-drive", href: "/drive", labelKey: "account.drive", icon: "/app-icons/app-drive.png", menu: true, order: 40 },
-	{ id: "app-contacts", href: "/contacts", labelKey: "navigation.contacts", icon: "/app-icons/app-contacts.png", menu: true, order: 50 },
-];
+/** The apps of this build, shown until the installation says which of them this account can open. */
+const FIRST_APPS: MenuApp[] = builtApps.map(({ id, href, labelKey, name, icon, menu, order }) => ({ id, href, labelKey: labelKey ?? name, icon, menu, order }));
 
 export function AppsMenu({ user }: AppsMenuProps) {
 	const { t } = useLanguage();
@@ -28,8 +24,8 @@ export function AppsMenu({ user }: AppsMenuProps) {
 
 	const visible = useVisibleApps(user?.id);
 	// Every app registers its own entry (link, name, icon, order in its package.json), and the installation sends the
-	// ones that are on for this account. Until that answer arrives the menu shows the five apps it always had.
-	const items: MenuApp[] = visible ?? FIRST_APPS.filter((app) => (app.id === "app-calendar" || app.id === "app-booking" ? user?.calendarEnabled !== false : app.id === "app-drive" ? user?.driveEnabled !== false : true));
+	// ones that are on for this account. Until that answer arrives the menu shows the apps of this build that the account's own switches allow.
+	const items: MenuApp[] = visible ?? FIRST_APPS.filter((app) => { const account = builtApps.find((built) => built.id === app.id)?.account; return !account || user?.[account] !== false; });
 
 	return (
 		<div ref={ref} className="relative">

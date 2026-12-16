@@ -10,9 +10,9 @@ type DatabaseEnv = Partial<Pick<CloudflareEnv, "DATABASE_URL" | "DATABASE_DRIVER
 /** Resolve the configured database: env vars first, then process.env (self-hosted), then a Hyperdrive binding. */
 export function getDatabaseConfig(env: DatabaseEnv): DatabaseConfig {
 	const processEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
-	const pick = (key: "DATABASE_URL" | "DATABASE_DRIVER" | "DATABASE_AUTH_TOKEN") => (typeof env[key] === "string" && env[key]!.trim() ? env[key] : processEnv[key]);
+	const pick = (key: "DATABASE_URL" | "DATABASE_DRIVER" | "DATABASE_AUTH_TOKEN" | "MAILFLARE_DB_DIALECT") => (typeof (env as Record<string, unknown>)[key] === "string" && ((env as Record<string, string>)[key]).trim() ? (env as Record<string, string>)[key] : processEnv[key]);
 	return resolveDatabaseConfig(
-		{ DATABASE_URL: pick("DATABASE_URL"), DATABASE_DRIVER: pick("DATABASE_DRIVER"), DATABASE_AUTH_TOKEN: pick("DATABASE_AUTH_TOKEN") },
+		{ DATABASE_URL: pick("DATABASE_URL"), DATABASE_DRIVER: pick("DATABASE_DRIVER"), DATABASE_AUTH_TOKEN: pick("DATABASE_AUTH_TOKEN"), MAILFLARE_DB_DIALECT: pick("MAILFLARE_DB_DIALECT") },
 		env.HYPERDRIVE?.connectionString,
 	);
 }

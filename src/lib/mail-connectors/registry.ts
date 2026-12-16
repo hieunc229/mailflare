@@ -2,11 +2,11 @@ import type { ConnectorDomain, ConnectorProvider, ConnectorRouteInput, MailConne
 import { mailConnectors } from "@/plugins/generated-mail";
 import { createMailHost } from "./host";
 
-const NAMES: Record<ConnectorProvider, string> = { cloudflare: "Cloudflare Email", resend: "Resend", ses: "Amazon SES", smtp: "SMTP", imap: "IMAP" };
+const NAMES: Record<string, string> = { cloudflare: "Cloudflare Email", resend: "Resend", ses: "Amazon SES", smtp: "SMTP", imap: "IMAP" };
 
 export class MissingConnectorError extends Error {
 	constructor(provider: ConnectorProvider) {
-		super(`The ${NAMES[provider]} connector is not in this build. Install it on Admin → Plugins and redeploy.`);
+		super(`The ${NAMES[provider] ?? provider} connector is not in this build. Install it on Admin → Plugins and redeploy.`);
 	}
 }
 

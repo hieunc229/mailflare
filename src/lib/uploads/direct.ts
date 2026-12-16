@@ -1,6 +1,6 @@
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { isVercelRuntime } from "@/lib/runtime";
-import { getObjectStorageConfig } from "@/lib/storage/b2-config";
+import { activeStorage } from "@/lib/storage/active";
 import { presignPutUrl } from "@/lib/storage/b2-bucket";
 import { REQUEST_UPLOAD_PREFIX, UPLOAD_KEY_HEADER, UPLOAD_TYPE_HEADER } from "./constants";
 import type { UploadPresigner, UploadTicket } from "./types";
@@ -16,13 +16,19 @@ function blobPresigner(env: CloudflareEnv): UploadPresigner | undefined {
 	return (env as unknown as { UPLOAD_PRESIGNER?: UploadPresigner }).UPLOAD_PRESIGNER;
 }
 
+/** The S3-compatible bucket uploads go to: the selected storage, and only when it is B2 or S3. */
+function selectedBucket(env: CloudflareEnv) {
+	const choice = activeStorage(env);
+	return choice.source === "bucket" ? choice.config : null;
+}
+
 export function directUploadsEnabled(env: CloudflareEnv): boolean {
-	return isVercelRuntime(env) && !!(getObjectStorageConfig(env) || blobPresigner(env));
+	return isVercelRuntime(env) && !!(selectedBucket(env) || (activeStorage(env).provider === "vercel-blob" && blobPresigner(env)));
 }
 
 export async function createUploadTicket(env: CloudflareEnv, owner: string, size: number): Promise<UploadTicket> {
-	const config = getObjectStorageConfig(env);
-	const presign = blobPresigner(env);
+	const config = selectedBucket(env);
+	const presign = activeStorage(env).provider === "vercel-blob" ? blobPresigner(env) : undefined;
 	const key = `${REQUEST_UPLOAD_PREFIX}/${owner}/${crypto.randomUUID()}`;
 	if (config) return { key, url: await presignPutUrl(config, key, size, TICKET_SECONDS) };
 	if (!presign) throw new Error("Object storage is not configured");

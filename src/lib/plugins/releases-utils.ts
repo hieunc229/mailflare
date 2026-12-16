@@ -1,5 +1,5 @@
-import { satisfies } from "../../../scripts/resolve-plugins-utils.mjs";
-import type { CatalogPlugin } from "./list-types";
+import { appAddressProblems, satisfies } from "../../../scripts/resolve-plugins-utils.mjs";
+import type { CatalogPlugin, CoreAddress, PluginCatalog } from "./list-types";
 
 /**
  * Plugin releases (Admin → System): what a release is, whether it fits this installation and, for each case, the
@@ -15,6 +15,8 @@ export type PluginRelease = {
 	mailflare: string | null;
 	sdk: string | null;
 	requires: Record<string, string>;
+	/** The addresses an app release claims (`mailflare.app` of its manifest), so a clash is found before it is chosen. */
+	app?: { href?: string; pages?: string[]; routes?: string[] } | null;
 	/** Names of the migration files the release ships (sorted), to tell what an older release does not know. */
 	migrations: string[];
 };
@@ -48,9 +50,26 @@ export function versionOfTag(tag: string): string | null {
 
 type Installed = Pick<CatalogPlugin, "id" | "name" | "version">;
 
+/** The apps in the build and what Mailflare serves itself: what an app release has to fit next to. */
+export type TakenAddresses = { others: Pick<CatalogPlugin, "id" | "name" | "app">[]; core: { pages: CoreAddress[]; api: CoreAddress[] } };
+
+export function takenAddresses(catalog: Pick<PluginCatalog, "available" | "included" | "coreAddresses">): TakenAddresses {
+	const built = new Set(catalog.included);
+	return { others: catalog.available.filter((plugin) => plugin.app && built.has(plugin.id)), core: catalog.coreAddresses ?? { pages: [], api: [] } };
+}
+
+/**
+ * What stops an app from taking the addresses it names: Mailflare's own pages and routes, and the apps in the build.
+ * First in, first served: the app that is already there keeps the address. Empty for anything that is not an app.
+ */
+export function addressProblems(plugin: Pick<CatalogPlugin, "id" | "name"> & { app?: { href?: string; pages?: string[]; routes?: string[] } | null }, taken: TakenAddresses): string[] {
+	if (!plugin.app?.href) return [];
+	return appAddressProblems({ id: plugin.id, name: plugin.name, app: plugin.app }, taken.others, taken.core);
+}
+
 /** Whether a release can be chosen now, what to do if not, and (for a downgrade) what it would leave behind. */
-export function assessRelease(input: { release: PluginRelease; installed: Installed; appliedMigration: string | null; all: Installed[]; coreVersion: string; sdkVersion: string }): ReleaseAssessment {
-	const { release, installed, appliedMigration, all, coreVersion, sdkVersion } = input;
+export function assessRelease(input: { release: PluginRelease; installed: Installed; appliedMigration: string | null; all: Installed[]; coreVersion: string; sdkVersion: string; taken?: TakenAddresses }): ReleaseAssessment {
+	const { release, installed, appliedMigration, all, coreVersion, sdkVersion, taken } = input;
 	const problems: string[] = [];
 	let core = false;
 	let dependency = false;
@@ -69,6 +88,8 @@ export function assessRelease(input: { release: PluginRelease; installed: Instal
 		else continue;
 		dependency = true;
 	}
+	// An address is not something another release fixes, so there is only "cancel" for it.
+	if (taken) problems.push(...addressProblems({ id: installed.id, name: installed.name, app: release.app }, taken));
 	const comparison = compareVersionStrings(release.version, installed.version);
 	const direction = comparison > 0 ? "upgrade" : comparison < 0 ? "downgrade" : "same";
 	const base = { version: release.version, direction, fits: problems.length === 0, problems, notes: release.notes } as const;

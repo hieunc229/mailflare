@@ -9,6 +9,8 @@ import { domains } from "@/db/schema";
 import { getMigrationStatus } from "@/lib/migrations/service";
 import { pluginContext } from "@/lib/plugins/context";
 import { getPluginStates, isEnabledIn } from "@/lib/plugins/state";
+import { catalog } from "@/lib/plugins/sync";
+import { addressProblems, takenAddresses } from "@/lib/plugins/releases-utils";
 import { buildPlugins } from "@/lib/plugins/host";
 import { getSetupRequirementChecks } from "@/lib/setup/configuration";
 import { pickConfiguredSystemSender, pickSystemSender } from "@/lib/email/system-mail";
@@ -44,6 +46,14 @@ async function systemChecks(env: CloudflareEnv): Promise<CheckRow[]> {
 		if (!failures.length) return ok("Nothing failed in the last 30 days");
 		const first = failures[0];
 		return { status: "warning", message: `${failures.length} cleanup step${failures.length === 1 ? "" : "s"} failed after an account was deleted or transferred. Latest: ${first.owner} / ${first.entry} (${first.event}): ${first.message}`, fix: "The account itself was handled. Look at that app's logs; stored files it owned may need removing by hand." };
+	});
+	add("app-addresses", "App addresses are free", "system", async () => {
+		// Apps in the build passed this check when it was built; this reports the ones waiting to be installed.
+		const taken = takenAddresses(catalog);
+		const built = new Set(catalog.included);
+		const clashes = catalog.available.filter((plugin) => plugin.app && !built.has(plugin.id)).flatMap((plugin) => addressProblems(plugin, taken).map((problem) => `${plugin.name}: ${problem}`));
+		if (!clashes.length) return ok("Every app has its own address");
+		return { status: "warning", message: `${clashes.length === 1 ? "An app" : "Some apps"} cannot be installed: ${clashes.join("; ")}`, fix: "The app that is already installed keeps the address. Change the address in the new app's package.json (mailflare.app) and release it again, or remove the app that uses it." };
 	});
 	add("email-domain-sends", "A domain can send", "app-email", async () => {
 		const sending = await getDb(env).select({ id: domains.id }).from(domains).where(ne(domains.sendingProvider, "none")).limit(1);

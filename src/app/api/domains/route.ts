@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unknownProviderMessage } from "@/lib/mail-connectors/providers";
 import { getEnv } from "@/lib/cloudflare";
 import { requireUser } from "@/lib/auth/cookies";
 import { canManageDomains, isPrimaryAdmin } from "@/lib/auth/admin";
@@ -76,6 +77,9 @@ export async function POST(request: Request) {
 	if (!parsed.success) {
 		return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 	}
+
+	const unknown = unknownProviderMessage(parsed.data);
+	if (unknown) return NextResponse.json({ error: unknown }, { status: 400 });
 
 	try {
 		const result = await addDomainForUser(env, user.id, parsed.data.hostname, {

@@ -12,6 +12,11 @@ export function findStorageConnector(id: string): StorageConnector | undefined {
 	return platformConnectors.find((connector): connector is StorageConnector => connector.type === "storage" && connector.id === id);
 }
 
+/** The storage connector plugins in the build besides the platform's own R2 connector. */
+export function storagePlugins(): StorageConnector[] {
+	return platformConnectors.filter((connector): connector is StorageConnector => connector.type === "storage" && connector.id !== "r2");
+}
+
 export function findD1Connector(): D1Connector | undefined {
 	return platformConnectors.find((connector): connector is D1Connector => connector.type === "d1");
 }

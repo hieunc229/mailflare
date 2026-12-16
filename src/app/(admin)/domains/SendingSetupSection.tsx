@@ -10,6 +10,8 @@ import ProviderSection from "./ProviderSection";
 import ResendDomainSection from "./ResendDomainSection";
 import SesSendingConfig from "./SesSendingConfig";
 import EnvProviderStatus from "./EnvProviderStatus";
+import ConnectorProviderPanel from "./ConnectorProviderPanel";
+import { pluginProviders, useMailProviders } from "./use-mail-providers";
 import { canSendByDefault, defaultSendingCopy } from "./platform-utils";
 import type { Domain, DomainPlatform, SendingProvider } from "./types";
 
@@ -47,6 +49,8 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 	const [reload, setReload] = useState(0);
 	const [removing, setRemoving] = useState<Option | null>(null);
 	const [error, setError] = useState("");
+	const [pluginOk, setPluginOk] = useState<Record<string, boolean | null>>({});
+	const extras = pluginProviders(useMailProviders(), "sending");
 
 	useEffect(() => {
 		let active = true;
@@ -81,11 +85,13 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 	// true/false when we know whether the option is set up, null when we cannot tell.
 	const okFor = (option: Option): boolean | null =>
 		option === "cloudflare" ? cloudflareOk
+		: pluginOk[option] !== undefined ? pluginOk[option]
 		: option === "resend" ? (resendStatus === null ? null : resendStatus === "verified")
 		: option === "smtp" ? smtpOk
 		: (sesStatus === null ? null : sesStatus === "verified");
 
-	const selected = OPTIONS.find((option) => option.id === domain.sendingProvider)?.id;
+	const extra = extras.find((provider) => provider.id === domain.sendingProvider);
+	const selected: Option | undefined = OPTIONS.find((option) => option.id === domain.sendingProvider)?.id ?? extra?.id;
 	// The default choice is named for this installation, and offered only where it works or is already chosen.
 	const choices = OPTIONS
 		.filter((option) => option.id !== "cloudflare" || selected === "cloudflare" || canSendByDefault(platform))
@@ -97,7 +103,10 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 			hint={selected ? t("domains.sendingChoose") : t("domains.sendingNoneSelected")}
 			ok={selected ? okFor(selected) : null}
 			value={domain.sendingProvider}
-			options={choices.map((option) => ({ id: option.id, title: t(option.titleKey), description: t(option.descriptionKey) }))}
+			options={[
+				...choices.map((option) => ({ id: option.id, title: t(option.titleKey), description: t(option.descriptionKey) })),
+				...extras.map((provider) => ({ id: provider.id, title: provider.name, description: provider.description ?? "" })),
+			]}
 			disabled={busy}
 			onChange={(provider) => onChange?.(provider)}
 			error={message || error}
@@ -114,6 +123,7 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 				: selected === "resend" ? <ResendDomainSection key={domain.id} domainId={domain.id} hostname={domain.hostname} onStatus={setResendStatus} />
 				: selected === "ses" ? <SesSendingConfig key={domain.id} domainId={domain.id} hostname={domain.hostname} onStatus={setSesStatus} />
 				: selected === "smtp" ? <EnvProviderStatus key={domain.id} url={`/api/domains/${domain.id}/smtp-check`} hint={t("domains.smtpServerHint")} onStatus={setSmtpOk} />
+				: extra ? <ConnectorProviderPanel key={`${domain.id}:${extra.id}`} domainId={domain.id} provider={extra.id} direction="sending" hint={extra.description ?? extra.name} onStatus={(value) => setPluginOk((current) => current[extra.id] === value ? current : { ...current, [extra.id]: value })} />
 				: null}
 		</ProviderSection>
 	);

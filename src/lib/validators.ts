@@ -101,9 +101,10 @@ export const addDomainSchema = z.object({
 	/** Record the domain without adding or checking DNS; a warning shows until it is confirmed. */
 	skipDns: z.boolean().optional(),
 	/** Which service sends mail for the domain; derived from `enableSending` when omitted. */
-	sendingProvider: z.enum(["none", "cloudflare", "resend", "ses", "smtp"]).optional(),
+	// A provider id. The route checks it against the connectors of this build, so a connector plugin needs no change here.
+	sendingProvider: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/).optional(),
 	/** Which service receives mail for the domain; Cloudflare Email Routing when omitted. */
-	receivingProvider: z.enum(["none", "cloudflare", "resend", "ses", "imap"]).optional(),
+	receivingProvider: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/).optional(),
 });
 
 export const loginSchema = z.object({

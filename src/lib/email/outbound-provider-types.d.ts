@@ -1,7 +1,8 @@
-export type SendingProvider = "none" | "cloudflare" | "resend" | "ses" | "smtp";
+/** `none`, or the id of a sending connector: `cloudflare`, `resend`, `ses`, `smtp`, or any connector plugin in the build. */
+export type SendingProvider = string;
 
 /** The provider that sends for a domain, with what its connector needs to do it. */
-export type OutboundProviderConfig = { provider: "cloudflare" | "resend" | "ses" | "smtp"; config: unknown };
+export type OutboundProviderConfig = { provider: string; config: unknown };
 
 export type OutboundProviderAttachment = {
 	filename: string;

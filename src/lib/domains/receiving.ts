@@ -9,15 +9,22 @@ import { setupDomainDnsRecord } from "@/lib/domains/dns-setup";
 import { adoptCloudflareZone } from "@/lib/domains/adopt-zone";
 import { isManualZone } from "@/lib/domains/provision";
 import { listDomainMx, MxConflictError } from "@/lib/domains/receiving-dns";
-import { connectorReceivingPresence, mailConnector } from "@/lib/mail-connectors/registry";
+import { connectorReceivingPresence, findMailConnector, mailConnector } from "@/lib/mail-connectors/registry";
+import { listMailProviders } from "@/lib/mail-connectors/providers";
 import { ensureMailboxDomainRouting } from "@/lib/mailboxes/domain-addresses";
 import { readProviderState } from "@/lib/domains/provider-state";
 import { assertMxChangeAllowed, republishMtaStsAfterMxChange } from "@/lib/deliverability/mta-sts-guard";
 import type { CfDnsRecord } from "@/lib/cloudflare-api.types";
 import type { DomainRow } from "@/lib/domains/types";
 
-export type ReceivingProviderId = "none" | "cloudflare" | "resend" | "ses" | "imap";
-export type ConfigurableReceiving = Exclude<ReceivingProviderId, "none">;
+/** `none`, `cloudflare`, or the id of a receiving connector (`resend`, `ses`, `imap`, or any connector plugin). */
+export type ReceivingProviderId = string;
+export type ConfigurableReceiving = string;
+
+/** A provider that fetches from a mailbox elsewhere never touches DNS or the MTA-STS policy. */
+function leavesDnsAlone(provider: string): boolean {
+	return provider === "imap" || findMailConnector(provider)?.dns === false;
+}
 
 const isCloudflareMx = (content: string) => content.toLowerCase().replace(/\.$/, "").endsWith(".mx.cloudflare.net");
 
@@ -85,7 +92,7 @@ export async function setupReceiving(
 	options: { replaceMx: boolean },
 ): Promise<void> {
 	// IMAP fetches from a mailbox someone else receives into, so it never touches DNS or the MTA-STS policy.
-	if (provider === "imap") {
+	if (leavesDnsAlone(provider)) {
 		const { connector, host } = mailConnector(env, provider);
 		await connector.receiving.setup(host, domain, origin, options);
 		await getDb(env).update(domains).set({ status: "active" }).where(eq(domains.id, domain.id));
@@ -106,7 +113,7 @@ export async function setupReceiving(
 }
 
 export async function removeReceiving(env: CloudflareEnv, domain: DomainRow, provider: ConfigurableReceiving): Promise<void> {
-	if (provider === "imap") {
+	if (leavesDnsAlone(provider)) {
 		const { connector, host } = mailConnector(env, provider);
 		await connector.receiving.remove(host, domain);
 		return;
@@ -128,6 +135,10 @@ export async function receivingPresence(env: CloudflareEnv, domain: DomainRow): 
 		readProviderState(env, domain, "ses-receiving-presence", () => connectorReceivingPresence(env, "ses", domain)),
 		connectorReceivingPresence(env, "imap", domain),
 	]);
+	// Connector plugins beyond the five that ship with Mailflare answer for themselves.
+	const others = await Promise.all(listMailProviders()
+		.filter((provider) => !provider.builtin && provider.receives)
+		.map(async (provider) => [provider.id, await connectorReceivingPresence(env, provider.id, domain).catch(() => null)] as const));
 	// A manual zone has nothing on Cloudflare to clean up, even though the row says routing is on.
-	return { cloudflare: !isManualZone(domain.zoneId) && domain.routingEnabled, resend, ses, imap };
+	return { ...Object.fromEntries(others), cloudflare: !isManualZone(domain.zoneId) && domain.routingEnabled, resend, ses, imap };
 }

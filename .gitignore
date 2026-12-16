@@ -81,6 +81,7 @@ src/plugins/generated-video.ts
 /src/plugins/catalog.json
 /src/plugins/generated-app-routes.ts
 /src/plugins/generated-app-pages.tsx
+/src/plugins/generated-apps.ts
 /src/plugins/generated-migrations.json
 /public/app-icons/
 # Plugins, downloaded from their own repositories by scripts/fetch-plugins.mjs

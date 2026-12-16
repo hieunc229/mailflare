@@ -54,9 +54,9 @@ export function createMailHost(env: CloudflareEnv, connector: Pick<MailConnector
 			clear: (domainId) => clearProviderStates(env, domainId),
 			saved: (domain) => readSavedProviderStates(env, domain),
 		},
-		domainsSendingThrough: async () => (await getDb(env).select({ hostname: domains.hostname }).from(domains).where(eq(domains.sendingProvider, connector.provider as "smtp"))).map((row) => row.hostname),
+		domainsSendingThrough: async () => (await getDb(env).select({ hostname: domains.hostname }).from(domains).where(eq(domains.sendingProvider, connector.provider))).map((row) => row.hostname),
 		// Loaded on use: both reach back into sending, which reaches the connectors.
-		intake: async (input) => (await import("@/lib/email/provider-intake")).intakeProviderMail(env, { ...input, provider: connector.provider as "ses" | "resend" | "imap" }),
+		intake: async (input) => (await import("@/lib/email/provider-intake")).intakeProviderMail(env, { ...input, provider: connector.provider }),
 		importMessage: async (input) => (await import("./import-message")).importProviderMessage(env, connector.provider, input),
 		suppressions: {
 			mode: () => getSuppressionMode(env),

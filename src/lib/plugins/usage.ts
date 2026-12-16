@@ -4,7 +4,7 @@ import { isExternalDatabase } from "@/db/external";
 import { appSettings, bookingEvents, calendarEvents, contacts, davCollections, domains, domainTrackingHosts, driveItems, driveShares, mailboxes, messageTracking, userComposePreferences } from "@/db/schema";
 import { isMissingColumnError, isMissingTableError } from "@/lib/database-errors";
 import { isOffWorkers } from "@/lib/runtime";
-import { getObjectStorageConfig } from "@/lib/storage/b2-config";
+import { activeStorage } from "@/lib/storage/active";
 import type { CatalogPlugin, PluginUsage } from "./list-types";
 
 /**
@@ -31,9 +31,9 @@ async function found(query: () => Promise<unknown[]>): Promise<boolean> {
 }
 
 /** A provider is in use while a domain names it or its credentials are set. */
-const providerUsage = (provider: "cloudflare" | "resend" | "ses" | "smtp" | "imap", variables: string[], settings: (keyof typeof appSettings.$inferSelect)[]): UsageDetector => async (env) => {
+const providerUsage = (provider: string, variables: string[], settings: (keyof typeof appSettings.$inferSelect)[]): UsageDetector => async (env) => {
 	const db = getDb(env);
-	if (await found(() => db.select({ id: domains.id }).from(domains).where(or(eq(domains.sendingProvider, provider as "smtp"), eq(domains.receivingProvider, provider as "imap"))).limit(1))) return "A domain sends or receives through it";
+	if (await found(() => db.select({ id: domains.id }).from(domains).where(or(eq(domains.sendingProvider, provider), eq(domains.receivingProvider, provider))).limit(1))) return "A domain sends or receives through it";
 	if (variables.some((name) => !!(env as unknown as Record<string, string | undefined>)[name]?.trim())) return "Its credentials are set in the environment";
 	for (const setting of settings) {
 		if (await found(() => db.select({ id: appSettings.id }).from(appSettings).where(isNotNull(appSettings[setting])).limit(1))) return "Its credentials are saved";
@@ -71,7 +71,7 @@ export const usageDetectors: Record<string, UsageDetector> = {
 	// Domains send and receive through the platform unless they chose another provider; the self-hosted server's SMTP counts too.
 	"email-cloudflare": providerUsage("cloudflare", [], []),
 	// The R2 binding holds the objects of a Worker unless an S3-compatible bucket is configured.
-	"storage-r2": async (env) => (!isOffWorkers(env) && !getObjectStorageConfig(env) ? "Objects are stored in the R2 bucket" : null),
+	"storage-r2": async (env) => { const choice = activeStorage(env); return choice.source === "platform" && choice.provider === "r2" ? "Objects are stored in the R2 bucket" : null; },
 	// Every database that is not an external one runs through the D1 connector.
 	"db-d1": async (env) => (isExternalDatabase(env.DB) ? null : "This installation's database is D1 or a SQLite file"),
 	"email-resend": providerUsage("resend", ["RESEND_API_KEY"], ["resendApiKey"]),
@@ -90,7 +90,8 @@ export const usageDetectors: Record<string, UsageDetector> = {
 
 export async function detectUsage(env: CloudflareEnv, available: CatalogPlugin[], detectors: Record<string, UsageDetector> = usageDetectors): Promise<Map<string, PluginUsage>> {
 	const entries = await Promise.all(available.map(async (plugin): Promise<[string, PluginUsage]> => {
-		const detector = plugin.driver ? databaseUsage(plugin.driver) : detectors[plugin.id];
+		// A connector plugin without its own detector is in use while a domain names its provider.
+		const detector = plugin.driver ? databaseUsage(plugin.driver) : detectors[plugin.id] ?? (plugin.provider ? providerUsage(plugin.provider, [], []) : undefined);
 		if (!detector) return [plugin.id, { used: false, reason: null }];
 		try {
 			const reason = await detector(env);

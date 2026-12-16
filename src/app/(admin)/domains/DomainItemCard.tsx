@@ -22,6 +22,7 @@ import {
 import type { DomainItemCardProps } from "./types";
 import { defaultReceivingCopy } from "./platform-utils";
 import { useProviderChecks } from "./use-provider-checks";
+import { providerName, useMailProviders } from "./use-mail-providers";
 import { useVisibleApps } from "@/plugins/use-visible-apps";
 
 const menuItemClass = "flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-neutral-700 outline-none hover:bg-neutral-100 focus:bg-neutral-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
@@ -69,6 +70,10 @@ export default function DomainItemCard({
   const { t } = useLanguage();
   const auth = dns?.auth;
   const provider = useProviderChecks(item);
+  const providers = useMailProviders();
+  // Resend and SES have their own readiness checks; any other connector plugin is named by its connector.
+  const viaConnector = !["none", "cloudflare", "smtp", "resend", "ses"].includes(item.sendingProvider);
+  const nameOf = (id: string) => (id === "ses" ? "Amazon SES" : id === "resend" ? "Resend" : providerName(providers, id));
   // Without the Email app a domain is only a domain: no mail badges, checks or settings. Unknown counts as on.
   const apps = useVisibleApps();
   const mailOff = apps !== null && !apps.some((app) => app.id === "app-email");
@@ -147,13 +152,13 @@ export default function DomainItemCard({
             ) : (
               <Badge variant={statusVariant(provider.receivingReady)} className="gap-1">
                 {provider.receivingReady !== null && <StatusIcon ok={provider.receivingReady} className="h-3 w-3" />}
-                {t("domains.badge.receivingVia", { provider: item.receivingProvider === "ses" ? "Amazon SES" : "Resend" })}
+                {t("domains.badge.receivingVia", { provider: nameOf(item.receivingProvider) })}
               </Badge>
             )}
-            {mailOff ? null : item.sendingProvider === "resend" || item.sendingProvider === "ses" ? (
+            {mailOff ? null : item.sendingProvider === "resend" || item.sendingProvider === "ses" || viaConnector ? (
               <Badge variant={statusVariant(provider.sendingReady)} className="gap-1">
                 {provider.sendingReady !== null && <StatusIcon ok={provider.sendingReady} className="h-3 w-3" />}
-                {t("domains.badge.sendingVia", { provider: item.sendingProvider === "ses" ? "Amazon SES" : "Resend" })}
+                {t("domains.badge.sendingVia", { provider: nameOf(item.sendingProvider) })}
               </Badge>
             ) : item.sendingProvider === "none" ? (
               <Badge variant="secondary" className="gap-1 opacity-50">

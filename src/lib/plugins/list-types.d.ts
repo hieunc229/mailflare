@@ -2,18 +2,19 @@
 export type AppEntry = {
 	/** Where the app opens, and its place in the app menu. */
 	href: string;
-	/** Translation key of its name. */
-	labelKey: string;
+	/** Translation key of its name. Optional: without it the menu shows the plugin's own `name`. */
+	labelKey?: string;
 	/** An https address or an image in the package (default `icon.png`); in the built catalog, the address it is served at. */
 	icon?: string;
 	/** Listed in the app menu and on the Launcher. */
 	menu?: boolean;
-	order: number;
+	/** Place in the menu, lowest first (default 100). */
+	order?: number;
 	/** The per-account switch that decides whether this account may open it. */
 	account?: "calendarEnabled" | "driveEnabled";
 	/** Directories under `src/app/api` whose routes belong to the app. */
 	routes: string[];
-	/** Pages the app serves, for the browser's availability check. */
+	/** Address prefixes the app owns besides `href`: it serves everything below them. */
 	pages: string[];
 };
 
@@ -39,6 +40,8 @@ export type CatalogPlugin = {
 	capabilities: string[];
 	/** For database connectors, the `DATABASE_DRIVER` it provides. */
 	driver?: string;
+	/** The provider id of a mail connector plugin (the value a domain stores). */
+	provider?: string;
 	/** Directory under `packages/`, for reading the same package upstream. */
 	package?: string;
 	/** Only for `kind: "app"`. */
@@ -61,7 +64,10 @@ export type CatalogPlugin = {
 	dataRemoval?: "drop" | "empty";
 };
 
-export type PluginCatalog = { buildId: string; coreVersion: string; /** The GitHub account that holds plugins named without an owner. */ organization?: string; preset: string | null; /** The app an account opens first (`entry` in `mailflare.config.json`). */ entry?: string; included: string[]; available: CatalogPlugin[] };
+/** An address Mailflare itself serves: a page, an API route or a file in `public`. Written by the resolver so Admin can tell what is taken. */
+export type CoreAddress = { segments: string[]; catchAll: boolean; file: string; owner?: string };
+
+export type PluginCatalog = { buildId: string; coreVersion: string; /** The GitHub account that holds plugins named without an owner. */ organization?: string; preset: string | null; /** The app an account opens first (`entry` in `mailflare.config.json`). */ entry?: string; /** What Mailflare serves itself: `pages` by browser address, `api` by address below /api. */ coreAddresses?: { pages: CoreAddress[]; api: CoreAddress[] }; included: string[]; available: CatalogPlugin[] };
 
 export type PluginUsage = { used: boolean; reason: string | null };
 

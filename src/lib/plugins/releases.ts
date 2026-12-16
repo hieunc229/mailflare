@@ -7,7 +7,7 @@ import type { CatalogPlugin } from "./list-types";
 import { fetchPluginIndex } from "./plugin-index";
 import type { PluginIndexEntry } from "./plugin-index-types";
 import { indexEntry } from "./plugin-index-utils";
-import { assessRelease, compareVersionStrings, GOES_AHEAD, versionOfTag, type PluginRelease, type ReleaseAssessment, type ReleaseOptionId } from "./releases-utils";
+import { assessRelease, compareVersionStrings, GOES_AHEAD, takenAddresses, versionOfTag, type PluginRelease, type ReleaseAssessment, type ReleaseOptionId } from "./releases-utils";
 import { createPluginStorage } from "./storage";
 import { parseListText, PLUGIN_ORGANIZATION, serializeListFile, withPluginVersion } from "./list-utils";
 import { catalog } from "./sync";
@@ -40,13 +40,20 @@ async function getJson<T>(url: string, fetcher: typeof fetch): Promise<T | null>
 	}
 }
 
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
+
+/** The addresses a manifest's `app` block claims; nothing when it is not an app. */
+function appClaims(app: { href?: unknown; pages?: unknown; routes?: unknown } | undefined): Pick<PluginRelease, "app"> {
+	return app && typeof app.href === "string" ? { app: { href: app.href, pages: strings(app.pages), routes: strings(app.routes) } } : {};
+}
+
 /** Reads a repository's published releases (newest first). Public data only: nothing about this installation is sent. */
 export async function fetchPluginReleases(repository: string, fetcher: typeof fetch = fetch): Promise<PluginReleases> {
 	const list = await getJson<{ tag_name: string; body: string | null; draft: boolean; prerelease: boolean; published_at: string | null }[]>(`${API}/repos/${repository}/releases?per_page=${MAX_RELEASES * 2}`, fetcher);
 	if (!list) return { repository, releases: [], error: "The releases could not be read" };
 	const published = list.filter((release) => !release.draft && !release.prerelease && versionOfTag(release.tag_name)).slice(0, MAX_RELEASES);
 	const releases = await Promise.all(published.map(async (release): Promise<PluginRelease | null> => {
-		const manifest = await getJson<{ version?: string; mailflare?: { mailflare?: string; sdk?: string; requires?: unknown } }>(`${RAW}/${repository}/${release.tag_name}/package.json`, fetcher);
+		const manifest = await getJson<{ version?: string; mailflare?: { mailflare?: string; sdk?: string; requires?: unknown; app?: { href?: unknown; pages?: unknown; routes?: unknown } } }>(`${RAW}/${repository}/${release.tag_name}/package.json`, fetcher);
 		const version = versionOfTag(release.tag_name) as string;
 		if (!manifest || (manifest.version && manifest.version !== version)) return null;
 		let requires: Record<string, string> = {};
@@ -57,7 +64,7 @@ export async function fetchPluginReleases(repository: string, fetcher: typeof fe
 		}
 		const tree = await getJson<{ tree?: { path: string }[] }>(`${API}/repos/${repository}/git/trees/${encodeURIComponent(release.tag_name)}?recursive=1`, fetcher);
 		const migrations = (tree?.tree ?? []).flatMap((entry) => (/^migrations\/sqlite\/([^/]+)\.sql$/.exec(entry.path)?.[1] ? [/^migrations\/sqlite\/([^/]+)\.sql$/.exec(entry.path)?.[1] as string] : [])).sort();
-		return { version, tag: release.tag_name, notes: release.body ?? "", publishedAt: release.published_at, mailflare: manifest.mailflare?.mailflare ?? null, sdk: manifest.mailflare?.sdk ?? null, requires, migrations };
+		return { version, tag: release.tag_name, notes: release.body ?? "", publishedAt: release.published_at, mailflare: manifest.mailflare?.mailflare ?? null, sdk: manifest.mailflare?.sdk ?? null, requires, ...appClaims(manifest.mailflare?.app), migrations };
 	}));
 	return { repository, releases: releases.filter((release): release is PluginRelease => !!release), error: null };
 }
@@ -137,7 +144,7 @@ export async function assessPluginRelease(env: CloudflareEnv, id: string, versio
 	// The daily check may have replaced older releases the admin had loaded with the listed one.
 	if (!release && saved.plugins[id]?.fromList) release = (await fetchPluginReleases(installed.repository, fetcher)).releases.find((candidate) => candidate.version === version);
 	if (!release) throw new ReleaseError(`Release ${version} of ${installed.name} was not found; refresh the releases`, 404);
-	return assessRelease({ release, installed, appliedMigration: await newestAppliedMigration(env.DB_PRIMARY ?? env.DB, id), all: catalog.available, coreVersion: catalog.coreVersion, sdkVersion: SDK_VERSION });
+	return assessRelease({ release, installed, appliedMigration: await newestAppliedMigration(env.DB_PRIMARY ?? env.DB, id), all: catalog.available, coreVersion: catalog.coreVersion, sdkVersion: SDK_VERSION, taken: takenAddresses(catalog) });
 }
 
 export class ReleaseError extends Error {

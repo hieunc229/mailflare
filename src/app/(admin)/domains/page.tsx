@@ -32,9 +32,11 @@ import { confirmMxReplacement, createDomain, isMxConflictError, requestJson } fr
 import { StepUpDialog } from "@/components/settings/step-up-dialog";
 import { useSecurityStatus } from "@/components/settings/security-status-store";
 import { Select } from "@/components/ui/select";
+import { pluginProviders, useMailProviders } from "./use-mail-providers";
 
 export default function DomainsPage() {
   const { t } = useLanguage();
+  const mailProviders = useMailProviders();
   const qc = useQueryClient();
   const [hostname, setHostname] = useState("");
   const [domainCheck, setDomainCheck] = useState<DomainPreflight | null>(null);
@@ -459,6 +461,7 @@ export default function DomainsPage() {
                   )}
                   <option value="resend">Resend</option>
                   <option value="ses">Amazon SES</option>
+                  {pluginProviders(mailProviders, "receiving").map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
                   <option value="none">{t("domains.notSelected")}</option>
                 </Select>
               </div>
@@ -488,6 +491,7 @@ export default function DomainsPage() {
                   )}
                   <option value="resend">Resend</option>
                   <option value="ses">Amazon SES</option>
+                  {pluginProviders(mailProviders, "sending").map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
                   <option value="none">{t("domains.notSelected")}</option>
                 </Select>
               </div>

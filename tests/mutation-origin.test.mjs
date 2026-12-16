@@ -93,12 +93,14 @@ const EXEMPT = {
 	"jmap/route.ts": "JMAP API: API-key bearer or app password with the jmap scope; never the session cookie",
 	"well-known/jmap/route.ts": "JMAP discovery: same bearer authentication as /jmap",
 	"inbound/route.ts": "signed webhook from the relay Worker (INBOUND_WEBHOOK_SECRET)",
+	"inbound/[provider]/route.ts": "Provider webhook; the connector verifies its own signature",
 	"inbound/resend/route.ts": "Svix-signed provider webhook",
 	"inbound/upload/route.ts": "signed request from the relay Worker (INBOUND_WEBHOOK_SECRET), Vercel only",
 	"internal/not-found/route.ts": "answers 404 and does nothing",
 	"internal/queue/[name]/route.ts": "QStash-signed queue delivery, Vercel only",
 	"queues/route.ts": "Vercel Queues delivery to a private function, Vercel only",
 	"inbound/ses/route.ts": "SNS endpoint guarded by a secret URL token",
+	"provider-events/[provider]/route.ts": "Provider event webhook; the connector verifies its own signature",
 	"provider-events/resend/route.ts": "Svix-signed provider webhook (bounce and complaint events)",
 	"provider-events/ses/route.ts": "SNS endpoint guarded by a secret URL token and the SNS signature",
 	"public/booking/[eventId]/route.ts": "public booking form, designed to be posted from external pages",
@@ -169,7 +171,7 @@ function handlerSource(file, seen = new Set()) {
 // Routes an app owns live in its package; the files left in src/app/api only hand over to them.
 const packageRoutes = [...pluginDirectories(root)].filter(([id, directory]) => id.startsWith("app-") && existsSync(join(directory, "src", "routes")))
 	.flatMap(([, directory]) => { const base = join(directory, "src", "routes"); return [...walk(base)].map((file) => ({ file, relative: file.slice(base.length + 1).replaceAll("\\", "/") })); });
-const handlers = [...[...walk(api)].filter((file) => !/appRoute\(/.test(readFileSync(file, "utf8"))).map((file) => ({ file, relative: file.slice(api.length + 1).replaceAll("\\", "/") })), ...packageRoutes]
+const handlers = [...[...walk(api)].filter((file) => !/appRoute\(|dispatchAppRoute\(/.test(readFileSync(file, "utf8"))).map((file) => ({ file, relative: file.slice(api.length + 1).replaceAll("\\", "/") })), ...packageRoutes]
 	.map((entry) => ({ ...entry, methods: [...mutationExports(readFileSync(entry.file, "utf8"))] }))
 	.filter((entry) => entry.methods.length);
 
