@@ -3,6 +3,7 @@ import { pluginStates } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
 import { plugins } from "@/plugins/generated";
 import { catalog } from "./catalog";
+import { resolveAlias } from "./alias";
 import { renameMap } from "./list-utils";
 import type { PluginState } from "./types";
 
@@ -10,14 +11,14 @@ const CACHE_MS = 15_000;
 
 /** Whether a plugin is on: the admin's saved choice, else on. Everything in a build starts on. */
 export function isEnabledIn(states: Map<string, PluginState>, id: string): boolean {
-	return states.get(id)?.enabled ?? true;
+	return states.get(resolveAlias(id))?.enabled ?? true;
 }
 // Per process or isolate, keyed by binding so tests and multiple databases never share answers.
 const cache = new WeakMap<object, { at: number; states: Map<string, PluginState> }>();
 
 /** Why this plugin cannot run with the settings at hand; null when it can, or when it does not say. */
 export function configErrorOf(env: CloudflareEnv, id: string): string | null {
-	const plugin = plugins.find((candidate) => candidate.id === id);
+	const plugin = plugins.find((candidate) => candidate.id === resolveAlias(id));
 	if (!plugin?.configError) return null;
 	const values = env as unknown as Record<string, unknown>;
 	return plugin.configError(Object.fromEntries((plugin.env ?? []).map((name) => [name, typeof values[name] === "string" ? (values[name] as string) : undefined])));

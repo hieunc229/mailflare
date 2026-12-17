@@ -85,7 +85,7 @@ function ItemCard({ item, description, author, onChoose, onOlder, loadingOlder, 
 	const settingsLink = item.kind === "app" && item.inBuild && hasAppScreen(item.id, "settings");
 	const queued = manager.queue[item.id];
 	const updateQueued = queued === "update";
-	const updateBlocked = manager.busy || manager.saving || !!item.listUpdate?.blocked || (!!manager.queuedListChange && manager.queuedListChange !== "update");
+	const updateBlocked = manager.busy || manager.saving || (!!manager.queuedListChange && manager.queuedListChange !== "update");
 	const newVersion = item.listUpdate?.version ?? item.update?.available ?? null;
 	const hasExtra = !!item.listUpdate || problems.length > 0 || item.compatibility.problems.length > 0 || !!item.rollbackWarning || !!item.update?.available;
 	const iconAction = (label: string, icon: ReactNode, onClick: () => void, opts: { active?: boolean; disabled?: boolean; title?: string } = {}) => (
@@ -136,10 +136,9 @@ function ItemCard({ item, description, author, onChoose, onOlder, loadingOlder, 
 		>
 			{(hasExtra || !!manager.details(item.id)) && (
 				<div className="space-y-1">
-					{item.listUpdate && (item.listUpdate.renamed || item.listUpdate.blocked) && (
+					{item.listUpdate && item.listUpdate.renamed && (
 						<p className="text-sm text-fg">
-							{item.listUpdate.renamed && t("system.renamedTo", { name: item.listUpdate.name, version: item.listUpdate.version })}
-							{item.listUpdate.blocked && <span className="block text-xs text-fg-muted">{item.listUpdate.blocked}</span>}
+							{t("system.renamedTo", { name: item.listUpdate.name, version: item.listUpdate.version })}
 						</p>
 					)}
 					{item.update?.available && !item.listUpdate && item.update.after.length > 0 && (

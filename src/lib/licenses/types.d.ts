@@ -1,4 +1,4 @@
-export type LicensePlan = "community" | "pro" | "team";
+export type LicensePlan = "community" | "pro" | "team" | "business";
 
 export type LicenseState = "inactive" | "active" | "invalid" | "expired" | "deactivated";
 

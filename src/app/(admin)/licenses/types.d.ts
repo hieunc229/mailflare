@@ -8,13 +8,16 @@ export type LicensePlan = {
 	descriptionKey: TranslationKey;
 	featureKeys: TranslationKey[];
 	icon: LucideIcon;
-	checkoutUrl: string;
+	/** Address segment of the checkout page: /licenses/<id>. */
+	id: Exclude<import("@/lib/licenses/types").LicensePlan, "community">;
+	/** Paymug product shown in the embedded payment box. */
+	productId: string;
 	originalPrice?: number,
 };
 
 export type LicenseAction = "activate" | "validate" | "deactivate";
 
-export type ActivatableLicensePlan = "pro" | "team";
+export type ActivatableLicensePlan = "pro" | "team" | "business";
 
 export type LicenseResponse = {
 	license?: LicenseStatus;

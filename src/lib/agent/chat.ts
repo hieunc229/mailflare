@@ -1,4 +1,5 @@
 import { and, asc, desc, eq } from "drizzle-orm";
+import { MAX_CHAT_FILES } from "./file-utils";
 import { isOthersDraft } from "@/lib/email/draft-access";
 import { streamText, stepCountIs } from "ai";
 import { getDb } from "@/db";
@@ -22,9 +23,13 @@ import { mcpMessageNote, mcpSystemPrompt, mcpTools } from "./mcp/tools";
 import type { McpTemporaryServer } from "./mcp/types";
 import type { AgentChatFile, AgentToolContext } from "./types";
 import { normalizeTimeZone } from "@/lib/time/utils";
+import { chatToolFilter } from "./tool-routing";
+import type { ToolSet } from "ai";
 
 /** Room for a table of emails; ordinary replies stay short because the prompt asks for it. */
 const MAX_OUTPUT_TOKENS = 8_000;
+/** Tool-using steps one reply may take. */
+const MAX_STEPS = 10;
 
 export async function getAgentConversation(context: AgentToolContext, conversationId: string) {
 	const db = getDb(context.env);
@@ -41,7 +46,23 @@ export async function listAgentConversations(context: AgentToolContext) {
 
 export async function getAgentChatHistory(context: AgentToolContext, conversationId: string) {
 	if (!await getAgentConversation(context, conversationId)) throw new Error("Conversation not found");
-	return getDb(context.env).select().from(agentChatMessages).where(eq(agentChatMessages.conversationId, conversationId)).orderBy(asc(agentChatMessages.createdAt)).limit(200);
+	const rows = await getDb(context.env).select().from(agentChatMessages).where(eq(agentChatMessages.conversationId, conversationId)).orderBy(asc(agentChatMessages.createdAt)).limit(200);
+	// Attached files are kept for the model, not shown as a step.
+	return rows.filter((row) => row.toolName !== FILES_TOOL_NAME);
+}
+
+/** Files attached to a chat are stored under this name and handed to the model with every later message. */
+const FILES_TOOL_NAME = "__files__";
+
+async function chatFilesFor(db: ReturnType<typeof getDb>, conversationId: string): Promise<AgentChatFile[]> {
+	const rows = await db.select({ content: agentChatMessages.content }).from(agentChatMessages).where(and(eq(agentChatMessages.conversationId, conversationId), eq(agentChatMessages.toolName, FILES_TOOL_NAME))).orderBy(asc(agentChatMessages.createdAt));
+	const byName = new Map<string, AgentChatFile>();
+	for (const row of rows) {
+		try {
+			for (const file of JSON.parse(row.content) as AgentChatFile[]) if (file && typeof file.name === "string" && typeof file.content === "string") { byName.delete(file.name); byName.set(file.name, file); }
+		} catch { /* a damaged row is skipped */ }
+	}
+	return [...byName.values()].slice(-MAX_CHAT_FILES);
 }
 
 /** Tool results are trimmed for storage, but a proposal is applied from the stored copy and must stay whole. */
@@ -77,6 +98,10 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 	const history = await db.select().from(agentChatMessages).where(eq(agentChatMessages.conversationId, conversation.id)).orderBy(desc(agentChatMessages.createdAt)).limit(30);
 	// Resuming continues the last reply after the user answered an approval, so there is no new message.
 	if (!resume) await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: conversation.id, role: "user", content: text });
+	const uploaded = files.length > 0;
+	// New files are stored with the chat, so later messages and resumed replies still have them.
+	if (files.length) await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: conversation.id, role: "tool", toolName: FILES_TOOL_NAME, content: JSON.stringify(files) });
+	files = await chatFilesFor(db, conversation.id);
 	const mcpServers = await listUsableMcpServers(context.env, context.user.id, temporaryMcpServers);
 	// Approved calls run after the reply that proposed them, so their outcomes are handed over with the next turn.
 	const answered = await db.select({ content: agentChatMessages.content }).from(agentChatMessages).where(and(eq(agentChatMessages.conversationId, conversation.id), eq(agentChatMessages.toolName, "mcp_call_tool"))).orderBy(desc(agentChatMessages.createdAt)).limit(5);
@@ -85,6 +110,10 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 	const prompt = history.reverse().filter((row) => row.role === "user" || row.role === "assistant").map((row) => ({ role: row.role as "user" | "assistant", content: row.content }));
 	// Notes about this turn go with the latest message and are never stored.
 	const filesNote = chatFilesNote(files);
+	const prepareStep = chatToolFilter({
+		text, uploaded, fileCount: files.length, resume, mcpServers, mcpAddress: !!mcpNote,
+		previousText: prompt.findLast((message) => message.role === "user")?.content,
+	});
 	const notes = [
 		...(filesNote ? [filesNote] : []),
 		...(mcpNote ? [mcpNote] : []),
@@ -93,7 +122,8 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 	prompt.push({ role: "user", content: [resume ? "(The user answered the MCP approval. Continue the earlier request using the outcome below. Do not repeat a declined call.)" : text, ...notes].join("\n\n") });
 	// Email, Calendar, Contacts and any other plugin bring their own tools; only those that are on are listed.
 	const appTools = await assistantPluginTools(context.env, { ...context, openEmailId } as never);
-	const result = streamText({ model: selection.model, system: agentSystemPrompt(settings?.instructions ?? "", timeZone) + mcpSystemPrompt(mcpServers), messages: prompt, tools: { ...appTools, ...docsTools(), ...pluginTools(context), ...(files.length ? fileTools(files) : {}), ...(mcpServers.length ? mcpTools(context, mcpServers) : {}) }, stopWhen: stepCountIs(7), maxOutputTokens: MAX_OUTPUT_TOKENS, abortSignal: signal, onStepFinish: async ({ usage }) => { await recordAiUsage({ env: context.env, details: selection, usage, source: "chat" }); } });
+	const tools: ToolSet = { ...appTools, ...docsTools(), ...pluginTools(context), ...(files.length ? fileTools(files) : {}), ...(mcpServers.length ? mcpTools(context, mcpServers) : {}) };
+	const result = streamText({ model: selection.model, system: agentSystemPrompt(settings?.instructions ?? "", timeZone) + mcpSystemPrompt(mcpServers), messages: prompt, tools, prepareStep, stopWhen: stepCountIs(MAX_STEPS), maxOutputTokens: MAX_OUTPUT_TOKENS, abortSignal: signal, onStepFinish: async ({ usage }) => { await recordAiUsage({ env: context.env, details: selection, usage, source: "chat" }); } });
 	const encoder = new TextEncoder();
 	const id = conversation.id;
 	const stream = new ReadableStream<Uint8Array>({
@@ -104,6 +134,7 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 			// When the current stretch of thinking started and last grew.
 			let thinkingFrom = 0;
 			let thinkingTo = 0;
+			let proposed = false;
 			const emit = (event: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
 			// Each stretch of thinking is stored on its own, so a reload shows the same blocks as the live reply.
 			const saveReasoning = async () => {
@@ -124,8 +155,20 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 			};
 			emit({ type: "conversation", conversationId: id });
 			try {
+				// The emails are written while the model streams the call's input, so progress is counted from that.
+				const batchRows = files.find((file) => file.kind === "table")?.content.split(/\r?\n/).filter((line) => line.trim()).length;
+				const batchTotal = batchRows && batchRows > 1 ? batchRows - 1 : 0;
+				const batchInputs = new Map<string, string>();
 				for await (const part of result.fullStream) {
-					if (part.type === "text-delta") {
+					if (part.type === "tool-input-start" && part.toolName === "propose_emails") {
+						batchInputs.set(part.id, "");
+						emit({ type: "tool", id: part.id, name: part.toolName, state: "running" });
+					} else if (part.type === "tool-input-delta" && batchInputs.has(part.id)) {
+						const input = batchInputs.get(part.id)! + part.delta;
+						batchInputs.set(part.id, input);
+						const count = (input.match(/"subject"\s*:/g) ?? []).length;
+						if (count) emit({ type: "tool", id: part.id, name: "propose_emails", state: "running", detail: batchTotal ? `${Math.min(count, batchTotal)}/${batchTotal}` : String(count) });
+					} else if (part.type === "text-delta") {
 						response += part.text;
 						stepText += part.text;
 						emit({ type: "text", text: part.text });
@@ -144,6 +187,7 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 					} else if (part.type === "tool-result") {
 						const recordId = newId("chat");
 						await db.insert(agentChatMessages).values({ id: recordId, conversationId: id, role: "tool", toolName: part.toolName, content: storedToolOutput(part.output) });
+						if ((part.output as { status?: unknown } | null)?.status === "pending_approval") proposed = true;
 						emit({ type: "tool", id: part.toolCallId, name: part.toolName, state: "complete", result: part.output, recordId });
 					} else if (part.type === "tool-error") {
 						const message = agentProviderErrorMessage(part.error);
@@ -154,6 +198,16 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 					}
 				}
 				await saveReasoning();
+				// A reply that ends with nothing to read, or in the middle of its work, is always reported.
+				const finish = await result.finishReason.catch(() => undefined);
+				if (finish === "tool-calls") {
+					const notice = "The assistant used all its steps before it finished. Send \"continue\" to carry on.";
+					response = [response.trim(), notice].filter(Boolean).join("\n\n");
+					emit({ type: "error", message: notice });
+				} else if (!response.trim() && !proposed && !signal?.aborted) {
+					response = "The assistant finished without an answer. Try again, or say what you want in more detail.";
+					emit({ type: "error", message: response });
+				}
 				if (response.trim()) await db.insert(agentChatMessages).values({ id: newId("chat"), conversationId: id, role: "assistant", content: response });
 				await db.update(agentConversations).set({ updatedAt: new Date() }).where(eq(agentConversations.id, id));
 				emit({ type: "done" });

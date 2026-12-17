@@ -46,12 +46,6 @@ export function renameMap(available: Pick<CatalogPlugin, "id" | "oldNames">[]): 
 	return { ...RENAMED_PLUGINS, ...Object.fromEntries(available.flatMap((plugin) => (plugin.oldNames ?? []).map((name): [string, string] => [name, plugin.id]))) };
 }
 
-/**
- * Plugins whose id is written into Mailflare's own files (`appRoute("app-email", ...)`, `appGate(...)`), so their id
- * cannot change; their display name can.
- */
-export const FIXED_ID_PLUGINS = ["app-booking", "app-calendar", "app-calls", "app-contacts", "app-drive", "app-email", "app-launcher", "calls-cloudflare", "email-client", "email-notes"];
-
 /** The plugin id of a `plugins` key: `<id>`, or `<owner>/<name>` without the repository's conventional prefix. */
 export function listKeyId(key: string): string {
 	const slash = key.lastIndexOf("/");

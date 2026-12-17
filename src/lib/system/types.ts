@@ -32,7 +32,7 @@ export type SystemItem = {
 	/** Releases published in the plugin's own repository, each with whether it fits and the options. Empty for a plugin that ships inside Mailflare. */
 	releases: { repository: string; checkedAt: string | null; error: string | null; olderAvailable: boolean; items: (ReleaseAssessment & { publishedAt: string | null })[] } | null;
 	/** The plugin list has a newer release of it, or one under a new name (a rename). Null when nothing is newer or the list could not be read. */
-	listUpdate: { id: string; name: string; version: string; renamed: boolean; /** Why it cannot be applied (an id fixed in Mailflare), or null. */ blocked: string | null } | null;
+	listUpdate: { id: string; name: string; version: string; renamed: boolean } | null;
 	/** Set when this build is older than the version that last ran the plugin's install step. */
 	rollbackWarning: string | null;
 };

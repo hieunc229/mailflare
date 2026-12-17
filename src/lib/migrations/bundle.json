@@ -1152,6 +1152,12 @@
         "ALTER TABLE `app_settings` ADD `send_as_enabled` integer NOT NULL DEFAULT 0;",
         "ALTER TABLE `domains` ADD `send_as` integer NOT NULL DEFAULT 0;"
       ]
+    },
+    {
+      "name": "0123_dns_check_ignored.sql",
+      "statements": [
+        "ALTER TABLE `domains` ADD `dns_check_ignored` integer NOT NULL DEFAULT 0;"
+      ]
     }
   ]
 }

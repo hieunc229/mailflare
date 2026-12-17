@@ -1,5 +1,6 @@
 import { getServerTranslator } from "@/lib/i18n/server";
-import { Check, ExternalLink } from "@/components/icons";
+import Link from "next/link";
+import { ArrowRight, Check } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,7 +23,8 @@ export default async function LicensesPage() {
         </p>
       </div>
       <LicenseActivation>
-      <div className="grid gap-4 md:grid-cols-2">
+      <>
+      <div className="grid gap-4 md:grid-cols-3">
         {LICENSE_PLANS.map((plan) => {
           const Icon = plan.icon;
           return (
@@ -62,20 +64,18 @@ export default async function LicensesPage() {
                 ))}
                 <span className="flex-1" />
                 <Button asChild className="mt-4 w-full">
-                  <a
-                    href={plan.checkoutUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <Link href={`/licenses/${plan.id}`}>
                     {t("licenses.get", { plan: plan.name })}
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </Button>
               </CardContent>
             </Card>
           );
         })}
       </div>
+      <p className="mt-3 text-neutral-700">{t("licenses.feeNote")}</p>
+      </>
       </LicenseActivation>
     </div>
   );

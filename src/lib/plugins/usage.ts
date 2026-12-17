@@ -91,7 +91,7 @@ export const usageDetectors: Record<string, UsageDetector> = {
 export async function detectUsage(env: CloudflareEnv, available: CatalogPlugin[], detectors: Record<string, UsageDetector> = usageDetectors): Promise<Map<string, PluginUsage>> {
 	const entries = await Promise.all(available.map(async (plugin): Promise<[string, PluginUsage]> => {
 		// A connector plugin without its own detector is in use while a domain names its provider.
-		const detector = plugin.driver ? databaseUsage(plugin.driver) : detectors[plugin.id] ?? (plugin.provider ? providerUsage(plugin.provider, [], []) : undefined);
+		const detector = plugin.driver ? databaseUsage(plugin.driver) : detectors[plugin.id] ?? (plugin.oldNames ?? []).map((old) => detectors[old]).find(Boolean) ?? (plugin.provider ? providerUsage(plugin.provider, [], []) : undefined);
 		if (!detector) return [plugin.id, { used: false, reason: null }];
 		try {
 			const reason = await detector(env);

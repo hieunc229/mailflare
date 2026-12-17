@@ -10,9 +10,16 @@ import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { TranslationKey } from "@/lib/i18n/types";
 import type { LicenseStatus } from "@/lib/licenses/types";
 import type { ActivatableLicensePlan, LicenseAction } from "./types";
 import { formatLicensePlan, loadLicenseStatus, runLicenseAction } from "./utils";
+
+const ACTIVATION_PLANS = [
+	{ id: "pro", name: "Pro", tagKey: "licenses.proTag" },
+	{ id: "team", name: "Team", tagKey: "licenses.teamTag" },
+	{ id: "business", name: "Business", tagKey: "licenses.businessTag" },
+] as const satisfies readonly { id: ActivatableLicensePlan; name: string; tagKey: TranslationKey }[];
 
 // children is the pricing grid: the activated card goes above it, the key form below.
 export function LicenseActivation({ children }: { children?: ReactNode }) {
@@ -110,37 +117,25 @@ export function LicenseActivation({ children }: { children?: ReactNode }) {
 				{!hasActivation && (
 					<div className="space-y-4 pt-6">
 						<Label className="mb-4">{t("licenses.haveLicense")}</Label>
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mt-2" role="radiogroup" aria-label={t("licenses.product")}>
-							<button
-								type="button"
-								role="radio"
-								aria-checked={selectedPlan === "pro"}
-								onClick={() => setSelectedPlan("pro")}
-								disabled={action !== null}
-								className={`rounded-2xl border px-4 py-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
-									selectedPlan === "pro"
-										? "border-blue-600 bg-neutral-50 ring-1 ring-blue-700"
-										: "border-neutral-200 bg-white hover:border-neutral-400"
-								}`}
-							>
-								<span className="block text-xl font-semibold">Pro</span>
-								<span className="mt-1 block text-xs text-neutral-500">{t("licenses.proTag")}</span>
-							</button>
-							<button
-								type="button"
-								role="radio"
-								aria-checked={selectedPlan === "team"}
-								onClick={() => setSelectedPlan("team")}
-								disabled={action !== null}
-								className={`rounded-2xl border px-4 py-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
-									selectedPlan === "team"
-										? "border-blue-600 bg-neutral-50 ring-1 ring-blue-700"
-										: "border-neutral-200 bg-white hover:border-neutral-400"
-								}`}
-							>
-								<span className="block text-xl font-semibold text-neutral-900">Team</span>
-								<span className="mt-1 block text-xs text-neutral-500">{t("licenses.teamTag")}</span>
-							</button>
+						<div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mt-2" role="radiogroup" aria-label={t("licenses.product")}>
+							{ACTIVATION_PLANS.map(({ id, name, tagKey }) => (
+								<button
+									key={id}
+									type="button"
+									role="radio"
+									aria-checked={selectedPlan === id}
+									onClick={() => setSelectedPlan(id)}
+									disabled={action !== null}
+									className={`rounded-2xl border px-4 py-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
+										selectedPlan === id
+											? "border-blue-600 bg-neutral-50 ring-1 ring-blue-700"
+											: "border-neutral-200 bg-white hover:border-neutral-400"
+									}`}
+								>
+									<span className="block text-xl font-semibold text-neutral-900">{name}</span>
+									<span className="mt-1 block text-xs text-neutral-500">{t(tagKey)}</span>
+								</button>
+							))}
 						</div>
 					</div>
 				)}

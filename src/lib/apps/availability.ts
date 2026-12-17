@@ -1,3 +1,4 @@
+import { resolveAlias } from "@/lib/plugins/alias";
 import { getPluginStates } from "@/lib/plugins/state";
 import { buildPlugins } from "@/lib/plugins/host";
 import { catalog } from "@/lib/plugins/sync";
@@ -7,12 +8,12 @@ const builtIds = () => new Set(buildPlugins().map((plugin) => plugin.id));
 
 /** Whether an app is in this build, on or off. Its admin settings answer from here, so a provider can be chosen before the app is switched on. */
 export function isAppBuilt(appId: string): boolean {
-	return builtIds().has(appId);
+	return builtIds().has(resolveAlias(appId));
 }
 
 /** Whether an app is in this build, switched on, and has everything it requires. The one check behind routes, tools and jobs. */
 export async function isAppAvailable(env: CloudflareEnv, appId: string): Promise<boolean> {
-	return isAppOn(catalog.available, builtIds(), await getPluginStates(env), appId);
+	return isAppOn(catalog.available, builtIds(), await getPluginStates(env), resolveAlias(appId));
 }
 
 /** The apps one account can open, from the account's own switches and what the installation has on. */

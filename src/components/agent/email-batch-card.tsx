@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
-import { Button, Checkbox, confirmDialog, Dialog, DialogContent, DialogHeader, DialogTitle, Field, Input, Panel, Textarea } from "@/design-system";
+import { Settings } from "@/components/icons";
+import { Button, Checkbox, confirmDialog, Dialog, DialogContent, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger, Field, IconButton, Input, Textarea } from "@/design-system";
 import type { AgentBatchEmail, AgentEmailBatch } from "@/lib/agent/types";
 import { requestEmailBatch } from "./email-batch-client";
 import { isOpenBatchEmail, parseEmailBatch } from "./email-batch-utils";
@@ -14,6 +16,9 @@ export function EmailBatchCard({ item, onUpdate }: EmailBatchCardProps) {
 	const [edits, setEdits] = useState<Record<string, AgentBatchEmail>>({});
 	const [excluded, setExcluded] = useState<string[]>([]);
 	const [editingId, setEditingId] = useState<string | null>(null);
+	const [wrap, setWrap] = useState(false);
+	const [showActions, setShowActions] = useState(false);
+	const [menuOpen, setMenuOpen] = useState(false);
 	const [working, setWorking] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const batch = parseEmailBatch(item.content);
@@ -50,31 +55,48 @@ export function EmailBatchCard({ item, onUpdate }: EmailBatchCardProps) {
 		finally { setWorking(false); }
 	}
 
-	return <Panel className="space-y-2 text-xs">
-		<div>
-			<p className="break-words text-sm font-medium">{t("agent.batch.heading", { title: batch.title, count: rows.length })}</p>
-			<p className="break-words text-fg-muted">{t("agent.batch.from", { from: batch.from })}</p>
+	return <div className="group/table mt-3 space-y-2 border-t border-line pt-3 text-sm">
+		<div className="flex items-start justify-between gap-2">
+			<div className="min-w-0">
+				<p className="break-words font-medium">{t("agent.batch.heading", { title: batch.title, count: rows.length })}</p>
+				<p className="break-words text-fg-muted">{t("agent.batch.from", { from: batch.from })}</p>
+			</div>
+			<div className={cn("shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover/table:opacity-100", menuOpen && "opacity-100")}>
+				<DropdownMenu onOpenChange={setMenuOpen}>
+					<DropdownMenuTrigger asChild><IconButton aria-label={t("agent.batch.tableSettings")}><Settings size={16} /></IconButton></DropdownMenuTrigger>
+					<DropdownMenuContent align="end">
+						<DropdownMenuCheckboxItem checked={wrap} onCheckedChange={setWrap} onSelect={(event) => event.preventDefault()}>{t("agent.batch.wrapText")}</DropdownMenuCheckboxItem>
+						<DropdownMenuCheckboxItem checked={showActions} onCheckedChange={setShowActions} onSelect={(event) => event.preventDefault()}>{t("agent.batch.showActions")}</DropdownMenuCheckboxItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
+			</div>
 		</div>
-		<ul className="max-h-80 divide-y divide-line-subtle overflow-y-auto">
-			{rows.map((row) => <li key={row.id} className="flex items-center gap-2 py-1.5">
-				<Checkbox checked={isOpenBatchEmail(row) && !cancelled && !excluded.includes(row.id)} disabled={!isOpenBatchEmail(row) || cancelled || working} aria-label={t("agent.batch.include", { to: row.to })} onChange={(event) => setExcluded((current) => event.target.checked ? current.filter((id) => id !== row.id) : [...current, row.id])} />
-				<div className="min-w-0 flex-1">
-					<p className="truncate font-medium">{row.name ? `${row.name} · ${row.to}` : row.to}</p>
-					<p className="truncate text-fg-muted">{row.subject}</p>
-					{row.status !== "pending" && <p className={row.status === "failed" ? "break-words text-danger" : "text-fg-muted"}>{row.status === "failed" ? row.error : t(`agent.batch.status.${row.status}`)}</p>}
-				</div>
-				<Button type="button" variant="ghost" size="sm" disabled={working} onClick={() => setEditingId(row.id)}>{t(isOpenBatchEmail(row) && !cancelled ? "agent.batch.edit" : "agent.batch.view")}</Button>
-			</li>)}
-		</ul>
+		<div>
+			<div className="message-content max-h-96 overflow-y-auto">
+				<table className={cn("w-full", !wrap && "table-fixed")}>
+					<thead><tr><th className="w-8"><Checkbox checked={open.length > 0 && chosen.length === open.length} disabled={!open.length || working} aria-label={t("agent.batch.includeAll")} onChange={(event) => setExcluded(event.target.checked ? [] : open.map((row) => row.id))} /></th><th className={cn(!wrap && "w-2/5")}>{t("agent.batch.to")}</th><th>{t("agent.batch.subject")}</th>{showActions && <th className="w-20" />}</tr></thead>
+					<tbody>
+						{rows.map((row) => <tr key={row.id} className="cursor-pointer hover:bg-surface-muted" onClick={() => setEditingId(row.id)}>
+							<td onClick={(event) => event.stopPropagation()}><Checkbox checked={isOpenBatchEmail(row) && !cancelled && !excluded.includes(row.id)} disabled={!isOpenBatchEmail(row) || cancelled || working} aria-label={t("agent.batch.include", { to: row.to })} onChange={(event) => setExcluded((current) => event.target.checked ? current.filter((id) => id !== row.id) : [...current, row.id])} /></td>
+							<td className={wrap ? "break-all" : "truncate"}>{row.name ? `${row.name} · ${row.to}` : row.to}</td>
+							<td className={wrap ? "break-words" : "truncate"}>{row.subject}{row.status !== "pending" && <span className={cn("block", wrap ? "break-words" : "truncate", row.status === "failed" ? "text-danger" : "text-fg-muted")}>{row.status === "failed" ? row.error : t(`agent.batch.status.${row.status}`)}</span>}</td>
+							{showActions && <td className="whitespace-nowrap text-right" onClick={(event) => event.stopPropagation()}><Button type="button" variant="ghost" size="sm" disabled={working} onClick={() => setEditingId(row.id)}>{t(isOpenBatchEmail(row) && !cancelled ? "agent.batch.edit" : "agent.batch.view")}</Button></td>}
+						</tr>)}
+					</tbody>
+				</table>
+			</div>
+		</div>
 		{batch.skipped.length > 0 && <p className="break-words text-warning">{t("agent.batch.skipped", { list: batch.skipped.join(", ") })}</p>}
 		{error && <p role="alert" className="break-words text-danger">{error}</p>}
-		{cancelled ? <p className="text-fg-muted">{t("agent.batch.cancelled")}</p> : open.length > 0 && <div className="flex flex-wrap items-center justify-end gap-2">
-			<Button type="button" variant="ghost" size="sm" disabled={working || !recordId} onClick={() => void run("cancel")}>{t("agent.batch.cancel")}</Button>
-			<Button type="button" variant="outline" size="sm" disabled={working || !recordId || !chosen.length} onClick={() => void run("draft")}>{t("agent.batch.saveDrafts")}</Button>
-			<Button type="button" size="sm" disabled={working || !recordId || !chosen.length} onClick={() => void run("send")}>{working ? t("agent.activity.approving") : t("agent.batch.send", { count: chosen.length })}</Button>
+		{cancelled ? <p className="text-fg-muted">{t("agent.batch.cancelled")}</p> : open.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
+			<Button type="button" variant="ghost" disabled={working || !recordId} onClick={() => void run("cancel")}>{t("agent.batch.cancel")}</Button>
+			<div className="flex flex-wrap items-center gap-2">
+				<Button type="button" variant="outline" className="px-8" disabled={working || !recordId || !chosen.length} onClick={() => void run("draft")}>{t("agent.batch.saveDrafts")}</Button>
+				<Button type="button" className="px-8" disabled={working || !recordId || !chosen.length} onClick={() => void run("send")}>{working ? t("agent.activity.approving") : t("agent.batch.send", { count: chosen.length })}</Button>
+			</div>
 		</div>}
 		{editing && <EmailBatchEditor email={editing} editable={isOpenBatchEmail(editing) && !cancelled} onChange={(next) => setEdits((current) => ({ ...current, [next.id]: next }))} onClose={() => setEditingId(null)} />}
-	</Panel>;
+	</div>;
 }
 
 function EmailBatchEditor({ email, editable, onChange, onClose }: EmailBatchEditorProps) {

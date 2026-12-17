@@ -1,6 +1,6 @@
 import { appAddressProblems, DEFAULT_PLUGINS, satisfies } from "../../../scripts/resolve-plugins-utils.mjs";
 import type { CatalogPlugin, CoreAddress, PluginUsage } from "./list-types";
-import { FIXED_ID_PLUGINS, listKey, removalBlocker } from "./list-utils";
+import { listKey, removalBlocker } from "./list-utils";
 import type { PluginIndexEntry } from "./plugin-index-types";
 import { libraryMatch } from "./plugin-index-utils";
 import { compareVersionStrings } from "./releases-utils";
@@ -111,7 +111,6 @@ export function planChanges(input: PlanInput): ChangePlan {
 			}
 			const match = libraryMatch(listed, plugin, organization);
 			if (!match) skip(id, listed ? "The plugin list has nothing for it" : "The plugin list could not be read");
-			else if (match.renamed && FIXED_ID_PLUGINS.includes(id)) skip(id, `Changing the id of ${plugin.name} is not supported; its id is written into Mailflare itself`);
 			else if (!match.renamed && compareVersionStrings(match.entry.version, plugin.version) <= 0) skip(id, "Already the newest version");
 			else if (match.renamed && byId.has(match.entry.id)) skip(id, `${match.entry.name} is already installed`);
 			else candidates.set(match.entry.id, { entry: match.entry, from: plugin.version, renamedFrom: match.renamed ? id : null, neededBy: null });
@@ -138,11 +137,8 @@ export function planChanges(input: PlanInput): ChangePlan {
 				const entry = listed?.get(id);
 				const old = renamedBuilt(id);
 				if (entry && old) {
-					if (FIXED_ID_PLUGINS.includes(old.id)) plan.problems.push(`${candidate.entry.name} needs ${entry.name}, which is ${old.name} under a new id; changing the id of ${old.name} is not supported`);
-					else {
-						candidates.set(id, { entry, from: old.version, renamedFrom: old.id, neededBy: candidate.entry.name });
-						again = true;
-					}
+					candidates.set(id, { entry, from: old.version, renamedFrom: old.id, neededBy: candidate.entry.name });
+					again = true;
 				} else if (entry) {
 					candidates.set(id, { entry, from: null, renamedFrom: null, neededBy: candidate.entry.name });
 					again = true;

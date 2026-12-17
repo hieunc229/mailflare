@@ -1,3 +1,4 @@
+import { resolveAlias } from "@/lib/plugins/alias";
 import { Fragment } from "react";
 import { useLanguage } from "@/components/language-provider";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -15,6 +16,7 @@ import {
   ChevronRight,
   Globe2,
   MoreVertical,
+  EyeOff,
   RefreshCw,
   Star,
   Trash2,
@@ -55,6 +57,7 @@ export default function DomainItemCard({
   removing,
   onRemove,
   onKeep,
+  onIgnoreCheck,
   onToggleDns,
   onRecheckDns,
   onRecheckAll,
@@ -76,7 +79,7 @@ export default function DomainItemCard({
   const nameOf = (id: string) => (id === "ses" ? "Amazon SES" : id === "resend" ? "Resend" : providerName(providers, id));
   // Without the Email app a domain is only a domain: no mail badges, checks or settings. Unknown counts as on.
   const apps = useVisibleApps();
-  const mailOff = apps !== null && !apps.some((app) => app.id === "app-email");
+  const mailOff = apps !== null && !apps.some((app) => app.id === resolveAlias("app-email"));
   // Off Workers, or on a manual zone, only the published MX says whether mail can arrive.
   const byMx = platform.runtime !== "cloudflare" || item.zoneId === "manual";
   const routingOk = byMx ? auth?.mx === "ok" : item.routingEnabled;
@@ -89,6 +92,10 @@ export default function DomainItemCard({
       ok: auth[record] === "ok",
     })) : []),
   ];
+
+  // Incomplete: not active, or any shown check failing. Only then is there something to ignore.
+  const incomplete = item.status !== "active" || rowChecks.some((check) => !check.ok);
+  const ignored = !!item.dnsCheckIgnored;
 
   return (
     <ListRow className="group relative flex-col items-stretch gap-3 max-md:rounded-none max-md:border-b max-md:border-neutral-100 max-md:px-0 max-md:py-4 max-md:last:border-b-0">
@@ -258,6 +265,12 @@ export default function DomainItemCard({
               <RefreshCw className={cn("h-4 w-4", rechecking && "animate-spin")} />
               {t("domains.recheckDns")}
             </DropdownMenu.Item>
+            {!item.pendingDeletion && (incomplete || ignored) && (
+              <DropdownMenu.Item onSelect={() => onIgnoreCheck(item, !ignored)} className={menuItemClass}>
+                <EyeOff className="h-4 w-4" />
+                {ignored ? t("domains.stopIgnoringCheck") : t("domains.ignoreCheck")}
+              </DropdownMenu.Item>
+            )}
             {canSetPrimary && !item.pendingDeletion && (
               <DropdownMenu.Item
                 disabled={item.isPrimary || settingPrimary}

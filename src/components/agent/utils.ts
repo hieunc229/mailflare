@@ -191,6 +191,12 @@ export function groupAgentMessages(messages: AgentMessage[]): AgentTurn[] {
 	return turns;
 }
 
+/** Drops Markdown tables from a reply, for when the same rows are already shown as a card. */
+export function stripMarkdownTables(content: string): string {
+	const isRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
+	return content.split("\n").filter((line) => !isRow(line)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function formatAgentDuration(durationMs: number): string {
 	if (durationMs < 1_000) return "<1s";
 	const seconds = Math.round(durationMs / 1_000);

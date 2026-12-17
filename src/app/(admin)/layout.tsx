@@ -115,7 +115,7 @@ export default function DashboardLayout({
               <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
                 <AssistantOpenContext.Provider value={assistant.visible}>
                   <main ref={setMain} id="main-content" tabIndex={-1} className={clsx("focus:outline-none page-flush min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain max-md:rounded-t-3xl max-md:bg-white max-md:pb-24 pl-4 pr-6 pt-0 pb-6 scrollbar-gutter-stable md:pl-8 lg:pr-12", mobileTitle && "max-md:[&_h1]:sr-only")} aria-hidden={assistant.covering} inert={assistant.covering}>
-                    <div className="w-full max-w-3xl">
+                    <div className="w-full max-w-5xl">
                       <UpdatesSearchContext.Provider value={{ query: updatesQuery ?? "", setQuery: (text) => setQuery(withUpdatesScope(text)) }}>
                         {children}
                       </UpdatesSearchContext.Provider>

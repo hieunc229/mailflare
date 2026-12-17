@@ -139,8 +139,10 @@ test("an update shows a rename as an update and replaces the entry; fixed ids ar
 	assert.deepEqual(plan.problems, []);
 	assert.deepEqual(plan.changes, { set: { "email-tracking": "1.1.0" }, remove: ["tracking"] });
 	assert.equal(plan.set[0].renamedFrom, "tracking");
-	const fixed = lib.planChanges(base({ listed: listOf(entry("app-mail", { oldNames: ["app-email"], kind: "app" })), request: { action: "update", ids: ["app-email"] } }));
-	assert.match(fixed.skipped[0].reason, /not supported/);
+	// No id is fixed: the main apps can be renamed too.
+	const app = lib.planChanges(base({ listed: listOf(entry("app-mail", { oldNames: ["app-email"], kind: "app" })), request: { action: "update", ids: ["app-email"] } }));
+	assert.deepEqual(app.skipped, []);
+	assert.equal(app.set[0].renamedFrom, "app-email");
 	const same = lib.planChanges(base({ listed: listOf(entry("email-tracking")), request: { action: "update", ids: ["email-tracking"] } }));
 	assert.match(same.skipped[0].reason, /newest/);
 });

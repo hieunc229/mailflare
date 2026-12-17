@@ -726,6 +726,12 @@
         "ALTER TABLE \"app_settings\" ADD COLUMN \"send_as_enabled\" boolean NOT NULL DEFAULT false;",
         "ALTER TABLE \"domains\" ADD COLUMN \"send_as\" boolean NOT NULL DEFAULT false;"
       ]
+    },
+    {
+      "name": "0047_dns_check_ignored.sql",
+      "statements": [
+        "ALTER TABLE \"domains\" ADD COLUMN \"dns_check_ignored\" boolean NOT NULL DEFAULT false;"
+      ]
     }
   ]
 }

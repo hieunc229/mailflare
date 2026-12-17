@@ -10,7 +10,6 @@ import { newestAppliedMigration, readReleases, refreshReleases, releasePlugins, 
 import { readPluginLibrary } from "@/lib/plugins/plugin-index";
 import { libraryMatch } from "@/lib/plugins/plugin-index-utils";
 import { readSaveRecord, refreshSave, saveStatus } from "@/lib/plugins/changes";
-import { FIXED_ID_PLUGINS } from "@/lib/plugins/list-utils";
 import type { PluginIndexEntry } from "@/lib/plugins/plugin-index-types";
 import { readUpstream, refreshUpstream, type UpstreamSnapshot } from "./upstream";
 import { checkCompatibility, isNewer, updateStatus } from "./versions";
@@ -33,7 +32,7 @@ function listUpdateOf(plugin: (typeof catalog.available)[number], index: Map<str
 	if (!match) return null;
 	const { entry, renamed } = match;
 	if (!renamed && !isNewer(entry.version, plugin.version)) return null;
-	return { id: entry.id, name: entry.name, version: entry.version, renamed, blocked: renamed && FIXED_ID_PLUGINS.includes(plugin.id) ? `Changing the id of ${plugin.name} is not supported` : null };
+	return { id: entry.id, name: entry.name, version: entry.version, renamed };
 }
 
 const toItem = (checks: CheckRow[]): SystemItem["checks"] =>

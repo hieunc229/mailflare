@@ -10,7 +10,7 @@ export async function isTeamMailboxSharingEnabled(db: AppDatabase): Promise<bool
 			.where(eq(licenseSettings.id, "default"))
 			.limit(1);
 
-		return license?.plan === "team" && license.state === "active";
+		return (license?.plan === "team" || license?.plan === "business") && license.state === "active";
 	} catch {
 		return false;
 	}

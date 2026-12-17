@@ -48,7 +48,7 @@ export default function PluginDetailPage() {
 	// The same actions as the card, with their labels; changes wait in the queue until Apply.
 	const actions = manager.actionsFor(id);
 	const listUpdate = item?.listUpdate ?? null;
-	const updateBlocked = manager.busy || manager.saving || !!listUpdate?.blocked || (!!manager.queuedListChange && manager.queuedListChange !== "update");
+	const updateBlocked = manager.busy || manager.saving || (!!manager.queuedListChange && manager.queuedListChange !== "update");
 	const settingsLink = item?.kind === "app" && item.inBuild && hasAppScreen(item.id, "settings");
 	const install = actions.find((action) => action.id === "install");
 	const toggle = actions.find((action) => action.id === "toggle");
@@ -97,7 +97,7 @@ export default function PluginDetailPage() {
 								</>
 							)}
 							{install && <Button size="sm" className="text-sm" disabled={install.disabled} title={install.title} onClick={() => void install.onSelect()}><Download size={16} />{install.label}</Button>}
-							{listUpdate && <Button size="sm" className="text-sm" variant="outline" disabled={updateBlocked} title={listUpdate.blocked ?? undefined} onClick={() => manager.queueChange(id, "update")}><Download size={16} />{t("system.updateTo", { version: listUpdate.version })}</Button>}
+							{listUpdate && <Button size="sm" className="text-sm" variant="outline" disabled={updateBlocked} onClick={() => manager.queueChange(id, "update")}><Download size={16} />{t("system.updateTo", { version: listUpdate.version })}</Button>}
 							{settingsLink && <Button size="sm" className="text-sm" variant="outline" onClick={() => router.push(`/updates/${id}/settings`)}><Settings size={16} />{t("system.app.settings")}</Button>}
 							{!install && (toggle || menuActions.length > 0) && (
 								<div className="inline-flex">

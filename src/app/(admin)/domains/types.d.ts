@@ -27,6 +27,8 @@ export type Domain = {
 	sendAs?: boolean;
 	/** Added with DNS skipped: the Cloudflare zone is attached on first setup. */
 	dnsSkipped?: boolean;
+	/** The admin chose "Ignore check": the inbox reminder stays quiet for this domain. */
+	dnsCheckIgnored?: boolean;
 	/** Set while the domain waits to be removed. */
 	pendingDeletion?: import("@/lib/domains/deletion-types").PendingDomainDeletion | null;
 };
@@ -125,6 +127,7 @@ export type DomainItemCardProps = {
 	removing: boolean;
 	onRemove: (domain: Domain) => void;
 	onKeep: (domain: Domain) => void;
+	onIgnoreCheck: (domain: Domain, ignored: boolean) => void;
 	onToggleDns: (id: string) => void;
 	onRecheckDns: (id: string) => void;
 	/** Same recheck, awaited by the button inside the details. */

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAppAvailable } from "@/lib/apps/availability";
 import { getEnv } from "@/lib/cloudflare";
+import { resolveAlias } from "@/lib/plugins/alias";
 import { catalog } from "@/lib/plugins/sync";
 import { matchAppRoute } from "./app-match-utils";
 import { appRoutes } from "./generated-app-routes";
@@ -14,7 +15,7 @@ type Handler = (request: Request, context: { params: Promise<Record<string, stri
  */
 export function appRoute(app: string, key: string, method: Method): Handler {
 	return (request, context) => {
-		const handler = (appRoutes[app]?.[key] as Record<string, Handler | undefined> | undefined)?.[method];
+		const handler = (appRoutes[resolveAlias(app)]?.[key] as Record<string, Handler | undefined> | undefined)?.[method];
 		if (!handler) return NextResponse.json({ error: "This app is not available" }, { status: 404 });
 		return handler(request, context);
 	};

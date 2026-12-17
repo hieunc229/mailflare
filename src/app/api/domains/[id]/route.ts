@@ -32,7 +32,14 @@ export async function PATCH(request: Request, { params }: Params) {
 	const user = await requireUser(env, request);
 	if (!canManageDomains(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
-	const body = (await request.json().catch(() => null)) as { dnsSkipped?: unknown; verify?: unknown } | null;
+	const body = (await request.json().catch(() => null)) as { dnsSkipped?: unknown; verify?: unknown; dnsCheckIgnored?: unknown } | null;
+	if (typeof body?.dnsCheckIgnored === "boolean" && body.dnsSkipped === undefined) {
+		// "Ignore check": only silences the inbox reminder; DNS state itself is untouched.
+		const target = await getDomainForUser(env, user.id, id);
+		if (!target) return NextResponse.json({ error: "Not found" }, { status: 404 });
+		await getDb(env).update(domains).set({ dnsCheckIgnored: body.dnsCheckIgnored }).where(eq(domains.id, id));
+		return NextResponse.json({ domain: { ...target, dnsCheckIgnored: body.dnsCheckIgnored } });
+	}
 	if (typeof body?.dnsSkipped !== "boolean") {
 		return NextResponse.json({ error: "dnsSkipped must be a boolean" }, { status: 400 });
 	}

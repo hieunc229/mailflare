@@ -11,7 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, transform } from "esbuild";
-import { buildDatabaseDriver, dependencyMap, importViolation, orderByDependencies, parseListFile, patchesGlobals, PLUGIN_ORGANIZATION, renameDependencies, requiredPluginProblems, scanCorePaths, schemaTableNames, selectPlugins, storageRequired, validateAppPaths, validateListVersions, validateOwnedTables, validateSdkRanges } from "./resolve-plugins-utils.mjs";
+import { buildDatabaseDriver, dependencyMap, importViolation, oldNameMap, orderByDependencies, parseListFile, patchesGlobals, PLUGIN_ORGANIZATION, renameDependencies, requiredPluginProblems, scanCorePaths, schemaTableNames, selectPlugins, storageRequired, validateAppPaths, validateListVersions, validateOwnedTables, validateSdkRanges } from "./resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const packagesDir = join(root, "packages");
@@ -103,9 +103,13 @@ async function requiredPlugins(catalog) {
 	// Exactly one storage: the R2 binding of a Worker build unless B2 or S3 is named at build time.
 	const storage = storageRequired(process.env);
 	// Only the plugins the list names are downloaded, so a missing connector is a clear error, not a build that fails later.
-	const problems = requiredPluginProblems(catalog, [...(viaD1 ? ["db-d1"] : []), ...(storage ? [storage] : [])], driver && !viaD1 ? [driver] : []);
+	// An id written here may be an old name of a renamed plugin.
+	const renamed = oldNameMap(catalog);
+	const current = (id) => renamed.get(id) ?? id;
+	const wanted = [...(viaD1 ? ["db-d1"] : []), ...(storage ? [storage] : [])].map(current);
+	const problems = requiredPluginProblems(catalog, wanted, driver && !viaD1 ? [driver] : []);
 	if (problems.length) throw new Error(problems.join("\n"));
-	return catalog.filter((plugin) => (driver && plugin.driver === driver) || (viaD1 && plugin.id === "db-d1") || (storage && plugin.id === storage)).map((plugin) => plugin.id);
+	return catalog.filter((plugin) => (driver && plugin.driver === driver) || wanted.includes(plugin.id)).map((plugin) => plugin.id);
 }
 
 /** Drivers served by the D1 connector: the binding itself and the local SQLite files shaped like it. */
@@ -171,7 +175,7 @@ async function main() {
 	const { ids, warnings } = selectPlugins({ catalog, list, preset, coreVersion, required: await requiredPlugins(catalog) });
 	for (const warning of warnings) console.warn(warning);
 	const selected = catalog.filter((plugin) => ids.includes(plugin.id));
-	const entry = list?.entry ?? "app-email";
+	const entry = oldNameMap(catalog).get(list?.entry ?? "app-email") ?? list?.entry ?? "app-email";
 	if (list?.entry && !selected.some((plugin) => plugin.id === entry && plugin.app)) console.warn(`"entry" in mailflare.config.json names "${entry}", which is not an app in this build; accounts open the default page`);
 	// An app may open its own address, but not one Mailflare serves itself or another app owns.
 	const coreAddresses = scanCorePaths(root);

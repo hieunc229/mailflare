@@ -323,8 +323,8 @@ export function scanCorePaths(root) {
  * A claimed address clashes with a core entry that lies inside it, or with a core catch-all that already answers it.
  * For pages (`topLevel`) the first part of the address is Mailflare's too once it serves anything there (/settings/x, /admin/x).
  */
-function clashesWith(claim, entries, id, topLevel = false) {
-	return entries.filter((entry) => entry.owner !== id).find((entry) => isInside(claim, entry.segments) || (entry.catchAll && isInside(entry.segments, claim)) || (topLevel && entry.segments.length > 0 && claim.length > 0 && sameSegment(entry.segments[0], claim[0])));
+function clashesWith(claim, entries, id, topLevel = false, oldNames = []) {
+	return entries.filter((entry) => entry.owner !== id && !oldNames.includes(entry.owner)).find((entry) => isInside(claim, entry.segments) || (entry.catchAll && isInside(entry.segments, claim)) || (topLevel && entry.segments.length > 0 && claim.length > 0 && sameSegment(entry.segments[0], claim[0])));
 }
 
 /** What an app's addresses run into in what Mailflare serves itself (`core` comes from `scanCorePaths`). Empty when nothing. */
@@ -332,11 +332,11 @@ export function coreAddressProblems(plugin, core) {
 	const { app, id } = plugin;
 	const problems = [];
 	for (const page of pagesOf(plugin)) {
-		const clash = clashesWith(pathSegments(page), core.pages, id, true);
+		const clash = clashesWith(pathSegments(page), core.pages, id, true, plugin.oldNames);
 		if (clash) problems.push(`App ${id} claims the page "${page}", which Mailflare already serves (${clash.file}); pick another address`);
 	}
 	for (const route of app.routes ?? []) {
-		const clash = clashesWith(pathSegments(route), core.api, id);
+		const clash = clashesWith(pathSegments(route), core.api, id, false, plugin.oldNames);
 		if (clash) problems.push(`App ${id} claims the route "${route}", which Mailflare already serves (${clash.file}); pick another path`);
 	}
 	return problems;

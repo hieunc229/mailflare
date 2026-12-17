@@ -99,6 +99,8 @@ export const domains = sqliteTable(
 		routingEnabled: bool("routing_enabled").notNull().default(false),
 		/** The operator skipped adding/checking DNS; set until they confirm the records exist. */
 		dnsSkipped: bool("dns_skipped").notNull().default(false),
+		/** An admin chose to ignore an incomplete DNS/verification state: the inbox reminder stays quiet for this domain. */
+		dnsCheckIgnored: bool("dns_check_ignored").notNull().default(false),
 		/** Added by a user's "Send as" address on a domain this installation only sends for: no mailboxes, no receiving. */
 		sendAs: bool("send_as").notNull().default(false),
 		createdAt: timestamp("created_at")
@@ -1825,7 +1827,7 @@ export const licenseSettings = sqliteTable("license_settings", {
 	instanceId: text("instance_id").notNull().unique(),
 	instanceUrl: text("instance_url"),
 	licenseKeyHash: text("license_key_hash"),
-	plan: text("plan", { enum: ["community", "pro", "team"] }).notNull().default("community"),
+	plan: text("plan", { enum: ["community", "pro", "team", "business"] }).notNull().default("community"),
 	state: text("state", { enum: ["inactive", "active", "invalid", "expired", "deactivated"] })
 		.notNull()
 		.default("inactive"),

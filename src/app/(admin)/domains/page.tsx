@@ -3,6 +3,7 @@
 import { mobilePrimaryActionClass } from "@/components/page-header-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import toast from "react-hot-toast";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { alertDialog, confirmDestructive } from "@/components/ui/confirm-dialog";
@@ -139,6 +140,13 @@ export default function DomainsPage() {
       setRemoveTarget(null);
       qc.invalidateQueries({ queryKey: ["domains"] });
     },
+    onError: (error) => void alertDialog(error.message),
+  });
+
+  const ignoreCheck = useMutation({
+    mutationFn: ({ domain, ignored }: { domain: Domain; ignored: boolean }) => requestJson(`/api/domains/${domain.id}`, "PATCH", { dnsCheckIgnored: ignored }),
+    onSuccess: (_, { ignored }) => toast.success(t(ignored ? "domains.checkIgnored" : "domains.checkNotIgnored")),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["domains"] }),
     onError: (error) => void alertDialog(error.message),
   });
 
@@ -584,6 +592,7 @@ export default function DomainsPage() {
                 removing={remove.isPending || keep.isPending}
                 onRemove={setRemoveTarget}
                 onKeep={keep.mutate}
+                onIgnoreCheck={(domain, ignored) => ignoreCheck.mutate({ domain, ignored })}
               />
             );
           })}
