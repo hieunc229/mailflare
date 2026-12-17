@@ -1,3 +1,4 @@
+import { moveRenamedPlugins } from "./rename";
 import type { DatabaseDialect } from "@/db/dialect";
 import { listTableNames, quoteIdentifier } from "@/db/introspect";
 import { isAlreadyExistsError, isMissingTableError } from "@/lib/database-errors";
@@ -88,6 +89,8 @@ async function baselineMode(db: D1Database, step: Step): Promise<"record" | "run
 }
 
 export async function applyPluginMigrations(db: D1Database, dialect: DatabaseDialect, options: MigrationOptions = {}): Promise<string[]> {
+	// A plugin that changed its id keeps its ledger: moved first, so its migrations do not run again.
+	await moveRenamedPlugins(db);
 	const pending = await pendingSteps(db, dialect, options);
 	if (!pending.length) return [];
 	await db.prepare(CREATE[dialect]).run();

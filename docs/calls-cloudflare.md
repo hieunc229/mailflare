@@ -4,7 +4,7 @@ Voice and video calls for the **Calls** app, run on **Cloudflare RealtimeKit**. 
 
 ## Prerequisites
 
-- The **Calls** app switched on (Admin → Plugins) and the Cloudflare video plugin in your build.
+- The **Calls** app switched on (Admin → System) and the Cloudflare video plugin in your build.
 - Mailflare reachable at a secure address: set `APP_URL` to `https://…`. Browsers only allow camera and microphone on https.
 
 ## Set up

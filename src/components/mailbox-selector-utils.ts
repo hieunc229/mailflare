@@ -19,7 +19,6 @@ export function isAdminPath(pathname: string): boolean {
 		pathname.startsWith("/domains") ||
 		pathname.startsWith("/api-keys") ||
 		pathname.startsWith("/webhooks") ||
-		pathname.startsWith("/plugins") ||
 		pathname.startsWith("/activity") ||
 		pathname.startsWith("/backups")
 	);

@@ -55,17 +55,21 @@ export const OFFICIAL_REPOSITORY_PREFIX = "plugin-";
 export const COMMUNITY_REPOSITORY_PREFIX = "coworkinc-";
 
 /**
- * The plugins every build downloads (the list picks which are built), and the version used for a name listed without one (the first shape
- * of the file).  Change a version here with each plugin release
- * this Mailflare should ship.
+ * The starter set: what an installation with no plugin list builds, and the version used for a name listed without
+ * one (the first shape of the file). An installation with a list downloads only the plugins that list names (plus what
+ * `requiredDownloads` says its environment cannot do without). Change a version here with each plugin release this
+ * Mailflare should ship.
  */
 export const DEFAULT_PLUGINS = Object.fromEntries([
-	"app-booking", "app-calendar", "app-calls", "app-contacts", "app-drive", "app-email", "app-launcher", "calls-cloudflare", "calls-jitsi",
+	"app-booking", "app-calendar", "app-calls", "app-contacts", "app-drive", "app-email", "app-launcher", "calls-cloudflare", "calls-jitsi", "email-client",
 	"db-d1", "db-libsql", "db-mysql", "db-neon", "db-pglite", "db-planetscale", "db-postgres", "db-postgres-js",
 	"email-cloudflare", "email-imap", "email-notes", "email-resend", "email-ses", "email-smtp", "email-unified-inbox", "storage-r2",
 ].map((id) => [id, "1.0.0"]).concat([["email-tracking", "1.0.1"]]));
 
-/** Plugins that changed their id: a list written before still names the old one. Same as `RENAMED_PLUGINS` in src/lib/plugins/list-utils.ts. */
+/**
+ * Plugins that changed their id before plugins carried `mailflare.oldNames`: a list written then still names the old
+ * one. New renames are declared by the plugin itself (`oldNames`), never added here. Same as `RENAMED_PLUGINS` in src/lib/plugins/list-utils.ts.
+ */
 export const RENAMED_PLUGINS = { tracking: "email-tracking" };
 
 const PLUGIN_KEY = /^(?:([\w.-]+)\/)?([a-z0-9][a-z0-9-]*)$/;
@@ -117,15 +121,19 @@ export function parseListFile(text, organization = PLUGIN_ORGANIZATION) {
 }
 
 /**
- * Which plugins the build downloads: the default ones and every other listed plugin; a listed version wins over the
- * default one. A plugin that is your own checkout in `packages/` (`local`: ids to versions) is not downloaded, so the list
- * must name it at the checkout's version and without an owner: two copies of one plugin cannot be installed side by side.
+ * Which plugins the build downloads: the ones the list names (each at its listed version), the whole starter set, and
+ * `required` ids the environment cannot do without. The list decides what is BUILT, not what is downloaded: the
+ * catalog must keep knowing the starter plugins so that their tables stay known to backups and "Remove data" after
+ * they are taken out of the list. A plugin that is your own checkout in `packages/` (`local`: ids to versions) is
+ * not downloaded, so the list must name it at the checkout's version and without an owner: two copies of one plugin
+ * cannot be installed side by side.
  */
-export function pluginDownloads(entries, local, defaults = DEFAULT_PLUGINS, organization = PLUGIN_ORGANIZATION) {
+export function pluginDownloads(entries, local, defaults = DEFAULT_PLUGINS, organization = PLUGIN_ORGANIZATION, required = []) {
 	const downloads = {};
-	// Every default plugin is downloaded too, so one the list leaves out can still be installed; the list picks what is built.
 	const named = new Set(entries.map((entry) => entry.id));
-	const listed = [...entries, ...Object.entries(defaults).filter(([id]) => !named.has(id)).map(([id, version]) => listEntry(id, version, organization))];
+	const starter = Object.entries(defaults).filter(([id]) => !named.has(id)).map(([id, version]) => listEntry(id, version, organization));
+	const extra = required.filter((id) => !named.has(id) && !(id in defaults) && defaults[id]).map((id) => listEntry(id, defaults[id], organization));
+	const listed = [...entries, ...starter, ...extra];
 	for (const entry of listed) {
 		const checkout = local.get(entry.id);
 		if (checkout !== undefined) {
@@ -137,6 +145,44 @@ export function pluginDownloads(entries, local, defaults = DEFAULT_PLUGINS, orga
 		if (version) downloads[entry.id] = { repo: entry.repo ?? officialRepository(entry.id, organization), version };
 	}
 	return downloads;
+}
+
+/**
+ * Plugin ids the build environment needs besides the list, found without loading any code: `db-d1` unless a database
+ * is named by `DATABASE_URL` / `DATABASE_DRIVER`, and the storage `storageRequired` names. A connector for a named
+ * database is not guessed: `requiredPluginProblems` stops the build with its name when it is missing.
+ */
+export function requiredDownloads(env) {
+	const external = !!(env.DATABASE_URL?.trim() || env.DATABASE_DRIVER?.trim());
+	return [...(external ? [] : ["db-d1"]), ...[storageRequired(env)].filter(Boolean)];
+}
+
+/** What a build needs that its catalog lacks, as readable problems (empty when nothing is missing). `needed` are plugin ids. */
+export function requiredPluginProblems(catalog, needed, drivers = []) {
+	const have = new Set(catalog.map((plugin) => plugin.id));
+	return [
+		...needed.filter((id) => !have.has(id)).map((id) => `This build needs the plugin "${id}"; add it to "plugins" in mailflare.config.json`),
+		...drivers.filter((driver) => !catalog.some((plugin) => plugin.driver === driver)).map((driver) => `DATABASE_DRIVER "${driver}" needs a database connector plugin that provides it (for example db-postgres); add it to "plugins" in mailflare.config.json`),
+	];
+}
+
+/** Old name to current id, over a catalog (`oldNames` in each plugin's manifest). */
+export function oldNameMap(catalog) {
+	const map = new Map();
+	for (const plugin of catalog) for (const name of plugin.oldNames ?? []) {
+		if (catalog.some((other) => other.id === name)) throw new Error(`Plugin ${plugin.id} lists "${name}" as an old name, but "${name}" is a plugin of its own`);
+		if (map.has(name) && map.get(name) !== plugin.id) throw new Error(`Plugins ${map.get(name)} and ${plugin.id} both claim the old name "${name}"`);
+		map.set(name, plugin.id);
+	}
+	return map;
+}
+
+/** The catalog with every `requires` / `uses` that names an old id naming the current one, so a dependent plugin need not release at once. */
+export function renameDependencies(catalog) {
+	const renamed = oldNameMap(catalog);
+	if (!renamed.size) return catalog;
+	const rewrite = (value, what) => Object.fromEntries(Object.entries(dependencyMap(value, what)).map(([id, range]) => [renamed.get(id) ?? id, range]));
+	return catalog.map((plugin) => ({ ...plugin, requires: rewrite(plugin.requires, `${plugin.id} requires`), uses: rewrite(plugin.uses, `${plugin.id} uses`) }));
 }
 
 /** Downloads as `{ "<id>": { "repo": "owner/name", "version": "1.2.3" } }`, checked before anything is cloned. */
@@ -367,7 +413,7 @@ export function validateCatalog(catalog) {
 	for (const plugin of catalog) {
 		for (const needed of Object.keys(dependencyMap(plugin.requires, `${plugin.id} requires`))) {
 			const target = byId.get(needed);
-			if (!target) throw new Error(`Plugin ${plugin.id} requires ${needed}, which is not a known plugin`);
+			if (!target) throw new Error(`Plugin ${plugin.id} requires ${needed}, which is not a known plugin; add it to "plugins" in mailflare.config.json`);
 			if (plugin.kind === "app" && target.kind !== "app") throw new Error(`App ${plugin.id} requires the plugin ${needed}; an app may only require other apps`);
 		}
 	}
@@ -416,7 +462,7 @@ export function selectPlugins({ catalog, list, preset, coreVersion, required = [
 		const plugin = byId.get(id);
 		if (plugin.mailflare && !satisfies(coreVersion, plugin.mailflare)) throw new Error(`Plugin ${id} supports Mailflare ${plugin.mailflare}, not ${coreVersion}`);
 		for (const [needed, range] of Object.entries(dependencyMap(plugin.requires, `${id} requires`))) {
-			if (!selected.has(needed)) throw new Error(`Plugin ${id} requires ${needed}, which is not in this build`);
+			if (!selected.has(needed)) throw new Error(`Plugin ${id} requires ${needed}, which is not in this build; add it to "plugins" in mailflare.config.json`);
 			const have = byId.get(needed).version;
 			if (have && !satisfies(have, range)) throw new Error(`Plugin ${id} needs ${needed} ${range}; this build has ${have}`);
 		}

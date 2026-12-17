@@ -10,4 +10,6 @@ export type HeaderSearchProps = {
 	inputProps?: Record<string, string>;
 	// On phones, park the collapsed search icon at the right end of the header.
 	mobileEnd?: boolean;
+	/** Extra classes for the search field itself, e.g. to cap its width. */
+	formClassName?: string;
 };

@@ -18,7 +18,7 @@ for (const provider of ["resend", "ses"]) {
 	test(`${provider} webhooks answer 404 so the provider retries after a redeploy`, async () => {
 		const response = await registry.connectorRoute({}, provider, "inbound");
 		assert.equal(response.status, 404);
-		assert.match((await response.json()).error, /not in this build.*Admin → Plugins/);
+		assert.match((await response.json()).error, /not in this build.*Admin → System/);
 	});
 
 	test(`${provider} sending and setup fail with the missing-connector message`, () => {

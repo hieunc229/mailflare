@@ -6,7 +6,7 @@ const NAMES: Record<string, string> = { cloudflare: "Cloudflare Email", resend: 
 
 export class MissingConnectorError extends Error {
 	constructor(provider: ConnectorProvider) {
-		super(`The ${NAMES[provider] ?? provider} connector is not in this build. Install it on Admin → Plugins and redeploy.`);
+		super(`The ${NAMES[provider] ?? provider} connector is not in this build. Install it on Admin → System and redeploy.`);
 	}
 }
 

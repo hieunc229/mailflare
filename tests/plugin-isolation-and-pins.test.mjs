@@ -45,10 +45,12 @@ test("your own checkout is not downloaded and must be listed at its version", ()
 	assert.deepEqual(pluginDownloads(parseListFile('{"plugins":["app-x"]}').entries, local, {}), {}, "no version and no default: nothing to download");
 });
 
-test("default plugins are downloaded whether listed or not, and the conventional repository prefixes are not part of the id", () => {
+test("the starter set is downloaded whether listed or not (the list decides what is built); the conventional repository prefixes are not part of the id", () => {
 	assert.deepEqual(pluginDownloads([], new Map(), { "app-x": "1.0.0" }, "org"), { "app-x": { repo: "org/plugin-app-x", version: "1.0.0" } });
 	assert.deepEqual(pluginDownloads(parseListFile('{"plugins":["app-x"]}').entries, new Map(), { "app-x": "1.0.0" }, "org"), { "app-x": { repo: "org/plugin-app-x", version: "1.0.0" } });
-	assert.deepEqual(pluginDownloads(parseListFile('{"plugins":{"app-x":"2.0.0"}}', "org").entries, new Map(), { "app-x": "1.0.0", "app-y": "1.0.0" }, "org"), { "app-x": { repo: "org/plugin-app-x", version: "2.0.0" }, "app-y": { repo: "org/plugin-app-y", version: "1.0.0" } });
+	assert.deepEqual(pluginDownloads(parseListFile('{"plugins":{"app-x":"2.0.0"}}', "org").entries, new Map(), { "app-x": "1.0.0", "app-y": "1.0.0" }, "org"), { "app-x": { repo: "org/plugin-app-x", version: "2.0.0" }, "app-y": { repo: "org/plugin-app-y", version: "1.0.0" } }, "a starter plugin the list leaves out is still downloaded");
+	assert.deepEqual(pluginDownloads([], new Map(), { "app-x": "1.0.0", "app-y": "1.0.0" }, "org", ["app-y"]), { "app-x": { repo: "org/plugin-app-x", version: "1.0.0" }, "app-y": { repo: "org/plugin-app-y", version: "1.0.0" } }, "no list: the starter set");
+	assert.deepEqual(pluginDownloads(parseListFile('{"plugins":{"app-x":"2.0.0"}}', "org").entries, new Map(), { "app-x": "1.0.0", "db-d1": "1.0.0" }, "org", ["db-d1"]), { "app-x": { repo: "org/plugin-app-x", version: "2.0.0" }, "db-d1": { repo: "org/plugin-db-d1", version: "1.0.0" } }, "what the environment needs is added");
 	assert.equal(parseListFile('{"plugins":{"acme/coworkinc-video-y":"1.0.0"}}').entries[0].id, "video-y");
 });
 

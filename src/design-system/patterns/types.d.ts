@@ -129,7 +129,10 @@ export type ToolbarOverflowProps = {
 	className?: string;
 };
 
-export type TableProps = ComponentPropsWithoutRef<"table">;
+export type TableProps = ComponentPropsWithoutRef<"table"> & {
+	/** Keep the header row at the top of the scrolling page, below whatever sticks above it (set the CSS variable `--sticky-top` on a parent). The table then no longer scrolls sideways on its own. */
+	stickyHeader?: boolean;
+};
 
 export type TableActionProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "name"> & { label: string; name?: string };
 

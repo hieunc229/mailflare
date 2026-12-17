@@ -1,0 +1,66 @@
+name: Plugin list update
+
+# Started by the Admin → System screen. Changes mailflare.config.json (which plugins are built, at which version),
+# checks that each changed plugin's release downloads and matches its id and version, then commits and pushes once.
+# The push is what deploys.
+
+on:
+  workflow_dispatch:
+    inputs:
+      changes:
+        description: 'JSON {"set": {"<plugin>": "<version>"}, "remove": ["<plugin>"]}'
+        required: true
+        type: string
+      base:
+        description: Git object id of mailflare.config.json the admin saw, or "none" when there was no file.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-list-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check update token
+        env:
+          UPDATE_TOKEN: ${{ secrets.MAILFLARE_UPDATE_TOKEN }}
+        run: |
+          if [ -z "${UPDATE_TOKEN}" ]; then
+            echo "::error::Add MAILFLARE_UPDATE_TOKEN as a repository Actions secret."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.MAILFLARE_UPDATE_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Change the plugin list
+        env:
+          CHANGES: ${{ inputs.changes }}
+          BASE: ${{ inputs.base }}
+        run: node scripts/apply-plugin-changes.mjs
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "mailflare-update"
+          git config user.email "mailflare-update@users.noreply.github.com"
+          git add mailflare.config.json
+          if git diff --cached --quiet; then
+            echo "The plugin list is already as requested."
+            exit 0
+          fi
+          git commit -m "Update the Mailflare plugin list"
+          # No force: a push someone else made in the meantime fails this run instead of being overwritten.
+          git push origin "HEAD:${GITHUB_REF_NAME}"

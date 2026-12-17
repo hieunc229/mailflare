@@ -24,7 +24,7 @@ export function pluginTools(context: AgentToolContext): ToolSet {
 				const plugin = (await getPluginOverview(context.env)).plugins.find((candidate) => candidate.id === id);
 				if (!plugin) return { error: "Unknown plugin. Use an id from list_plugins." };
 				if (action === "remove" && plugin.removalBlockedBy) return { error: plugin.removalBlockedBy };
-				return { status: "needs_confirmation", action, plugin: { id, name: plugin.name, capabilities: plugin.capabilities, requires: plugin.requires }, reviewUrl: "/plugins" };
+				return { status: "needs_confirmation", action, plugin: { id, name: plugin.name, capabilities: plugin.capabilities, requires: plugin.requires }, reviewUrl: "/updates" };
 			},
 		},
 	};

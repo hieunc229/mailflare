@@ -2,7 +2,8 @@ import { getDb } from "@/db";
 import { pluginStates } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
 import { plugins } from "@/plugins/generated";
-import { RENAMED_PLUGINS } from "./list-utils";
+import { catalog } from "./catalog";
+import { renameMap } from "./list-utils";
 import type { PluginState } from "./types";
 
 const CACHE_MS = 15_000;
@@ -41,8 +42,8 @@ export async function getPluginStates(env: CloudflareEnv): Promise<Map<string, P
 	try {
 		const rows = await getDb(env).select().from(pluginStates);
 		states = new Map(rows.map((row) => [row.pluginId, { enabled: row.enabled, installedVersion: row.installedVersion, choice: row.choice }]));
-		// A choice saved under a plugin's old id still counts until one is saved under the new id.
-		for (const [old, id] of Object.entries(RENAMED_PLUGINS)) {
+		// A state saved under a plugin's old id still counts until the move to the new id has happened (see rename.ts).
+		for (const [old, id] of Object.entries(renameMap(catalog.available))) {
 			const saved = states.get(old);
 			if (saved && !states.has(id)) states.set(id, saved);
 		}

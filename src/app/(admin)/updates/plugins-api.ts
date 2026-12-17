@@ -1,6 +1,7 @@
 import { requestError } from "@/lib/http/client-error";
 import type { PluginAction } from "@/lib/plugins/admin";
-import type { PluginOverview } from "./types";
+import type { ChangePlan } from "@/lib/plugins/changes-utils";
+import type { PluginOverview, PluginSaveStatus } from "@/lib/plugins/list-types";
 
 async function parse(response: Response): Promise<PluginOverview> {
 	if (!response.ok) throw requestError((await response.json().catch(() => ({}))) as { error?: unknown }, `HTTP ${response.status}`);
@@ -43,4 +44,34 @@ export async function downloadPluginData(id: string): Promise<void> {
 	link.click();
 	link.remove();
 	URL.revokeObjectURL(url);
+}
+
+export type ListChangeInput = { action: "install" | "update" | "remove"; ids: string[]; keepData?: Record<string, boolean> };
+
+/** What a change would do, judged as a whole. Nothing is saved. */
+export async function planListChange(input: ListChangeInput): Promise<{ plan: ChangePlan; canSave: boolean }> {
+	const response = await fetch("/api/admin/plugins/changes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...input, save: false }) });
+	if (!response.ok) throw requestError((await response.json().catch(() => ({}))) as { error?: unknown }, `HTTP ${response.status}`);
+	return (await response.json()) as { plan: ChangePlan; canSave: boolean };
+}
+
+/** Saves the change: one run of the plugin update workflow and one deploy, however many plugins. */
+export async function saveListChange(input: ListChangeInput): Promise<PluginSaveStatus> {
+	const response = await fetch("/api/admin/plugins/changes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...input, save: true }) });
+	if (!response.ok) throw requestError((await response.json().catch(() => ({}))) as { error?: unknown }, `HTTP ${response.status}`);
+	return ((await response.json()) as { save: PluginSaveStatus }).save;
+}
+
+/** Where the last save stands; null once its build is live. */
+export async function fetchSave(): Promise<PluginSaveStatus | null> {
+	const response = await fetch("/api/admin/plugins/changes", { cache: "no-store" });
+	if (!response.ok) throw requestError((await response.json().catch(() => ({}))) as { error?: unknown }, `HTTP ${response.status}`);
+	return ((await response.json()) as { save: PluginSaveStatus | null }).save;
+}
+
+/** Puts the list back as it was before the last change (offered when its deploy has not come after 15 minutes). */
+export async function undoSave(): Promise<PluginSaveStatus> {
+	const response = await fetch("/api/admin/plugins/changes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ undo: true }) });
+	if (!response.ok) throw requestError((await response.json().catch(() => ({}))) as { error?: unknown }, `HTTP ${response.status}`);
+	return ((await response.json()) as { save: PluginSaveStatus }).save;
 }

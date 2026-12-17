@@ -52,6 +52,8 @@ export type CatalogPlugin = {
 	files?: { table: string; column: string }[];
 	/** Plugin SDK range this plugin works with. */
 	sdk?: string;
+	/** Every id this plugin had before (`mailflare.oldNames`). */
+	oldNames?: string[];
 	/** Where the plugin's releases are published (`owner/repository`). */
 	repository?: string;
 	/** The plugin imports nothing from core or another app (enforced by the resolver). */
@@ -84,9 +86,28 @@ export type PluginSyncStatus = {
 	checkedAt: string | null;
 };
 
+/** Where the last change to the plugin list stands (Admin → System). */
+export type PluginSaveStatus = {
+	/** `running`: the GitHub Action is working. `deploying`: it pushed, the new build is not live yet. `failed`: it did not push. `manual`: nothing can push from here, `listFile` is the file to copy. */
+	state: "running" | "deploying" | "failed" | "manual" | "done";
+	at: string;
+	summary: string[];
+	runUrl: string | null;
+	detail: string | null;
+	listFile: string | null;
+	setIds: string[];
+	removeIds: string[];
+	/** When "Undo this change" becomes available (a deploy that has not come by then may be broken), else null. */
+	undoAvailableAt: string | null;
+	/** Data the admin asked to delete that was kept. Only with `state: "done"` or after a partial clean-up. */
+	keptData: string[];
+};
+
 export type PluginOverview = {
 	buildId: string;
 	sync: PluginSyncStatus;
+	/** The last save, while its build is not live; null otherwise. */
+	save: PluginSaveStatus | null;
 	plugins: (CatalogPlugin & {
 		inBuild: boolean;
 		/** Settings this plugin still lacks; empty when nothing is known to be missing. */

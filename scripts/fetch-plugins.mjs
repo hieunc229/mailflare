@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Downloads the default plugins and those `mailflare.config.json` lists, each at its exact version, into
+ * Downloads the plugins `mailflare.config.json` names (the starter set when it names none), each at its exact version, into
  * `packages/plugin-<id>` (gitignored). `<id>` comes from the main organization's `plugin-<id>`, `owner/name` from that
  * GitHub account. Run before the resolver. A folder there with `.git` (your own checkout) is used as it is.
  */
@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchPinnedPlugins, linkPlugins } from "./fetch-plugins-utils.mjs";
-import { parseListFile, pluginDownloads } from "./resolve-plugins-utils.mjs";
+import { DEFAULT_PLUGINS, parseListFile, pluginDownloads, requiredDownloads } from "./resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const listPath = join(root, "mailflare.config.json");
@@ -32,7 +32,7 @@ for (const directory of existsSync(packagesDir) ? readdirSync(packagesDir) : [])
 }
 let pins;
 try {
-	pins = pluginDownloads(entries, local);
+	pins = pluginDownloads(entries, local, DEFAULT_PLUGINS, undefined, requiredDownloads(process.env));
 } catch (error) {
 	console.error(error.message);
 	process.exit(1);

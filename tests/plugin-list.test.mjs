@@ -22,7 +22,7 @@ await build({
 	logLevel: "silent",
 });
 const load = (name) => import(pathToFileURL(join(outDir, `${name}.mjs`)).href);
-const { wantedPlugins, removalBlocker, nextListFile, serializeListFile } = await load("list");
+const { usedConnectors, removalBlocker, addMissingPlugins, serializeListFile, renameMap } = await load("list");
 const { repositoryTarget, readListFile, writeListFile } = await load("github");
 
 const catalog = [
@@ -112,11 +112,10 @@ const available = [
 ];
 const used = (...ids) => new Map(ids.map((id) => [id, { used: true, reason: `${id} in use` }]));
 
-test("wanted plugins: usage, choices and requirements", () => {
-	assert.deepEqual(wantedPlugins(available, used("ses"), new Map()), ["aws", "ses"]);
-	assert.deepEqual(wantedPlugins(available, used("tracking"), new Map([["tracking", "remove"]])), []);
-	assert.deepEqual(wantedPlugins(available, used("ses"), new Map([["ses", "remove"]])), ["aws", "ses"], "a connector in use is kept");
-	assert.deepEqual(wantedPlugins(available, new Map(), new Map([["ses", "install"]])), ["aws", "ses"]);
+test("the job may add only connectors in use and what they require", () => {
+	assert.deepEqual(usedConnectors(available, used("ses")), ["aws", "ses"]);
+	assert.deepEqual(usedConnectors(available, used("tracking")), [], "a feature in use is not added");
+	assert.deepEqual(usedConnectors(available, new Map()), []);
 });
 
 test("removal blockers", () => {
@@ -126,17 +125,24 @@ test("removal blockers", () => {
 	assert.match(removalBlocker("nope", available, new Map(), []), /not in the catalog/);
 });
 
-test("the next list holds the wanted plugins, each keeping its name and version", () => {
+test("the job only adds what is in use and missing: every saved entry stays as it is", () => {
 	const catalog = [
 		{ id: "aws", version: "1.0.0" },
 		{ id: "ses", version: "1.1.0", repository: "org/ses" },
 		{ id: "video-y", version: "2.0.0", repository: "acme/video-y" },
 	];
-	const next = nextListFile({ old: "1.0.0", aws: "0.9.0" }, ["ses", "aws", "video-y"], catalog, "org");
-	assert.deepEqual(next, { plugins: { aws: "0.9.0", ses: "1.1.0", "acme/video-y": "2.0.0" } });
-	assert.deepEqual(parseListFile(serializeListFile(next), "org").plugins, ["aws", "ses", "video-y"]);
-	assert.deepEqual(nextListFile(null, ["aws"], catalog, "org"), { plugins: { aws: "1.0.0" } });
-	assert.deepEqual(nextListFile({ aws: null }, ["aws"], catalog, "org"), { plugins: { aws: "1.0.0" } }, "the first shape gets the build's versions");
+	const next = addMissingPlugins({ old: "1.0.0", aws: "0.9.0" }, ["ses", "aws", "video-y"], catalog, "org");
+	assert.deepEqual(next, { plugins: { aws: "0.9.0", old: "1.0.0", ses: "1.1.0", "acme/video-y": "2.0.0" } }, "an entry the build does not know is not dropped");
+	assert.deepEqual(parseListFile(serializeListFile(next), "org").plugins, ["aws", "old", "ses", "video-y"]);
+	assert.equal(addMissingPlugins({ aws: "0.9.0", ses: "1.0.0" }, ["aws", "ses"], catalog, "org"), null, "nothing missing: the file is not touched, and versions stay");
+	assert.equal(addMissingPlugins({ aws: "0.9.0" }, [], catalog, "org"), null, "a plugin that is not in use is never removed");
+	assert.deepEqual(addMissingPlugins({ aws: null }, ["aws"], catalog, "org"), { plugins: { aws: "1.0.0" } }, "the first shape gets the build's versions");
+	assert.deepEqual(addMissingPlugins(null, ["aws"], catalog, "org", ["ses"]), { plugins: { aws: "1.0.0", ses: "1.1.0" } }, "no list: the plugins of this build are written down");
+	assert.equal(addMissingPlugins({ aws: "1.0.0" }, ["nope"], catalog, "org"), null, "only plugins the build has");
+});
+
+test("old names come from each plugin and from the built-in tracking rename", () => {
+	assert.deepEqual(renameMap([{ id: "email-tracking" }, { id: "app-notes", oldNames: ["notes", "app-memo"] }]), { tracking: "email-tracking", notes: "app-notes", "app-memo": "app-notes" });
 });
 
 test("the list is never committed to the source repository or without a token", () => {
@@ -255,11 +261,9 @@ const appCatalog = [
 	{ id: "send", name: "Send", kind: "provider", legacy: true, requires: ["app-email"] },
 ];
 
-test("the usage check never drops an app, new apps arrive only when installed", () => {
-	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map()), ["app-email", "app-drive", "app-booking"], "unused legacy apps stay, providers wait for use");
-	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map([["app-drive", "remove"]])), ["app-email", "app-booking"]);
-	assert.deepEqual(wantedPlugins(appCatalog, new Map(), new Map([["app-calls", "install"]])), ["app-email", "app-drive", "app-calls", "app-booking"]);
-	assert.ok(wantedPlugins(appCatalog, new Map(), new Map([["app-email", "remove"]])).includes("app-email"), "a required app cannot be chosen away");
+test("the job never adds an app, even one in use or a legacy one", () => {
+	assert.deepEqual(usedConnectors(appCatalog, used("app-drive", "app-email")), []);
+	assert.deepEqual(usedConnectors(appCatalog, used("send")), ["app-email", "send"], "a connector brings what it requires");
 });
 
 test("app removal rules", () => {

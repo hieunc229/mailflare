@@ -19,7 +19,7 @@ export const STATUS_VARIANT = { ok: "success", warning: "warning", missing: "def
 
 export const KIND_ORDER = ["app", "feature", "provider", "database"] as const;
 
-export type ReleaseResult = { pinned: { repo: string; version: string }; state: "committed" | "manual"; listFile: string; detail: string | null };
+export type ReleaseResult = { pinned: { repo: string; version: string }; state: "started" | "manual"; listFile: string | null; detail: string | null };
 
 /** Chooses a release with the option the admin picked; a refused change throws with the reason. */
 export async function chooseRelease(input: { id: string; version: string; decision: string }): Promise<ReleaseResult> {

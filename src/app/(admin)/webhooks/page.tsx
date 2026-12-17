@@ -123,7 +123,7 @@ export default function WebhooksPage() {
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-end justify-between gap-4">
 				<div>
-					<h1 className="text-2xl font-semibold">{t("webhooks.title")}</h1>
+					<h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("webhooks.title")}</h1>
 					<p className="mt-1 text-sm text-neutral-500">
 						{t("webhooks.description")}
 					</p>

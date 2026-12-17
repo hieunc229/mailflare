@@ -8,26 +8,28 @@ import { applyPluginMigrations } from "./migrations";
 import { getMissingSettings } from "./missing";
 import { configErrorOf, getPluginStates, isEnabledIn, savePluginState } from "./state";
 import type { PluginOverview, PluginUsage } from "./list-types";
-import { removalBlocker, wantedPlugins } from "./list-utils";
-import { addressProblems, takenAddresses } from "./releases-utils";
-import { createRateLimiter } from "./routes-utils";
-import { catalog, getSyncStatus, pluginChoices } from "./sync";
+import { removalBlocker } from "./list-utils";
+import { catalog } from "./catalog";
+import { getSyncStatus } from "./sync";
 import { detectUsage } from "./usage";
 
 /** Every plugin this release knows, with what this build, the installation and the admin say about it. */
 export async function getPluginOverview(env: CloudflareEnv): Promise<PluginOverview> {
 	const states = await getPluginStates(env);
 	const usage = await detectUsage(env, catalog.available);
-	const wanted = wantedPlugins(catalog.available, usage, await pluginChoices(env));
+	// The save in flight (or failed): the live build does not have it yet.
+	const { readSaveRecord, saveStatus } = await import("./changes");
+	const save = saveStatus(await readSaveRecord(env));
+	const wanted = catalog.included;
 	const built = new Map(buildPlugins().map((plugin) => [plugin.id, plugin]));
 	const cleanup = new Map(await Promise.all(catalog.available.filter((plugin) => plugin.tables?.length).map(async (plugin): Promise<[string, string | null]> => [plugin.id, await dataCleanupBlocker(env, plugin)])));
 	const missing = await getMissingSettings(env);
 	return {
 		buildId: catalog.buildId,
 		sync: await getSyncStatus(env),
+		save,
 		plugins: catalog.available.map((plugin) => {
-			const state = states.get(plugin.id);
-			const choice = state?.choice ?? null;
+			const choice: "install" | "remove" | null = save && save.state !== "failed" ? (save.setIds.includes(plugin.id) ? "install" : save.removeIds.includes(plugin.id) ? "remove" : null) : null;
 			const inBuild = built.has(plugin.id);
 			return {
 				...plugin,
@@ -37,8 +39,7 @@ export async function getPluginOverview(env: CloudflareEnv): Promise<PluginOverv
 				used: usage.get(plugin.id)?.used ?? false,
 				usedBecause: usage.get(plugin.id)?.reason ?? null,
 				choice,
-				// An unused plugin that is merely still in the build is not a problem to report.
-				needsRedeploy: inBuild ? choice === "remove" && !wanted.includes(plugin.id) : wanted.includes(plugin.id),
+				needsRedeploy: choice !== null,
 				removalBlockedBy: removalBlocker(plugin.id, catalog.available, usage, wanted),
 				// An app that owns tables can drop them ("Remove data") or leave them when it is removed.
 				ownsData: !!plugin.tables?.length,
@@ -103,42 +104,6 @@ export async function setPluginEnabled(env: CloudflareEnv, actor: { userId: stri
 	await auditPluginChange(env, actor.userId, enabled ? "enable" : "disable", { pluginId: id, surface: actor.surface });
 }
 
-// Repeating install and remove of one plugin would only churn builds.
-const allowChoice = createRateLimiter();
-const CHOICES_PER_MINUTE = 4;
-
-/**
- * Records that an admin wants a plugin in or out of the build. The five-minute job commits the resulting list,
- * so several changes make one rebuild. Removing keeps the plugin's data.
- */
-export async function setPluginChoice(env: CloudflareEnv, actor: { userId: string; surface: string; keyId?: string }, id: string, choice: "install" | "remove", options: { keepData?: boolean } = {}): Promise<void> {
-	const plugin = catalog.available.find((candidate) => candidate.id === id);
-	if (!plugin) throw new PluginChangeError("Only plugins from the Mailflare catalog can be installed", 404);
-	if (choice === "remove") {
-		// An app with data is removed only after "Remove data", or when the admin says to keep the data for a reinstall.
-		const usage = options.keepData && plugin.kind === "app" ? withoutUsage(await detectUsage(env, catalog.available), id) : await detectUsage(env, catalog.available);
-		const blocker = removalBlocker(id, catalog.available, usage, wantedPlugins(catalog.available, usage, await pluginChoices(env)));
-		if (blocker) throw new PluginChangeError(blocker, 409);
-	}
-	// First in, first served: an app whose address is already used is not added, because the next build would stop.
-	if (choice === "install" && !buildPlugins().some((candidate) => candidate.id === id)) {
-		const clash = addressProblems(plugin, takenAddresses(catalog))[0];
-		if (clash) throw new PluginChangeError(clash, 409);
-	}
-	if (!allowChoice(`${actor.keyId ?? actor.userId}:${id}`, CHOICES_PER_MINUTE)) throw new PluginChangeError("This plugin was changed too often; wait a minute", 429);
-	if (choice === "remove") await runLifecycleHook(env, id, "plugin:uninstall");
-	await savePluginState(env, id, { choice, choiceBy: actor.userId, choiceSurface: actor.surface, choiceAt: new Date(), ...(choice === "remove" ? { installedVersion: null } : {}) });
-	await auditPluginChange(env, actor.userId, choice, { pluginId: id, surface: actor.surface, ...(choice === "remove" && plugin.tables?.length ? { data: options.keepData ? "kept" : "none" } : {}), ...(actor.keyId ? { keyId: actor.keyId } : {}) });
-	// Installing something that is already in the build and on brings its tables back.
-	if (choice === "install" && buildPlugins().some((candidate) => candidate.id === id)) {
-		try {
-			await applyPluginMigrations(env.DB, migrationDialect(env.DB), { only: id });
-		} catch (error) {
-			throw new PluginChangeError(error instanceof Error ? error.message : "The database update for this plugin failed", 409);
-		}
-	}
-}
-
 /** The usage map with one plugin counted as unused (its data is being kept on purpose). */
 function withoutUsage(usage: Map<string, PluginUsage>, id: string): Map<string, PluginUsage> {
 	return new Map(usage).set(id, { used: false, reason: null });
@@ -146,9 +111,15 @@ function withoutUsage(usage: Map<string, PluginUsage>, id: string): Map<string, 
 
 export type PluginAction = "install" | "remove" | "enable" | "disable";
 
-/** The one entry point of every surface that changes plugins. */
+/**
+ * The one entry point of every surface that changes plugins. On and off apply at once. Install and remove are one
+ * save through the plugin update workflow (`savePluginChanges`), the same path the System screen takes.
+ */
 export async function changePlugin(env: CloudflareEnv, actor: { userId: string; surface: string; keyId?: string }, id: string, action: PluginAction, options: { keepData?: boolean } = {}): Promise<PluginOverview> {
 	if (action === "enable" || action === "disable") await setPluginEnabled(env, actor, id, action === "enable");
-	else await setPluginChoice(env, actor, id, action, options);
+	else {
+		const { savePluginChanges } = await import("./changes");
+		await savePluginChanges(env, actor, { action, ids: [id], keepData: { [id]: options.keepData !== false } });
+	}
 	return getPluginOverview(env);
 }

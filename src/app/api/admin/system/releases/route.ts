@@ -5,6 +5,7 @@ import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getEnv } from "@/lib/cloudflare";
 import { auditPluginChange } from "@/lib/plugins/admin";
 import { changeReleasePin, loadOlderReleases, ReleaseError } from "@/lib/plugins/releases";
+import { PluginChangeError } from "@/lib/plugins/admin";
 
 const body = z.object({
 	id: z.string().min(1).max(60),
@@ -23,11 +24,12 @@ export async function POST(request: Request) {
 	const parsed = body.safeParse(await request.json().catch(() => null));
 	if (!parsed.success) return Response.json({ error: "id and version are required" }, { status: 400 });
 	try {
-		const change = await changeReleasePin(env, parsed.data.id, parsed.data.version, parsed.data.decision);
+		const change = await changeReleasePin(env, { userId: auth.user.id, surface: "admin" }, parsed.data.id, parsed.data.version, parsed.data.decision);
 		await auditPluginChange(env, auth.user.id, "release", { pluginId: parsed.data.id, version: parsed.data.version, decision: parsed.data.decision, state: change.state, surface: "admin" }).catch(() => undefined);
 		return Response.json(change);
 	} catch (error) {
 		if (error instanceof ReleaseError) return Response.json({ error: error.message, assessment: error.assessment ?? null }, { status: error.status });
+		if (error instanceof PluginChangeError) return Response.json({ error: error.message }, { status: error.status });
 		return Response.json({ error: error instanceof Error ? error.message : "Could not change the version" }, { status: 502 });
 	}
 }

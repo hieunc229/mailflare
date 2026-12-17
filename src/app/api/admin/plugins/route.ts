@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 	const parsed = pluginChangeSchema.safeParse(await request.json().catch(() => null));
 	if (!parsed.success) return Response.json({ error: "id and action are required" }, { status: 400 });
 	try {
-		return Response.json(await changePlugin(access.env, { userId: access.user.id, surface: "admin" }, parsed.data.id, parsed.data.action));
+		return Response.json(await changePlugin(access.env, { userId: access.user.id, surface: "admin" }, parsed.data.id, parsed.data.action, { keepData: parsed.data.keepData }));
 	} catch (error) {
 		return pluginChangeFailure(error);
 	}

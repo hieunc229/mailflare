@@ -77,6 +77,8 @@ The button runs `.github/workflows/deploy-update.yml` in your repository. It com
 
 3. Check that `.github/workflows/deploy-update.yml` exists on the branch. If it is missing or older, copy the [current workflow](https://github.com/coworkinc/mailflare/blob/main/.github/workflows/deploy-update.yml) once by hand. A workflow cannot install itself.
 
+4. Installing, updating and removing plugins (Admin → System) uses a second workflow, `.github/workflows/plugin-update.yml`, with the same token and variables. It arrives with a Mailflare update, so an installation made before it exists must **update Mailflare once**; until then the screen says so. The workflow needs the same `MAILFLARE_UPDATE_TOKEN` secret (Contents: read and write on this repository).
+
 ### Database migrations
 
 Deploying and migrating are separate steps.

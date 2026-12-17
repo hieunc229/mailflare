@@ -51,7 +51,7 @@ test("an app cannot take an address Mailflare serves itself", () => {
 	for (const href of ["/login", "/settings/profile", "/admin", "/api", "/mcp", "/", "/icon-96.png", "/manifest.webmanifest", "/welcome"]) {
 		assert.throws(() => validateAppPaths([app({ href })], core), /already serves/, href);
 	}
-	assert.throws(() => validateAppPaths([app({ pages: ["/system/extra"] })], core), /already serves/);
+	assert.throws(() => validateAppPaths([app({ pages: ["/updates/extra"] })], core), /already serves/);
 	assert.throws(() => validateAppPaths([app({ routes: ["domains"] })], core), /already serves/);
 	assert.throws(() => validateAppPaths([app({ routes: ["plugins/x"] })], core), /already serves/);
 });

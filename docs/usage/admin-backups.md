@@ -45,7 +45,7 @@ In the preview, set **What to restore** to one app. Only that app's data is repl
 
 ### Keep an app's data before removing it
 
-In **Admin → Plugins**, removing an app that has data asks what to do: download its data then remove it, remove it and keep the data, remove the data too, or cancel. Installing an app over data it left asks: use the existing data, download it and start empty, or cancel. The download is a backup file of that app alone; restore it with **Restore from backup**.
+In **Admin → System**, removing an app that has data asks what to do: download its data then remove it, remove it and keep the data, remove the data too, or cancel. Installing an app over data it left asks: use the existing data, download it and start empty, or cancel. The download is a backup file of that app alone; restore it with **Restore from backup**.
 
 ### Restore from the API or MCP
 

@@ -5,5 +5,7 @@ export type SwitchProps = Omit<
 	"onChange" | "role"
 > & {
 	checked: boolean;
+	/** `sm` is a compact switch for cards and dense rows. */
+	size?: "sm" | "md";
 	onCheckedChange: (checked: boolean) => void;
 };

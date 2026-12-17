@@ -84,7 +84,7 @@ export default function ApiKeysPage() {
 	return (
 		<div className="space-y-6">
 			<div className="flex items-center justify-between gap-4">
-				<h1 className="text-2xl md:text-3xl font-medium">{t("admin.section.apiKeysTitle")}</h1>
+				<h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("admin.section.apiKeysTitle")}</h1>
 				<Dialog open={createOpen} onOpenChange={(open) => { if (create.isPending) return; setCreateOpen(open); if (!open) { setNewKey(null); setCopied(false); } }}>
 					<DialogTrigger asChild>
 						<Button className={mobilePrimaryActionClass}>

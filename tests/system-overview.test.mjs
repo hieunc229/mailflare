@@ -90,7 +90,7 @@ test("upstream reading uses GitHub releases, not the branch, and sends nothing a
 		{ id: "app-email", version: "1.1.0", mailflare: "^0.6.0", requires: { "app-x": "*" } },
 		{ id: "fancy", version: "2.1.0", mailflare: ">=0.5.0", requires: {} },
 	]);
-	const list = "https://raw.githubusercontent.com/coworkinc/plugins/main/plugins.json";
+	const list = "https://raw.githubusercontent.com/coworkinc/extensions/main/extensions.json";
 	assert.ok(urls.every(([url]) => url === list || !url.includes("/main/")), "only the plugin list is read from a branch");
 	assert.ok(urls.every(([url, init]) => /^https:\/\/(api\.github\.com|raw\.githubusercontent\.com)\//.test(url) && !init.body && !JSON.stringify(init.headers).includes("uthorization")));
 });

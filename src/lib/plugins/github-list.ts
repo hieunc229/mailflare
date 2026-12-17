@@ -51,3 +51,54 @@ export async function writeListFile(target: RepositoryTarget, text: string, sha:
 	});
 	if (!response.ok) throw await failure(response);
 }
+
+/** The workflow that changes the plugin list (`.github/workflows/plugin-update.yml`), which arrives with a Mailflare update. */
+export const PLUGIN_UPDATE_WORKFLOW = "plugin-update.yml";
+
+export class WorkflowMissingError extends Error {
+	constructor() {
+		super("This installation's repository does not have the plugin update workflow yet. Update Mailflare first (Admin overview → Update), then try again.");
+	}
+}
+
+export type WorkflowRun = { id: number; url: string; status: string; conclusion: string | null; createdAt: string };
+
+const toRun = (run: { id: number; html_url: string; status: string; conclusion: string | null; created_at: string }): WorkflowRun => ({ id: run.id, url: run.html_url, status: run.status, conclusion: run.conclusion, createdAt: run.created_at });
+
+/** Starts the plugin update workflow. The inputs travel as workflow inputs, which the workflow only reads through `env`. */
+export async function dispatchPluginUpdate(target: RepositoryTarget, inputs: { changes: string; base: string }, fetcher: typeof fetch = fetch): Promise<WorkflowRun | null> {
+	let ref = target.ref;
+	if (!ref) {
+		const repository = await request(target, fetcher, "");
+		if (!repository.ok) throw await failure(repository);
+		ref = ((await repository.json()) as { default_branch: string }).default_branch;
+	}
+	const response = await request(target, fetcher, `/actions/workflows/${PLUGIN_UPDATE_WORKFLOW}/dispatches`, { method: "POST", body: JSON.stringify({ ref, inputs }) });
+	if (response.status === 404) throw new WorkflowMissingError();
+	if (response.status === 422) {
+		const body = (await response.json().catch(() => null)) as { message?: string } | null;
+		// The file exists but does not know the inputs, or has no `workflow_dispatch`: it is an older copy.
+		if (/inputs|workflow_dispatch/i.test(body?.message ?? "")) throw new WorkflowMissingError();
+		throw new Error(`GitHub answered 422${body?.message ? `: ${body.message}` : ""}`);
+	}
+	if (!response.ok) throw await failure(response);
+	const body = (await response.json().catch(() => null)) as { workflow_run_id?: number; html_url?: string } | null;
+	return body?.workflow_run_id ? { id: body.workflow_run_id, url: body.html_url ?? "", status: "queued", conclusion: null, createdAt: new Date().toISOString() } : null;
+}
+
+/** The run with this id, or null when GitHub does not know it. */
+export async function readWorkflowRun(target: RepositoryTarget, id: number, fetcher: typeof fetch = fetch): Promise<WorkflowRun | null> {
+	const response = await request(target, fetcher, `/actions/runs/${id}`);
+	if (response.status === 404) return null;
+	if (!response.ok) throw await failure(response);
+	return toRun(await response.json());
+}
+
+/** The newest plugin update run started at or after `since` (the dispatch gives no run id on every plan). */
+export async function findWorkflowRun(target: RepositoryTarget, since: Date, fetcher: typeof fetch = fetch): Promise<WorkflowRun | null> {
+	const response = await request(target, fetcher, `/actions/workflows/${PLUGIN_UPDATE_WORKFLOW}/runs?event=workflow_dispatch&per_page=5`);
+	if (!response.ok) throw await failure(response);
+	const runs = ((await response.json()) as { workflow_runs?: Parameters<typeof toRun>[0][] }).workflow_runs ?? [];
+	// A few seconds of slack: the clocks of GitHub and this server differ a little.
+	return runs.map(toRun).find((run) => Date.parse(run.createdAt) >= since.getTime() - 15_000) ?? null;
+}

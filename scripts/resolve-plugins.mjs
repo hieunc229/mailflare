@@ -11,7 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, transform } from "esbuild";
-import { buildDatabaseDriver, dependencyMap, importViolation, orderByDependencies, parseListFile, patchesGlobals, PLUGIN_ORGANIZATION, scanCorePaths, schemaTableNames, selectPlugins, storageRequired, validateAppPaths, validateListVersions, validateOwnedTables, validateSdkRanges } from "./resolve-plugins-utils.mjs";
+import { buildDatabaseDriver, dependencyMap, importViolation, orderByDependencies, parseListFile, patchesGlobals, PLUGIN_ORGANIZATION, renameDependencies, requiredPluginProblems, scanCorePaths, schemaTableNames, selectPlugins, storageRequired, validateAppPaths, validateListVersions, validateOwnedTables, validateSdkRanges } from "./resolve-plugins-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const packagesDir = join(root, "packages");
@@ -102,6 +102,9 @@ async function requiredPlugins(catalog) {
 	const viaD1 = !driver || LOCAL_DRIVERS.includes(driver);
 	// Exactly one storage: the R2 binding of a Worker build unless B2 or S3 is named at build time.
 	const storage = storageRequired(process.env);
+	// Only the plugins the list names are downloaded, so a missing connector is a clear error, not a build that fails later.
+	const problems = requiredPluginProblems(catalog, [...(viaD1 ? ["db-d1"] : []), ...(storage ? [storage] : [])], driver && !viaD1 ? [driver] : []);
+	if (problems.length) throw new Error(problems.join("\n"));
 	return catalog.filter((plugin) => (driver && plugin.driver === driver) || (viaD1 && plugin.id === "db-d1") || (storage && plugin.id === storage)).map((plugin) => plugin.id);
 }
 
@@ -146,7 +149,8 @@ function pluginFunctions(files) {
 const identifier = (id) => id.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()).replace(/^\w/, (letter) => `plugin${letter.toUpperCase()}`);
 
 async function main() {
-	const catalog = readCatalog();
+	// A plugin that needs another by an old id keeps working: the dependency is read as the current id.
+	const catalog = renameDependencies(readCatalog());
 	validateOwnedTables(catalog, schemaTableNames(readFileSync(join(root, "src", "db", "schema", "index.ts"), "utf8")));
 	const migrationFiles = new Map(catalog.map((plugin) => [plugin.id, readMigrationFiles(plugin)]));
 	for (const plugin of catalog) checkMigrationFiles(plugin, migrationFiles.get(plugin.id));
@@ -237,7 +241,7 @@ export const builtApps: BuiltApp[] = ${JSON.stringify(apps.map((plugin) => ({ id
 	// Migrations of the plugins in this build, each after the plugins it needs; the host applies them after core.
 	const migrationPlugins = orderByDependencies(selected).filter((plugin) => plugin.tables?.length).map((plugin) => ({ id: plugin.id, tables: plugin.tables, migrations: migrationFiles.get(plugin.id) }));
 	writeFileSync(join(output, "generated-migrations.json"), `${JSON.stringify({ plugins: migrationPlugins }, null, "\t")}\n`);
-	const available = catalog.map(({ directory, mailConnector, provider, sends, id, tables, files, isolated, sdk, repository, cleanupBlocked, dataRemoval, name, description, version, kind, legacy, required, requires, uses, mailflare, capabilities, driver, app }) => {
+	const available = catalog.map(({ directory, mailConnector, provider, sends, id, tables, files, isolated, sdk, repository, cleanupBlocked, dataRemoval, name, description, version, kind, legacy, required, requires, uses, mailflare, capabilities, driver, app, oldNames }) => {
 		const requiresMap = dependencyMap(requires, `${id} requires`);
 		const usesMap = dependencyMap(uses, `${id} uses`);
 		return {
@@ -250,6 +254,7 @@ export const builtApps: BuiltApp[] = ${JSON.stringify(apps.map((plugin) => ({ id
 			...(files?.length ? { files } : {}),
 			...(isolated ? { isolated: true } : {}),
 			...(sdk ? { sdk } : {}),
+			...(oldNames?.length ? { oldNames } : {}),
 			...(repository ? { repository } : {}),
 			...(cleanupBlocked ? { cleanupBlocked } : {}),
 			...(dataRemoval ? { dataRemoval } : {}),

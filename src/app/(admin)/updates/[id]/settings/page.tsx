@@ -7,7 +7,7 @@ import { useLanguage } from "@/components/language-provider";
 import { Alert, EmptyState, PageHeader, Panel, SkeletonRows, Switch } from "@/design-system";
 import { AppPage, hasAppScreen } from "@/plugins/app-pages";
 import { resetVisibleApps } from "@/plugins/use-visible-apps";
-import { changePlugin, fetchPlugins } from "../../plugins/utils";
+import { changePlugin, fetchPlugins } from "../../plugins-api";
 
 /**
  * One app, opened from Admin -> System: its on/off switch and, below it, the settings screen its package provides
@@ -17,7 +17,7 @@ export default function AppSettingsPage() {
 	const { t } = useLanguage();
 	const queryClient = useQueryClient();
 	const params = useParams();
-	const appId = typeof params.appId === "string" ? params.appId : "";
+	const appId = typeof params.id === "string" ? params.id : "";
 	const plugins = useQuery({ queryKey: ["admin-plugins"], queryFn: fetchPlugins });
 	const change = useMutation({
 		mutationFn: changePlugin,
@@ -33,7 +33,7 @@ export default function AppSettingsPage() {
 
 	return (
 		<div className="space-y-6">
-			<Link href="/system" className="text-sm text-fg-muted hover:text-fg">{t("system.app.back")}</Link>
+			<Link href="/updates" className="text-sm text-fg-muted hover:text-fg">{t("system.app.back")}</Link>
 			{plugins.isPending && <SkeletonRows />}
 			{error && <Alert tone="danger" role="alert">{error}</Alert>}
 			{plugins.data && !app && <Panel><EmptyState>{t("system.app.notFound")}</EmptyState></Panel>}

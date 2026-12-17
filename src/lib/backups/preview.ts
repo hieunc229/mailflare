@@ -38,8 +38,8 @@ export type RestoreChoices = {
 	onlyApp?: string | null;
 };
 
-export type InstalledApp = { id: string; name: string; version: string; enabled: boolean; inBuild: boolean; tables: string[]; present: string[]; migration: string | null };
-export type CurrentInstallation = { mailflare: string; apps: InstalledApp[]; plugins: { id: string; version: string; enabled: boolean }[]; fingerprint: string };
+export type InstalledApp = { id: string; name: string; version: string; enabled: boolean; inBuild: boolean; tables: string[]; present: string[]; migration: string | null; oldNames?: string[] };
+export type CurrentInstallation = { mailflare: string; apps: InstalledApp[]; plugins: { id: string; version: string; enabled: boolean; oldNames?: string[] }[]; fingerprint: string };
 
 const num = (part: string) => Number.parseInt(part, 10) || 0;
 /** Negative when `a` is older than `b`; versions are dotted numbers, a missing part is 0. */
@@ -62,7 +62,8 @@ export function buildRestorePreview(input: { document: DatabaseBackupDocument; c
 	const conflicts: PreviewConflict[] = [];
 	for (const app of current.apps) {
 		const rows = app.tables.reduce((total, table) => total + (document.tables[table]?.length ?? 0), 0);
-		const fromBackup = header?.plugins.find((plugin) => plugin.id === app.id);
+		// A backup written before a plugin changed its id names it by the old one.
+		const fromBackup = header?.plugins.find((plugin) => plugin.id === app.id || app.oldNames?.includes(plugin.id));
 		if (!rows) {
 			apps.push({ id: app.id, name: app.name, action: "restore", reason: null, rows });
 			continue;
@@ -100,7 +101,7 @@ export function buildRestorePreview(input: { document: DatabaseBackupDocument; c
 	}
 	const stateChanges: PreviewStateChange[] = [];
 	for (const saved of header?.plugins ?? []) {
-		const now = current.plugins.find((plugin) => plugin.id === saved.id);
+		const now = current.plugins.find((plugin) => plugin.id === saved.id || plugin.oldNames?.includes(saved.id));
 		if (now && now.enabled !== saved.enabled) stateChanges.push({ id: saved.id, backup: saved.enabled, current: now.enabled });
 	}
 	return { token: `${current.fingerprint}.${input.digest}`, createdAt: document.createdAt, header, versionsUnknown: !header, scopeApp: document.scope?.app ?? null, apps, conflicts, stateChanges, files: input.files ?? [] };
