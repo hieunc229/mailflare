@@ -27,8 +27,7 @@ const { getRouteTitleKey } = await import(pathToFileURL(join(directory, "entry.m
 
 test("pages are titled with the most specific matching route", () => {
 	assert.equal(getRouteTitleKey("/settings"), "settings.nav.settings");
-	assert.equal(getRouteTitleKey("/settings/security"), "settings.nav.security");
-	assert.equal(getRouteTitleKey("/settings/api-keys"), "settings.nav.apiKeys");
+	assert.equal(getRouteTitleKey("/settings/credentials"), "settings.nav.credentials");
 	assert.equal(getRouteTitleKey("/accounts/abc/permissions"), "admin.nav.accounts");
 	assert.equal(getRouteTitleKey("/domains"), "admin.nav.domains");
 });

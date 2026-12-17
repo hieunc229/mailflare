@@ -3373,7 +3373,6 @@
 	"system.empty.available": "Nothing to add",
 	"system.empty.availableHint": "Every listed app and plugin is already installed.",
 	"system.empty.system": "Nothing here",
-	"system.empty.systemHint": "",
 	"system.listed.repository": "From {repository}",
 	"calendar.addVideoCall": "Add a video call",
 	"calendar.videoFailed": "The event was saved, but its video call could not be made. Invitations wait for it.",

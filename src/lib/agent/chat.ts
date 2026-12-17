@@ -199,7 +199,7 @@ export async function createAgentChatStream(context: AgentToolContext, text: str
 				}
 				await saveReasoning();
 				// A reply that ends with nothing to read, or in the middle of its work, is always reported.
-				const finish = await result.finishReason.catch(() => undefined);
+				const finish = await Promise.resolve(result.finishReason).catch(() => undefined);
 				if (finish === "tool-calls") {
 					const notice = "The assistant used all its steps before it finished. Send \"continue\" to carry on.";
 					response = [response.trim(), notice].filter(Boolean).join("\n\n");

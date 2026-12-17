@@ -31,6 +31,7 @@ export function SettingsNav({ section: activeSection, getHref, query, onQueryCha
 	// Opening a page with sub pages opens its menu, and it stays open until its chevron is clicked.
 	useEffect(() => {
 		const item = settingsNavSections.flatMap((section) => section.items).find((entry) => entry.children?.length && isActiveSettingsPath(`/settings/${activeSection}`, entry.href));
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- opens the menu of the page being shown.
 		if (item) setToggled((current) => (current[item.href] === undefined ? { ...current, [item.href]: true } : current));
 	}, [activeSection]);
 	const canManageMailboxes = user?.canManageMailboxes === true;

@@ -94,6 +94,7 @@ export function SettingsModal({ hideButton = false }: { hideButton?: boolean }) 
 	const noMatch = useSettingsFilter(content, query, searchedPageName);
 
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- keeps the visited pages in step with open and the current page.
 		if (!open) setVisited((current) => (current.keys.length ? { mailbox: mailboxKey, keys: [] } : current));
 		else setVisited((current) => {
 			const base = current.mailbox === mailboxKey ? current.keys : [];
@@ -101,6 +102,7 @@ export function SettingsModal({ hideButton = false }: { hideButton?: boolean }) 
 		});
 	}, [open, pageKey, mailboxKey]);
 
+	// eslint-disable-next-line react-hooks/set-state-in-effect -- clears the pick when the address changes.
 	useEffect(() => setPicked(null), [urlValue]);
 
 	/** Opens a link to another settings page without a router round trip. */

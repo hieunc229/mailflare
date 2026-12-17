@@ -12,6 +12,7 @@ import { ConflictScreen } from "@/components/conflicts/conflict-screen";
 import type { ListedPlugin, SystemItem } from "@/lib/system/types";
 import { PluginSlot } from "@/plugins/plugin-slot";
 import { useUpdatesSearch } from "@/components/admin-search-scope";
+import type { TranslationKey } from "@/lib/i18n/types";
 import { UpdatesMenu, isMenuView, type MenuView } from "./updates-menu";
 import { usePluginManager, type QueuedChange } from "./plugin-manager";
 import { checkForUpdates, chooseRelease, fetchSystem, loadOlderReleases, KIND_ORDER, STATUS_VARIANT, type ReleaseResult } from "./utils";
@@ -73,7 +74,7 @@ function PluginCard({ icon, kind, name, description, version, source, installed,
 	);
 }
 
-const queuedKey = (action: QueuedChange) => `system.queued.${action}`;
+const queuedKey = (action: QueuedChange) => `system.queued.${action}` as TranslationKey;
 
 function ItemCard({ item, description, author, onChoose, onOlder, loadingOlder, manager }: CardProps) {
 	const { t } = useLanguage();
@@ -172,7 +173,7 @@ function ListedCard({ entry, manager }: { entry: ListedPlugin; manager: PluginMa
 	const blocked = manager.busy || manager.saving || (!!manager.queuedListChange && manager.queuedListChange !== "install");
 	const actions = entry.installed ? undefined : (
 		<Tooltip label={t("plugins.install")}>
-			<IconButton aria-label={t("plugins.install")} disabled={blocked} onClick={() => manager.queueChange(entry.id, "install")} size={14} className={cn("p-2", queued === "install" && "bg-blue-100 text-blue-700")}>{install?.icon ?? <Download size={18} />}</IconButton>
+			<IconButton aria-label={t("plugins.install")} disabled={blocked} onClick={() => manager.queueChange(entry.id, "install")} className={cn("p-2", queued === "install" && "bg-blue-100 text-blue-700")}>{install?.icon ?? <Download size={18} />}</IconButton>
 		</Tooltip>
 	);
 	return (
@@ -214,17 +215,18 @@ export default function SystemPage() {
 		setTitleHeight(node.offsetHeight);
 		return () => observer.disconnect();
 	}, []);
+	const { query, setQuery } = useUpdatesSearch();
 	const [view, setView] = useState<MenuView>("installed");
 	// Coming back from a plugin page: its menu sends the view and the search along.
 	useEffect(() => {
 		const params = new URLSearchParams(window.location.search);
 		const wanted = params.get("view");
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- reads the address once after the first render.
 		if (isMenuView(wanted)) setView(wanted);
 		const search = params.get("q");
 		if (search) setQuery(search);
 	}, []);
 	const [filter, setFilter] = useState<KindFilter>("all");
-	const { query, setQuery } = useUpdatesSearch();
 	const needle = query.trim().toLowerCase();
 	const matchesQuery = (...parts: (string | null)[]) => !needle || parts.some((part) => part?.toLowerCase().includes(needle));
 	const authorOf = (id: string) => system.data?.listed.find((entry) => entry.id === id)?.author ?? null;
@@ -232,8 +234,8 @@ export default function SystemPage() {
 	// Shown when a tab has nothing: a search or filter says so, else the tab's own message.
 	const emptyNote = () => (
 		<EmptyState className="space-y-1 rounded-xl bg-surface py-12">
-			<p className="font-medium text-fg">{t(needle || filter !== "all" ? "system.empty.search" : `system.empty.${view}`)}</p>
-			<p className="text-sm">{t(needle || filter !== "all" ? "system.empty.searchHint" : `system.empty.${view}Hint`)}</p>
+			<p className="font-medium text-fg">{t(needle || filter !== "all" ? "system.empty.search" : (`system.empty.${view}` as TranslationKey))}</p>
+			<p className="text-sm">{t(needle || filter !== "all" ? "system.empty.searchHint" : (`system.empty.${view}Hint` as TranslationKey))}</p>
 		</EmptyState>
 	);
 	const showItems = (items: SystemItem[], extra?: ReactNode) => {

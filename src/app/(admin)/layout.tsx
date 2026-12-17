@@ -69,6 +69,7 @@ export default function DashboardLayout({
   const settingsQuery = updatesQuery === null ? query : "";
   const noMatchingSettings = useSettingsFilter(main, settingsQuery, searchedPageName);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- switches the search scope when the page changes.
     if (onUpdates) setQuery((current) => (current === "" ? withUpdatesScope("") : current));
     else setQuery((current) => (parseUpdatesScope(current) !== null ? "" : current));
   }, [onUpdates]);

@@ -184,6 +184,7 @@ export function usePluginManager() {
 				<p className="text-xs">{status.summary.join(", ")}</p>
 				{status.detail && <p className="text-xs">{status.detail}</p>}
 				{run}
+				{/* eslint-disable-next-line react-hooks/purity -- compares the undo time with now on each render. */}
 				{status.undoAvailableAt && Date.parse(status.undoAvailableAt) <= Date.now() && (
 					<div className="mt-2">
 						<p className="text-xs">{t("plugins.save.stuck")}</p>

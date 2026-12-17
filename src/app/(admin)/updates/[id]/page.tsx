@@ -1,5 +1,6 @@
 "use client";
 
+import type { TranslationKey } from "@/lib/i18n/types";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
@@ -115,7 +116,7 @@ export default function PluginDetailPage() {
 						</div>
 					</div>
 					<div role="tablist" aria-label={t("system.tab.label")} className="flex gap-2 border-b border-line px-6">
-						{tabs.map((id) => <button key={id} type="button" role="tab" id={`plugin-tab-${id}`} aria-selected={tab === id} aria-controls={`plugin-panel-${id}`} onClick={() => setTab(id)} className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600", tab === id ? "border-fg text-fg" : "border-transparent text-fg-muted hover:text-fg")}>{t(`system.tab.${id}`)}</button>)}
+						{tabs.map((id) => <button key={id} type="button" role="tab" id={`plugin-tab-${id}`} aria-selected={tab === id} aria-controls={`plugin-panel-${id}`} onClick={() => setTab(id)} className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600", tab === id ? "border-fg text-fg" : "border-transparent text-fg-muted hover:text-fg")}>{t(`system.tab.${id}` as TranslationKey)}</button>)}
 					</div>
 					{tab === "overview" && <div role="tabpanel" id="plugin-panel-overview" aria-labelledby="plugin-tab-overview" className="p-6">{content && <PluginMarkdown content={content} />}</div>}
 					{tab === "permissions" && (
@@ -123,7 +124,7 @@ export default function PluginDetailPage() {
 							{permissions.length > 0 && (
 								<Table className={DENSE_TABLE}>
 									<thead><tr><th>{t("plugins.permissions")}</th><th>{t("system.permissions.allows")}</th></tr></thead>
-									<tbody>{permissions.map((permission) => <tr key={permission}><td className="font-medium text-fg">{permission}</td><td className="text-fg-muted">{t(`system.permission.${permission}`)}</td></tr>)}</tbody>
+									<tbody>{permissions.map((permission) => <tr key={permission}><td className="font-medium text-fg">{permission}</td><td className="text-fg-muted">{t(`system.permission.${permission}` as TranslationKey)}</td></tr>)}</tbody>
 								</Table>
 							)}
 							{requirements.length > 0 && (
