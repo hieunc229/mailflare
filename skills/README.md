@@ -5,6 +5,7 @@
 | Skill | Use it for |
 | --- | --- |
 | [`create`](skills/create/) | Say what you want Mailflare to do. Your agent builds it as a plugin, checks it, and helps you publish it |
+| [`publish`](skills/publish/) | Say "publish extension". Your agent opens a pull request that lists your plugin in the plugin library |
 | [`deploy`](skills/deploy/) | Put your own Mailflare online (Cloudflare, Docker or Vercel), update it, and install plugins |
 | [`manage`](skills/manage/) | Set up and run your Mailflare: domains, mailboxes, accounts, plugins, backups |
 
